@@ -558,3 +558,6 @@ details.fold { margin: .6rem 0; } details.fold > summary { cursor: pointer; padd
 /* the announced full engine run (2026-11-25) */
 .hub-busy { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
 .hub-busy > div { background: var(--panel, #1b1f24); color: var(--fg, #e8e8e8); border-radius: 10px; padding: 1.2rem 1.6rem; max-width: 30rem; text-align: center; line-height: 1.9; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+/* directive 32 · time & price chart */
+.tp-wrap { width: 100%; overflow-x: auto; }
+.tp-chart { width: 100%; min-width: 520px; height: auto; color: var(--text, #ddd); background: var(--panel, transparent); }

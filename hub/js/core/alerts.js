@@ -189,6 +189,8 @@
   function evaluatePrices(map, meta) {
     // keep the latest live quote per asset: Hub.central.entryNow checks every displayed buy against it
     try { var LQ = U().store.get('hub.livepx.v1', null) || { by: {} }, now0 = Date.now(); Object.keys(map || {}).forEach(function (k) { var q = map[k]; if (q && q.px > 0) LQ.by[k] = [q.px, q.at || now0]; }); LQ.at = now0; U().store.set('hub.livepx.v1', LQ); } catch (e) { /* optional */ }
+    // directive 32: every live quote is also recorded (one point per 5 minutes) — the only intraday history of the Iranian markets this hub can have
+    try { if (Hub.timeprice && Hub.timeprice.record) Hub.timeprice.record(map); } catch (e) { /* recording is best-effort */ }
     // directive 31: a new live quote can change the final decision (entry left the zone, stop hit): it is re-taken on the central record first
     try { if (Hub.central && Hub.central.refresh) Hub.central.refresh(); } catch (e) { /* the stored decision stands */ }
     var S = load(), cen = U().store.get('hub.central.v1', null), by = cen && cen.by || {}, out = [], near = [], touched = [], np = (S.set.nearPct || 1.5) / 100;
