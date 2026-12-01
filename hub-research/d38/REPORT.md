@@ -13,14 +13,14 @@ d30 cycle library, d33 model lab (16 models + 6 ensembles per asset), d34 AMMIM 
 - **hub-research/trainer.js**: plan / run / auto / status; one job = family × horizon; job id includes dataset hash and code hash → identical experiments are skipped, changed data/code re-queues only the dependents; PAUSE file; resumable; child process with heap cap (`MEM`, default 6144 MB); publishes `hub/data/research.json` (datasync file `research`). **judge38.js**: separate BH family, denominator fixed at the pre-registered 375 (unrun tests stay at p = 1 → provisional and conservative). `run-trainer.bat` (PC launcher), `install-trainer-task.bat` (optional daily scheduled task — needs the user to run it).
 - Trainer end-to-end test (gold h5): 629 s, result file, queue/publish/judge OK; replan keeps finished jobs; PAUSE honoured; identical job skipped.
 
-## Results so far (candidate, exploratory — not wired)
+## Early probes (superseded by the results section at the end)
 - Gold h5 with the new learners: no new learner is selected on validation; selections equal d34. T2 (quantiles): QR holdout skill 0.033 but validation below baseline → not selected.
 - Gold h1 (new horizon, harness probe, not yet judged under the d38 BH): T3 selected LASSO (validation 0.046). Judged only after the family completes.
 - Provisional BH with only 6 of 375 tests run: 0 approved (denominator effect, by design).
 
 ## Not done (stated plainly)
-- Phase-2 per-asset models: Theta, SARIMA, HAR-RV / GJR / EGARCH, VAR / VECM (tests B, C, D) and the adaptive-vs-fixed test (E) are **not implemented yet**.
-- Only 1 of 54 queued jobs has run (gold h5). The queue is 9 families × 6 horizons; stock families at h1–h10 are the heavy part (gold alone: ~10 min per horizon with the new learners, 3× slower than d34).
+- Phase-2 per-asset models: Theta, SARIMA, HAR-RV / GJR / EGARCH, VAR / VECM (tests B, C, D) are **not implemented yet**. The adaptive-vs-fixed test (E) is implemented (addendum C; no shuffle null).
+- Queue progress at the end of this session: see the results section below (≈29 of 108 jobs run; h1, most of h10 and h120 are not run). The queue is 9 families × 6 horizons; stock families at h1–h10 are the heavy part (gold alone: ~10 min per horizon with the new learners, 3× slower than d34).
 - Automatic trigger after «به‌روزرسانی همه»: the trainer is automatic once launched (scheduled task) but the **desktop app does not yet export its fresh data to the trainer**: it trains on the published snapshot (`hub/data`), whose freshness is the last «انتشار برای گوشی». Needs the user to run the PC launcher or install the task.
 - Per-row forecast-vs-actual path is not stored in the app (kept in trainer outputs); the walk-forward view shows windows and third-wise skill.
 - Survivorship bias, no fundamentals, no intraday data (volatility would be range-based), client-flow only ~48 days.
