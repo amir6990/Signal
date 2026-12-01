@@ -25,5 +25,5 @@ if (fs.existsSync('hist20.json')) store.diag.hist20 = JSON.parse(fs.readFileSync
 store.snaps.push({ ver: 1, at: store.at, st: summary(store) }); store.hist.push({ ver: 1, at: store.at, n: 0, note: 'نسخهٔ نخست (آزمون تاریخی)' });
 function summary(S) { const o = {}; Object.keys(S.fam).forEach(f => Object.keys(S.fam[f].h).forEach(h => Object.keys(S.fam[f].h[h].t).forEach(tg => { const x = S.fam[f].h[h].t[tg]; o[f + '|' + h + '|' + tg] = x.st + ':' + x.sel; }))); return o; }
 const snap = { version: 1, publishedAt: new Date().toISOString(), by: 'harness-d34', stores: { 'hub.ammim.v1': store, 'hub.ammimnow.v1': now } };
-fs.writeFileSync('/home/claude/signal/hub/data/ammim.json', JSON.stringify(snap)); console.log('written', (fs.statSync('/home/claude/signal/hub/data/ammim.json').size / 1e6).toFixed(2) + ' MB', 'tests', D.m);
+fs.writeFileSync((process.env.DATA_DIR||require('path').join(__dirname,'..','hub','data'))+'/ammim.json', JSON.stringify(snap)); console.log('written', (fs.statSync((process.env.DATA_DIR||require('path').join(__dirname,'..','hub','data'))+'/ammim.json').size / 1e6).toFixed(2) + ' MB', 'tests', D.m);
 const c = {}; Object.values(store.fam).forEach(F => Object.values(F.h).forEach(H => Object.values(H.t).forEach(x => c[x.st] = (c[x.st] || 0) + 1))); console.log(JSON.stringify(c));
