@@ -221,13 +221,18 @@
   function decision(r, opt) {
     if (!r) return null; opt = opt || {}; var C0 = opt.C || get(); var key = r.key || opt.key, rr = r.key ? r : Object.assign({ key: key }, r), p = present(rr);
     var l = life(rr, { C: C0, now: opt.now, noLedger: opt.noLedger, pend: opt.pend }), f = finalOf(rr, l), sg = sigOf(rr, l), hv = rr.hzv || {}, prim = rr.hzc || 'M', hz = {};
+    /* directive 33: the model lab. Only an APPROVED selection (beat climatology on the holdout after multiple-testing correction, stable) can
+       act, and only as a brake: a would-be entry is held when that model gives a rise over the plan's horizon a probability under 45 %.
+       A trial / rejected / missing selection never changes the decision (shown as a label only). */
+    var ml = Hub.modellab && Hub.modellab.forKey ? Hub.modellab.forKey(key, prim) : null;
+    if (ml && ml.st === 'approved' && isF(ml.p) && !rr.held && (f[0] === 'buy' || f[0] === 'scale') && ml.p < 0.45) { f = ['wait', 'مدل تأییدشدهٔ آزمایشگاه مدل‌ها (' + ml.fa + ') احتمال رشد در ' + HZFA[prim] + ' را ' + Math.round(ml.p * 100) + '٪ می‌دهد (زیر ۴۵٪)؛ ورود تا هم‌جهت‌شدن متوقف است. ' + f[1]]; if (sg === 'buyOk') sg = 'none'; }
     ['s', 'm', 'l'].forEach(function (h) { var H = HZK[h], v = hv[h] || null; hz[H] = { hz: H, fa: HZFA[H], primary: H === prim, view: v ? v.view : null, gate: v ? v.code : null, gateFa: v ? v.status || v.fa : null,
       a9: H === prim ? f[0] : 'none', why: H === prim ? f[1] : 'برای این افق طرح معاملاتی صادر نشده است' + (v && v.view ? ' (جهت روند: ' + (TFA[v.view] || v.view) + ')' : '') + '؛ فقط افق اصلی (' + HZFA[prim] + ') حکم اجرایی دارد.' }; });
     var lp = livePx(key);
-    return Object.assign(p, { key: key, life: l, stage: l.k, stageFa: l.fa, a9: f[0], a9Fa: A9[f[0]], a9En: A9EN[f[0]], a9Why: f[1], a9o: A9O[f[0]], sig: sg, sigFa: SIGFA[sg], side: l.side,
+    return Object.assign(p, { ml: ml ? { st: ml.st, sel: ml.sel, fa: ml.fa, p: ml.p, ver: ml.ver } : null, key: key, life: l, stage: l.k, stageFa: l.fa, a9: f[0], a9Fa: A9[f[0]], a9En: A9EN[f[0]], a9Why: f[1], a9o: A9O[f[0]], sig: sg, sigFa: SIGFA[sg], side: l.side,
       held: !!rr.held, hzc: prim, hzFa: HZFA[prim], hzd: hz, engAct: rr.act || null, engActFa: rr.actFa || null, pxLive: l.e && l.e.src === 'قیمت لحظه‌ای' ? l.e.px : null, pxv: lp ? lp.at : null,
       calAt: C0 && C0.at || null, run: C0 && C0.run || null, engVer: rr.mv || null, decVer: DECVER }); }
-  var DECVER = 'd31.1';
+  var DECVER = 'd33.1';
   function decisionOf(key, opt) { var C0 = (opt && opt.C) || get(), r = C0 && C0.by ? C0.by[key] : null; return r ? decision(Object.assign({ key: key }, r), Object.assign({}, opt, { C: C0 })) : null; }
   /* ---------- the one list, filter and order of opportunities (moved here from the opportunities centre so the trading centre uses the SAME
      code): filters only narrow the set; they never change a decision or a rank ---------- */
