@@ -1571,7 +1571,29 @@
   /* directive 31: the trading centre does not run an engine of its own. Its run is the SHARED run (engineNow): the same output the
      dashboard centre, the alerts and the integrity monitor read. The settings are stored first, so the shared run sees them. */
   var NEEDFULL = false;   // this page hosts the trading centre (it needs the full run, not only the stored record)
-  function toolRun(S) { NEEDFULL = true; try { U.store.set('hub.tradingEngine.v1', S); } catch (e) { /* storage full: the run uses the last stored settings */ }
+  /* desktop application (directive 36, step 2): the full analysis of this page runs in the background window and comes back as data
+     (the engine result is plain data; its few functions are rebuilt by TE.attach). Until it arrives the page shows the last full result
+     of this session, or a short «being computed» panel — never a frozen window. */
+  var LASTS = null, FULLJOB = null, FULLERR = null, FULLAT = 0;
+  function dsk() { return !!(Hub.desktop && Hub.desktop.ui); }
+  // the background run adds to the journal and may apply learning changes: this page's copy never overwrites them with an older copy
+  function mergeStored(S) { var St = U.store.get('hub.tradingEngine.v1', null); if (!St) return S; if (St.j && (!S.j || St.j.length > S.j.length)) S.j = St.j;
+    var Ls = St.e && St.e.learn, Lp = S.e && S.e.learn; if (Ls && S.e && (!Lp || (Ls.log || []).length > (Lp.log || []).length)) S.e.learn = Ls; return S; }
+  function bgFull(why) { if (FULLJOB) return FULLJOB; FULLERR = null; FULLAT = Date.now();
+    FULLJOB = Hub.desktop.run('full', { why: why || '' }).then(function (d) { return U.store.reload ? U.store.reload(['hub.tradingEngine.v1', 'hub.central.v1', SIGKEY, 'hub.sigledger.v1', 'hub.updrun.v1']).then(function () { return d; }) : d; })
+      .then(function (d) { FULLJOB = null; if (!d || !d.R || !d.R.X) throw new Error('نتیجه‌ای از پنجرهٔ پس‌زمینه نرسید'); TE.attach(d.R.X);
+        var S2 = U.store.get('hub.tradingEngine.v1', null); if (S2 && LASTS && LASTS !== S2) Object.keys(S2).forEach(function (k) { LASTS[k] = S2[k]; });
+        MEMO = { sig: sigNow(S2 || LASTS || undefined), at: Date.now(), R: d.R, full: true }; redraw('bg-full'); return d.R; },
+        function (e) { FULLJOB = null; FULLERR = e && e.message || String(e); redraw('bg-full-fail'); return null; });
+    return FULLJOB; }
+  function pendingR() { return { X: { pending: true, n: 0, err: FULLERR, since: FULLAT }, checks: [{ level: 'info', msg: FULLERR ? 'تحلیل کامل ناموفق بود: ' + FULLERR : 'تحلیل کامل در پنجرهٔ پس‌زمینه در حال محاسبه است؛ برنامه قفل نمی‌شود.' }] }; }
+  function toolRun(S) { NEEDFULL = true;
+    if (dsk()) { LASTS = S; mergeStored(S); try { U.store.set('hub.tradingEngine.v1', S); } catch (e) { /* storage full */ }
+      var sg = sigNow(S);
+      if (MEMO && MEMO.full) { if (MEMO.sig !== sg || Date.now() - MEMO.at >= 15 * 60e3) { MEMO.R.X.dataNewer = MEMO.sig !== sg; bgFull(MEMO.sig !== sg ? 'دادهٔ تازه' : 'بیش از ۱۵ دقیقه از محاسبه گذشته است'); }
+        var R1 = MEMO.R; if (R1.X && R1.X.central && TE.project) { try { TE.project(R1.X); } catch (e) { /* lists keep their order */ } } return R1; }
+      if (!FULLERR || !FULLJOB) bgFull('نخستین باز شدن این صفحه'); return pendingR(); }
+    try { U.store.set('hub.tradingEngine.v1', S); } catch (e) { /* storage full: the run uses the last stored settings */ }
     var R = engineNow(false, { S: S }); if (R && R.X && R.X.central && Hub.tradeEngine && Hub.tradeEngine.project && !R.X.viewer) { try { Hub.tradeEngine.project(R.X); } catch (e) { /* lists keep their order */ } } return R; }
   function run(S) {
     var E = ensure(S);
@@ -1605,6 +1627,14 @@
   // phone: the light viewer (central record of the computer) unless the full engine was asked for in this session
   if (viewerMode()) TK.define(Object.assign({}, TEDEF, { run: function () { return viewR() || { X: { viewer: true, n: 0 }, checks: [] }; }, kpis: function () { return []; },
     tabs: [{ group: 'Intelligent trading', items: [['phone', 'نمای سبک گوشی', phoneTab]] }] }));
+  else if (Hub.desktop && Hub.desktop.ui) {   // desktop: while the full result is on its way the page shows a short panel instead of tabs that need it
+    var pendPanel = function (ctx) { var X = ctx.R && ctx.R.X || {}, sec = X.since ? Math.round((Date.now() - X.since) / 1000) : 0;
+      return ctx.group([ctx.panel('تحلیل کامل موتور', [h('p', { 'data-notr': '1', text: X.err ? 'محاسبه در پنجرهٔ پس‌زمینه ناموفق بود: ' + X.err : 'تحلیل کامل همهٔ دارایی‌ها در پنجرهٔ پس‌زمینه در حال محاسبه است' + (sec ? ' (' + fa(sec, 0) + ' ثانیه)' : '') + '. برنامه قفل نمی‌شود؛ می‌توانید به بخش‌های دیگر بروید. نتیجه خودکار همین‌جا نمایش داده می‌شود.' }),
+        h('p', { class: 'small muted', 'data-notr': '1', text: 'مرکز فرصت‌ها و مرکز پیش‌بینی همین حالا با آخرین حکم مرکزی ذخیره‌شده کار می‌کنند.' }),
+        X.err ? h('button', { class: 'btn', type: 'button', text: 'تلاش دوباره', onclick: function () { FULLERR = null; bgFull('تلاش دوباره'); ctx.rerender(); } }) : null])]); };
+    var wrapT = function (fn) { return function (ctx) { return ctx.R && ctx.R.X && ctx.R.X.pending ? pendPanel(ctx) : fn(ctx); }; };
+    TK.define(Object.assign({}, TEDEF, { kpis: function (ctx) { return ctx.R && ctx.R.X && ctx.R.X.pending ? [] : TEDEF.kpis(ctx); },
+      tabs: TEDEF.tabs.map(function (g, gi) { return gi ? g : Object.assign({}, g, { items: g.items.map(function (it) { return [it[0], it[1], wrapT(it[2])]; }) }); }) })); }
   else TK.define(TEDEF);
   /* one engine run shared by every page (trading dashboard centre, alerts): recomputed only when the data, the settings or the journal change */
   var MEMO = null;
@@ -1698,6 +1728,7 @@
         if (r && typeof r.then === 'function') r.then(function (v) { fin(v, null); }, function (e) { fin(null, e); }); else fin(r, err); }, 60); }); }
   var BGRUN = null;   // desktop: a central-engine recomputation already asked of the background window
   function idleRun(why, now, cb) {
+    if (dsk() && NEEDFULL) { bgFull(why).then(function (R) { if (cb) try { cb(R); } catch (e) { /* ignore */ } }); return; }   // this page needs the full result: it comes back from the background window
     if (Hub.desktop && Hub.desktop.ui && !NEEDFULL) { if (cb) (BGRUN = BGRUN || { cbs: [] }).cbs.push(cb); if (BGRUN && BGRUN.p) return; BGRUN = BGRUN || { cbs: [] };
       BGRUN.p = Hub.desktop.run('engine').then(function () { return U.store.reload ? U.store.reload(['hub.central.v1', SIGKEY, 'hub.sigledger.v1', 'hub.tradingEngine.v1']) : null; }).then(function () { var c = BGRUN.cbs; BGRUN = null; MEMO = null; var R = null; try { R = engineNow(false, { fast: true }); } catch (e) { R = null; } redraw('bg-run'); c.forEach(function (f) { try { f(R); } catch (e) { /* ignore */ } }); },   // callers get the stored result the background window just wrote (cheap read, no recomputation)
         function () { var c = BGRUN.cbs; BGRUN = null; whenIdle({ id: 'engine', title: 'در حال محاسبهٔ دوبارهٔ موتور مرکزی', why: why, now: now, cb: function () { c.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } }); }, idle: 30000, run: function () { return engineNow(true); } }); });
@@ -1705,12 +1736,19 @@
     whenIdle({ id: 'engine', title: 'در حال محاسبهٔ دوبارهٔ موتور مرکزی', why: why, now: now, cb: cb, idle: 30000, run: function () { return engineNow(true); } }); }
   function hashS(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function sigNow(S) { S = S || U.store.get('hub.tradingEngine.v1', null) || sample(); var u = U.store.get('hub.updrun.v1', null) || {};
-    return [u.id, u.doneAt, hashS(JSON.stringify(S.e || {})), (S.j || []).length, FEEDIDS.map(feed).concat(SG.feeds).filter(Boolean).map(function (f) { var x = (U.store.getRO || U.store.get)(f.storeKey, null); return x && x.meta ? x.meta.asOfTs || x.meta.asOf || '' : ''; }).join(',')].join('|'); }
+    return [u.id, u.doneAt, hashS(JSON.stringify(S.e || {})), (S.j || []).length, FEEDIDS.map(feed).concat(SG.feeds).filter(Boolean).map(function (f) { var mt = U.store.metaOf ? U.store.metaOf(f.storeKey) : ((U.store.getRO || U.store.get)(f.storeKey, null) || {}).meta; return mt ? mt.asOfTs || mt.asOf || '' : ''; }).join(',')].join('|'); }   // feeds: only each one's meta is read (no full parse of the 167 MB stock store)
   // desktop background window: the jobs the UI window hands over
   if (Hub.desktop && Hub.desktop.engine) {
     Hub.desktop.register('updateAll', function (args, prog) { return new Promise(function (res) { UPD.onSay = prog; var a2 = Object.assign({}, args || {}, { local: true });
       updateEverything({ S: null, rerender: function () {} }, function () { UPD.onSay = null; res({ msg: UPD.sigVal && UPD.sigVal.err ? UPD.sigVal.err : 'ok' }); }, a2); if (!UPD.busy) { UPD.onSay = null; res({ msg: 'ok' }); } }); });
     Hub.desktop.register('engine', function () { engineNow(true); return { msg: 'ok' }; });
+    /* the full result, as data, for the analysis page. The per-session model votes and regimes of every asset (V, Vs, RG: about a million
+       objects) are used only inside the run, never by the page: they stay readable here but are made non-enumerable, so the copy skips them */
+    var slimZ = function (z) { if (!z || !z.R) return; ['V', 'RG'].forEach(function (k) { if (Object.prototype.propertyIsEnumerable.call(z.R, k)) Object.defineProperty(z.R, k, { value: z.R[k], enumerable: false, configurable: true, writable: true }); });
+      if (Object.prototype.propertyIsEnumerable.call(z, 'Vs')) Object.defineProperty(z, 'Vs', { value: z.Vs, enumerable: false, configurable: true, writable: true }); };
+    Hub.desktop.register('full', function () { var S = U.store.get('hub.tradingEngine.v1', null) || sample(), R = engineNow(true, { S: S }), X = R && R.X;
+      if (X) { Object.keys(X.zmap || {}).forEach(function (k) { slimZ(X.zmap[k]); }); (X.list || []).forEach(slimZ); }
+      return { msg: 'ok', data: { R: R, sig: sigNow(S) }, pack: true }; });
     Hub.desktop.register('ammim', function () { return Hub.ammimlive ? Hub.ammimlive.rescore({}) : null; });
   }
   Hub.tradeUI = { _sig: sigNow, _memoSig: function () { return MEMO && MEMO.sig; }, idleRun: idleRun, whenIdle: whenIdle, idleFor: function () { return document.hidden ? 1e12 : Date.now() - IDLE.last; }, recompute: function (why) { idleRun(why || 'به درخواست شما', true); }, pending: function () { return !!(IDLE.q.length || IDLE.busy); }, sigText: sigText, excel: excel, aiPrompt: aiPrompt, engineNow: engineNow, engineMemo: function () { return MEMO ? MEMO.R.X || MEMO.R : null; }, clearMemo: function () { MEMO = null; } };

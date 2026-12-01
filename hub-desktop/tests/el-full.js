@@ -1,0 +1,18 @@
+// trading-engine page in the desktop app: pending panel → full result from the background window; UI responsiveness; same result as a local run
+const { _electron } = require('playwright');
+const APP = '/home/claude/desktop', UD = __dirname + '/el/ud';
+(async () => { const ea = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--user-data-dir=' + UD], env: Object.assign({}, process.env, { HUB_START: 'dcf' }) });
+  const w = await ea.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(e.message)); await w.waitForFunction(() => { const v = document.querySelector('#view'); return v && v.innerText.length > 100; }, null, { timeout: 120000 });
+  const t0 = Date.now(); const nav = await w.evaluate(() => new Promise(res => { const t = performance.now(); location.hash = '#trading-engine'; const ch = () => { const v = document.querySelector('#view'); if (v && v.innerText.length > 100) requestAnimationFrame(() => res(Math.round(performance.now() - t))); else setTimeout(ch, 20); }; setTimeout(ch, 0); }));
+  console.log('page shown after', nav, 'ms; text:', (await w.evaluate(() => document.querySelector('#view').innerText)).replace(/\s+/g, ' ').slice(0, 220));
+  let mx = 0, done = false; while (Date.now() - t0 < 600000) { const a = Date.now(); done = await w.evaluate(() => !!(Hub.tradeUI.engineMemo() && !/در پنجرهٔ پس‌زمینه در حال محاسبه/.test(document.querySelector('#view').innerText))); mx = Math.max(mx, Date.now() - a); if (done) break; await w.waitForTimeout(250); }
+  console.log('full result shown after', Date.now() - t0, 'ms; UI longest answer', mx, 'ms');
+  await w.waitForTimeout(1500);
+  console.log('page now:', (await w.evaluate(() => document.querySelector('#view').innerText)).replace(/\s+/g, ' ').slice(0, 300));
+  // every tab of the page renders
+  const tabs = await w.evaluate(async () => { const out = []; const ids = ['dash', 'opp', 'run', 'plan', 'sig', 'mk', 'pf', 'pos', 'risk']; for (const id of ids) { location.hash = '#trading-engine/' + id; await new Promise(r => setTimeout(r, 900)); const t = document.querySelector('#view').innerText; out.push(id + ':' + t.length + (/خطا|Error|is not a function|undefined/.test(t.slice(0, 4000)) ? ' [check text]' : '')); } return out.join(' '); });
+  console.log('tabs', tabs);
+  // same result as a local run on the same data
+  console.log('compare', await w.evaluate(() => { const A = Hub.tradeUI.engineMemo(); const pick = X => JSON.stringify({ n: X.n, counts: X.counts, cards: X.cards.length, best: X.decide().best && X.decide().best.text, top: X.decide().top.map(f => f.key).slice(0, 15), w: (({ at, ...r }) => r)(X.widget()), flow: (() => { const k = Object.keys(X.zmap).find(k => X.zmap[k].R.A.flowAt); return k ? X.zmap[k].R.A.flowAt(X.zmap[k].R.X.n - 1) : null; })() });
+    const a = pick(A); Hub.tradeUI.clearMemo(); const B = Hub.tradeUI.engineNow(true).X; const b = pick(B); if (a === b) return 'IDENTICAL (' + a.length + ' chars) flow sample ' + JSON.stringify(JSON.parse(a).flow); const pa = JSON.parse(a), pb = JSON.parse(b), d = []; (function cmp(x, y, p) { if (d.length > 6) return; if (JSON.stringify(x) === JSON.stringify(y)) return; if (x && y && typeof x === 'object' && typeof y === 'object') { Object.keys(Object.assign({}, x, y)).forEach(k => cmp(x[k], y[k], p + '.' + k)); return; } d.push(p + ': ' + JSON.stringify(x).slice(0, 120) + ' | ' + JSON.stringify(y).slice(0, 120)); })(pa, pb, ''); return 'DIFF ' + d.join('\n'); }));
+  console.log('errors', JSON.stringify(errs)); await ea.close(); })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

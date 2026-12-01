@@ -1,0 +1,13 @@
+const { _electron } = require('playwright');
+const APP = '/home/claude/desktop', UD = __dirname + '/el/ud';
+(async () => { const ea = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--user-data-dir=' + UD], env: Object.assign({}, process.env, { HUB_START: 'dcf' }) });
+  const w = await ea.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(e.message)); await w.waitForFunction(() => { const v = document.querySelector('#view'); return v && v.innerText.length > 100; }, null, { timeout: 120000 });
+  await w.evaluate(() => { location.hash = '#trading-engine'; });
+  await w.waitForFunction(() => Hub.tradeUI.engineMemo() && !/در پنجرهٔ پس‌زمینه در حال محاسبه/.test(document.querySelector('#view').innerText), null, { timeout: 600000 }); await w.waitForTimeout(1500);
+  const sum = () => w.evaluate(async () => { for (let i = 0; i < 100 && !window.ExcelJS; i++) await new Promise(r => setTimeout(r, 100)); window.__wb = null; Hub.xl.save = (wb, name) => { window.__wb = wb; window.__nm = name; };
+    const b = [...document.querySelectorAll('button')].find(x => /Export Excel|خروجی اکسل/.test(x.textContent)); if (!b) return 'no button'; b.click(); await new Promise(r => setTimeout(r, 500)); const wb = window.__wb; if (!wb) return 'no workbook';
+    return wb.worksheets.map(ws => { let cells = 0, h = 0; ws.eachRow(r => r.eachCell(c => { cells++; const v = c.value == null ? '' : typeof c.value === 'object' ? JSON.stringify(c.value) : String(c.value); for (let i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) | 0; })); return ws.name + ':' + ws.rowCount + 'r/' + cells + 'c/#' + (h >>> 0).toString(36); }).join(' | '); });
+  const cellsOf = () => w.evaluate(() => { const ws = window.__wb.worksheets[0], o = []; ws.eachRow((r, ri) => r.eachCell((c, ci) => o.push(ri + ',' + ci + '=' + (c.value == null ? '' : typeof c.value === 'object' ? JSON.stringify(c.value) : String(c.value))))); return o; });
+  const a = await sum(); const ca = await cellsOf(); console.log('from background window:', a.slice(0, 700));
+  await w.evaluate(() => { Hub.tradeUI.clearMemo(); Hub.tradeUI.engineNow(true); dispatchEvent(new CustomEvent('hub:engine', { detail: { job: 'test' } })); }); await w.waitForTimeout(3000);
+  const b = await sum(); const cb = await cellsOf(); const d = []; for (let i = 0; i < ca.length && d.length < 8; i++) if (ca[i] !== cb[i]) d.push('A ' + ca[i].slice(0, 140) + '\n  B ' + cb[i].slice(0, 140)); console.log('diff cells (' + ca.filter((x, i) => x !== cb[i]).length + '):\n' + d.join('\n')); console.log(a === b ? 'EXCEL IDENTICAL to a local run' : 'EXCEL DIFFERS\nlocal: ' + b.slice(0, 700)); console.log('errors', JSON.stringify(errs)); await ea.close(); })();

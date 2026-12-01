@@ -1,0 +1,11 @@
+const { _electron } = require('playwright');
+const APP = '/home/claude/desktop', UD = __dirname + '/el/ud';
+(async () => { const ea = await _electron.launch({ executablePath: APP + '/node_modules/electron/dist/electron', args: [APP, '--no-sandbox', '--user-data-dir=' + UD], env: Object.assign({}, process.env, { HUB_START: 'dcf' }) });
+  const w = await ea.firstWindow(); await w.waitForFunction(() => { const v = document.querySelector('#view'); return v && v.innerText.length > 100; }, null, { timeout: 120000 });
+  await w.evaluate(() => { window.__lt = []; window.__ev = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__lt.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ type: 'longtask' });
+    Hub.desktop.onEvent(m => { if (m.t === 'done') window.__ev.push(['done', Math.round(performance.now())]); }); addEventListener('hub:engine', e => window.__ev.push(['hub:engine ' + e.detail.job, Math.round(performance.now())])); location.hash = '#trading-engine'; });
+  await w.waitForFunction(() => Hub.tradeUI.engineMemo() && !/در پنجرهٔ پس‌زمینه در حال محاسبه/.test(document.querySelector('#view').innerText), null, { timeout: 600000 }); await w.waitForTimeout(2000);
+  console.log(JSON.stringify(await w.evaluate(() => ({ ev: window.__ev, lt: window.__lt.filter(x => x[1] > 300) }))));
+  console.log('dash matches:', JSON.stringify(await w.evaluate(async () => { location.hash = '#trading-engine/dash'; await new Promise(r => setTimeout(r, 1500)); const t = document.querySelector('#view').innerText; const m = []; const re = /.{0,40}(خطا|Error|is not a function|undefined).{0,40}/g; let x; while ((x = re.exec(t)) && m.length < 5) m.push(x[0]); return m; })));
+  console.log('sig matches:', JSON.stringify(await w.evaluate(async () => { location.hash = '#trading-engine/sig'; await new Promise(r => setTimeout(r, 1500)); const t = document.querySelector('#view').innerText; const m = []; const re = /.{0,40}(خطا|Error|is not a function|undefined).{0,40}/g; let x; while ((x = re.exec(t)) && m.length < 5) m.push(x[0]); return m; })));
+  await ea.close(); })();

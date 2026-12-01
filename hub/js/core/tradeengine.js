@@ -147,13 +147,25 @@
       return { v: clamp(v, -1, 1), why: 'خالص ورود پول حقیقی ۵ روزه ' + (F.n5 > 0 ? 'مثبت' : 'منفی') + ' (' + pct(F.r5, 0) + ' ارزش معاملات)' + (isF(F.bp) ? '، قدرت خریدار حقیقی ' + fa(F.bp, 2) : ''), net5: F.n5, r5: F.r5 }; }
   };
   // flow series aligned to bar index (TSETMC client type: individuals' buy / sell values)
-  function flowAccessor(X, ct) {
+  /* client-type flow (directive 36): kept as plain data (per-session net and value arrays and the buy-power ratio) so an analysis can be
+     copied between windows; the accessor function is rebuilt from that data and is not an enumerable property (a copy skips it) */
+  function flowData(X, ct) {
     if (!ct || !ct.length) return null; var byD = {}; ct.forEach(function (r) { byD[r.date] = r; });
     var net = X.d.map(function (d) { var r = byD[d]; return r ? r.buyI - r.sellI : NaN; }), tv = X.d.map(function (d) { var r = byD[d]; return r ? r.buyI + r.buyN : NaN; });
+    var bp = X.d.map(function (d) { var r = byD[d]; return r && r.buyIc && r.sellIc && r.sellI ? (r.buyI / r.buyIc) / (r.sellI / r.sellIc) : NaN; });
+    return { net: net, tv: tv, bp: bp }; }
+  function flowFn(fd) { var net = fd.net, tv = fd.tv, bpA = fd.bp;
     return function (t) { var s5 = 0, v5 = 0, s20 = 0, v20 = 0, k = 0; for (var i = t; i > t - 20 && i >= 0; i--) { if (!isF(net[i])) continue; k++; if (t - i < 5) { s5 += net[i]; v5 += tv[i]; } s20 += net[i]; v20 += tv[i]; }
-      if (k < 5) return null; var r = byD[X.d[t]], bp = r && r.buyIc && r.sellIc && r.sellI ? (r.buyI / r.buyIc) / (r.sellI / r.sellIc) : NaN;
-      return { n5: s5, r5: v5 ? s5 / v5 : 0, r20: v20 ? s20 / v20 : 0, bp: bp }; };
-  }
+      if (k < 5) return null; var bp = bpA[t]; return { n5: s5, r5: v5 ? s5 / v5 : 0, r20: v20 ? s20 / v20 : 0, bp: isF(bp) ? bp : NaN }; }; }
+  function hidden(o, k, v) { Object.defineProperty(o, k, { value: v, enumerable: false, configurable: true, writable: true }); }
+  function flowAttach(A) { hidden(A, 'flowAt', A && A.flowD ? flowFn(A.flowD) : null); return A; }
+  /* puts the functions of an engine result back after it was copied from another window (structured clone keeps data only) */
+  function attach(X) { if (!X || typeof X !== 'object') return X;
+    if (X.dc !== undefined) hidden(X, 'decide', function () { return X.dc; });
+    if (X.E && X.cards) hidden(X, 'widget', function () { return widget(X, X.E, { idx: X.idxRows || null }); });   // the widget reads only the index rows from the universe
+    Object.keys(X.zmap || {}).forEach(function (k) { var z = X.zmap[k]; if (z && z.R && z.R.A) flowAttach(z.R.A); });
+    (X.list || []).forEach(function (z) { if (z && z.R && z.R.A && !Object.prototype.hasOwnProperty.call(z.R.A, 'flowAt')) flowAttach(z.R.A); });
+    return X; }
 
   /* ---------------- universe from the hub's feeds ---------------- */
   function getStore(key, sampleFn) { var U = Hub.util; var s = U && U.store.get(key, null); return s && s.version === 1 ? s : sampleFn(); }
@@ -203,7 +215,7 @@
   function analyse(a, full) {
     var ck = a.key + '|' + a.rows.length + '|' + a.rows[a.rows.length - 1].date + '|' + a.rows[a.rows.length - 1].close + '|' + (a.ct ? a.ct.length : 0);
     if (CACHE[ck + '|F']) return CACHE[ck + '|F']; if (!full && CACHE[ck]) return CACHE[ck];
-    var X = prep(a.rows), I = indicators(X), n = X.n, A = { flowAt: flowAccessor(X, a.ct) }, V = {}, RG = [];
+    var X = prep(a.rows), I = indicators(X), n = X.n, A = flowAttach({ flowD: flowData(X, a.ct) }), V = {}, RG = [];
     Object.keys(VOTE).forEach(function (m) { V[m] = new Array(n).fill(null); });
     var t0 = full ? Math.max(25, n - BTWIN) : Math.max(25, n - TAIL);
     for (var t = 0; t < n; t++) { var rg = regimeAt(X, I, t); RG.push(rg); if (t < t0) continue; var keepWhy = t >= n - TAIL; Object.keys(VOTE).forEach(function (m) { try { var o = VOTE[m](X, I, t, rg, A); if (o && !keepWhy) o.why = ''; V[m][t] = o; } catch (e) { V[m][t] = null; } }); }   // back-test bars keep the number, not the explanation text (memory on phones)
@@ -2429,7 +2441,7 @@
     var Xc = { E: E, zmap: zmap, cards: cards, mon: mon, ixf: ixF0, xg: xg0, valDb: db, valState: db ? (db.sample ? 'sample' : db.sig !== valSig(E) ? 'stale' : 'ok') : 'none', skipped: skipped, nUni: (U.assets || []).length }, DC0 = null;
     try { DC0 = decide(Xc, E, U); } catch (e) { DC0 = { best: { kind: 'error', text: 'خطا در تحلیل', why: e.message }, top: [], markets: [], screened: 0, ranked: 0, all: [] }; }
     tm('decide');
-    var CEN = centralBuild(Xc, DC0); centralApply(cards, CEN); Xc.central = CEN; Xc.decide = function () { return DC0; }; try { project(Xc); } catch (e) { /* the desk lists keep their own order */ }
+    var CEN = centralBuild(Xc, DC0); centralApply(cards, CEN); Xc.central = CEN; hidden(Xc, 'decide', function () { return DC0; }); try { project(Xc); } catch (e) { /* the desk lists keep their own order */ }
     tm('central');
     var pf = portfolio(cards, zmap, E, mon), rk = risk(E, zmap, mon, pf, U), plan2 = actionPlan(E, cards, pf, mon, rk, CEN);
     tm('portfolio');
@@ -2443,11 +2455,11 @@
     var counts = { long: cA(function (r) { return r.act === 'buy' || r.act === 'scale'; }), strong: cA(function (r) { return (r.act === 'buy' || r.act === 'scale') && r.strength === 'قوی'; }), close: cA(function (r) { return r.act === 'close' || r.act === 'sell'; }), hold: cards.filter(function (c) { return c.type === 'hold'; }).length, gated: gated };
     var sample = (U.assets || []).some(function (a) { return a.sample; });
     var R0 = { E: E, zmap: zmap, cards: cards, optSkip: optionSkipped(U.opt && U.opt.R ? U.opt : null), pf: pf, mon: mon, risk: rk, plan: plan2, mode: MODES[E.mode] || MODES.full, ml: ml, pairs: pr, market: mk, bt: bt, valDb: db, ixf: ixF, idxv: idxv, xg: xgS, markets: rankMarkets(cards, db, list, E, xgS), valState: db ? (db.sample ? 'sample' : db.sig !== valSig(E) ? 'stale' : 'ok') : 'none', list: list, counts: counts, sample: sample, n: list.length };
-    R0.decide = function () { return DC0; }; R0.central = CEN; R0.pulse = pulse(R0, U);
+    R0.dc = DC0; hidden(R0, 'decide', function () { return DC0; }); R0.central = CEN; R0.pulse = pulse(R0, U);
     tm('assemble');
     R0.consistency = consistency(R0, CEN, DC0); if (!sample) { R0.centralSaved = centralSave(CEN, opts); try { R0.ptReg = DC0 && DC0.desk ? ptRegister(DC0.desk, Xc) : null; } catch (e) { R0.ptReg = null; } }
     tm('save');
-    R0.prio = priorities(R0, E); R0.widget = function () { return widget(R0, E, U); };
+    R0.prio = priorities(R0, E); R0.idxRows = U.idx || null; hidden(R0, 'widget', function () { return widget(R0, E, U); });
     tm('prio'); delete TM.t; if (Xc.dtm) { delete Xc.dtm.t; TM.decideParts = Xc.dtm; } R0.timing = TM;
     return R0;
   }
@@ -2491,6 +2503,6 @@
     return { sc: sc, card: c, pass: !!c && sc.check(c) };
   }
 
-  Hub.tradeEngine = { project: project, trendEv: trendEv, trendRows: trendRows, prep: prep, indexView: indexView, poolKey: poolKey, TIERFA: TIERFA, RCFA: RCFA, CAUSEFA: CAUSEFA, POOLFA: POOLFA, ptAnalysis: ptAnalysis, ptCalib: ptCalib, goldLink: goldLink, toWeekly: toWeekly, PTKEY: PTKEY, FAV: FAV, ADV: ADV, PTW: PTW, turnZones: turnZones, tzCalib: tzCalib, tzCases: tzCases, tzPivots: tzPivots, tzText: tzText, TZH: TZH, actOf: actOf, ACT8: ACT8, centralBuild: centralBuild, consistency: consistency, trendView: trendView, validateAsync: validateAsync, ENG_VER: ENG_VER, HIST: HIST, HZ: HZN, GST: GST, STRATS: STRATS, ST9: ST9, ACT9: ACT9, STRFA: STRFA, ST8: ST8, MKFA: MKFA, scenariosOf: scenariosOf,  limitOf: limitOf, LIMD: LIMD, journalAdd: journalAdd, journalEval: journalEval, learnStats: learnStats, learnPropose: learnPropose, learnApply: learnApply, learnRevert: learnRevert, LMIN: LMIN, optionCards: optionCards, optionSkipped: optionSkipped, MODES: MODES, defaults: defaults, run: run, universe: universe, backtest: function (E, U) { return run(E, U, { backtest: true }).bt; }, validate: validate, indexForecast: indexForecast, DIRFA: DIRFA, priorities: priorities, widgetData: widget, MARKETS: MARKETS, xgStrategy: xgStrategy, XGD: XGD, shamsi: shamsi, gradeCard: gradeCard, valSig: valSig, VTH: VTH, VLIM: VLIM, GRD: GRD, RULEFA: RULEFA, ENG_VER: ENG_VER, SCEN: SCEN, runScenario: runScenario, scenSeries: scenSeries, REG: REG, BASEW: BASEW, FAMOF: FAMOF, TYPE: TYPE, fa: fa, pct: pct, merge: merge, clearCache: function () { CACHE = {}; } };
+  Hub.tradeEngine = { attach: attach, project: project, trendEv: trendEv, trendRows: trendRows, prep: prep, indexView: indexView, poolKey: poolKey, TIERFA: TIERFA, RCFA: RCFA, CAUSEFA: CAUSEFA, POOLFA: POOLFA, ptAnalysis: ptAnalysis, ptCalib: ptCalib, goldLink: goldLink, toWeekly: toWeekly, PTKEY: PTKEY, FAV: FAV, ADV: ADV, PTW: PTW, turnZones: turnZones, tzCalib: tzCalib, tzCases: tzCases, tzPivots: tzPivots, tzText: tzText, TZH: TZH, actOf: actOf, ACT8: ACT8, centralBuild: centralBuild, consistency: consistency, trendView: trendView, validateAsync: validateAsync, ENG_VER: ENG_VER, HIST: HIST, HZ: HZN, GST: GST, STRATS: STRATS, ST9: ST9, ACT9: ACT9, STRFA: STRFA, ST8: ST8, MKFA: MKFA, scenariosOf: scenariosOf,  limitOf: limitOf, LIMD: LIMD, journalAdd: journalAdd, journalEval: journalEval, learnStats: learnStats, learnPropose: learnPropose, learnApply: learnApply, learnRevert: learnRevert, LMIN: LMIN, optionCards: optionCards, optionSkipped: optionSkipped, MODES: MODES, defaults: defaults, run: run, universe: universe, backtest: function (E, U) { return run(E, U, { backtest: true }).bt; }, validate: validate, indexForecast: indexForecast, DIRFA: DIRFA, priorities: priorities, widgetData: widget, MARKETS: MARKETS, xgStrategy: xgStrategy, XGD: XGD, shamsi: shamsi, gradeCard: gradeCard, valSig: valSig, VTH: VTH, VLIM: VLIM, GRD: GRD, RULEFA: RULEFA, ENG_VER: ENG_VER, SCEN: SCEN, runScenario: runScenario, scenSeries: scenSeries, REG: REG, BASEW: BASEW, FAMOF: FAMOF, TYPE: TYPE, fa: fa, pct: pct, merge: merge, clearCache: function () { CACHE = {}; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = Hub.tradeEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

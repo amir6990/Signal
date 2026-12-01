@@ -94,6 +94,8 @@
   /* Big data sets (76 symbols × a year of bars ≈ 4 MB) do not fit the phone's localStorage (iPhone ≈ 2.5 M characters per site,
    * shared by every app on the same address). So: a memory copy answers reads, IndexedDB keeps it (hundreds of MB),
    * and localStorage only keeps the small items. If IndexedDB is not available, it works as before. */
+  var fullRes = null, fullP = typeof Promise !== 'undefined' ? new Promise(function (r) { fullRes = r; }) : null;   // settles only when every stored item has really been read (ready() may give up after 2.5 s)
+  var PRE = {};   // keys written on this page before the database had opened
   var mem = {}, idb = null, readyP = null, SMALL = 60000, warned = false, OBJ = {};
   var BIG = { 'hub.sigstocks.v1': 1, 'hub.sigoptions.v1': 1, 'hub.longview.v1': 1, 'hub.sigtemporal.v1': 1, 'hub.sig-gold.v1': 1, 'hub.sig-fx.v1': 1, 'hub.sig-global.v1': 1 };
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -113,6 +115,16 @@
   function lazyOn() { if (!liteDev()) return false; try { return sessionStorage.getItem('hub.fullEngine') !== '1'; } catch (e) { return true; } }
   function liteDev() { if (LITE0 === null) { try { LITE0 = !!(root.Hub && root.Hub.util && root.Hub.util.lite && root.Hub.util.lite()); } catch (e) { LITE0 = false; } } return LITE0; }
   function slim(k) { var c = OBJ[k]; if (!c || !idb || typeof c.s !== 'string' || c.s.length < 5e6 || !liteDev()) return; LEN[k] = c.s.length; var tok = '\u0001' + k + '#' + (++SEQ); mem[k] = tok; c.s = tok; }
+  var META = {};
+  // finds "meta": at depth 1 of a JSON object text and returns its parsed value; undefined when it cannot be sure
+  function metaScan(t) { if (t.charAt(0) !== '{') return undefined; var n = Math.min(t.length, 65536), d = 0, i = 0, keyAt = -1;
+    for (; i < n; i++) { var ch = t.charCodeAt(i);
+      if (ch === 34) { var j = i + 1; while (j < t.length) { var cj = t.charCodeAt(j); if (cj === 92) { j += 2; continue; } if (cj === 34) break; j++; } if (j >= t.length) return undefined;
+        if (d === 1 && keyAt === -1) { var kk = t.slice(i + 1, j), q = j + 1; while (q < n && /\s/.test(t.charAt(q))) q++; if (t.charAt(q) === ':') { if (kk === 'meta') { keyAt = q + 1; break; } } } i = j; continue; }
+      if (ch === 123 || ch === 91) d++; else if (ch === 125 || ch === 93) { d--; if (d === 0) return null; } }
+    if (keyAt < 0) return undefined; var a = keyAt; while (a < t.length && /\s/.test(t.charAt(a))) a++;
+    if (t.charAt(a) !== '{') return undefined; var e = a, dd = 0; for (; e < t.length; e++) { var c2 = t.charCodeAt(e); if (c2 === 34) { e++; while (e < t.length) { var c3 = t.charCodeAt(e); if (c3 === 92) { e += 2; continue; } if (c3 === 34) break; e++; } continue; } if (c2 === 123 || c2 === 91) dd++; else if (c2 === 125 || c2 === 93) { dd--; if (dd === 0) break; } if (e - a > 1048576) return undefined; }
+    try { return JSON.parse(t.slice(a, e + 1)); } catch (x) { return undefined; } }
   var store = {
     // the big market-data stores (the stock store is ≈ 110 MB of JSON with a market-wide watch list) are parsed once and the object is kept:
     // parsing them on every read made several 500 MB copies during one update — a main cause of the phone running out of memory
@@ -125,20 +137,21 @@
       var c = RO[k]; if (c && c.s === v) return c.o; var o = JSON.parse(v); RO[k] = { s: v, o: o }; return o; } catch (e) { return d; } },
     set: function (k, v) { if (SKIPPED[k]) { try { console.warn('hub store: '+k+' not loaded on this phone (viewer) — write refused'); } catch (e) {} return false; }
       var s; try { s = JSON.stringify(v); } catch (e) { return false; }
-      mem[k] = s; idbPut(k, s); if (BIG[k]) { OBJ[k] = { s: s, o: v }; slim(k); }
+      mem[k] = s; if (!idb) PRE[k] = 1; idbPut(k, s); if (BIG[k]) { OBJ[k] = { s: s, o: v }; slim(k); }
       if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } return true; }
       try { localStorage.setItem(k, s); return true; } catch (e) { if (!idb) full(); return !!idb; }
     },
-    del: function (k) { delete OBJ[k]; delete mem[k]; mem[k] = null; idbPut(k, null); try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+    del: function (k) { delete OBJ[k]; delete mem[k]; mem[k] = null; if (!idb) PRE[k] = 1; idbPut(k, null); try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
     ready: function () {
       if (readyP) return readyP;
       return (readyP = new Promise(function (res) {
         var done = false, fin = function () { if (!done) { done = true; res(!!idb); } };
+        var fail = function () { if (fullRes) fullRes(false); fin(); };   // the database cannot be read: complete load ends (false)
         try {
-          if (!root.indexedDB) return fin();
+          if (!root.indexedDB) return fail();
           var rq = root.indexedDB.open('hub-store', 1);
           rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
-          rq.onerror = rq.onblocked = fin;
+          rq.onerror = rq.onblocked = fail;
           rq.onsuccess = function () {
             var db = rq.result;
             try {
@@ -153,21 +166,30 @@
               function fin2() {
                 // move big items that are still in localStorage (older versions) over, and free the space
                 try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (!/^hub\./.test(k)) continue; var v = localStorage.getItem(k); if (v && v.length > SMALL) { if (!Object.prototype.hasOwnProperty.call(mem, k)) { mem[k] = v; idbPut(k, v); } localStorage.removeItem(k); } } } catch (e) { /* ignore */ }
-                Object.keys(mem).forEach(function (k) { if (!SKIPPED[k]) idbPut(k, mem[k]); });   // anything written before the database opened
-                fin(); }
-              if (cur) cur.onerror = fin;
-            } catch (e) { fin(); }
+                Object.keys(PRE).forEach(function (k) { if (!SKIPPED[k] && Object.prototype.hasOwnProperty.call(mem, k)) idbPut(k, mem[k]); }); PRE = {};   // only what was written before the database opened (rewriting every key here re-saved 170 MB and made every other open window re-read everything)
+                if (fullRes) fullRes(true); fin(); }
+              if (cur) cur.onerror = fail;
+            } catch (e) { fail(); }
           };
           setTimeout(fin, 2500);
-        } catch (e) { fin(); }
+        } catch (e) { fail(); }
       }));
     },
     // backup (directive 36): every stored key with its stored text, and a raw write that keeps the text as it is
     keys: function () { var o = {}; Object.keys(mem).forEach(function (k) { if (mem[k] != null) o[k] = 1; }); try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^hub\./.test(k)) o[k] = 1; } } catch (e) { /* ignore */ } return Object.keys(o).sort(); },
     raw: function (k) { var c = OBJ[k], v = Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : lsGet(k); if (typeof v === 'string' && v.charAt(0) === '\u0001' && c && c.o) { try { return JSON.stringify(c.o); } catch (e) { return null; } } return v == null ? null : v; },
-    setRaw: function (k, s) { if (typeof s !== 'string') return false; delete OBJ[k]; delete RO[k]; delete SKIPPED[k]; mem[k] = s; idbPut(k, s); if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } return true; } try { localStorage.setItem(k, s); } catch (e) { /* IndexedDB holds it */ } return true; },
+    setRaw: function (k, s) { if (typeof s !== 'string') return false; delete OBJ[k]; delete RO[k]; delete SKIPPED[k]; mem[k] = s; if (!idb) PRE[k] = 1; idbPut(k, s); if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } return true; } try { localStorage.setItem(k, s); } catch (e) { /* IndexedDB holds it */ } return true; },
     // re-read keys from IndexedDB now (another window just wrote them; its change notices may still be on the way)
     reload: function (ks) { if (!idb) return Promise.resolve(); return Promise.all(ks.map(function (k) { return new Promise(function (res) { try { var g = idb.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { if (!SKIPPED[k]) { mem[k] = g.result == null ? null : g.result; delete OBJ[k]; delete RO[k]; } res(); }; g.onerror = function () { res(); }; } catch (e) { res(); } }); })); },
+    // complete load: true once every item is in memory, false if the database cannot be opened (never resolves early on a slow disk)
+    loaded: function () { store.ready(); return fullP || Promise.resolve(!!idb); },
+    /* the top-level «meta» of a stored item without parsing the whole item (the stock store is 167 MB; its meta, at the start, is under 1 KB).
+       String-aware scan of the first 64 KB; anything unexpected falls back to the full read, so the result is always the same object a full
+       parse gives. Cached per stored text. */
+    metaOf: function (k) { var c = OBJ[k], v = Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : lsGet(k); if (v == null) return null;
+      if (c && c.s === v && c.o) return c.o.meta == null ? null : c.o.meta; if (typeof v !== 'string' || v.charAt(0) === '\u0001') { var o0 = store.get(k, null); return o0 ? o0.meta : null; }
+      var mc = META[k]; if (mc && mc.s === v) return mc.m;
+      var m = metaScan(v); if (m === undefined) { var o1 = store.get(k, null); m = o1 ? (o1.meta === undefined ? null : o1.meta) : null; } META[k] = { s: v, m: m }; return m; },
     backend: function () { return idb ? 'IndexedDB' : 'localStorage'; },
     flush: function () { return Promise.all(pend.slice()); },
     size: function (k) { if (LEN[k] && OBJ[k] && mem[k] === OBJ[k].s) return LEN[k]; var v = Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : lsGet(k); return v ? v.length : 0; }

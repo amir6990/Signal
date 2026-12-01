@@ -45,6 +45,7 @@ function createMain() {
   win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#111418', title: 'Finance Hub', icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, spellcheck: false, additionalArguments: ['--hub-version=' + app.getVersion()] } });
   external(win.webContents);
+  win.on('page-title-updated', (e) => e.preventDefault());   // a fixed title: the installer finds an open copy by it
   win.once('ready-to-show', () => { win.show(); if (process.env.HUB_LOG) console.log('[hub] window shown after', Date.now() - T0, 'ms'); });
   win.on('closed', () => { win = null; if (bg) try { bg.destroy(); } catch (e) { /* ignore */ } bg = null; });
   win.loadURL('hub://app/app.html' + (process.env.HUB_START ? '#' + process.env.HUB_START : '')); }
