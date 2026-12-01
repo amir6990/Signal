@@ -17,13 +17,16 @@
   var sig = function (z) { return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z)))); }, clip = function (p) { return Math.min(0.995, Math.max(0.005, p)); };
   var TG = [{ id: 'T1', fa: 'جهت سه‌حالته (رشد / خنثی / افت)', k: 2, bin: true }, { id: 'T2', fa: 'بازده و بازهٔ محتمل (چندک ۱۰، ۵۰، ۹۰٪)', k: 3 }, { id: 'T3', fa: 'سقف و کف محتمل (بیشینهٔ بالا و پایین)', k: 2 },
     { id: 'T4', fa: 'نقطهٔ عطف (کف / سقف)', k: 2, bin: true }, { id: 'T5', fa: 'فرصت معاملاتی (هدف پیش از حد ضرر)', k: 1, bin: true }, { id: 'T6', fa: 'ریسک افت شدید', k: 1, bin: true }];
+  // fixed-income funds were removed from AMMIM by the user's decision (2026-12-01): their prices are near-deterministic (daily accrual and
+  // distribution drops), so their «skill» is mechanical, not a trading edge. They are neither modelled, forecast nor used in decisions.
+  var EXCLUDED = { fixed: 'صندوق‌های درآمد ثابت' };
   var CAND = [{ id: 'B0', fa: 'نرخ پایه (فراوانی خود دارایی)', cx: 0 }, { id: 'B1', fa: 'نرخ پایهٔ شرطی بر رژیم', cx: 1 }, { id: 'PREV', fa: 'مدل قبلی: لجستیک تک‌دارایی (ویژگی‌های رهنمود ۳۳)', cx: 2 },
     { id: 'PPREV', fa: 'همان ویژگی‌ها، یادگیری تجمیعی خانواده', cx: 2 }, { id: 'LIN', fa: 'AMMIM خطی (Ridge تجمیعی روی لایه‌های ۱ تا ۵)', cx: 3 }, { id: 'GBM', fa: 'AMMIM گرادیان‌بوستینگ تجمیعی', cx: 5 },
     { id: 'ADP', fa: 'AMMIM تطبیقی (انتخاب بر پایهٔ رژیم)', cx: 6 }, { id: 'STK', fa: 'AMMIM ترکیبی (Stacking غیرمنفی)', cx: 6 }];
   var CI = {}; CAND.forEach(function (c, i) { CI[c.id] = i; });
   var FAM = { gold: { fa: 'طلا و سکه', refit: 60, cost: 0.01, slip: 0.005 }, fx: { fa: 'ارز و تتر', refit: 60, cost: 0.01, slip: 0.005 }, crypto: { fa: 'رمزارز', refit: 60, cost: 0.002, slip: 0.001 },
     stock: { fa: 'سهام', refit: 120, cost: 0.012, slip: 0.005, panel: true, stride: 3 }, eqfund: { fa: 'صندوق‌های سهامی، مختلط و شاخصی', refit: 120, cost: 0.003, slip: 0.002, panel: true, stride: 2 },
-    fixed: { fa: 'صندوق‌های درآمد ثابت', refit: 120, cost: 0.002, slip: 0.001, panel: true, stride: 2 }, cfund: { fa: 'صندوق‌های کالایی (طلا)', refit: 120, cost: 0.003, slip: 0.002, panel: true, stride: 1 },
+    cfund: { fa: 'صندوق‌های کالایی (طلا)', refit: 120, cost: 0.003, slip: 0.002, panel: true, stride: 1 },
     cmdty: { fa: 'نفت و کالاهای جهانی', refit: 60, cost: 0.002, slip: 0.001 }, world: { fa: 'انس و نرخ بهرهٔ جهانی', refit: 60, cost: 0.002, slip: 0.001 }, index: { fa: 'شاخص‌های بورس', refit: 60, cost: 0.012, slip: 0.005 } };
 
   /* ---------- features ---------- */
@@ -134,6 +137,6 @@
   function targetAt(A, t, h) { var c = A.c, n = c.length; if (t < 21 || t + h >= n) return null; var s1 = 0, s2 = 0; for (var q = t - 19; q <= t; q++) { var r = Math.log(c[q] / c[q - 1]); s1 += r; s2 += r * r; } var s20 = Math.sqrt(Math.max(1e-12, (s2 - s1 * s1 / 20) / 19)), O = { sd20: function () { return s20; } };
     var B = { c: c.slice(0, t + h + 1), h: (A.h || c).slice(0, t + h + 1), l: (A.l || c).slice(0, t + h + 1) }, Y = targets(B, O, h), o = {}; Object.keys(Y).forEach(function (k) { o[k] = Y[k][t]; }); return o; }
   function lossOne(tg, p, y) { var Y = {}; Object.keys(y).forEach(function (k) { Y[k] = [y[k]]; }); return lossOf(tg, p, Y, 0); }
-  Hub.ammim = { targetAt: targetAt, lossOne: lossOne, VER: VER, KEY: KEY, NOWK: NOWK, LOGK: LOGK, HS: HS, HZID: HZID, TG: TG, CAND: CAND, CI: CI, FAM: FAM, FB: FB, LAYER: LAYER, COMP: COMP, QS: QS,
+  Hub.ammim = { EXCLUDED: EXCLUDED, targetAt: targetAt, lossOne: lossOne, VER: VER, KEY: KEY, NOWK: NOWK, LOGK: LOGK, HS: HS, HZID: HZID, TG: TG, CAND: CAND, CI: CI, FAM: FAM, FB: FB, LAYER: LAYER, COMP: COMP, QS: QS,
     own: own, targets: targets, lossOf: lossOf, ridge: ridge, linPred: linPred, gbmFit: gbmFit, gbmPred: gbmPred, edges: edges, binOf: binOf, isF: isF, clip: clip, sig: sig };
 })(typeof window !== 'undefined' ? window : globalThis);

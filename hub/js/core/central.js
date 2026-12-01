@@ -234,11 +234,12 @@
     if (am && !rr.held && (f[0] === 'buy' || f[0] === 'scale')) {
       if (am.st.T1 === 'approved' && am.p.T1 && am.p.T1[1] - am.p.T1[0] >= 0.10) amWhy = 'AMMIM (تأییدشده): احتمال افت ' + Math.round(am.p.T1[1] * 100) + '٪ در برابر رشد ' + Math.round(am.p.T1[0] * 100) + '٪ در ' + HZFA[prim];
       else if (am.st.T5 === 'approved' && am.p.T5 && am.b0 && am.b0.T5 && am.p.T5[0] < am.b0.T5[0] - 0.05) amWhy = 'AMMIM (تأییدشده): احتمال رسیدن به هدف پیش از حد ضرر ' + Math.round(am.p.T5[0] * 100) + '٪ است، کمتر از نرخ معمول همین دارایی (' + Math.round(am.b0.T5[0] * 100) + '٪)';
+      if (!amWhy && prim === 'L' && am.hecm && am.hecm.st === 'approved' && isF(am.hecm.p) && am.hecm.p < am.hecm.base - 0.10) amWhy = 'مدل تصحیح خطای طلا (تأییدشده در آزمون تاریخی): احتمال رشد ۶۰ جلسهٔ آینده ' + Math.round(am.hecm.p * 100) + '٪ در برابر نرخ پایهٔ ' + Math.round(am.hecm.base * 100) + '٪ (قیمت داخلی بالاتر از برابری انس × دلار است)';
       if (amWhy) { f = ['wait', amWhy + '؛ ورود تا بهبود متوقف است. ' + f[1]]; if (sg === 'buyOk') sg = 'none'; } }
     ['s', 'm', 'l'].forEach(function (h) { var H = HZK[h], v = hv[h] || null; hz[H] = { hz: H, fa: HZFA[H], primary: H === prim, view: v ? v.view : null, gate: v ? v.code : null, gateFa: v ? v.status || v.fa : null,
       a9: H === prim ? f[0] : 'none', why: H === prim ? f[1] : 'برای این افق طرح معاملاتی صادر نشده است' + (v && v.view ? ' (جهت روند: ' + (TFA[v.view] || v.view) + ')' : '') + '؛ فقط افق اصلی (' + HZFA[prim] + ') حکم اجرایی دارد.' }; });
     var lp = livePx(key);
-    return Object.assign(p, { am: am ? { fam: am.fam, h: am.h, st: am.st, ev: am.ev, band: am.band, range: am.range, p: am.p, b0: am.b0, ver: am.ver, brake: amWhy } : null, ml: ml ? { st: ml.st, sel: ml.sel, fa: ml.fa, p: ml.p, ver: ml.ver } : null, key: key, life: l, stage: l.k, stageFa: l.fa, a9: f[0], a9Fa: A9[f[0]], a9En: A9EN[f[0]], a9Why: f[1], a9o: A9O[f[0]], sig: sg, sigFa: SIGFA[sg], side: l.side,
+    return Object.assign(p, { am: am ? { fam: am.fam, h: am.h, st: am.st, ev: am.ev, band: am.band, range: am.range, p: am.p, b0: am.b0, hecm: am.hecm || null, score: am.score, rank: am.rank, top20: !!am.top20, ver: am.ver, brake: amWhy } : null, ml: ml ? { st: ml.st, sel: ml.sel, fa: ml.fa, p: ml.p, ver: ml.ver } : null, key: key, life: l, stage: l.k, stageFa: l.fa, a9: f[0], a9Fa: A9[f[0]], a9En: A9EN[f[0]], a9Why: f[1], a9o: A9O[f[0]], sig: sg, sigFa: SIGFA[sg], side: l.side,
       held: !!rr.held, hzc: prim, hzFa: HZFA[prim], hzd: hz, engAct: rr.act || null, engActFa: rr.actFa || null, pxLive: l.e && l.e.src === 'قیمت لحظه‌ای' ? l.e.px : null, pxv: lp ? lp.at : null,
       calAt: C0 && C0.at || null, run: C0 && C0.run || null, engVer: rr.mv || null, decVer: DECVER }); }
   var DECVER = 'd34.1';

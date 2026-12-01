@@ -75,9 +75,16 @@
 
   /* ---------- what the central decision reads ---------- */
   var HMAP = { S: '5', M: '20', L: '60' };
+  // the asset's place among its family today by the direction score P(up) − P(down) (1 = best). The historical test (directive 35) found that
+  // the TOP 20 % of shares by this score beat all executable entries by ≈ 1.3 points per 20 sessions after costs, while a fixed threshold did not hold up.
+  var RKM = { at: null, r: {} };
+  function rankOf(N, fam, h, key) { if (RKM.at !== N.at) { RKM.at = N.at; RKM.r = {}; } var k = fam + '|' + h; if (!RKM.r[k]) { var L = []; Object.keys(N.by).forEach(function (kk) { var o = N.by[kk]; if (o.fam !== fam) return; var e = o.h[h]; if (e && e.p.T1) L.push([kk, e.p.T1[0] - e.p.T1[1]]); });
+      L.sort(function (a, b) { return b[1] - a[1]; }); var m = {}; L.forEach(function (x, i) { m[x[0]] = L.length > 1 ? 1 - i / (L.length - 1) : 1; }); RKM.r[k] = m; } return RKM.r[k][key]; }
   function forKey(key, hzc) { var N = nowRO(), L = loadRO(); if (!N || !L) return null; var o = N.by[key]; if (!o) return null; var h = HMAP[hzc] || '20', e = o.h[h]; if (!e) return null; var T = L.fam[o.fam] && L.fam[o.fam].h[h]; if (!T) return null;
     var out = { fam: o.fam, h: +h, d: e.d, px: e.px, s: e.s, ver: L.ver, st: {}, p: e.p, b0: e.b0 }; Object.keys(T.t).forEach(function (tg) { out.st[tg] = T.t[tg].st; });
     var c = AM.FAM[o.fam] || {}, cost = (c.cost || 0) + 2 * (c.slip || 0); if (e.p.T5 && e.s > 0) out.ev = r4(e.p.T5[0] * 1 - (1 - e.p.T5[0]) * 0.5 - cost / e.s);   // expected R of the standard trade (+s / −0.5s), in units of s
+    if (e.p.T1) { out.score = r4(e.p.T1[0] - e.p.T1[1]); out.rank = r4(rankOf(N, o.fam, h, key)); out.top20 = out.rank >= 0.8 && o.fam === 'stock' && T.t.T1 && T.t.T1.st === 'approved'; }
+    if (o.hecm && L.hecm && L.hecm.st) out.hecm = { p: o.hecm.p, z: o.hecm.z, d: o.hecm.d, base: L.hecm.base, st: L.hecm.st };   // gold: the ECM direction model for 60 sessions
     if (e.p.T2 && e.s > 0) out.band = e.p.T2.map(function (z) { return e.px * Math.exp(z * e.s); }); if (e.p.T3 && e.s > 0) out.range = [e.px * Math.exp(-e.p.T3[1] * e.s), e.px * Math.exp(e.p.T3[0] * e.s)]; return out; }
 
   Hub.ammimlive = { family: family, rescore: rescore, register: register, grade: grade, liveStats: liveStats, rollback: rollback, forKey: forKey, load: load, loadRO: loadRO, nowRO: nowRO, sampled: sampled, status: status };
