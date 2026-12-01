@@ -25,3 +25,20 @@ d30 cycle library, d33 model lab (16 models + 6 ensembles per asset), d34 AMMIM 
 - Per-row forecast-vs-actual path is not stored in the app (kept in trainer outputs); the walk-forward view shows windows and third-wise skill.
 - Survivorship bias, no fundamentals, no intraday data (volatility would be range-based), client-flow only ~48 days.
 - Not tested on the PC in this session (no device link); trainer tested in the container.
+
+---
+# نتایج اجرای واقعی (۲۰۲۶-۱۲-۰۱) — موقت
+
+**وضعیت:** ۱۷۴ آزمون از ۳۷۵ آزمونِ پیش‌ثبت‌شده اجرا و داوری شد؛ ۲۰۱ آزمونِ اجرا‌نشده با p=1 در مخرج BH ماندند (محافظه‌کارانه). افق‌های ۵، ۱۰ (فقط gold و بخشی)، ۲۰ و ۶۰ برای ۹ خانواده تا حدی اجرا شد؛ افق ۱ و ۱۲۰ و آزمون‌های B، C، D انجام نشد. هیچ نتیجه‌ای به central.js وصل نشده است.
+
+| وضعیت | تعداد |
+|---|---|
+| approved (q<0.05، ≥۲ از ۳ بخش مثبت، ≥۱۰ نتیجهٔ مستقل) | 21 |
+| trial | 69 |
+| rejected | 43 |
+| none (برتر از مبنا نیست) | 41 |
+
+**approved‌ها (همه نامزد، نه وصل‌شده):** stock افق ۵ (T1–T6، ۶ مورد) و افق ۲۰ (T3–T6، ۴ مورد)؛ fx افق ۵ (T3، T6) و افق ۶۰ (T6)؛ gold افق ۵ (T3، T5) و افق ۱۰ (T3)؛ eqfund افق ۵ (T3–T5)؛ world افق ۵ (T3)؛ cmdty افق ۵ (T3). در crypto، index و cfund هیچ مورد approved نیست.
+**یادداشت:** مدل‌های جدید (LAS، ENT، QR) در ۱۳ سلول انتخاب شدند و در ۴ مورد approved شدند: stock h5 T2 (QR) و T5 (ENT)، eqfund h5 T3 (LAS) و T5 (ENT)، gold h10 T3 (ENT).
+**آزمون E (تطبیقی در برابر ثابت، افق ۲۰، T1):** فقط stock به نفع تطبیقی بود (p=0.017، q=0.16 — معنادار نیست). در ۸ خانوادهٔ دیگر تطبیقی بهتر از ثابت نبود؛ در fx، index، crypto، cfund و eqfund مهارت تطبیقی منفی است. هشدار: در چند خانواده «بهترین ثابت» مهارت اعتبارسنجی ۰ دارد (یعنی عملاً همان مبنا)، پس مقایسه برابر است با «تطبیقی در برابر مبنا».
+**محدودیت‌ها:** (۱) T1–T6 در یک خانواده همبسته‌اند ولی BH آن‌ها را مستقل می‌گیرد (محافظه‌کار). (۲) نوار «تهی تطبیق با درهم‌ریزی» اجرا نشد (addendum C). (۳) سطح سوم (زنده) هنوز تهی است: هیچ نتیجه‌ای تا زمان گذر ≥۱۰ نتیجهٔ مستقل زنده «تأییدشدهٔ زنده» نیست. (۴) هر کار gold/stock ≈۱۰–۱۵ دقیقه است؛ ادامهٔ صف (افق‌های ۱ و ۶۰ و ۱۰ باقی‌مانده) باید روی رایانهٔ کاربر با run-trainer.bat اجرا شود.
