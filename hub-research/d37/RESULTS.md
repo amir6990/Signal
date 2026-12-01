@@ -20,3 +20,10 @@ Single family and horizon; one history; holdout already seen; 534 dates with ove
 ## For the user's decision (not applied)
 1. The ≥ 0.4 score cut is the weakest form of the edge; the rank form is the robust one (already shown as «top 20 %» in the Forecast Center).
 2. No change to central.js brakes (they use the relative P(down) − P(up) ≥ 0.10 and the base-rate rules, not the 0.4 cut).
+
+## Forward test started (H-RANK) — 2026-12-01
+- Pre-registered before the first record (see PREREGISTRATION.md, section H-RANK). Code: `Hub.ammimlive.rankLog / rankGrade / rankStats` (store `hub.amrank.v1`), shown in AMMIM → «پایش زنده و H-ECM».
+- First forecast recorded on the PC (desktop 1.0.7): date 2026-11-30 (1405/09/09), 547 shares, model version 1. First grading is possible after 20 more sessions; the first decision (look 1) needs 10 non-overlapping 20-date blocks = 200 graded dates.
+- Logging happens each time the AMMIM rescore runs; on the desktop that is after every successful «به‌روزرسانی همه» (and from the AMMIM tool). Days without an update are missing.
+- Mechanics tested (17 checks incl. independent recomputation of the day's means; null register false-confirm ≈ 2–3 / 40 at α = 0.025).
+- Bug found on the real data and fixed before the record counted: a single share with a later bar had decided the forecast date (record empty); the date is now the one most shares share.
