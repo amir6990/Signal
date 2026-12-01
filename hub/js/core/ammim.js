@@ -22,7 +22,8 @@
   var EXCLUDED = { fixed: 'صندوق‌های درآمد ثابت' };
   var CAND = [{ id: 'B0', fa: 'نرخ پایه (فراوانی خود دارایی)', cx: 0 }, { id: 'B1', fa: 'نرخ پایهٔ شرطی بر رژیم', cx: 1 }, { id: 'PREV', fa: 'مدل قبلی: لجستیک تک‌دارایی (ویژگی‌های رهنمود ۳۳)', cx: 2 },
     { id: 'PPREV', fa: 'همان ویژگی‌ها، یادگیری تجمیعی خانواده', cx: 2 }, { id: 'LIN', fa: 'AMMIM خطی (Ridge تجمیعی روی لایه‌های ۱ تا ۵)', cx: 3 }, { id: 'GBM', fa: 'AMMIM گرادیان‌بوستینگ تجمیعی', cx: 5 },
-    { id: 'ADP', fa: 'AMMIM تطبیقی (انتخاب بر پایهٔ رژیم)', cx: 6 }, { id: 'STK', fa: 'AMMIM ترکیبی (Stacking غیرمنفی)', cx: 6 }];
+    { id: 'ADP', fa: 'AMMIM تطبیقی (انتخاب بر پایهٔ رژیم)', cx: 6 }, { id: 'STK', fa: 'AMMIM ترکیبی (Stacking غیرمنفی)', cx: 6 },
+    { id: 'LAS', fa: 'AMMIM لاسو (L1) تجمیعی — d38', cx: 3 }, { id: 'ENT', fa: 'AMMIM الاستیک‌نت تجمیعی — d38', cx: 3 }, { id: 'QR', fa: 'AMMIM رگرسیون چندکی خطی (فقط چندک‌ها) — d38', cx: 4 }];
   var CI = {}; CAND.forEach(function (c, i) { CI[c.id] = i; });
   var FAM = { gold: { fa: 'طلا و سکه', refit: 60, cost: 0.01, slip: 0.005 }, fx: { fa: 'ارز و تتر', refit: 60, cost: 0.01, slip: 0.005 }, crypto: { fa: 'رمزارز', refit: 60, cost: 0.002, slip: 0.001 },
     stock: { fa: 'سهام', refit: 120, cost: 0.012, slip: 0.005, panel: true, stride: 3 }, eqfund: { fa: 'صندوق‌های سهامی، مختلط و شاخصی', refit: 120, cost: 0.003, slip: 0.002, panel: true, stride: 2 },
@@ -113,6 +114,26 @@
       var HH = []; for (var a2 = 0; a2 < k; a2++) { var row = new Array(k); for (var a3 = 0; a3 < k; a3++) row[a3] = a3 <= a2 ? Hm[a2][a3] : Hm[a3][a2]; if (a2) { row[a2] += lam * n / 1000; G[a2] -= lam * n / 1000 * b[a2]; } row[a2] += 1e-9; HH.push(row); }
       var d = solve(HH, Array.prototype.slice.call(G)); if (!d) break; var mx = 0; for (var j4 = 0; j4 < k; j4++) { b[j4] += d[j4]; mx = Math.max(mx, Math.abs(d[j4])); } if (mx < 1e-6) break; }
     return Array.prototype.slice.call(b); }
+
+  // d38: elastic-net by coordinate descent (alpha 1 = lasso). kind 'r' squared error, 'b' logistic via 3 IRLS rounds. λ on the standardised scale of the loss (per-observation).
+  function enet(X, y, kind, lam, alpha) { var n = y.length, k = X.length ? X[0].length + 1 : 1, b = new Float64Array(k), m = 0; for (var i = 0; i < n; i++) m += y[i]; m /= n;
+    if (kind === 'b') { var mm = Math.min(0.99, Math.max(0.01, m)); b[0] = Math.log(mm / (1 - mm)); } else b[0] = m;
+    var rounds = kind === 'b' ? 3 : 1, st = function (z, g) { return z > g ? z - g : z < -g ? z + g : 0; };
+    for (var rd = 0; rd < rounds; rd++) { var w = new Float64Array(n), z = new Float64Array(n), eta = new Float64Array(n);
+      for (var i2 = 0; i2 < n; i2++) { var x = X[i2], e = b[0]; for (var j = 1; j < k; j++) e += b[j] * x[j - 1]; eta[i2] = e; if (kind === 'b') { var p = sig(e); w[i2] = Math.max(1e-6, p * (1 - p)); z[i2] = e + (y[i2] - p) / w[i2]; } else { w[i2] = 1; z[i2] = y[i2]; } }
+      var r = new Float64Array(n), sw = 0; for (var i3 = 0; i3 < n; i3++) { r[i3] = z[i3] - eta[i3]; sw += w[i3]; }
+      for (var it = 0; it < 60; it++) { var mx = 0, d0 = 0; for (var i4 = 0; i4 < n; i4++) d0 += w[i4] * r[i4]; d0 /= sw; b[0] += d0; for (var i5 = 0; i5 < n; i5++) r[i5] -= d0;
+        for (var j2 = 1; j2 < k; j2++) { var num = 0, den = 0; for (var i6 = 0; i6 < n; i6++) { var xv = X[i6][j2 - 1]; num += w[i6] * xv * r[i6]; den += w[i6] * xv * xv; } num /= sw; den /= sw; var old = b[j2], nb = st(num + den * old, lam * alpha) / (den + lam * (1 - alpha)); if (nb !== old) { var df = nb - old; for (var i7 = 0; i7 < n; i7++) r[i7] -= df * X[i7][j2 - 1]; b[j2] = nb; mx = Math.max(mx, Math.abs(df)); } }
+        if (Math.abs(d0) < 1e-7 && mx < 1e-5) break; } }
+    return Array.prototype.slice.call(b); }
+  // d38: linear quantile regression (check loss) by iteratively reweighted ridge least squares
+  function qreg(X, y, q, lam) { var n = y.length, k = X.length ? X[0].length + 1 : 1, sd = 0, mn = 0; for (var i = 0; i < n; i++) mn += y[i]; mn /= n; for (var i0 = 0; i0 < n; i0++) sd += (y[i0] - mn) * (y[i0] - mn); sd = Math.sqrt(sd / n) || 1; var dl = 0.05 * sd, b = new Float64Array(k), ys = y.slice().sort(function (a, c) { return a - c; }); b[0] = ys[Math.min(n - 1, Math.max(0, Math.floor(q * (n - 1))))];
+    for (var it = 0; it < 12; it++) { var Hm = [], G = new Float64Array(k); for (var a = 0; a < k; a++) Hm.push(new Float64Array(k));
+      for (var i2 = 0; i2 < n; i2++) { var x = X[i2], z = b[0]; for (var j = 1; j < k; j++) z += b[j] * x[j - 1]; var res = y[i2] - z, w = (res >= 0 ? q : 1 - q) / Math.max(Math.abs(res), dl), t = w * y[i2];
+        G[0] += t; Hm[0][0] += w; for (var j2 = 1; j2 < k; j2++) { var xj = x[j2 - 1]; G[j2] += t * xj; Hm[j2][0] += w * xj; var wx = w * xj; for (var j3 = 1; j3 <= j2; j3++) Hm[j2][j3] += wx * x[j3 - 1]; } }
+      var HH = [], tr = 0; for (var a2 = 0; a2 < k; a2++) tr += Hm[a2][a2] / k; for (var a3 = 0; a3 < k; a3++) { var row = new Array(k); for (var a4 = 0; a4 < k; a4++) row[a4] = a4 <= a3 ? Hm[a3][a4] : Hm[a4][a3]; if (a3) row[a3] += lam * tr; row[a3] += 1e-9; HH.push(row); }
+      var nb = solve(HH, Array.prototype.slice.call(G)); if (!nb) break; var mx = 0; for (var j4 = 0; j4 < k; j4++) { mx = Math.max(mx, Math.abs(nb[j4] - b[j4])); b[j4] = nb[j4]; } if (mx < 1e-6) break; }
+    return Array.prototype.slice.call(b); }
   function linPred(b, x, kind) { var z = b[0]; for (var j = 1; j < b.length; j++) z += b[j] * x[j - 1]; return kind === 'b' ? clip(sig(z)) : z; }
   // histogram gradient boosting on pre-binned features (Uint8 bins, 0 = missing); kind 'b' logloss, 'r' / 'q' squared error
   function gbmFit(B, k, y, kind, o) { var n = y.length, T = [], F = new Float64Array(n), base;
@@ -138,5 +159,5 @@
     var B = { c: c.slice(0, t + h + 1), h: (A.h || c).slice(0, t + h + 1), l: (A.l || c).slice(0, t + h + 1) }, Y = targets(B, O, h), o = {}; Object.keys(Y).forEach(function (k) { o[k] = Y[k][t]; }); return o; }
   function lossOne(tg, p, y) { var Y = {}; Object.keys(y).forEach(function (k) { Y[k] = [y[k]]; }); return lossOf(tg, p, Y, 0); }
   Hub.ammim = { EXCLUDED: EXCLUDED, targetAt: targetAt, lossOne: lossOne, VER: VER, KEY: KEY, NOWK: NOWK, LOGK: LOGK, HS: HS, HZID: HZID, TG: TG, CAND: CAND, CI: CI, FAM: FAM, FB: FB, LAYER: LAYER, COMP: COMP, QS: QS,
-    own: own, targets: targets, lossOf: lossOf, ridge: ridge, linPred: linPred, gbmFit: gbmFit, gbmPred: gbmPred, edges: edges, binOf: binOf, isF: isF, clip: clip, sig: sig };
+    own: own, targets: targets, lossOf: lossOf, ridge: ridge, enet: enet, qreg: qreg, linPred: linPred, gbmFit: gbmFit, gbmPred: gbmPred, edges: edges, binOf: binOf, isF: isF, clip: clip, sig: sig };
 })(typeof window !== 'undefined' ? window : globalThis);

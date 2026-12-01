@@ -36,3 +36,6 @@ historical (validation) → out-of-sample (holdout) → operational (also econom
 
 ## Limits known in advance
 Survivorship bias (delisted shares absent); no fundamentals; client-flow data ~48 days; no intraday data (so «realized volatility» is range-based); Iranian-market structural breaks; compute: stock family at h1–h10 may take hours on the PC and is checkpointed per family × horizon × model.
+
+## Addendum A (2026-12-01, written before any extended candidate was run on a family)
+Fixed hyper-parameters, never tuned on outcomes: Lasso-logit/linear λ = 0.02·sd(y) (logit: 0.01), α = 1; ElasticNet λ = 0.04·sd(y) (logit 0.02), α = 0.5; features standardised as for the ridge; quantile regression = IRLS check loss at q = 10/50/90 %, ridge 0.01, ≤ 8,000 stride-sampled training rows, only for the T2 quantile target (for the other targets QR equals B0 and cannot be selected). Candidate complexity for the «simpler wins» rule: LAS 3, ENT 3, QR 4 (ridge LIN = 3). The extra candidates are **opt-in** (`ammimlab.setExt(true)`); with it off every d34 result is byte-identical (regression-checked on gold h5).

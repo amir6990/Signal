@@ -1,0 +1,10 @@
+if (process.env.EXT) { /* set after famlib loads */ }
+const FL = require('./famlib.js'); if (process.env.EXT) Hub.ammimlab.setExt(true); const AM = Hub.ammim, AL = Hub.ammimlab; const F = FL.family(process.env.F || 'gold'); const A = F.A.slice(0, +(process.env.N || 30));
+const P = AL.build(process.env.F || 'gold', A, F.ext); const cut = P.cal[Math.floor(P.cal.length * 0.8)], tr = s => { const k = s.d.filter(d => d <= cut).length; const o = Object.assign({}, s); ['d', 'c', 'h', 'l', 'v', 'val', 'lock'].forEach(f => { if (o[f]) o[f] = o[f].slice(0, k); }); return o; };
+const ext2 = {}; Object.keys(F.ext).forEach(k => ext2[k] = F.ext[k] ? tr(F.ext[k]) : null); const P3 = AL.build(process.env.F || 'gold', A.map(tr).filter(a => a.c.length > 0), ext2, { names: P.names });
+// features
+let fd = {}; P.A.forEach((x, ai) => { const y = P3.A.find(z => z.a.key === x.a.key); if (!y) return; for (let t = 0; t < y.n - 1; t++) P.names.forEach(k => { const a = x.F[k][t], b = y.F[k][t]; if (Number.isNaN(a) !== Number.isNaN(b) || Math.abs(a - b) > 1e-9) fd[k] = (fd[k] || 0) + 1; }); if (x.F33) for (let t = 0; t < y.n - 1; t++) x.F33.forEach((col, j) => { const a = col[t], b = y.F33[j][t]; if (Number.isNaN(a) !== Number.isNaN(b) || Math.abs(a - b) > 1e-9) fd['d33_' + j] = (fd['d33_' + j] || 0) + 1; }); });
+console.log('feature differences', JSON.stringify(fd));
+const h = 5, S0 = process.env.F === 'stock' ? 450 : Math.max(600, Math.floor(P.cal.length * 0.35)); const R1 = AL.run(P, h, { start: S0 }), R3 = AL.run(P3, h, { start: S0 }); const M = {}; R3.R.forEach(r => M[P3.A[r.ai].a.key + '|' + r.t] = r);
+const dc = {}; let n = 0; R1.R.forEach(r => { const q = M[P.A[r.ai].a.key + '|' + r.t]; if (!q) return; n++; AL.CANDS.forEach((cd, ci) => { for (let i = 0; i < 11; i++) { const a = r.p[ci * 11 + i], b = q.p[ci * 11 + i]; if (Number.isNaN(a) !== Number.isNaN(b) || Math.abs(a - b) > 1e-5) { dc[cd] = (dc[cd] || 0) + 1; break; } } }); });
+console.log('rows', n, 'by candidate', JSON.stringify(dc));

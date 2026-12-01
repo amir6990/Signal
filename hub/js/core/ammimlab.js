@@ -5,8 +5,10 @@
 (function (root) {
   'use strict';
   var Hub = root.Hub = root.Hub || {}, AM = Hub.ammim; if (!AM) return;
-  var isF = AM.isF, clip = AM.clip, TG = AM.TG, COMP = AM.COMP, QS = AM.QS, CANDS = ['B0', 'B1', 'PREV', 'PPREV', 'LIN', 'GBM', 'ADP', 'STK'], BASEC = ['B0', 'B1', 'PREV', 'PPREV', 'LIN', 'GBM'];
+  var isF = AM.isF, clip = AM.clip, TG = AM.TG, COMP = AM.COMP, QS = AM.QS, CANDS = ['B0', 'B1', 'PREV', 'PPREV', 'LIN', 'GBM', 'ADP', 'STK'], BASEC = ['B0', 'B1', 'PREV', 'PPREV', 'LIN', 'GBM'], EXT = false, XC = ['LAS', 'ENT', 'QR'];
   var VALF = 0.6, EMB = 5, TGS = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6'], NV = 11, OFF = { T1: 0, T2: 2, T3: 5, T4: 7, T5: 9, T6: 10 }, LEN = { T1: 2, T2: 3, T3: 2, T4: 2, T5: 1, T6: 1 }, CX = {}; CANDS.forEach(function (c, i) { CX[c] = i * NV; });
+  /* d38: the three extra candidates are opt-in (the harness or an attached store that holds them switches this on); indices of the old candidates never move */
+  function setExt(on) { if (on === EXT) return; EXT = on; if (on) { CANDS.push.apply(CANDS, XC); BASEC.push.apply(BASEC, XC); } else { CANDS.length = 8; BASEC.length = 6; } CX = {}; CANDS.forEach(function (c, i) { CX[c] = i * NV; }); }
   function getP(buf, cd, tg) { var o = CX[cd] + OFF[tg], a = []; for (var i = 0; i < LEN[tg]; i++) a.push(buf[o + i]); return a; }
   function setP(buf, cd, tg, v) { var o = CX[cd] + OFF[tg]; for (var i = 0; i < LEN[tg]; i++) buf[o + i] = v[i]; }
   function L(row, cd, tg, Y) { return AM.lossOf(tg, getP(row.p, cd, tg), Y[row.ai], row.t); }
@@ -88,6 +90,9 @@
         var lin = AM.ridge(Xi, yi, kind === 'b' ? 'b' : 'r', 10), resid = null;
         if (kind === 'q') { resid = yi.map(function (y, i) { return y - AM.linPred(lin, Xi[i], 'r'); }); C.LINq = QS.map(function (q) { return quant(resid, q); }); }
         C.LIN = lin;
+        if (EXT) { var sdy = 0, my = 0, ny = yi.length; for (var iy = 0; iy < ny; iy++) my += yi[iy]; my /= ny; for (var iz = 0; iz < ny; iz++) sdy += (yi[iz] - my) * (yi[iz] - my); sdy = Math.sqrt(sdy / ny) || 1;
+          [['LAS', 1, 0.02], ['ENT', 0.5, 0.04]].forEach(function (sp) { var bb = AM.enet(Xi, yi, kind === 'b' ? 'b' : 'r', sp[2] * (kind === 'b' ? 0.5 : sdy), sp[1]); C[sp[0]] = bb; if (kind === 'q') { var rs = yi.map(function (y, i) { return y - AM.linPred(bb, Xi[i], 'r'); }); C[sp[0] + 'q'] = QS.map(function (q) { return quant(rs, q); }); } });
+          if (kind === 'q') { var cap = 8000, stp = Math.max(1, Math.ceil(ny / cap)), Xq = [], yq = []; for (var iq = 0; iq < ny; iq += stp) { Xq.push(Xi[iq]); yq.push(yi[iq]); } C.QR = QS.map(function (q) { return AM.qreg(Xq, yq, q, 0.01); }); } }
         var Bs = new Uint8Array(Bi.length * k); Bi.forEach(function (src, i) { Bs.set(Bn.subarray(src * k, src * k + k), i * k); });
         var g = AM.gbmFit(Bs, k, Float64Array.from(yi), kind === 'b' ? 'b' : 'r', gopt); C.GBM = g;
         if (kind === 'q') { var rg = []; for (var i2 = 0; i2 < Bi.length; i2++) rg.push(yi[i2] - AM.gbmPred(g, Bs.subarray(i2 * k, i2 * k + k))); C.GBMq = QS.map(function (q) { return quant(rg, q); }); }
@@ -110,6 +115,8 @@
         var lin = AM.linPred(C.LIN, xs, kind === 'b' ? 'b' : 'r'), gb = AM.gbmPred(C.GBM, bins);
         put('LIN', kind === 'b' ? lin : kind === 'q' ? C.LINq.map(function (e) { return lin + e; }) : IRT(lin));
         put('GBM', kind === 'b' ? gb : kind === 'q' ? C.GBMq.map(function (e) { return gb + e; }) : IRT(gb));
+        if (C.LAS) { ['LAS', 'ENT'].forEach(function (id) { var v = AM.linPred(C[id], xs, kind === 'b' ? 'b' : 'r'); put(id, kind === 'b' ? v : kind === 'q' ? C[id + 'q'].map(function (e) { return v + e; }) : IRT(v)); }); put('QR', kind === 'q' && C.QR ? C.QR.map(function (bq) { return AM.linPred(bq, xs, 'r'); }) : b0); }
+        else if (EXT) { ['LAS', 'ENT', 'QR'].forEach(function (id) { put(id, b0); }); }
         if (C.PPREV && x3) { var pp = AM.linPred(C.PPREV, x3, kind === 'b' ? 'b' : 'r'); put('PPREV', kind === 'b' ? pp : kind === 'q' ? C.PPREVq.map(function (e) { return pp + e; }) : IRT(pp)); } else put('PPREV', b0);
         var pv = C.PREV && C.PREV[ai]; if (pv && x.F33) { var xa = apz(Float64Array.from(x.F33.map(function (col) { return col[t]; })), pv.Z), v = AM.linPred(pv.b, xa, kind === 'b' ? 'b' : 'r'); put('PREV', kind === 'b' ? v : kind === 'q' ? pv.q.map(function (e) { return v + e; }) : IRT(v)); } else put('PREV', b0); }); });
     return out; }
@@ -216,11 +223,13 @@
   function serialize(P, M, need) { var o = { names: M.names, Z: { m: R5(M.Z.m), s: R5(M.Z.s) }, E: M.E.map(R5), Z3: M.Z3 ? { m: R5(M.Z3.m), s: R5(M.Z3.s) } : null, c: {} }, key = function (ai) { return P.A[ai].a.key; };
     Object.keys(M.c).forEach(function (k) { if (need.comps && need.comps.indexOf(k) < 0) return; var C = M.c[k], z = o.c[k] = { kind: C.kind, bad: !!C.bad }; if (C.bad) return; z.fam = C.fam; z.B0 = {}; Object.keys(C.B0).forEach(function (ai) { z.B0[key(ai)] = C.B0[ai]; }); z.B1 = C.B1;
       if (need.LIN) { z.LIN = R5(C.LIN); z.LINq = C.LINq; } if (need.GBM) { z.GBM = { base: C.GBM.base, lr: C.GBM.lr, kind: C.GBM.kind, T: C.GBM.T.map(gz) }; z.GBMq = C.GBMq; }
+      ['LAS', 'ENT'].forEach(function (id) { if (need[id] && C[id]) { z[id] = R5(C[id]); z[id + 'q'] = C[id + 'q']; } }); if (need.QR && C.QR) z.QR = C.QR.map(R5);
       if (need.PPREV && C.PPREV) { z.PPREV = R5(C.PPREV); z.PPREVq = C.PPREVq; } if (need.PREV && C.PREV) { z.PREV = {}; Object.keys(C.PREV).forEach(function (ai) { var q = C.PREV[ai]; z.PREV[key(ai)] = { b: R5(q.b), Z: { m: R5(q.Z.m), s: R5(q.Z.s) }, q: q.q }; }); } });
     return o; }
   function attach(P, S) { var idx = {}; P.A.forEach(function (x, ai) { idx[x.a.key] = ai; }); var M = { names: S.names, Z: S.Z, E: S.E, Z3: S.Z3, c: {} };
     Object.keys(S.c).forEach(function (k) { var z = S.c[k], C = M.c[k] = { kind: z.kind, bad: z.bad }; if (z.bad) return; C.fam = z.fam; C.B0 = {}; Object.keys(z.B0).forEach(function (kk) { if (idx[kk] != null) C.B0[idx[kk]] = z.B0[kk]; }); C.B1 = z.B1 || {};
       C.LIN = z.LIN || [0]; C.LINq = z.LINq || [0, 0, 0]; C.GBM = z.GBM ? { base: z.GBM.base, lr: z.GBM.lr, kind: z.GBM.kind, T: z.GBM.T.map(ugz) } : { base: 0, lr: 0, kind: z.kind === 'b' ? 'b' : 'r', T: [] }; C.GBMq = z.GBMq || [0, 0, 0];
+      ['LAS', 'ENT'].forEach(function (id) { if (z[id]) { C[id] = z[id]; C[id + 'q'] = z[id + 'q']; setExt(true); } }); if (z.QR) { C.QR = z.QR; setExt(true); }
       if (z.PPREV) { C.PPREV = z.PPREV; C.PPREVq = z.PPREVq; } if (z.PREV) { C.PREV = {}; Object.keys(z.PREV).forEach(function (kk) { if (idx[kk] != null) C.PREV[idx[kk]] = z.PREV[kk]; }); } });
     return M; }
   // the forecast of the SELECTED candidate (ADP: the regime's chosen base candidate; STK: the stored weights) for asset ai at its row t
@@ -229,5 +238,5 @@
     if (sel === 'STK') { var w = W || [1 / 3, 1 / 3, 1 / 3], A = pr.LIN[tg], B = pr.GBM[tg], C0 = pr.B0[tg]; return tidy(tg, A.map(function (v, i) { return w[0] * v + w[1] * B[i] + w[2] * C0[i]; })); }
     return tidy(tg, pr[sel][tg]); }
   function adpTable(Rn) { var fam = AM.FAM[Rn.P.fam], minReg = fam.panel ? 200 : 60, o = {}; TGS.forEach(function (tg) { o[tg] = {}; Object.keys(Rn.RS[tg] || {}).forEach(function (g) { var x = Rn.RS[tg][g], pick = 'B0', bv = Infinity; ['B0', 'LIN', 'GBM'].forEach(function (cd) { var y = x[cd]; if (y && y[1] >= minReg && y[0] / y[1] < bv) { bv = y[0] / y[1]; pick = cd; } }); o[tg][g] = pick; }); }); return o; }
-  Hub.ammimlab = { serialize: serialize, attach: attach, selPred: selPred, adpTable: adpTable, predRow: predRow, getP: getP, TGS: TGS, build: build, run: run, judge: judge, decide: decide, finalNow: finalNow, boot: boot, dateSeries: dateSeries, skillOf: skillOf, econ: econ, CANDS: CANDS, RGFA: RGFA, VALF: VALF, EMB: EMB };
+  Hub.ammimlab = { setExt: setExt, isExt: function () { return EXT; }, serialize: serialize, attach: attach, selPred: selPred, adpTable: adpTable, predRow: predRow, getP: getP, TGS: TGS, build: build, run: run, judge: judge, decide: decide, finalNow: finalNow, boot: boot, dateSeries: dateSeries, skillOf: skillOf, econ: econ, CANDS: CANDS, RGFA: RGFA, VALF: VALF, EMB: EMB };
 })(typeof window !== 'undefined' ? window : globalThis);

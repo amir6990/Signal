@@ -1,6 +1,7 @@
 // directive 34 harness: AMMIM per family × horizon. usage: FAM=gold,fx H=5,20,60 node am.js
 const fs = require('fs'); globalThis.Hub = { util: { store: { get: (k, d) => d, set: () => {} } } };
 ['cycles', 'modellab', 'ammim', 'ammimlab'].forEach(m => require((process.env.CORE||require('path').join(__dirname,'..','hub','js','core'))+'/' + m + '.js')); const AM = Hub.ammim, AL = Hub.ammimlab;
+if (process.env.EXT) AL.setExt(true);
 const L = require('./lib/load.js'); const unpack = o => !o || o.__p !== 1 ? o : o.r.map(a => { const r = {}; o.k.forEach((k, i) => { if (a[i] !== null) r[k] = a[i]; }); return r; });
 const j = JSON.parse(fs.readFileSync((process.env.DATA_DIR||require('path').join(__dirname,'..','hub','data'))+'/tgju.json')), M = {};
 for (const st of ['hub.sig-gold.v1', 'hub.sig-fx.v1', 'hub.sigglobal.v1']) for (const k of Object.keys(j.stores[st].data)) if (!M[k]) { const r = (unpack(j.stores[st].data[k]) || []).filter(x => x && x.close > 0 && !x.live).sort((a, b) => a.date - b.date); M[k] = r; }

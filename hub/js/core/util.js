@@ -114,7 +114,7 @@
   var RO = {}, LEN = {}, SEQ = 0, LITE0 = null, LAZY = { 'hub.sigstocks.v1': 1 }, SKIPPED = {};
   function lazyOn() { if (!liteDev()) return false; try { return sessionStorage.getItem('hub.fullEngine') !== '1'; } catch (e) { return true; } }
   function liteDev() { if (LITE0 === null) { try { LITE0 = !!(root.Hub && root.Hub.util && root.Hub.util.lite && root.Hub.util.lite()); } catch (e) { LITE0 = false; } } return LITE0; }
-  function slim(k) { var c = OBJ[k]; if (!c || !idb || typeof c.s !== 'string' || c.s.length < 5e6 || !liteDev()) return; LEN[k] = c.s.length; var tok = '\u0001' + k + '#' + (++SEQ); mem[k] = tok; c.s = tok; }
+  function slim(k) { var c = OBJ[k]; if (!c || !idb || typeof c.s !== 'string' || c.s.length < 5e6 || !(liteDev() || root.hubDesktop)) return; /* desktop drops the text too (d37: ≈ 340 MB per window; the Persian watch-list makes it two-byte) */ LEN[k] = c.s.length; var tok = '\u0001' + k + '#' + (++SEQ); mem[k] = tok; c.s = tok; }
   var META = {};
   // finds "meta": at depth 1 of a JSON object text and returns its parsed value; undefined when it cannot be sure
   function metaScan(t) { if (t.charAt(0) !== '{') return undefined; var n = Math.min(t.length, 65536), d = 0, i = 0, keyAt = -1;
