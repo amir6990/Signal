@@ -162,6 +162,12 @@
         } catch (e) { fin(); }
       }));
     },
+    // backup (directive 36): every stored key with its stored text, and a raw write that keeps the text as it is
+    keys: function () { var o = {}; Object.keys(mem).forEach(function (k) { if (mem[k] != null) o[k] = 1; }); try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^hub\./.test(k)) o[k] = 1; } } catch (e) { /* ignore */ } return Object.keys(o).sort(); },
+    raw: function (k) { var c = OBJ[k], v = Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : lsGet(k); if (typeof v === 'string' && v.charAt(0) === '\u0001' && c && c.o) { try { return JSON.stringify(c.o); } catch (e) { return null; } } return v == null ? null : v; },
+    setRaw: function (k, s) { if (typeof s !== 'string') return false; delete OBJ[k]; delete RO[k]; delete SKIPPED[k]; mem[k] = s; idbPut(k, s); if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } return true; } try { localStorage.setItem(k, s); } catch (e) { /* IndexedDB holds it */ } return true; },
+    // re-read keys from IndexedDB now (another window just wrote them; its change notices may still be on the way)
+    reload: function (ks) { if (!idb) return Promise.resolve(); return Promise.all(ks.map(function (k) { return new Promise(function (res) { try { var g = idb.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { if (!SKIPPED[k]) { mem[k] = g.result == null ? null : g.result; delete OBJ[k]; delete RO[k]; } res(); }; g.onerror = function () { res(); }; } catch (e) { res(); } }); })); },
     backend: function () { return idb ? 'IndexedDB' : 'localStorage'; },
     flush: function () { return Promise.all(pend.slice()); },
     size: function (k) { if (LEN[k] && OBJ[k] && mem[k] === OBJ[k].s) return LEN[k]; var v = Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : lsGet(k); return v ? v.length : 0; }

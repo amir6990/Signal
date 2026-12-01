@@ -1,0 +1,61 @@
+{
+  "name": "finance-hub",
+  "productName": "Finance Hub",
+  "version": "1.0.1",
+  "description": "Finance Hub — personal models and Iranian trading desk (desktop)",
+  "author": "Amir Darvishi",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "node prepare.js && electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "ir.amir.financehub",
+    "productName": "Finance Hub",
+    "artifactName": "FinanceHub-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "allow.js",
+      "public/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "afterPack": "./afterpack.js",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Finance Hub",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^37.10.3",
+    "electron-builder": "^26.18.1",
+    "resedit": "^3.1.1"
+  }
+}

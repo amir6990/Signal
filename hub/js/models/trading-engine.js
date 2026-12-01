@@ -104,9 +104,20 @@
         .then(function () { return step(SR && SR.light ? SR.light('tse') : null, function (r) { return 'قیمت لحظه‌ای بورس بررسی شد'; }); })
         .then(function () { UPD.busy = false; MEMO = null; U.toast('به‌روزرسانی سبک گوشی (' + fa((Date.now() - t0) / 1000, 0) + ' ثانیه): ' + msg.join(' · '), 'good'); if (ctx && ctx.rerender) ctx.rerender(); if (Hub.rerenderAll) Hub.rerenderAll(); if (onDone) onDone(true); });
       return; }
+    /* desktop application (directive 36): the full update runs in the background window, so this window stays usable; its progress is
+       mirrored here and its results arrive through the shared store */
+    if (Hub.desktop && Hub.desktop.ui && !opt.local) { if (UPD.busy) return; UPD.busy = true; UPD.bg = true; UPD.at = Date.now(); UPD.phase = 'fetch';
+      var paint = function (lines) { UPD.lines = [{ t: 'در پنجرهٔ پس‌زمینه اجرا می‌شود؛ می‌توانید هم‌زمان با برنامه کار کنید.', k: 'muted' }].concat(lines || []); var el = document.getElementById('upd-log'); if (el) { U.clear(el); UPD.lines.forEach(function (l) { if (l) el.appendChild(h('p', { class: 'small ' + (l.k || ''), 'data-notr': '1', text: l.t })); }); } };
+      paint([]); if (ctx.rerender) ctx.rerender();
+      var end = function (ok, msg) { UPD.busy = false; UPD.bg = false; UPD.phase = 'done'; UPD.doneAt = Date.now(); MEMO = null; try { TE.clearCache(); } catch (e) { /* ignore */ }
+        U.toast(ok ? 'به‌روزرسانی در پس‌زمینه تمام شد.' : 'به‌روزرسانی ناموفق: ' + msg, ok ? 'good' : 'bad'); if (ctx.rerender) ctx.rerender(); if (Hub.rerenderAll) Hub.rerenderAll();
+        if (ok && Hub.ammimlive) Hub.desktop.run('ammim').then(function () { if (Hub.rerenderAll) Hub.rerenderAll(); }, function () { /* the forecasts keep their last run */ });
+        if (onDone) onDone(ok); };
+      Hub.desktop.run('updateAll', opt, paint).then(function (m) { end(true, m); }, function (e) { end(false, e && e.message); }); return; }
+    if (Hub.desktop && Hub.desktop.engine && !opt.local) return;
     if (UPD.busy) return; var TS = function () { return ctx.S || U.store.get('hub.tradingEngine.v1', null); }; UPD.busy = true; UPD.lines = []; UPD.st = {}; UPD.at = Date.now(); UPD.phase = 'fetch'; UPD.calcOk = undefined; UPD.id = updId(UPD.at); UPD.dataOnly = !!opt.dataOnly;
     try { var R0 = U.store.get('hub.updrun.v1', null) || {}; U.store.set('hub.updrun.v1', Object.assign({}, R0, { cur: { id: UPD.id, at: UPD.at, dataOnly: UPD.dataOnly, st: 'running' } })); } catch (e) { /* optional */ }
-    var say = function (i, t, k) { UPD.lines[i] = { t: t, k: k || '' }; var el = document.getElementById('upd-log'); if (el) { U.clear(el); UPD.lines.forEach(function (l) { if (l) el.appendChild(h('p', { class: 'small ' + l.k, 'data-notr': '1', text: l.t })); }); } };
+    var say = function (i, t, k) { UPD.lines[i] = { t: t, k: k || '' }; if (UPD.onSay) { try { UPD.onSay(UPD.lines.filter(Boolean)); } catch (e) { /* ignore */ } } var el = document.getElementById('upd-log'); if (el) { U.clear(el); UPD.lines.forEach(function (l) { if (l) el.appendChild(h('p', { class: 'small ' + l.k, 'data-notr': '1', text: l.t })); }); } };
     // every data feed of the hub: trading feeds first, then the Iran-economy series, the temporal tool and anything else registered
     var seen = {}, q = FEEDIDS.map(feed).concat(SG.feeds).filter(function (f) { if (!f || seen[f.id]) return false; seen[f.id] = 1; return true; }), fails = 0, parts = 0;
     var NAME = function (f) { return FAT[f.id] || ({ 'sig-temporal': 'تحلیل زمانی (چرخه‌ها و پنجره‌ها)', 'long-view': 'تحلیل مالی اقتصاد ایران (سری‌ها)', 'sig-global': 'بازارهای جهانی و رمزارز (CoinGecko، نوبیتکس، OKX، Alpha Vantage)' })[f.id] || f.title; };
@@ -283,6 +294,7 @@
   var AKEY = 'hub.autoupd.v1';
   // automatic refresh while the hub is open: stale feeds only, never while an update is running
   if (root.document) setInterval(function () { try {
+    if (Hub.desktop && Hub.desktop.engine) return;   // the background window works only on command
     var A = U.store.get(AKEY, null); if (!A || !A.on || UPD.busy) return; if (Hub.smartRefresh && Hub.smartRefresh.active()) return;   // the market-aware scheduler supersedes the fixed interval var last = U.store.get('hub.autoupd.last', 0); if (Date.now() - last < (A.min || 60) * 60e3) return;
     U.store.set('hub.autoupd.last', Date.now()); var sn = {}, stale = FEEDIDS.map(feed).concat(SG.feeds).filter(function (f) { if (!f || sn[f.id]) return false; sn[f.id] = 1; var st = feedState(f); return st.live && isFinite(st.age) && st.age * 60 >= (A.min || 60); });
     if (!stale.length) return; if (A.calc && !(U.lite && U.lite())) { updateEverything({ S: null, rerender: function () {} }); return; }   /* never the full run with validation on a phone (memory) */
@@ -291,7 +303,7 @@
   TK.define({ id: 'data-center', title: 'Data update center', sections: ['data'], priority: -100, version: 1, storeKey: 'hub.dataCenter.v1', noFile: true,
     summary: 'One command updates every data source and re-runs everything that depends on it.', sample: function () { return { version: 1 }; }, run: function () { return { checks: [] }; },
     eyebrow: function () { return 'Data · one command for the whole hub'; }, heading: function () { return 'مرکز دریافت و به‌روزرسانی داده‌ها'; },
-    tabs: [{ group: 'Data', items: [['center', 'مرکز به‌روزرسانی', centerPage]] }] });
+    tabs: [{ group: 'Data', items: [['center', 'مرکز به‌روزرسانی', centerPage], ['backup', 'پشتیبان‌گیری و بازیابی', function (ctx) { return Hub.backup ? ctx.group([Hub.backup.panel(ctx)]) : ctx.group([ctx.panel('پشتیبان', [])]); }]] }] });
   function dataPanel(ctx) {
     var wrap = h('div'), log = h('div', { 'aria-live': 'polite' }), busy = false, symIn = h('input', { class: 'f-in', type: 'text', placeholder: 'مثلاً: فولاد، شپنا، طلا', 'aria-label': 'نمادهای انتخابی', style: 'min-width:260px' });
     function doFetch(f, only, label) {
@@ -1634,7 +1646,8 @@
   function fastR(sig) { var VR = viewR(); if (!VR) return null; var cs = U.store.get(SIGKEY, null), C = VR.X.central; VR.X.viewer = false; VR.X.fast = true; VR.X.fresh = !!(cs && cs.sig === sig && cs.at === C.at); return VR; }
   function engineNow(force, opt) {
     var S = (opt && opt.S) || U.store.get('hub.tradingEngine.v1', null) || sample(), sig = sigNow(S), fast = !!(opt && opt.fast);   // opt.S: the trading centre's own state object (its journal is written there)
-    if (!force && MEMO && MEMO.sig === sig && (Date.now() - MEMO.at < 15 * 60e3 || fast || MEMO.fast)) { if (fast && MEMO.full && Date.now() - MEMO.at >= 15 * 60e3) idleRun('حکم‌ها بیش از ۱۵ دقیقه پیش محاسبه شده‌اند'); return MEMO.R; }
+    // a stored (fast) record is enough only for a caller that asks for the fast view; the trading centre (full run) needs the full run (one page shell: both live in one page)
+    if (!force && MEMO && MEMO.sig === sig && (!MEMO.fast || fast) && (Date.now() - MEMO.at < 15 * 60e3 || fast || MEMO.fast)) { if (fast && MEMO.full && Date.now() - MEMO.at >= 15 * 60e3) idleRun('حکم‌ها بیش از ۱۵ دقیقه پیش محاسبه شده‌اند'); return MEMO.R; }
     if (viewerMode()) { var VR = viewR(); if (VR) { MEMO = { sig: sig, at: Date.now(), R: VR }; return VR; } }
     if (!force && fast) {
       if (MEMO && MEMO.full) { MEMO.R.X.dataNewer = true; idleRun('دادهٔ تازه پس از آخرین محاسبه رسیده است'); return MEMO.R; }
@@ -1683,10 +1696,23 @@
           try { root.dispatchEvent(new CustomEvent('hub:engine', { detail: { job: job.id, err: err ? err.message : null } })); } catch (e) { /* ignore */ } pump(); };
         var r, err = null; try { r = job.run(); } catch (e) { err = e; }
         if (r && typeof r.then === 'function') r.then(function (v) { fin(v, null); }, function (e) { fin(null, e); }); else fin(r, err); }, 60); }); }
-  function idleRun(why, now, cb) { whenIdle({ id: 'engine', title: 'در حال محاسبهٔ دوبارهٔ موتور مرکزی', why: why, now: now, cb: cb, idle: 30000, run: function () { return engineNow(true); } }); }
+  var BGRUN = null;   // desktop: a central-engine recomputation already asked of the background window
+  function idleRun(why, now, cb) {
+    if (Hub.desktop && Hub.desktop.ui && !NEEDFULL) { if (cb) (BGRUN = BGRUN || { cbs: [] }).cbs.push(cb); if (BGRUN && BGRUN.p) return; BGRUN = BGRUN || { cbs: [] };
+      BGRUN.p = Hub.desktop.run('engine').then(function () { return U.store.reload ? U.store.reload(['hub.central.v1', SIGKEY, 'hub.sigledger.v1', 'hub.tradingEngine.v1']) : null; }).then(function () { var c = BGRUN.cbs; BGRUN = null; MEMO = null; var R = null; try { R = engineNow(false, { fast: true }); } catch (e) { R = null; } redraw('bg-run'); c.forEach(function (f) { try { f(R); } catch (e) { /* ignore */ } }); },   // callers get the stored result the background window just wrote (cheap read, no recomputation)
+        function () { var c = BGRUN.cbs; BGRUN = null; whenIdle({ id: 'engine', title: 'در حال محاسبهٔ دوبارهٔ موتور مرکزی', why: why, now: now, cb: function () { c.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } }); }, idle: 30000, run: function () { return engineNow(true); } }); });
+      return; }
+    whenIdle({ id: 'engine', title: 'در حال محاسبهٔ دوبارهٔ موتور مرکزی', why: why, now: now, cb: cb, idle: 30000, run: function () { return engineNow(true); } }); }
   function hashS(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function sigNow(S) { S = S || U.store.get('hub.tradingEngine.v1', null) || sample(); var u = U.store.get('hub.updrun.v1', null) || {};
     return [u.id, u.doneAt, hashS(JSON.stringify(S.e || {})), (S.j || []).length, FEEDIDS.map(feed).concat(SG.feeds).filter(Boolean).map(function (f) { var x = (U.store.getRO || U.store.get)(f.storeKey, null); return x && x.meta ? x.meta.asOfTs || x.meta.asOf || '' : ''; }).join(',')].join('|'); }
+  // desktop background window: the jobs the UI window hands over
+  if (Hub.desktop && Hub.desktop.engine) {
+    Hub.desktop.register('updateAll', function (args, prog) { return new Promise(function (res) { UPD.onSay = prog; var a2 = Object.assign({}, args || {}, { local: true });
+      updateEverything({ S: null, rerender: function () {} }, function () { UPD.onSay = null; res({ msg: UPD.sigVal && UPD.sigVal.err ? UPD.sigVal.err : 'ok' }); }, a2); if (!UPD.busy) { UPD.onSay = null; res({ msg: 'ok' }); } }); });
+    Hub.desktop.register('engine', function () { engineNow(true); return { msg: 'ok' }; });
+    Hub.desktop.register('ammim', function () { return Hub.ammimlive ? Hub.ammimlive.rescore({}) : null; });
+  }
   Hub.tradeUI = { _sig: sigNow, _memoSig: function () { return MEMO && MEMO.sig; }, idleRun: idleRun, whenIdle: whenIdle, idleFor: function () { return document.hidden ? 1e12 : Date.now() - IDLE.last; }, recompute: function (why) { idleRun(why || 'به درخواست شما', true); }, pending: function () { return !!(IDLE.q.length || IDLE.busy); }, sigText: sigText, excel: excel, aiPrompt: aiPrompt, engineNow: engineNow, engineMemo: function () { return MEMO ? MEMO.R.X || MEMO.R : null; }, clearMemo: function () { MEMO = null; } };
   /* directive 31 · 10: every decision section of the trading centre is a registered consumer of the integrity monitor — what it shows is
      compared field by field with the central record (same run, same version) */

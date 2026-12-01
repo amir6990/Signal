@@ -220,7 +220,7 @@
   var SAME = null, sameP = null;
   function detectSame() {
     if (sameP) return sameP;
-    var loc = root.location || {}; if (!/^https?:$/.test(loc.protocol || '') || /claude|anthropic/.test(loc.host || '')) return (sameP = Promise.resolve(false));
+    var loc = root.location || {}; if (!/^(https?|hub):$/.test(loc.protocol || '') || /claude|anthropic/.test(loc.host || '')) return (sameP = Promise.resolve(false));
     return (sameP = fetch('proxy/health', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.ok) SAME = 'proxy?url='; return !!SAME; }).catch(function () { return false; }));
   }
   var HTTPS = !!(root.location && root.location.protocol === 'https:'), dead = {};

@@ -1,0 +1,125 @@
+/* =====================================================================
+ * MARKET FORECASTING CENTER — directive 36. «مرکز پیش‌بینی بازار»: one page that answers, per asset and horizon, where the price is
+ * likely to go, the probable range, the odds of a rise or a fall, the probable floor and ceiling, the time window, which model said so
+ * and how good that model has been — in plain language. It READS the frozen AMMIM forecasts (Hub.ammimlive) and the historically tested
+ * gold ECM model; it never computes a model and never issues a trade signal (signals live in the opportunities centre).
+ * Every output shows its validation status: approved (passed the pre-registered holdout test), trial (positive but not proven), or none.
+ * ===================================================================== */
+(function (root) {
+  'use strict';
+  var Hub = root.Hub; if (!root.document || !Hub || !Hub.toolkit || !Hub.ammim || !Hub.ammimlive) return;
+  var U = Hub.util, h = U.h, AM = Hub.ammim, AV = Hub.ammimlive, TE = Hub.tradeEngine, KEY = 'hub.forecastUI.v1';
+  function isF(x) { return typeof x === 'number' && isFinite(x); }
+  var fa = TE ? TE.fa : function (x, d) { return isF(x) ? (+x).toLocaleString('fa-IR', { maximumFractionDigits: d == null ? 2 : d }) : '—'; };
+  function pc(x, d) { return isF(x) ? fa(x * 100, d == null ? 0 : d) + '٪' : '—'; }
+  function px(x) { return isF(x) ? fa(x, x >= 1000 ? 0 : x >= 10 ? 2 : 4) : '—'; }
+  function sh(d) { if (!d) return '—'; if (TE && TE.shamsi) try { return TE.shamsi(d); } catch (e) { /* fall through */ } var s = String(d); return s.slice(0, 4) + '/' + s.slice(4, 6) + '/' + s.slice(6, 8); }
+  var HZ = [['S', 5, 'کوتاه‌مدت', '۵ جلسه'], ['M', 20, 'میان‌مدت', '۲۰ جلسه'], ['L', 60, 'بلندمدت', '۶۰ جلسه']];
+  var STF = { approved: ['تأییدشده', 'sev-good'], trial: ['آزمایشی', 'sev-warn'], rejected: ['ردشده', 'sev-bad'], none: ['بی‌برتری', 'sev-info'] };
+  var GROUPS = [['index', 'بورس ایران — شاخص‌ها'], ['stock', 'بورس ایران — سهام'], ['eqfund', 'صندوق‌های سهامی و مختلط'], ['cfund', 'صندوق‌های کالایی (طلا)'], ['gold', 'طلا و سکه'], ['fx', 'دلار و ارز'], ['crypto', 'بیت‌کوین و رمزارزها'], ['cmdty', 'نفت و کالاها'], ['world', 'انس و نرخ بهرهٔ جهانی']];
+  var GFA = {}; GROUPS.forEach(function (g) { GFA[g[0]] = g[1]; });
+  // trading days per calendar week, for an approximate calendar date of the horizon end (TSE Sat–Wed, tgju Sat–Thu, crypto every day)
+  var WK = { stock: 5, eqfund: 5, cfund: 5, index: 5, gold: 6, fx: 6, crypto: 7, cmdty: 5, world: 5 };
+  function chip(t, c) { return h('span', { class: 'sev ' + (c || 'sev-info'), 'data-notr': '1', text: t }); }
+  function stc(st) { var s = STF[st] || STF.none; return chip(s[0], s[1]); }
+  function P(t, c) { return h('p', { class: c || 'small', 'data-notr': '1', text: t }); }
+  function table(head, rows, onRow) { return h('div', { class: 'grid-wrap' }, [h('table', { class: 'grid aud se' }, [h('thead', null, [h('tr', null, head.map(function (t) { return h('th', { class: 'lbl', text: t }); }))]),
+    h('tbody', null, rows.map(function (r, i) { var tr = h('tr', onRow ? { style: 'cursor:pointer', onclick: function () { onRow(i); } } : null, r.map(function (c) { return h('td', { 'data-notr': '1' }, [c instanceof Node ? c : document.createTextNode(c == null ? '—' : String(c))]); })); return tr; }))])]); }
+  function sel(S, k, lab, opts, ctx) { var s = h('select', { class: 'f-sel', 'aria-label': lab }, opts.map(function (o) { return h('option', { value: o[0], text: o[1] }); })); s.value = S[k] != null && opts.some(function (o) { return o[0] === String(S[k]); }) ? String(S[k]) : opts[0][0];
+    s.addEventListener('change', function () { S[k] = s.value; ctx.rerender(); }); return h('label', { class: 'small', 'data-notr': '1' }, [document.createTextNode(lab + ' '), s]); }
+  function addDays(d, n) { var s = String(d), t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))); t.setUTCDate(t.getUTCDate() + n); return t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate(); }
+
+  /* ---------- one forecast object per asset and horizon (everything the page shows comes from here) ---------- */
+  function fc(key, hz) { var a = AV.forKey(key, hz); if (!a || !a.p) return null; var L = AV.loadRO(), fam = a.fam, T = L && L.fam[fam] && L.fam[fam].h[String(a.h)], t = T ? T.t : {}, e = a.p, st = a.st || {};
+    var pu = e.T1 ? e.T1[0] : null, pd = e.T1 ? e.T1[1] : null, gap = isF(pu) && isF(pd) ? pu - pd : null;
+    var dir = gap == null ? null : gap > 0.05 ? 'up' : gap < -0.05 ? 'down' : 'flat', bt = a.b0 && a.b0.T1 ? a.b0.T1[0] - a.b0.T1[1] : null, tilt = gap != null && bt != null ? gap - bt : null;
+    var band = a.band || null, range = a.range || null;                       // band: 10/50/90 % return quantiles; range: probable floor / ceiling
+    var endDate = a.d ? addDays(a.d, Math.round(a.h * 7 / (WK[fam] || 5))) : null;
+    // the plain-language «why trust it»: the selected model of the direction output, its holdout skill, calibration, test period
+    var x = t.T1 || {}, perf = { st: st.T1 || 'none', sel: x.sel, skill: x.skillH, q: x.q, ece: x.ece, indep: x.indep, thirds: x.thirds, oos: T ? T.oos : null, reg: x.reg || null };
+    var inval = dir === 'up' && range ? range[0] : dir === 'down' && range ? range[1] : null;
+    return { key: key, fam: fam, h: a.h, hz: hz, d: a.d, px: a.px, s: a.s, pu: pu, pd: pd, dir: dir, band: band, range: range, st: st, e: e, b0: a.b0, rank: a.rank, top20: a.top20, end: endDate, inval: inval, perf: perf, hecm: a.hecm, ver: a.ver, tilt: tilt }; }
+  function name(key) { var N = AV.nowRO(), o = N && N.by[key]; return o ? o.sym : key.replace(/^[a-z]:/, ''); }
+  var DIRFA = { up: ['صعودی', 'sev-good'], down: ['نزولی', 'sev-bad'], flat: ['خنثی', 'sev-info'] };
+  function tiltTxt(f) { return !f || !isF(f.tilt) ? '—' : f.tilt > 0.05 ? 'بیشتر از معمول (' + (f.tilt > 0 ? '+' : '') + fa(f.tilt * 100, 0) + ')' : f.tilt < -0.05 ? 'کمتر از معمول (' + fa(f.tilt * 100, 0) + ')' : 'نزدیک معمول'; }
+  function dirChip(f) { if (!f || !f.dir) return chip('بدون پیش‌بینی جهت', 'sev-info'); var d = DIRFA[f.dir]; return chip(d[0] + (f.st.T1 === 'approved' ? '' : ' (آزمایشی)'), f.st.T1 === 'approved' ? d[1] : 'sev-warn'); }
+
+  /* ---------- the scenario chart: history + the probable range of the next h sessions (three horizons) ---------- */
+  function histOf(key) { try { if (/^s:/.test(key)) { var STK = U.store.get('hub.sigstocks.v1', null), d = STK && STK.data[key.slice(2)]; if (!d || !d.px || !TE || !TE.prep) return null; var X = TE.prep(d.px.filter(function (r) { return r && !r.live && r.close > 0; })); return { d: X.d, c: X.c }; }
+      var N = AV.nowRO(), o = N && N.by[key]; if (!o) return null; var F = AV.family(o.fam), a = F && F.A.filter(function (x) { return x.key === key; })[0]; return a ? { d: a.d, c: a.c } : null; } catch (e) { return null; } }
+  function chart(key) { var H = histOf(key), F = HZ.map(function (z) { return fc(key, z[0]); }).filter(Boolean); if (!H || !H.c.length || !F.length) return P('نمودار: تاریخچهٔ قیمت این دارایی روی این دستگاه نیست.', 'small muted');
+    var n = Math.min(160, H.c.length), hc = H.c.slice(-n), W = 760, Hh = 300, padL = 8, padR = 8, padT = 14, padB = 22, last = isF(F[0].px) ? F[0].px : hc[hc.length - 1], maxH = 60, totalX = n + maxH;
+    var vals = hc.slice(); F.forEach(function (f) { (f.band || []).forEach(function (v) { vals.push(v); }); (f.range || []).forEach(function (v) { vals.push(v); }); }); var lo = Math.min.apply(null, vals.filter(isF)), hi = Math.max.apply(null, vals.filter(isF)); if (!(hi > lo)) { hi = lo * 1.01 + 1; }
+    var X = function (i) { return padL + (W - padL - padR) * i / (totalX - 1); }, Y = function (v) { return padT + (Hh - padT - padB) * (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))); };
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh); svg.setAttribute('class', 'fc-chart'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'تاریخچه و محدودهٔ احتمالی قیمت');
+    var el = function (tag, at) { var e = document.createElementNS(NS, tag); Object.keys(at).forEach(function (k) { e.setAttribute(k, at[k]); }); svg.appendChild(e); return e; };
+    var t0 = n - 1; el('line', { x1: X(t0), x2: X(t0), y1: padT, y2: Hh - padB, class: 'fc-now' });
+    // probable floor–ceiling (T3) as a shaded wedge per horizon, the 10–90 % band (T2) as a lighter wedge, the median as a dashed line
+    F.slice().reverse().forEach(function (f) { var x1 = X(t0 + f.h); if (f.range) el('polygon', { points: [X(t0) + ',' + Y(last), x1 + ',' + Y(f.range[1]), x1 + ',' + Y(f.range[0])].join(' '), class: 'fc-range' + (f.st.T3 === 'approved' ? '' : ' trial') });
+      if (f.band) { el('polygon', { points: [X(t0) + ',' + Y(last), x1 + ',' + Y(f.band[2]), x1 + ',' + Y(f.band[0])].join(' '), class: 'fc-band' }); el('line', { x1: X(t0), y1: Y(last), x2: x1, y2: Y(f.band[1]), class: 'fc-mid' }); }
+      var tx = el('text', { x: Math.min(W - 40, x1 - 2), y: Hh - 6, class: 'fc-lab', 'text-anchor': 'end' }); tx.textContent = f.h + ' جلسه'; });
+    var d = 'M'; hc.forEach(function (v, i) { d += (i ? 'L' : '') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); }); el('path', { d: d, class: 'fc-hist' });
+    return h('div', { class: 'fc-wrap' }, [svg, P('خط پررنگ: قیمت تاریخی. سایهٔ پررنگ: محدودهٔ کف و سقف محتمل در هر افق (بیشینهٔ بالا و پایینِ پیش‌بینی‌شده). سایهٔ کم‌رنگ و خط‌چین: سناریوی نزولی (۱۰٪)، پایه (میانه) و صعودی (۹۰٪) بازده. سایهٔ کم‌رنگ‌تر یعنی آن خروجی هنوز تأیید نشده است. محور قیمت لگاریتمی است.', 'small muted')]); }
+
+  /* ---------- views ---------- */
+  function sample() { return { version: 1, tool: 'forecast', grp: 'all', hz: 'M', q: '', sort: 'tilt', lim: 120, pick: '' }; }
+  function run() { var L = AV.loadRO(), N = AV.nowRO(), ch = []; if (!L || !N) ch.push({ level: 'info', msg: 'پیش‌بینی‌ها هنوز روی این دستگاه نیست: یک بار «به‌روزرسانی همه» یا همگام‌سازی.' }); return { L: L, N: N, checks: ch }; }
+  function empty(ctx, t) { return ctx.panel(t, [P('پیش‌بینی‌ها هنوز روی این دستگاه نیست. در «مرکز به‌روزرسانی داده‌ها» یک بار «به‌روزرسانی همه» را بزنید (در برنامهٔ دسکتاپ در پس‌زمینه اجرا می‌شود).')]); }
+  function rows(ctx, hz) { var N = ctx.R.N, S = ctx.S, out = []; if (!N) return out; var q = (S.q || '').trim();
+    Object.keys(N.by).forEach(function (k) { var o = N.by[k]; if (S.grp && S.grp !== 'all' && o.fam !== S.grp) return; if (q && String(o.sym).indexOf(q) < 0) return; var f = fc(k, hz); if (f) out.push(f); });
+    var srt = { tilt: function (a, b) { return (isF(b.tilt) ? b.tilt : -9) - (isF(a.tilt) ? a.tilt : -9); }, rank: function (a, b) { return (isF(b.pu) ? b.pu - b.pd : -9) - (isF(a.pu) ? a.pu - a.pd : -9); }, down: function (a, b) { return (isF(b.pd) ? b.pd - b.pu : -9) - (isF(a.pd) ? a.pd - a.pu : -9); }, name: function (a, b) { return String(name(a.key)).localeCompare(String(name(b.key)), 'fa'); } };
+    return out.sort(srt[S.sort] || srt.rank); }
+  function overview(ctx) { var N = ctx.R.N, L = ctx.R.L; if (!N || !L) return empty(ctx, 'نمای کلی پیش‌بینی بازارها');
+    var cards = GROUPS.map(function (g) { var ks = Object.keys(N.by).filter(function (k) { return N.by[k].fam === g[0]; }); if (!ks.length) return null;
+      var line = HZ.map(function (z) { var F = ks.map(function (k) { return fc(k, z[0]); }).filter(function (f) { return f && f.dir; }); if (!F.length) return null; var up = F.filter(function (f) { return f.dir === 'up'; }).length, dn = F.filter(function (f) { return f.dir === 'down'; }).length, st = F[0].st.T1, ab = F.filter(function (f) { return f.tilt > 0.05; }).length, be = F.filter(function (f) { return f.tilt < -0.05; }).length;
+        return h('div', { class: 'fc-hz' }, [h('span', { class: 'small', text: z[2] + ': ' }), chip(F.length === 1 ? (DIRFA[F[0].dir] || DIRFA.flat)[0] : 'صعودی ' + fa(up, 0) + ' · نزولی ' + fa(dn, 0) + ' · خنثی ' + fa(F.length - up - dn, 0), F.length === 1 ? (DIRFA[F[0].dir] || DIRFA.flat)[1] : 'sev-info'), document.createTextNode(' '), stc(st), h('div', { class: 'small muted', 'data-notr': '1', text: F.length === 1 ? 'نسبت به معمولِ خود دارایی: ' + tiltTxt(F[0]) : 'نسبت به معمولِ خود دارایی: ' + fa(ab, 0) + ' بیشتر · ' + fa(be, 0) + ' کمتر' })]); }).filter(Boolean);
+      var head = ks.length <= 8 ? ks.map(function (k) { return name(k); }).join('، ') : fa(ks.length, 0) + ' دارایی';
+      return h('div', { class: 'panel fc-card' }, [h('h4', { text: g[1] }), P(head, 'small muted')].concat(line.length ? line : [P('برای این گروه خروجی تأییدشده یا آزمایشیِ جهت وجود ندارد؛ فقط سقف/کف یا ریسک (در جدول).', 'small muted')]).concat([h('button', { class: 'btn ghost btn-sm', type: 'button', text: 'جدول این گروه', onclick: function () { ctx.S.grp = g[0]; location.hash = '#forecast/table'; } })])); }).filter(Boolean);
+    return ctx.group([ctx.panel('نمای کلی پیش‌بینی بازارها', [P('پیش‌بینی = مسیر و محدودهٔ احتمالی قیمت، نه دستور معامله. حکم خرید و فروش (با محدودهٔ ورود، حد ضرر و هدف) فقط در «مرکز جامع فرصت‌های معاملاتی» است و ممکن است برای دارایی صعودی هنوز «انتظار» باشد.'),
+      P('پیش‌بینی‌های امروز: ' + new Date(N.at).toLocaleString('fa-IR') + ' · مدل نسخهٔ ' + fa(L.ver, 0) + ' (آزمون تاریخی تا ' + sh(L.dataTo) + ')', 'small muted'), h('div', { class: 'fc-grid' }, cards)])]); }
+  function tableTab(ctx) { var S = ctx.S, L = ctx.R.L; if (!L) return empty(ctx, 'جدول جامع پیش‌بینی'); var hz = S.hz || 'M', R = rows(ctx, hz), lim = +S.lim || 120;
+    var bar = h('div', { class: 'row-ctl', style: 'flex-wrap:wrap;gap:.5rem;align-items:center' }, [sel(S, 'grp', 'گروه', [['all', 'همه']].concat(GROUPS.filter(function (g) { return L.fam[g[0]]; }).map(function (g) { return [g[0], g[1]]; })), ctx), sel(S, 'hz', 'افق', HZ.map(function (z) { return [z[0], z[2] + ' (' + z[3] + ')']; }), ctx),
+      sel(S, 'sort', 'مرتب‌سازی', [['tilt', 'بیشترین برتری نسبت به معمول'], ['rank', 'بیشترین احتمال رشد منهای افت'], ['down', 'بیشترین برتری افت'], ['name', 'نام']], ctx), (function () { var i = h('input', { class: 'f-text', type: 'search', placeholder: 'جست‌وجوی نماد', value: S.q || '', 'aria-label': 'جست‌وجوی نماد' }); i.addEventListener('change', function () { S.q = i.value; ctx.rerender(); }); return i; })()]);
+    var body = R.slice(0, lim).map(function (f) { var mod = f.perf.sel ? f.perf.sel : '—';
+      return [name(f.key), GFA[f.fam] || f.fam, px(f.px) + ' · ' + sh(f.d), dirChip(f), isF(f.pu) ? pc(f.pu) + ' / ' + pc(f.pd) : '—', tiltTxt(f), f.band ? px(f.band[0]) + ' – ' + px(f.band[2]) + (f.st.T2 === 'approved' ? '' : ' (تأییدنشده)') : '—', f.band ? px(f.band[1]) : '—',
+        f.range ? px(f.range[0]) + ' / ' + px(f.range[1]) + (f.st.T3 === 'approved' ? '' : ' (آزمایشی)') : '—', f.end ? 'تا حدود ' + sh(f.end) : '—', isF(f.inval) ? (f.dir === 'up' ? 'بسته شدن زیر ' : 'بسته شدن بالای ') + px(f.inval) : '—',
+        mod, isF(f.perf.skill) ? pc(f.perf.skill, 1) : '—', stc(f.perf.st), isF(f.rank) ? pc(f.rank) + (f.top20 ? ' · ۲۰٪ برتر' : '') : '—']; });
+    return ctx.panel('جدول جامع پیش‌بینی — ' + HZ.filter(function (z) { return z[0] === hz; })[0][2], [bar, R.length ? table(['دارایی', 'گروه', 'آخرین قیمت · تاریخ', 'جهت', 'احتمال رشد / افت', 'برتری نسبت به معمول دارایی', 'محدودهٔ قیمت ۱۰ تا ۹۰٪', 'هدف میانه', 'کف / سقف محتمل', 'پنجرهٔ زمانی', 'شرط ابطال', 'مدل جهت', 'مهارت تاریخی جهت', 'اعتبار', 'رتبه در گروه'], body, function (i) { S.pick = R[i].key; location.hash = '#forecast/asset'; }) : P('برای این فیلتر پیش‌بینی‌ای نیست.'),
+      R.length > lim ? P('نمایش ' + fa(lim, 0) + ' از ' + fa(R.length, 0) + '؛ با گروه یا جست‌وجو محدود کنید.', 'small muted') : null,
+      P('جهت: رشد اگر احتمال رشد دست‌کم ۵ واحد از احتمال افت بیشتر باشد (رشد یعنی بیش از نیم انحراف معیار افق؛ کمتر از آن «خنثی» است). چون در بازار تورمی بیشتر دارایی‌ها به‌طور معمول بیشتر رشد می‌کنند، ستون «برتری نسبت به معمول» نشان می‌دهد پیش‌بینی امروز چقدر از فراوانی تاریخی خود دارایی بهتر یا بدتر است — یعنی همان چیزی که مدل به نرخ پایه اضافه می‌کند. «آزمایشی» یعنی مدل در آزمون تاریخی مثبت بوده ولی معناداری‌اش ثابت نشده؛ چنین خروجی‌ای در تصمیم معاملاتی اثری ندارد. مهارت تاریخی: بهبود خطای پیش‌بینی نسبت به نرخ پایهٔ خود دارایی در دورهٔ آزمون دست‌نخورده. شرط ابطال: بسته شدن قیمت فراتر از کف (یا سقف) محتمل. روی هر ردیف بزنید تا جزئیات و نمودار باز شود.', 'small muted')]); }
+  function assetTab(ctx) { var S = ctx.S, N = ctx.R.N, L = ctx.R.L; if (!N || !L) return empty(ctx, 'جزئیات پیش‌بینی'); var ks = Object.keys(N.by); if (!ks.length) return empty(ctx, 'جزئیات پیش‌بینی');
+    var k = ks.indexOf(S.pick) >= 0 ? S.pick : (ks.filter(function (x) { return /mesghal/.test(x); })[0] || ks[0]); S.pick = k; var F = HZ.map(function (z) { return fc(k, z[0]); });
+    var pick = sel(S, 'pick', 'دارایی', ks.map(function (x) { return [x, name(x) + ' · ' + (GFA[N.by[x].fam] || '')]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'fa'); }), ctx);
+    var hzRows = F.map(function (f, i) { var z = HZ[i]; if (!f) return [z[2], '—', '—', '—', '—', '—', '—']; return [z[2] + ' (' + z[3] + ')', dirChip(f), isF(f.pu) ? pc(f.pu) + ' / ' + pc(1 - f.pu - f.pd) + ' / ' + pc(f.pd) : '—', f.band ? px(f.band[0]) + ' · ' + px(f.band[1]) + ' · ' + px(f.band[2]) : '—', f.range ? px(f.range[0]) + ' – ' + px(f.range[1]) : '—', f.e.T6 ? pc(f.e.T6[0]) + ' (معمول ' + pc(f.b0.T6[0]) + ')' : '—', f.end ? 'تا حدود ' + sh(f.end) : '—']; });
+    var f0 = F[1] || F[0] || F[2], perf = f0 ? f0.perf : null, RG = Hub.ammimlab ? Hub.ammimlab.RGFA : [];
+    var why = perf ? [['مدل جهت', (AM.CAND.filter(function (c) { return c.id === perf.sel; })[0] || {}).fa || perf.sel || '—'], ['وضعیت اعتبار', (STF[perf.st] || STF.none)[0]], ['چرا این مدل', 'در دورهٔ اعتبارسنجی (۶۰٪ اول دورهٔ آزمون) کمترین خطا را داشت و مدل ساده‌تر به‌طور معنادار از آن بدتر نبود'],
+      ['دورهٔ آزمون', perf.oos ? sh(perf.oos.from) + ' تا ' + sh(perf.oos.to) + '؛ دورهٔ دست‌نخورده از ' + sh(perf.oos.split) : '—'], ['خطای تاریخی', isF(perf.skill) ? 'خطای پیش‌بینی ' + pc(Math.abs(perf.skill), 1) + (perf.skill > 0 ? ' کمتر' : ' بیشتر') + ' از نرخ پایهٔ خود دارایی در دورهٔ دست‌نخورده' : '—'],
+      ['معناداری', isF(perf.q) ? 'q = ' + fa(perf.q, 3) + ' پس از اصلاح آزمون چندگانه؛ ' + fa(perf.indep, 0) + ' نتیجهٔ مستقل' : '—'], ['کالیبراسیون احتمال‌ها', isF(perf.ece) ? 'میانگین فاصلهٔ احتمال پیش‌بینی با فراوانی واقعی: ' + pc(perf.ece, 1) : '—'],
+      ['پایداری', perf.thirds ? 'مهارت در سه دورهٔ پیاپی: ' + perf.thirds.map(function (v) { return pc(v, 1); }).join(' | ') : '—'],
+      ['بهترین و بدترین شرایط', (function () { var g = perf.reg || {}, ks2 = Object.keys(g).filter(function (x) { return g[x] && isF(g[x][1]); }).sort(function (a, b) { return g[b][1] - g[a][1]; }); return ks2.length ? 'بهتر: ' + RG[ks2[0]] + ' (' + pc(g[ks2[0]][1], 1) + ')؛ ضعیف‌تر: ' + RG[ks2[ks2.length - 1]] + ' (' + pc(g[ks2[ks2.length - 1]][1], 1) + ')' : '—'; })()]] : [];
+    var hecm = f0 && f0.hecm ? P('مدل تصحیح خطای طلا (افق ۶۰ جلسه، ' + (STF[f0.hecm.st] || STF.none)[0] + ' در آزمون تاریخی): احتمال رشد ' + pc(f0.hecm.p) + ' در برابر نرخ پایهٔ ' + pc(f0.hecm.base) + ' — انحراف قیمت داخلی از برابری انس × دلار: z = ' + fa(f0.hecm.z, 2) + '.') : null;
+    return ctx.group([ctx.panel('پیش‌بینی ' + name(k), [pick, P('آخرین قیمت معتبر: ' + (f0 ? px(f0.px) + ' (' + sh(f0.d) + ')' : '—') + ' · گروه: ' + (GFA[N.by[k].fam] || '')), chart(k),
+        table(['افق', 'جهت', 'رشد / خنثی / افت', 'نزولی ۱۰٪ · پایه · صعودی ۹۰٪', 'کف – سقف محتمل', 'احتمال افت شدید', 'پنجرهٔ زمانی'], hzRows), hecm,
+        P('پنجرهٔ زمانی هر افق، پایان همان تعداد جلسهٔ معاملاتی است (تاریخ تقریبی). پنجره‌های زمانی چرخه‌ای و فیبوناچی در آزمون تاریخی برتری نداشتند (رهنمودهای ۳۰ و ۳۲)، پس این‌جا به‌عنوان پیش‌بینی زمان نمایش داده نمی‌شوند.', 'small muted')]),
+      ctx.panel('عملکرد مدل (به زبان ساده)', [why.length ? table(['پرسش', 'پاسخ'], why) : P('—'), P('این پیش‌بینی سیگنال نیست؛ حکم معاملاتی همین دارایی در «مرکز جامع فرصت‌های معاملاتی» است.', 'small muted')])]); }
+  function perfTab(ctx) { var L = ctx.R.L; if (!L) return empty(ctx, 'کیفیت پیش‌بینی‌ها'); var rows2 = [];
+    GROUPS.forEach(function (g) { var F = L.fam[g[0]]; if (!F) return; HZ.forEach(function (z) { var T = F.h[String(z[1])]; if (!T) return; var x = T.t.T1 || {}, y = T.t.T3 || {}, w = T.t.T6 || {};
+      rows2.push([g[1], z[2], stc(x.st), isF(x.skillH) ? pc(x.skillH, 1) : '—', stc(y.st), isF(y.skillH) ? pc(y.skillH, 1) : '—', stc(w.st), isF(w.skillH) ? pc(w.skillH, 1) : '—', T.oos ? sh(T.oos.split) + ' تا ' + sh(T.oos.to) : '—']); }); });
+    return ctx.panel('کیفیت پیش‌بینی‌ها در آزمون تاریخی', [table(['گروه', 'افق', 'جهت', 'مهارت جهت', 'کف و سقف', 'مهارت کف و سقف', 'ریسک افت شدید', 'مهارت ریسک', 'دورهٔ دست‌نخورده'], rows2),
+      P('مهارت = چند درصد خطای پیش‌بینی کمتر از «نرخ پایهٔ خود دارایی» (فراوانی تاریخی) در دوره‌ای که در ساخت و انتخاب مدل استفاده نشده است. جزئیات فنی در «مدل اختصاصی هوشمند بازار (AMMIM)» و «آزمایشگاه مدل‌ها».', 'small muted')]); }
+
+  function W(fn) { return function (ctx) { var r = fn(ctx); return r && r.el && !r.nodeType ? r : ctx.group([r]); }; }
+  Hub.forecast = { fc: fc, name: name };
+  Hub.toolkit.define({
+    id: 'forecast', title: 'Market Forecasting Center', sections: ['desk'], priority: 1, version: 1, storeKey: KEY, noFile: true,
+    summary: 'Where each asset is likely to go over 5, 20 and 60 sessions: direction and odds, probable price range, floor and ceiling, drawdown risk, time window, invalidation, and how well the model behind it did in the untouched test period — forecasts only, never a trade signal.',
+    sample: sample, blank: sample, run: run, scenarios: false,
+    eyebrow: function () { return 'Forecasting'; }, heading: function () { return 'مرکز پیش‌بینی بازار'; }, filename: function () { return 'Market_forecasts'; },
+    kpis: function (ctx) { var N = ctx.R.N, L = ctx.R.L, c = function (st) { var n = 0; if (L) Object.keys(L.fam).forEach(function (f) { Object.keys(L.fam[f].h).forEach(function (hz) { Object.keys(L.fam[f].h[hz].t).forEach(function (tg) { if (L.fam[f].h[hz].t[tg].st === st) n++; }); }); }); return n; }; return [
+      ['Assets forecast', function () { return N ? fa(Object.keys(N.by).length, 0) : '—'; }, function () { return N ? 'آخرین محاسبه ' + new Date(N.at).toLocaleDateString('fa-IR') : ''; }],
+      ['Approved outputs', function () { return fa(c('approved'), 0); }, function () { return 'در آزمون پیش‌ثبت‌شده'; }],
+      ['Trial outputs', function () { return fa(c('trial'), 0); }, function () { return 'نمایش با برچسب، بی‌اثر در تصمیم'; }],
+      ['Model version', function () { return L ? fa(L.ver, 0) : '—'; }, function () { return L ? 'آزمون تا ' + sh(L.dataTo) : ''; }]]; },
+    tabs: [{ group: 'پیش‌بینی', items: [['overview', 'نمای کلی بازارها', W(overview)], ['table', 'جدول جامع', W(tableTab)], ['asset', 'جزئیات و نمودار', W(assetTab)], ['perf', 'کیفیت پیش‌بینی‌ها', W(perfTab)]] }]
+  });
+})(window);

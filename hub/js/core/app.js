@@ -46,7 +46,7 @@
   var PLACE = { 'strategy-engine': 'strategy', company: 'statements', auditor: 'statements', valsummary: 'valuation', dcf: 'valuation', comps: 'valuation', precedents: 'valuation', wacc: 'valuation', 'rm-valuation': 'valuation',
     financing: 'financing', fundraise: 'financing', 'rm-capital': 'financing', 'rm-finmgmt': 'financing', 'debt-capacity': 'bonds', 'bond-issue': 'bonds', bond: 'bonds', 'bond-suite': 'bonds',
     ipo: 'ipo', 'ipo-suite': 'ipo', 'rm-governance': 'ipo', 'ma-suite': 'ib', accretion: 'ib', 'acq-pricing': 'ib', 'target-screen': 'ib', 'buyer-universe': 'ib', 'bid-compare': 'ib',
-    lbo: 'pe', 'pe-suite': 'pe', 'trading-engine': 'trading', astro: 'trading', 'time-price': 'trading', 'model-lab': 'desk', 'ammim': 'desk', 'trade-center': 'desk', 'analysis-center': 'desk', 'long-view': 'iran', 'efi': 'iran' };
+    lbo: 'pe', 'pe-suite': 'pe', 'trading-engine': 'trading', astro: 'trading', 'time-price': 'trading', 'model-lab': 'desk', 'ammim': 'desk', 'forecast': 'desk', 'trade-center': 'desk', 'analysis-center': 'desk', 'long-view': 'iran', 'efi': 'iran' };
   var OLD = { audit: 'statements', finmgmt: 'financing', finance: 'financing', buyside: 'ib', sellside: 'ib', signals: 'trading' };
   // tools shown inside another page (the strategy engine or a suite): reachable, but not listed twice
   var STRAT_IN = { 'strategy-studio': 'studio', 'rm-strategy': 'rm', 'five-forces': 'ff', kernel: 'kn', 'blue-ocean': 'bo', 'playing-to-win': 'pw' };
@@ -90,7 +90,16 @@
     // module page: the shared tools it hosts (data update centre) come first, as top links
     if (MOD && MAN()) sharedHere().concat(modOf('data-center') === MOD ? ['data-center'] : []).forEach(function (id) { var t = byId(id); if (t) nav.appendChild(link(id, id === 'data-center' ? 'مرکز به‌روزرسانی داده‌ها' : t.title, null, true)); });
     // module page: only this module (its own tools); the hub and the single-file build keep the system-wide links
-    if (!MOD) [['trade-center', 'مرکز جامع فرصت‌های معاملاتی'], ['data-center', 'مرکز به‌روزرسانی داده‌ها']].forEach(function (x) { if (byId(x[0])) nav.appendChild(link(x[0], x[1], null, true)); else if (M && M.tools[x[0]]) nav.appendChild(xlink(x[0], x[1], true)); });
+    // the desktop application (single shell): the nine-item main menu of directive 36; every other tool stays reachable below it
+    if (root.HUB_APP) { var MAINM = [['home', 'داشبورد', []], ['forecast', 'مرکز پیش‌بینی بازار', []], ['trade-center', 'مرکز فرصت‌های معاملاتی', []],
+        ['sig-stocks', 'تحلیل بازارها و دارایی‌ها', [['sig-gold', 'طلا و سکه'], ['sig-fx', 'دلار و ارز'], ['long-view', 'بازارهای ایران: سه افق'], ['iran-macro', 'اقتصاد ایران'], ['trading-engine', 'تحلیل کامل موتور (سنگین؛ بار اول حدود یک دقیقه)']]],
+        ['model-lab', 'آزمایشگاه مدل‌ها', [['ammim', 'مدل اختصاصی هوشمند بازار (AMMIM)']]], ['sig-temporal', 'چرخه‌های زمانی و تحلیل نجومی', [['time-price', 'سناریوهای زمان و قیمت'], ['astro', 'چرخه‌های سیاره‌ای (پژوهشی)']]],
+        ['analysis-center', 'مرکز تحلیل و اعتبارسنجی', []], ['data-center', 'مدیریت داده‌ها', [['market-data', 'مرکز داده‌های بازار']]], ['data-sources', 'تنظیمات و کلیدها', []]];
+      var mm2 = h('div', { class: 'nav-main', role: 'navigation', 'aria-label': 'منوی اصلی' });
+      MAINM.forEach(function (x, i) { if (x[0] !== 'home' && x[0] !== 'data-sources' && !byId(x[0])) return; var a = link(x[0], x[1], null, true); a.insertBefore(h('span', { class: 'nav-num', text: String(i + 1) }), a.firstChild); mm2.appendChild(a);
+        x[2].forEach(function (y) { if (byId(y[0])) { var b = link(y[0], y[1], null); b.classList.add('nav-sub'); mm2.appendChild(b); } }); });
+      nav.appendChild(mm2); nav.appendChild(h('div', { class: 'nav-sec static' }, [h('span', { text: 'ابزارهای مالی و همهٔ ابزارها' })])); }
+    if (!MOD && !root.HUB_APP) [['trade-center', 'مرکز جامع فرصت‌های معاملاتی'], ['data-center', 'مرکز به‌روزرسانی داده‌ها']].forEach(function (x) { if (byId(x[0])) nav.appendChild(link(x[0], x[1], null, true)); else if (M && M.tools[x[0]]) nav.appendChild(xlink(x[0], x[1], true)); });
     nav.appendChild(q);
     var groups = [];
     var addGrp = function (sid, label, items) {
@@ -404,7 +413,9 @@
     root.addEventListener('hashchange', route);
     // links to another page of the system wait for pending writes to reach the shared store
     document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target === '_blank') return;
-      var href = a.getAttribute('href'); if (!href || href.charAt(0) === '#' || /^[a-z]+:/i.test(href) || !/\.html(#|$)/.test(href)) return; e.preventDefault(); go(href); });
+      var href = a.getAttribute('href'); if (!href || href.charAt(0) === '#' || /^[a-z]+:/i.test(href) || !/\.html(#|$)/.test(href)) return; e.preventDefault();
+      if (root.HUB_APP) { var hs = href.split('#')[1]; location.hash = '#' + (hs || 'home'); return; }   // one page shell: another module is a hash, not a page
+      go(href); });
     if (!hold) return route();
     // the menu is drawn; the page itself waits for the data pull (one engine run, on the new data) — at most 45 s
     var v = document.getElementById('view'); if (v && !v.firstChild) { var m = document.createElement('p'); m.className = 'small muted'; m.id = 'boot-wait'; m.style.padding = '1rem'; m.textContent = (Hub.i18n && Hub.i18n.lang && Hub.i18n.lang() === 'en') ? 'Checking for new data from the computer…' : 'بررسی دادهٔ تازه از کامپیوتر …'; v.appendChild(m); }
@@ -423,7 +434,10 @@
   (function () { var b = root.document && document.getElementById('back-btn'); if (!b) return; var depth = 0;
     root.addEventListener('hashchange', function () { depth++; b.disabled = false; });
     b.addEventListener('click', function () { if (depth > 0 && root.history.length > 1) { depth = Math.max(0, depth - 2); root.history.back(); } else if (location.hash && location.hash !== '#home') location.hash = '#home'; }); })();
-  Hub.start = function () { var st = Hub.util.store, go = function () {
+  Hub.start = function () { var st = Hub.util.store;
+    // desktop background window: no pages, no menu — it only runs the jobs the UI window hands over (js/core/desktop.js)
+    if (Hub.desktop && Hub.desktop.engine) { document.title = 'Finance Hub · background'; Hub.__appStarted = true; return; }
+    var go = function () {
       // on the published site (phone): the market-data pages (desk, trading, Iran economy: they run the engine) are drawn after the data of
       // the computer are pulled — one engine run, on the new data; the other pages draw at once and the pull runs beside them
       var D = Hub.dataSync; if (!D || !D.bootFirst) { Hub.__appStarted = true; return start(); }
