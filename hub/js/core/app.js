@@ -46,7 +46,7 @@
   var PLACE = { 'strategy-engine': 'strategy', company: 'statements', auditor: 'statements', valsummary: 'valuation', dcf: 'valuation', comps: 'valuation', precedents: 'valuation', wacc: 'valuation', 'rm-valuation': 'valuation',
     financing: 'financing', fundraise: 'financing', 'rm-capital': 'financing', 'rm-finmgmt': 'financing', 'debt-capacity': 'bonds', 'bond-issue': 'bonds', bond: 'bonds', 'bond-suite': 'bonds',
     ipo: 'ipo', 'ipo-suite': 'ipo', 'rm-governance': 'ipo', 'ma-suite': 'ib', accretion: 'ib', 'acq-pricing': 'ib', 'target-screen': 'ib', 'buyer-universe': 'ib', 'bid-compare': 'ib',
-    lbo: 'pe', 'pe-suite': 'pe', 'trading-engine': 'trading', astro: 'trading', 'time-price': 'trading', 'model-lab': 'desk', 'ammim': 'desk', 'forecast': 'desk', 'trade-center': 'desk', 'analysis-center': 'desk', 'long-view': 'iran', 'efi': 'iran' };
+    lbo: 'pe', 'pe-suite': 'pe', 'trading-engine': 'trading', astro: 'trading', 'time-price': 'trading', 'model-lab': 'desk', 'ammim': 'desk', 'research': 'desk', 'forecast': 'desk', 'trade-center': 'desk', 'analysis-center': 'desk', 'long-view': 'iran', 'efi': 'iran' };
   var OLD = { audit: 'statements', finmgmt: 'financing', finance: 'financing', buyside: 'ib', sellside: 'ib', signals: 'trading' };
   // tools shown inside another page (the strategy engine or a suite): reachable, but not listed twice
   var STRAT_IN = { 'strategy-studio': 'studio', 'rm-strategy': 'rm', 'five-forces': 'ff', kernel: 'kn', 'blue-ocean': 'bo', 'playing-to-win': 'pw' };
@@ -93,7 +93,7 @@
     // the desktop application (single shell): the nine-item main menu of directive 36; every other tool stays reachable below it
     if (root.HUB_APP) { var MAINM = [['home', 'داشبورد', []], ['forecast', 'مرکز پیش‌بینی بازار', []], ['trade-center', 'مرکز فرصت‌های معاملاتی', []],
         ['sig-stocks', 'تحلیل بازارها و دارایی‌ها', [['sig-gold', 'طلا و سکه'], ['sig-fx', 'دلار و ارز'], ['long-view', 'بازارهای ایران: سه افق'], ['iran-macro', 'اقتصاد ایران'], ['trading-engine', 'تحلیل کامل موتور (سنگین؛ بار اول حدود یک دقیقه)']]],
-        ['model-lab', 'آزمایشگاه مدل‌ها', [['ammim', 'مدل اختصاصی هوشمند بازار (AMMIM)']]], ['sig-temporal', 'چرخه‌های زمانی و تحلیل نجومی', [['time-price', 'سناریوهای زمان و قیمت'], ['astro', 'چرخه‌های سیاره‌ای (پژوهشی)']]],
+        ['model-lab', 'آزمایشگاه مدل‌ها', [['ammim', 'مدل اختصاصی هوشمند بازار (AMMIM)'], ['research', 'موتور تحقیق و انتخاب مدل']]], ['sig-temporal', 'چرخه‌های زمانی و تحلیل نجومی', [['time-price', 'سناریوهای زمان و قیمت'], ['astro', 'چرخه‌های سیاره‌ای (پژوهشی)']]],
         ['analysis-center', 'مرکز تحلیل و اعتبارسنجی', []], ['data-center', 'مدیریت داده‌ها', [['market-data', 'مرکز داده‌های بازار']]], ['data-sources', 'تنظیمات و کلیدها', []]];
       var mm2 = h('div', { class: 'nav-main', role: 'navigation', 'aria-label': 'منوی اصلی' });
       MAINM.forEach(function (x, i) { if (x[0] !== 'home' && x[0] !== 'data-sources' && !byId(x[0])) return; var a = link(x[0], x[1], null, true); a.insertBefore(h('span', { class: 'nav-num', text: String(i + 1) }), a.firstChild); mm2.appendChild(a);
