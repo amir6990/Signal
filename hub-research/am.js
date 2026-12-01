@@ -27,5 +27,9 @@ for (const f of FAMS) { const t0 = Date.now(), F = family(f); const P = AL.build
   for (const h of HS) { const t1 = Date.now(); const Rn = AL.run(P, h, {}); if (!Rn) { console.log('\n  h' + h, 'not enough data'); continue; }
     const J = AL.judge(Rn, { boot: 2000 }), fn = AL.finalNow(P, h);
     OUT[f].h[h] = { t: J, adp: AL.adpTable(Rn), oos: { from: Rn.cal[Rn.start], split: Rn.cal[Rn.split], to: Rn.cal[Rn.end], rows: Rn.R.length }, W: Rn.W, now: fn ? fn.now : null };
+    if (h === 20 && J.T1) { try { const s0 = Rn.start, sp = Rn.split, e = Rn.end, fx = AL.CANDS.filter(c => !['B0', 'ADP', 'STK'].includes(c)); let best = null, bs = -1e9;
+        fx.forEach(c => { const k = AL.skillOf(Rn, 'T1', c, s0, sp - 1); if (k && k.skill > bs) { bs = k.skill; best = c; } });
+        if (best) { const ds = AL.dateSeries(Rn, 'T1', 'ADP', best, Rn.Y, sp, e), b = AL.boot(ds.d, 20, 2000, 13), a = AL.skillOf(Rn, 'T1', 'ADP', sp, e), x = AL.skillOf(Rn, 'T1', best, sp, e);   // d = loss(fixed) - loss(ADP): positive = adaptive better
+          OUT[f].h[h].E = b ? { fixed: best, valSkillFixed: bs, skillAdp: a && a.skill, skillFixed: x && x.skill, meanDiff: b.mean, p: b.p, nDates: ds.d.length } : { fixed: best, none: 'too few dates' }; } } catch (err) { OUT[f].h[h].E = { err: String(err.message || err) }; } }
     console.log('\n  h' + h, 'rows', Rn.R.length, ((Date.now() - t1) / 1000).toFixed(0) + 's', Object.keys(J).map(tg => tg + ':' + J[tg].sel + ' v' + J[tg].cand[J[tg].sel].v + ' h' + J[tg].cand[J[tg].sel].h + ' p' + J[tg].p.toFixed(3)).join(' | ')); }
   fs.writeFileSync('am-' + f + '.json', JSON.stringify(OUT[f])); }

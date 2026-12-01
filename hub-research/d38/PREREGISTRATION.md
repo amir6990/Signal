@@ -39,3 +39,11 @@ Survivorship bias (delisted shares absent); no fundamentals; client-flow data ~4
 
 ## Addendum A (2026-12-01, written before any extended candidate was run on a family)
 Fixed hyper-parameters, never tuned on outcomes: Lasso-logit/linear λ = 0.02·sd(y) (logit: 0.01), α = 1; ElasticNet λ = 0.04·sd(y) (logit 0.02), α = 0.5; features standardised as for the ridge; quantile regression = IRLS check loss at q = 10/50/90 %, ridge 0.01, ≤ 8,000 stride-sampled training rows, only for the T2 quantile target (for the other targets QR equals B0 and cannot be selected). Candidate complexity for the «simpler wins» rule: LAS 3, ENT 3, QR 4 (ridge LIN = 3). The extra candidates are **opt-in** (`ammimlab.setExt(true)`); with it off every d34 result is byte-identical (regression-checked on gold h5).
+
+## Addendum B (2026-12-01, before any stock-family or any non-gold run of the extended candidates)
+Speed only, no change of method: Lasso / ElasticNet are fitted on at most 20,000 stride-sampled training rows (the quantile regression already used ≤ 8,000). Gold (≈ 10 k training rows) is unaffected, so the gold runs already made are valid under this rule. Run order: all families at h = 5, 20, 60 first; h = 1 and 10 afterwards; h = 120 last (descriptive).
+
+## Addendum C (2026-12-01, before any h=20 job ran)
+- Test E is implemented as a paired date-block bootstrap (block 20) on the holdout of T1 at h=20: the adaptive candidate ADP against the fixed candidate with the best validation skill (candidates other than B0/ADP/STK). One-sided p; BH over the 9 pre-registered E tests (unrun tests count as p = 1; the step-up monotonic correction is not applied, which is conservative).
+- Deviation, stated up front: the "shuffled adaptation null" bar described earlier is NOT implemented; only the paired bootstrap is. E therefore cannot support a claim stronger than "adaptive was better/not better than the fixed choice on this holdout".
+- Compute reality: one job (one family × one horizon) takes ≈9 minutes with two workers on 2 cores. The full queue (108 jobs here) needs many hours, so the session can only judge the subset that finished; the rest is meant for the user's PC (run-trainer.bat).

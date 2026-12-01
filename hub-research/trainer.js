@@ -16,7 +16,7 @@ const FAMS_ORDER = ['gold', 'fx', 'world', 'index', 'crypto', 'cmdty', 'cfund', 
 const GROUP = f => ['stock', 'eqfund', 'cfund', 'fixed'].includes(f) ? 'stocks' : f === 'index' ? 'tse' : 'tgju';
 function dataVer() { const o = {}, g = { stocks: fs.readdirSync(DATA).filter(f => /^stocks(-base)?(-\d+)?\.json$/.test(f)).sort(), tse: ['tse.json'], tgju: ['tgju.json'] };
   for (const k of Object.keys(g)) o[k] = sha(g[k].map(f => f + ':' + fileSha(path.join(DATA, f))).join('|')).slice(0, 10); return o; }
-const qf = path.join(OUT, 'queue.json'), read = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } }, write = (f, o) => { const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
+const TAG = process.env.TAG || '', qf = path.join(OUT, 'queue' + (TAG ? '-' + TAG : '') + '.json'), read = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } }, write = (f, o) => { const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const HZ_DEFAULT = [5, 20, 60, 10, 1, 120];   // prereg order: the d34 horizons first, then the new ones; 120 is descriptive only
 
@@ -25,7 +25,8 @@ function plan() { const dv = dataVer(), cv = codeVer(), Q = read(qf) || { jobs: 
     jobs.push(prev && prev.status === 'done' && fs.existsSync(path.join(OUT, id + '.json')) ? prev : { id, fam: f, h, set: SET, dataset: dv[GROUP(f)], code: cv, status: 'queued' }); }
   const R = { rs: 'd38', v: 1, at: Date.now(), dataset: JSON.stringify(dv), code: cv, jobs }; write(qf, R); return R; }
 
-function publish(Q) { const pub = { rs: 'd38', v: 1, at: Date.now(), dataset: Q.dataset, code: Q.code, jobs: Q.jobs.map(j => ({ id: j.id, fam: j.fam, h: j.h, set: j.set, status: j.status, ms: j.ms, msg: j.msg })) };
+function publish(Q) { const all = {}; fs.readdirSync(OUT).filter(f => /^queue(-.*)?\.json$/.test(f)).forEach(f => { const q = read(path.join(OUT, f)); if (q && q.jobs) q.jobs.forEach(j => { if (!all[j.id] || all[j.id].status !== 'done') all[j.id] = j; }); }); Q.jobs.forEach(j => { all[j.id] = j; });
+  const pub = { rs: 'd38', v: 1, at: Date.now(), dataset: Q.dataset, code: Q.code, jobs: Object.values(all).map(j => ({ id: j.id, fam: j.fam, h: j.h, set: j.set, status: j.status, ms: j.ms, msg: j.msg })) };
   const f = path.join(DATA, 'research.json'), prev = read(f), ps = prev && prev.stores && prev.stores['hub.research.v1']; if (ps && ps.res) { pub.res = ps.res; pub.bh = ps.bh; }   // keep the last judged results
   write(f, { stores: { 'hub.research.v1': pub } }); }
 
