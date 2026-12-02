@@ -134,6 +134,37 @@
   function sample() { return { version: 1, tool: 'research', fam: 'all', hz: 'all', tg: 'all' }; }
   function run(S) { var L = RS.ammim(), rows = RS.rows(L), M = RS.matrix(L), live = {}, hist = []; try { live = RS.live(); hist = RS.history(); } catch (e) { /* ignore */ }
     return { L: L, rows: rows, M: M, live: live, hist: hist, Q: RS.queue(), health: RS.health(), checks: L ? [] : [{ level: 'info', msg: 'نتیجهٔ AMMIM هنوز دریافت نشده است.' }] }; }
+
+  /* ---- command centre: one screen, evidence levels only (no P&L exists, none is shown) ---- */
+  var GRP = [['پایه و رژیم', ['B0', 'B1']], ['خطی و جریمه‌ای', ['LIN', 'LAS', 'ENT']], ['درختی', ['GBM']], ['ترکیبی', ['STK', 'ADP']], ['ویژگی‌محور', ['PREV', 'PPREV']], ['چندکی', ['QR']]];
+  function bar(pct, cls) { var d = h('div', { style: 'height:8px;border-radius:4px;background:var(--panel-2);overflow:hidden;min-width:90px' }, [h('div', { style: 'height:100%;width:' + Math.max(0, Math.min(100, pct)) + '%;background:var(--' + (cls || 'good') + ')' })]); return d; }
+  function tile(lab, val, sub, cls) { return h('div', { style: 'flex:1 1 150px;border:1px solid var(--line);background:var(--panel);border-radius:var(--r);padding:10px 12px', 'data-notr': '1' }, [h('div', { class: 'small', style: 'color:var(--muted)', text: lab }), h('div', { style: 'font:600 22px var(--font-num);color:var(--' + (cls || 'fg') + ')', text: val }), h('div', { class: 'small', style: 'color:var(--muted)', text: sub || '' })]); }
+  function cmdTab(ctx) { var R = ctx.R, Q = R.Q; if (!Q || !Q.fin) return ctx.panel('مرکز فرمان', [P('نتیجهٔ کنترل‌ها هنوز منتشر نشده است.')]);
+    var cells = Q.fin.cells, T = Q.fin.tiers || {}, nom = (Q.nom && Q.nom.cells) || [], reg = nom.filter(function (c) { return c.freeze === 'd34-register'; }).length, sh2 = nom.filter(function (c) { return c.freeze === 'shadow'; }).length, graded = 0;
+    nom.forEach(function (c) { if (c.live) graded += c.live.graded || 0; }); Object.keys(R.live || {}).forEach(function (k) { graded += R.live[k].n || 0; });
+    var tot = cells.length, out = [];
+    out.push(h('div', { style: 'display:flex;flex-wrap:wrap;gap:10px' }, [tile('تأییدشدهٔ تاریخی', fa(tot, 0), 'holdout، با BH'), tile('پایدار (robust)', fa(T.robust || 0, 0), 'پس از کنترل رانش و رژیم', 'good'), tile('در ثبت زنده', fa(reg + sh2, 0), fa(reg, 0) + ' ثبت d34 · ' + fa(sh2, 0) + ' ثبت سایه'),
+      tile('نتیجهٔ زندهٔ امتیازدهی‌شده', fa(graded, 0), graded ? 'بررسی پس از ≥۱۰ مستقل' : 'هنوز هیچ — زنده‌تأییدشده نداریم', graded ? 'fg' : 'warn'), tile('آزمون‌های داوری‌شده', fa(R.rows.length ? (Q.bh && Q.bh.run) || 0 : 0, 0), 'از ' + fa((Q.bh && Q.bh.total) || 375, 0) + ' پیش‌ثبت‌شده')]));
+    // six model groups
+    var cards = GRP.map(function (g) { var mine = cells.filter(function (c) { return g[1].indexOf(c.sel) >= 0; }), rb = mine.filter(function (c) { return c.tier === 'robust'; }), best = rb.reduce(function (m, c) { return isF(c.skillH) && c.skillH > m ? c.skillH : m; }, -1);
+      return h('div', { style: 'flex:1 1 170px;border:1px solid var(--line);background:var(--panel);border-radius:var(--r);padding:10px 12px', 'data-notr': '1' }, [h('div', { style: 'font-weight:600', text: g[0] }), h('div', { class: 'small', style: 'color:var(--muted)', text: g[1].join(' · ') }),
+        h('div', { style: 'margin-top:6px;font:600 20px var(--font-num)', text: fa(mine.length, 0) }), h('div', { class: 'small', text: 'سلول تأییدشده' }), bar(tot ? 100 * mine.length / tot : 0, 'accent-2'), h('div', { class: 'small', style: 'margin-top:4px;color:var(--muted)', text: 'پایدار: ' + fa(rb.length, 0) + (best >= 0 ? ' · بهترین مهارت ' + f3(best) : '') })]); });
+    out.push(ctx.panel('گروه‌های مدل — کدام خانواده در کجا برنده شد', [P('هر کارت تعداد سلول‌های تأییدشدهٔ تاریخی را می‌شمارد که مدل منتخبشان از آن گروه است. «مهارت» = کاهش زیان نسبت به مبنای B0 روی holdout؛ نه سود و نه زنده.'), h('div', { style: 'display:flex;flex-wrap:wrap;gap:10px' }, cards)]));
+    // heat map class × horizon
+    var HS = [1, 5, 10, 20, 60], fams = {}; cells.forEach(function (c) { fams[c.f] = 1; });
+    var hm = Object.keys(fams).map(function (f) { return [FA(f)].concat(HS.map(function (hh) { var m = cells.filter(function (c) { return c.f === f && c.h === hh; }), r = m.filter(function (c) { return c.tier === 'robust'; }).length; if (!m.length) return '·'; return h('span', { class: 'sev ' + (r ? 'sev-good' : 'sev-warn'), 'data-notr': '1', title: 'تأییدشده ' + m.length + ' · پایدار ' + r, text: fa(r, 0) + '/' + fa(m.length, 0) }); })); });
+    out.push(ctx.panel('نقشهٔ پوشش — پایدار / تأییدشده به تفکیک کلاس و افق', [P('سبز = دست‌کم یک سلول پایدار؛ زرد = تأییدشده ولی هیچ‌کدام پایدار نیست؛ «·» = تأییدی وجود ندارد.'), table(['کلاس'].concat(HS.map(function (x) { return HFA[x]; })), hm)]));
+    // projection from holdout
+    if (Q.proj) { var rows = nom.filter(function (c) { return Q.proj[c.f + '|' + c.h + '|' + c.tg]; }).map(function (c) { var pr = Q.proj[c.f + '|' + c.h + '|' + c.tg]; return { c: c, pr: pr }; }).sort(function (a, b) { return (a.pr.n10 ? a.pr.n10.p_pos : 0) - (b.pr.n10 ? b.pr.n10.p_pos : 0); });
+      var pc = function (x) { return x ? fa(100 * x.p_pos, 0) + '٪' : '—'; };
+      out.push(ctx.panel('انتظار از ثبت زنده — برآورد از holdout (شاهد زنده نیست)', [P('اگر آینده مثل holdout رفتار کند، احتمال اینکه مهارت زنده پس از n نتیجهٔ مستقل مثبت باشد. زیر ۸۰٪ یعنی حتی لبهٔ واقعی با قاعدهٔ «منفی پس از ۱۰ نتیجه ⇒ تنزل» اغلب تنزل می‌یابد. فرض پایداری و بدون بایاس بازمانده است؛ خوش‌بینانه.'),
+        table(['کلاس', 'افق', 'وظیفه', 'مدل', 'مهارت holdout', 'P(>۰) n=۱۰', 'نوار', 'n=۲۰', 'n=۴۰', 'بازهٔ ۱۰–۹۰٪ (n=۱۰)'], rows.map(function (x) { var p = x.pr, n10 = p.n10; return [FA(x.c.f), HFA[x.c.h] || x.c.h, TGFA[x.c.tg] || x.c.tg, x.c.sel, f3(p.holdSkill), pc(n10), bar(n10 ? 100 * n10.p_pos : 0, n10 && n10.p_pos >= 0.8 ? 'good' : 'warn'), pc(p.n20), pc(p.n40), n10 ? f3(n10.p10) + ' تا ' + f3(n10.p90) : '—']; }))]));
+    }
+    // stream
+    if (Q.stream && Q.stream.length) out.push(ctx.panel('جریان ثبت — آخرین پیش‌بینی‌های ثبت‌شده پیش از نتیجه', [P('هر ردیف پیش‌بینی منجمدشده است؛ تا گذشتن افق «منتظر نتیجه» می‌ماند. هیچ سود یا زیانی در کار نیست.'),
+      table(['کلاس', 'افق', 'وظیفه', 'مدل', 'دارایی', 'تاریخ داده', 'پیش‌بینی', 'وضعیت'], Q.stream.map(function (e) { return [FA(e.f), HFA[e.h] || e.h, TGFA[e.tg] || e.tg, e.sel, e.k, sh(e.d), (e.p || []).slice(0, 2).map(function (v) { return f3(v); }).join(' / '), e.res ? chip('امتیازدهی‌شده', 'sev-good') : chip('منتظر نتیجه', 'sev-info')]; }))]));
+    out.push(ctx.panel('نردبان شواهد', [table(['سطح', 'معنی', 'وضعیت فعلی'], [['۱ · تاریخی (اعتبارسنجی)', 'انتخاب مدل', fa(tot, 0) + ' سلول تأییدشده'], ['۲ · خارج از نمونه (holdout)', 'داوری BH و کنترل‌ها', fa(T.robust || 0, 0) + ' سلول پایدار'], ['۳ · زنده', 'پیش‌بینی ثبت‌شده پیش از نتیجه', graded ? fa(graded, 0) + ' امتیازدهی‌شده' : 'خالی']]), P('هیچ سطحی با سطح دیگر ادغام نمی‌شود؛ هیچ سلولی به موتور تصمیم وصل نیست.')]));
+    return h('div', null, out); }
   TK.define({
     id: 'research', title: 'Adaptive historical model research & selection engine', sections: ['desk'], priority: 3, version: 1, storeKey: KEY, noFile: true,
     intro: 'یک نمای مدیریتی واحد: کدام مدل برای کدام کلاس دارایی، افق و وظیفه، با چه شواهدی، و کجا هیچ مدلی تأیید نشده. فقط می‌خواند؛ هیچ عددی را دوباره حساب نمی‌کند.',
@@ -142,7 +173,7 @@
     kpis: function (ctx) { var c = function () { var o = { a: 0, t: 0, n: 0 }; (ctx.R.rows || []).forEach(function (r) { if (r.st === 'approved') o.a++; else if (r.st === 'trial') o.t++; o.n++; }); return o; }; return [
       ['Approved', function () { return fa(c().a, 0); }, function () { return 'از ' + fa(c().n, 0) + ' آزمون'; }], ['Trial', function () { return fa(c().t, 0); }, function () { return 'بی‌اثر در تصمیم'; }],
       ['Matrix cells', function () { return fa((ctx.R.M || []).length, 0); }, function () { return 'کلاس × افق'; }], ['Data to', function () { return ctx.R.L ? sh(ctx.R.L.dataTo) : '—'; }, function () { return ctx.R.L ? 'نسخهٔ ' + fa(ctx.R.L.ver, 0) : ''; }]]; },
-    tabs: [{ group: 'نتیجه', items: [['sum', 'نمای اجرایی', W(sumTab)], ['mat', 'ماتریس انتخاب', W(matTab)], ['rank', 'رتبه‌بندی بر حسب وظیفه', W(rankTab)], ['fin', 'ردهٔ نهایی و توافق', W(finTab)]] },
+    tabs: [{ group: 'نتیجه', items: [['cmd', 'مرکز فرمان', W(cmdTab)], ['sum', 'نمای اجرایی', W(sumTab)], ['mat', 'ماتریس انتخاب', W(matTab)], ['rank', 'رتبه‌بندی بر حسب وظیفه', W(rankTab)], ['fin', 'ردهٔ نهایی و توافق', W(finTab)]] },
       { group: 'اعتبار', items: [['wf', 'پنجره‌های Walk-Forward', W(wfTab)], ['reg', 'رژیم‌ها', W(regTab)], ['acc', 'دقت پیش‌بینی‌های ثبت‌شده', W(accTab)], ['mon', 'پایش انتخاب مدل', W(monTab)]] },
       { group: 'عملیات', items: [['exp', 'مرکز آزمایش', W(expTab)], ['hist', 'تاریخچهٔ آزمایش‌ها', W(histTab)], ['meth', 'روش و محدودیت‌ها', W(methTab)]] }]
   });
