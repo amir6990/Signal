@@ -92,9 +92,21 @@ async function onMessage(cfg, st, S, msg) {
   }
 }
 /* ---------- one cycle: refresh hub data -> detect -> deliver ---------- */
+/* D43 — overlay the local collector's quotes (hub-live, http://127.0.0.1:8791): fresh Live/Delayed/Closed prices replace the Hub's last-published price for stop/target
+   detection; assets whose live quote is Stale/Offline never produce a NEW signal; a collector outage is reported once (never silent). Collector absent => unchanged behaviour. */
+async function overlayLive(cfg, S) {
+  const base = (cfg.liveBase || process.env.HUB_LIVE_URL || 'http://127.0.0.1:8791').replace(/\/$/, ''); let j;
+  try { const r = await fetch(base + '/api/latest', { signal: AbortSignal.timeout(4000) }); if (!r.ok) throw new Error('HTTP ' + r.status); j = await r.json(); } catch (e) { return { connected: false, ev: cfg.liveBase || process.env.HUB_LIVE_URL ? [{ id: 'live:down:' + Math.floor(Date.now() / 3600000), type: 'data', text: '🔌 جمع‌آوری‌کنندهٔ داده زنده در دسترس نیست؛ ربات از آخرین انتشار Hub استفاده می‌کند.' }] : [] }; }
+  const by = j.by || {}, blocked = []; let used = 0;
+  const apply = a => { const q = by[a.key]; if (!q || !(q.px > 0)) return; if (q.status === 'Live' || q.status === 'Delayed' || q.status === 'Closed') { a.px = q.px; a.liveStatus = q.status; used++; } else if (q.status === 'Stale' || q.status === 'Offline') { a.liveBlock = q.status; blocked.push(a.key); } };
+  (S.assets || []).forEach(apply); S.opps.concat(S.near || []).forEach(a => { if (!a.liveStatus && !a.liveBlock) apply(a); });
+  S.opps = S.opps.filter(a => !a.liveBlock); S.near = (S.near || []).filter(a => !a.liveBlock);
+  return { connected: true, used, blocked, ev: [] };
+}
 async function cycle(cfg, st, hooks) {
   const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); const S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain);
-  const ev = detect(S, st, cfg); const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
+  S.live = await overlayLive(cfg, S);
+  const ev = detect(S, st, cfg); if (S.live && S.live.ev) ev.push(...S.live.ev.filter(e => { const k = e.id; return !st.liveSeen || st.liveSeen !== k; })); if (S.live && S.live.ev && S.live.ev[0]) st.liveSeen = S.live.ev[0].id; const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
 }
 async function pollOnce(cfg, st, S, timeout) {
   const ups = await api(cfg, 'getUpdates', { offset: st.offset || 0, timeout: timeout == null ? 20 : timeout, allowed_updates: ['message'] });
@@ -107,5 +119,5 @@ async function main() {
   const run = async () => { try { const r = await cycle(cfg, st); S = r.S; console.log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; console.error('cycle error:', e.message); } lastRun = Date.now(); };
   await run(); for (;;) { try { await pollOnce(cfg, st, S, 20); } catch (e) { console.error('poll error:', e.message); await new Promise(r => setTimeout(r, 5000)); } if (Date.now() - lastRun > cfg.intervalMinutes * 60000) await run(); }
 }
-module.exports = { loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
+module.exports = { overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
 if (require.main === module) main();

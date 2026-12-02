@@ -1,0 +1,10 @@
+const http = require('http'), B = require('../bot.js'); let f = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) f++; };
+const srv = http.createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ at: Date.now(), by: { a: { px: 105, status: 'Live' }, b: { px: 50, status: 'Stale' }, c: { px: 9, status: 'Offline' } } })); });
+srv.listen(0, async () => { const port = srv.address().port, S = { assets: [{ key: 'a', px: 100 }, { key: 'b', px: 40 }, { key: 'c', px: 8 }], opps: [{ key: 'a', px: 100 }, { key: 'b', px: 40 }], near: [{ key: 'c', px: 8 }] };
+  const L = await B.overlayLive({ liveBase: 'http://127.0.0.1:' + port }, S);
+  ok(L.connected && S.assets[0].px === 105, 'fresh live price replaces published price'); ok(S.assets[1].px === 40 && S.assets[1].liveBlock === 'Stale', 'stale live quote is NOT used and marks block');
+  ok(S.opps.length === 1 && S.opps[0].key === 'a', 'opportunity on stale-live asset removed'); ok(S.near.length === 0, 'near item on offline-live asset removed');
+  srv.close(); const D = await B.overlayLive({ liveBase: 'http://127.0.0.1:1' }, { assets: [], opps: [] });
+  ok(!D.connected && D.ev.length === 1 && D.ev[0].type === 'data', 'collector down (configured) -> one data alert, not silent');
+  const N = await B.overlayLive({}, { assets: [], opps: [] }); ok(!N.connected && N.ev.length === 0, 'collector never configured/absent -> unchanged behaviour');
+  console.log(f ? f + ' failed' : 'all pass'); process.exit(f ? 1 : 0); });
