@@ -1,0 +1,2 @@
+stock h5 HAR hold-4532.9464 p0.989 thirds+0 | GJR hold-0.0121 p1.000 thirds+2 | EGARCH hold-0.0232 p1.000 thirds+0 | THETA hold0.0103 p0.000 thirds+2 | SARIMA hold0.0239 p0.000 thirds+3 | DRIFT hold0.0236 p0.000 thirds+2 76s
+stock h20 HAR hold-2322.2891 p0.996 thirds+0 | GJR hold-0.0246 p1.000 thirds+2 | EGARCH hold-0.0202 p1.000 thirds+0 | THETA hold0.0097 p0.000 thirds+2 | SARIMA hold0.0172 p0.030 thirds+2 | DRIFT hold0.0315 p0.013 thirds+2 123s

@@ -16,7 +16,7 @@ const FAMS_ORDER = ['gold', 'fx', 'world', 'index', 'crypto', 'cmdty', 'cfund', 
 const GROUP = f => ['stock', 'eqfund', 'cfund', 'fixed'].includes(f) ? 'stocks' : f === 'index' ? 'tse' : 'tgju';
 function dataVer() { const o = {}, g = { stocks: fs.readdirSync(DATA).filter(f => /^stocks(-base)?(-\d+)?\.json$/.test(f)).sort(), tse: ['tse.json'], tgju: ['tgju.json'] };
   for (const k of Object.keys(g)) o[k] = sha(g[k].map(f => f + ':' + fileSha(path.join(DATA, f))).join('|')).slice(0, 10); return o; }
-const TAG = process.env.TAG || '', qf = path.join(OUT, 'queue' + (TAG ? '-' + TAG : '') + '.json'), read = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } }, write = (f, o) => { const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
+const TAG = process.env.TAG || '', qf = path.join(OUT, 'queue' + (TAG ? '-' + TAG : '') + '.json'), read = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } }, write = (f, o) => { const t = f + '.tmp' + process.pid; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const HZ_DEFAULT = [5, 20, 60, 10, 1, 120];   // prereg order: the d34 horizons first, then the new ones; 120 is descriptive only
 

@@ -34,13 +34,21 @@ function ols(X, y) { const k = X[0].length, A = Array.from({ length: k }, () => 
 function thetaFc(lp, h) { const y = lp.slice(-250), T = y.length; let best = null, bs = 1e99; for (let a = 0.05; a < 0.96; a += 0.1) { let l = y[0], s = 0; for (let t = 1; t < T; t++) { const e = y[t] - l; s += e * e; l += a * e; } if (s < bs) { bs = s; best = a; } }
   let l = y[0]; for (let t = 1; t < T; t++) l += best * (y[t] - l); let mx = (T - 1) / 2, my = y.reduce((a, b) => a + b, 0) / T, sxy = 0, sxx = 0; for (let t = 0; t < T; t++) { sxy += (t - mx) * (y[t] - my); sxx += (t - mx) * (t - mx); } const b0 = sxy / sxx;
   const a = best; return l + 0.5 * b0 * (h - 1 + 1 / a - Math.pow(1 - a, T) / a) - y[T - 1]; }
+
+// SARIMA(p,0,q)(1,0,1)_5 on log returns (d = 1 on log price), p,q in {0,1} chosen by AIC on the training window; CSS estimation (Nelder–Mead)
+function sarmaRes(x, th, ord) { const [p, q] = ord, ph = p ? th[0] : 0, tt = q ? th[p] : 0, Ph = th[p + q], Th = th[p + q + 1], n = x.length, e = new Array(n).fill(0); let ss = 0;
+  for (let t = 0; t < n; t++) { const g = (a, k) => (t - k >= 0 ? a[t - k] : 0); const ar = ph * g(x, 1) + Ph * g(x, 5) - ph * Ph * g(x, 6), ma = tt * g(e, 1) + Th * g(e, 5) + tt * Th * g(e, 6); e[t] = x[t] - ar - ma; if (t >= 6) ss += e[t] * e[t]; } return { e, ss }; }
+function sarimaFit(r) { const c = r.reduce((a, b) => a + b, 0) / r.length, x = r.map(v => v - c); let best = null;
+  [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(ord => { const k = ord[0] + ord[1] + 2, f = th => { if (th.some(v => Math.abs(v) > 0.98)) return 1e12; return sarmaRes(x, th, ord).ss; }, th = nm(f, new Array(k).fill(0.05), 120), ss = f(th), aic = x.length * Math.log(ss / x.length) + 2 * k; if (!best || aic < best.aic) best = { ord, th, aic }; }); best.c = c; return best; }
+function sarimaFc(r, M, h) { const x = r.map(v => v - M.c), { e } = sarmaRes(x, M.th, M.ord), [p, q] = M.ord, ph = p ? M.th[0] : 0, tt = q ? M.th[p] : 0, Ph = M.th[p + q], Th = M.th[p + q + 1], xs = x.slice(), es = e.slice(); let sum = 0; const n0 = x.length;
+  for (let k = 0; k < h; k++) { const t = n0 + k, g = (a, j) => (t - j >= 0 ? a[t - j] : 0), v = ph * g(xs, 1) + Ph * g(xs, 5) - ph * Ph * g(xs, 6) + tt * g(es, 1) + Th * g(es, 5) + tt * Th * g(es, 6); xs.push(v); es.push(0); sum += v + M.c; } return sum; }
 // ---------- per asset forecasts at origins t (info up to and including t only)
 function assetRun(A, h, cut) { const n = cut || A.c.length, c = A.c.slice(0, n), lh = A.h.slice(0, n), ll = A.l.slice(0, n), r = [0]; for (let i = 1; i < n; i++) r.push(Math.log(c[i] / c[i - 1]));
   const pk = lh.map((x, i) => { const a = Math.log(Math.max(x, ll[i]) / Math.min(x, ll[i])); return a * a / (4 * Math.LN2); });
   const rr = r.map(x => x * x), cs = [0]; rr.forEach(x => cs.push(cs[cs.length - 1] + x)); const ps = [0]; pk.forEach(x => ps.push(ps[ps.length - 1] + x));
   const mean = (S, a, b) => (S[b + 1] - S[a]) / (b - a + 1); const O = [];
   let ew = []; { let s = rr.slice(1, 60).reduce((a, b) => a + b, 0) / 59; ew[0] = s; for (let i = 1; i < n; i++) { s = 0.94 * s + 0.06 * rr[i]; ew[i] = s; } }
-  let gj = null, eg = null, gjAt = -1, egAt = -1, har = null, harAt = -1, hx = [], hy = [];
+  let sar = null, sarAt = -1, gj = null, eg = null, gjAt = -1, egAt = -1, har = null, harAt = -1, hx = [], hy = [];
   for (let t = MIN; t + h < n; t += STEP) { const R = mean(cs, t + 1, t + h), o = { t, d: A.d[t], R, ewma: ew[t] };
     const feat = tt => [1, pk[tt], mean(ps, tt - 4, tt), mean(ps, tt - 21, tt)];
     if (t - harAt >= 63 * STEP / STEP * 1 || !har) { const X = [], y = []; for (let s = 60; s + h <= t; s += 2) { X.push(feat(s)); y.push(mean(cs, s + 1, s + h)); } if (X.length > 100) { har = ols(X, y); harAt = t; } }
@@ -49,14 +57,15 @@ function assetRun(A, h, cut) { const n = cut || A.c.length, c = A.c.slice(0, n),
     if (t - gjAt >= 250 || !gj) { gj = gjrFit(rw); gjAt = t; } { const F = gjrFilter(rw, gj.th, gj.v), s1 = F.s2[F.s2.length - 1], ph = gj.th[0] + gj.th[1] / 2 + gj.th[2]; let sum = 0; for (let k = 1; k <= h; k++) sum += gj.v + Math.pow(ph, k - 1) * (s1 - gj.v); o.gjr = Math.max(1e-10, sum / h); }
     if (t - egAt >= 250 || !eg) { eg = egFit(rw); egAt = t; } { const L = egFilter(rw, eg.th, eg.lv); o.egarch = Math.max(1e-10, egForecast(eg.th, L[L.length - 1], h)); }
     // direction
-    o.up = c[t + h] > c[t] ? 1 : 0; const lp = c.slice(0, t + 1).map(Math.log), fc = thetaFc(lp, h), sd = Math.sqrt(Math.max(1e-12, mean(cs, t - 59, t) * h)); o.pTheta = Math.min(0.99, Math.max(0.01, ncdf(fc / sd)));
+    o.up = c[t + h] > c[t] ? 1 : 0; const lp = c.slice(0, t + 1).map(Math.log), fc = thetaFc(lp, h), sd = Math.sqrt(Math.max(1e-12, mean(cs, t - 59, t) * h)); o.pTheta = Math.min(0.99, Math.max(0.01, ncdf(fc / sd))); { let dm = 0; for (let k = Math.max(1, t - 249); k <= t; k++) dm += r[k]; dm /= Math.min(250, t); o.pDrift = Math.min(0.99, Math.max(0.01, ncdf(dm * h / sd))); }
+    if (t - sarAt >= 250 || !sar) { sar = sarimaFit(r.slice(Math.max(1, t - 749), t + 1)); sarAt = t; } { const fcS = sarimaFc(r.slice(Math.max(1, t - 749), t + 1), sar, h); o.pSar = Math.min(0.99, Math.max(0.01, ncdf(fcS / sd))); }
     O.push(o); }
   // expanding up-frequency of completed outcomes (purged: only origins whose outcome is known by t)
   let ups = 0, cnt = 0, j = 0; O.forEach((o, i) => { while (j < i && O[j].t + h <= o.t) { ups += O[j].up; cnt++; j++; } o.pBase = cnt > 20 ? Math.min(0.99, Math.max(0.01, ups / cnt)) : 0.5; }); return O; }
 // ---------- pooled judgement
 function judgeFam(runs, h) { const dates = {}; runs.forEach(O => O.forEach(o => { (dates[o.t] = dates[o.t] || []).push(o); }));
   const T = Object.keys(dates).map(Number).sort((a, b) => a - b); if (T.length < 60) return null; const blk = Math.max(4, Math.ceil(h / STEP) * 2);
-  const MODS = { HAR: ['vol', 'har'], GJR: ['vol', 'gjr'], EGARCH: ['vol', 'egarch'], THETA: ['dir', 'pTheta'] }, res = {};
+  const MODS = { HAR: ['vol', 'har'], GJR: ['vol', 'gjr'], EGARCH: ['vol', 'egarch'], THETA: ['dir', 'pTheta'], SARIMA: ['dir', 'pSar'], DRIFT: ['dir', 'pDrift'] }, res = {};
   Object.keys(MODS).forEach(m => { const [kind, key] = MODS[m], D = []; T.forEach(t => { let s = 0, k = 0; dates[t].forEach(o => { if (o[key] == null) return; let d; if (kind === 'vol') d = qlike(o.R, o.ewma) - qlike(o.R, o[key]); else { const L = (p) => -(o.up ? Math.log(p) : Math.log(1 - p)); d = L(o.pBase) - L(o[key]); } if (!isFinite(d)) return; s += d; k++; }); if (k) D.push(s / k); });
     const n = D.length, nv = Math.floor(n * 0.7), V = D.slice(0, nv), H = D.slice(nv), mean = a => a.reduce((x, y) => x + y, 0) / a.length, th = [0, Math.floor(n / 3), Math.floor(2 * n / 3), n].slice(0, 4), thirds = [0, 1, 2].map(i => mean(D.slice(th[i], th[i + 1])));
     const b = AL.boot(H, blk, 2000, 17); res[m] = { kind, n, nVal: nv, valMean: mean(V), holdMean: mean(H), thirds, nPos: thirds.filter(x => x > 0).length, p: b ? b.p : 1, indep: Math.floor(H.length * STEP / h) }; });
@@ -64,6 +73,6 @@ function judgeFam(runs, h) { const dates = {}; runs.forEach(O => O.forEach(o => 
 // ---------- main
 const results = {}; for (const f of FAMS) { const F = family(f), t0 = Date.now(); results[f] = {};
   for (const h of HS) { const runs = F.A.filter(a => a.c.length > MIN + 100).map(a => assetRun(a, h)); const J = judgeFam(runs, h); results[f][h] = J;
-    if (process.env.LEAK) { let diff = 0, chk = 0; F.A.filter(a => a.c.length > MIN + 100).forEach((a, i) => { const cut = Math.floor(a.c.length * 0.8), P = assetRun(a, h, cut), Q = runs[i]; P.forEach(o => { const q = Q.find(x => x.t === o.t); if (!q || o.t + h >= cut) return; chk++; ['har', 'gjr', 'egarch', 'pTheta', 'ewma'].forEach(k => { if (Math.abs(o[k] - q[k]) > 1e-9 * Math.max(1, Math.abs(q[k]))) diff++; }); }); }); console.log(f, 'h' + h, 'leak test: forecasts compared', chk, 'differences', diff); }
+    if (process.env.LEAK) { let diff = 0, chk = 0; F.A.filter(a => a.c.length > MIN + 100).forEach((a, i) => { const cut = Math.floor(a.c.length * 0.8), P = assetRun(a, h, cut), Q = runs[i]; P.forEach(o => { const q = Q.find(x => x.t === o.t); if (!q || o.t + h >= cut) return; chk++; ['har', 'gjr', 'egarch', 'pTheta', 'pSar', 'ewma'].forEach(k => { if (Math.abs(o[k] - q[k]) > 1e-9 * Math.max(1, Math.abs(q[k]))) diff++; }); }); }); console.log(f, 'h' + h, 'leak test: forecasts compared', chk, 'differences', diff); }
     console.log(f, 'h' + h, J ? Object.keys(J).map(m => m + ' hold' + J[m].holdMean.toFixed(4) + ' p' + J[m].p.toFixed(3) + ' thirds+' + J[m].nPos).join(' | ') : 'too short', ((Date.now() - t0) / 1000).toFixed(0) + 's'); } }
 fs.writeFileSync(path.join(OUT, 'phase2-' + (process.env.TAG || FAMS.join('_')) + '.json'), JSON.stringify({ at: Date.now(), hs: HS, results }));
