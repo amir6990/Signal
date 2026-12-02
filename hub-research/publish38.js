@@ -24,4 +24,5 @@ if (LV && LV.f) st.stream = (() => { const seen = {}, o = []; for (let i = LV.f.
 if (P) st.p2 = P.res.map(r => ({ f: r.fam, h: r.h, m: r.m, kind: r.kind, st: r.st, hold: r.holdMean, p: r.p, q: r.q, indep: r.indep }));
 const SV = rd('surv38.json'); if (SV) st.surv = SV;
 if (C) st.cov = C; if (Object.keys(V).length) st.vr = V;
+st.at = Date.now();   // newer snapshot → the app's pull replaces its copy (datasync ts)
 fs.writeFileSync(rf + '.tmp' + process.pid, JSON.stringify(cur)); fs.renameSync(rf + '.tmp' + process.pid, rf); console.log('published', ['res', 'bh2', 'agree', 'fin', 'nom', 'proj', 'stream', 'replay', 'fcs', 'ledger', 'surv', 'p2', 'cov', 'vr'].filter(k => st[k]).join(','));
