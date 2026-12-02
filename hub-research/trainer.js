@@ -27,7 +27,7 @@ function plan() { const dv = dataVer(), cv = codeVer(), Q = read(qf) || { jobs: 
 
 function publish(Q) { const all = {}; fs.readdirSync(OUT).filter(f => /^queue(-.*)?\.json$/.test(f)).forEach(f => { const q = read(path.join(OUT, f)); if (q && q.jobs) q.jobs.forEach(j => { if (!all[j.id] || all[j.id].status !== 'done') all[j.id] = j; }); }); Q.jobs.forEach(j => { all[j.id] = j; });
   const pub = { rs: 'd38', v: 1, at: Date.now(), dataset: Q.dataset, code: Q.code, jobs: Object.values(all).map(j => ({ id: j.id, fam: j.fam, h: j.h, set: j.set, status: j.status, ms: j.ms, msg: j.msg })) };
-  const f = path.join(DATA, 'research.json'), prev = read(f), ps = prev && prev.stores && prev.stores['hub.research.v1']; if (ps && ps.res) { pub.res = ps.res; pub.bh = ps.bh; }   // keep the last judged results
+  const f = path.join(DATA, 'research.json'), prev = read(f), ps = prev && prev.stores && prev.stores['hub.research.v1']; if (ps && ps.res) { pub.res = ps.res; pub.bh = ps.bh; ['E', 'agree', 'fin', 'p2', 'cov', 'vr'].forEach(function (k) { if (ps[k]) pub[k] = ps[k]; }); }   // keep the last judged results
   write(f, { stores: { 'hub.research.v1': pub } }); }
 
 function runJob(Q, j) { return new Promise(res => { const wd = path.join(OUT, 'work', j.id); fs.rmSync(wd, { recursive: true, force: true }); fs.mkdirSync(wd, { recursive: true }); j.status = 'running'; j.msg = ''; write(qf, Q); publish(Q); const t0 = Date.now();

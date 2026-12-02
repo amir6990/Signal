@@ -49,7 +49,7 @@ function assetRun(A, h, cut) { const n = cut || A.c.length, c = A.c.slice(0, n),
   const mean = (S, a, b) => (S[b + 1] - S[a]) / (b - a + 1); const O = [];
   let ew = []; { let s = rr.slice(1, 60).reduce((a, b) => a + b, 0) / 59; ew[0] = s; for (let i = 1; i < n; i++) { s = 0.94 * s + 0.06 * rr[i]; ew[i] = s; } }
   let sar = null, sarAt = -1, gj = null, eg = null, gjAt = -1, egAt = -1, har = null, harAt = -1, hx = [], hy = [];
-  for (let t = MIN; t + h < n; t += STEP) { const R = mean(cs, t + 1, t + h), o = { t, d: A.d[t], R, ewma: ew[t] };
+  for (let t = MIN; t + h < n; t += STEP) { const R = mean(cs, t + 1, t + h), o = { t, d: A.d[t], R, ewma: ew[t], cr: Math.log(c[t + h] / c[t]) };
     const feat = tt => [1, pk[tt], mean(ps, tt - 4, tt), mean(ps, tt - 21, tt)];
     if (t - harAt >= 63 * STEP / STEP * 1 || !har) { const X = [], y = []; for (let s = 60; s + h <= t; s += 2) { X.push(feat(s)); y.push(mean(cs, s + 1, s + h)); } if (X.length > 100) { har = ols(X, y); harAt = t; } }
     if (har) { const f = feat(t); o.har = Math.max(1e-10, har[0] * f[0] + har[1] * f[1] + har[2] * f[2] + har[3] * f[3]); }
@@ -69,6 +69,7 @@ function judgeFam(runs, h) { const dates = {}; runs.forEach(O => O.forEach(o => 
   Object.keys(MODS).forEach(m => { const [kind, key] = MODS[m], D = []; T.forEach(t => { let s = 0, k = 0; dates[t].forEach(o => { if (o[key] == null) return; let d; if (kind === 'vol') d = qlike(o.R, o.ewma) - qlike(o.R, o[key]); else { const L = (p) => -(o.up ? Math.log(p) : Math.log(1 - p)); d = L(o.pBase) - L(o[key]); } if (!isFinite(d)) return; s += d; k++; }); if (k) D.push(s / k); });
     const n = D.length, nv = Math.floor(n * 0.7), V = D.slice(0, nv), H = D.slice(nv), mean = a => a.reduce((x, y) => x + y, 0) / a.length, th = [0, Math.floor(n / 3), Math.floor(2 * n / 3), n].slice(0, 4), thirds = [0, 1, 2].map(i => mean(D.slice(th[i], th[i + 1])));
     const b = AL.boot(H, blk, 2000, 17); res[m] = { kind, n, nVal: nv, valMean: mean(V), holdMean: mean(H), thirds, nPos: thirds.filter(x => x > 0).length, p: b ? b.p : 1, indep: Math.floor(H.length * STEP / h) }; });
+  { const cov = {}; ['ewma', 'har', 'gjr', 'egarch'].forEach(k => { let a = 0, n = 0; T.forEach(t => dates[t].forEach(o => { if (o[k] == null || !isFinite(o.cr)) return; n++; if (Math.abs(o.cr) <= 1.2816 * Math.sqrt(h * o[k])) a++; })); cov[k] = { cov: n ? a / n : null, n }; }); res._cov = cov; }
   [['SARIMA', 'pSar'], ['THETA', 'pTheta']].forEach(([m, key]) => { const D = []; T.forEach(t => { let s = 0, k = 0; dates[t].forEach(o => { if (o[key] == null || o.pDrift == null) return; const L = p => -(o.up ? Math.log(p) : Math.log(1 - p)), d = L(o.pDrift) - L(o[key]); if (!isFinite(d)) return; s += d; k++; }); if (k) D.push(s / k); });
     const nv = Math.floor(D.length * 0.7), H = D.slice(nv), b = AL.boot(H, blk, 2000, 19), mean = a => a.reduce((x, y) => x + y, 0) / a.length; res[m + '|DRIFT'] = { kind: 'inc', n: D.length, valMean: mean(D.slice(0, nv)), holdMean: mean(H), p: b ? b.p : 1, indep: Math.floor(H.length * STEP / h), nPos: 0, thirds: [] }; });
   return res; }
@@ -76,5 +77,5 @@ function judgeFam(runs, h) { const dates = {}; runs.forEach(O => O.forEach(o => 
 const results = {}; for (const f of FAMS) { const F = family(f), t0 = Date.now(); results[f] = {};
   for (const h of HS) { const runs = F.A.filter(a => a.c.length > MIN + 100).map(a => assetRun(a, h)); const J = judgeFam(runs, h); results[f][h] = J;
     if (process.env.LEAK) { let diff = 0, chk = 0; F.A.filter(a => a.c.length > MIN + 100).forEach((a, i) => { const cut = Math.floor(a.c.length * 0.8), P = assetRun(a, h, cut), Q = runs[i]; P.forEach(o => { const q = Q.find(x => x.t === o.t); if (!q || o.t + h >= cut) return; chk++; ['har', 'gjr', 'egarch', 'pTheta', 'pSar', 'ewma'].forEach(k => { if (Math.abs(o[k] - q[k]) > 1e-9 * Math.max(1, Math.abs(q[k]))) diff++; }); }); }); console.log(f, 'h' + h, 'leak test: forecasts compared', chk, 'differences', diff); }
-    console.log(f, 'h' + h, J ? Object.keys(J).map(m => m + ' hold' + J[m].holdMean.toFixed(4) + ' p' + J[m].p.toFixed(3) + ' thirds+' + J[m].nPos).join(' | ') : 'too short', ((Date.now() - t0) / 1000).toFixed(0) + 's'); } }
+    console.log(f, 'h' + h, J ? Object.keys(J).filter(m => m[0] !== '_').map(m => m + ' hold' + J[m].holdMean.toFixed(4) + ' p' + J[m].p.toFixed(3) + ' thirds+' + J[m].nPos).join(' | ') : 'too short', ((Date.now() - t0) / 1000).toFixed(0) + 's'); } }
 fs.writeFileSync(path.join(OUT, 'phase2-' + (process.env.TAG || FAMS.join('_')) + '.json'), JSON.stringify({ at: Date.now(), hs: HS, results }));
