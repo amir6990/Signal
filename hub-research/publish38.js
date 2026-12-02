@@ -10,7 +10,7 @@ const LV = rd('live38.json'); let L34 = null; try { L34 = JSON.parse(fs.readFile
 const d34ok = c => { const H = L34 && L34.fam[c.f] && L34.fam[c.f].h[c.h], t = H && H.t[c.tg]; return !!(t && t.sel === c.sel && t.st === 'approved' && L34.models && L34.models[c.f] && L34.models[c.f][c.h]); };
 if (F) st.nom = { at: Date.now(), rule: 'addendum F', wired: false, cells: F.cells.filter(c => c.tier === 'robust').map(c => ({ f: c.f, h: c.h, tg: c.tg, sel: c.sel, skillH: c.skillH, trdP: c.trd && c.trd.p, freeze: d34ok(c) ? 'd34-register' : (LV && LV.sum && LV.sum[c.f + '|' + c.h + '|' + c.tg] ? 'shadow' : 'pending'), live: LV && LV.sum && LV.sum[c.f + '|' + c.h + '|' + c.tg] || null })) };
 const PJ = Object.assign({}, rd('proj38.json') || {}, rd('proj38b.json') || {}); if (Object.keys(PJ).length) st.proj = PJ;
-if (LV && LV.f) st.stream = LV.f.slice(-24).reverse().map(e => ({ f: e.f, h: e.h, tg: e.tg, sel: e.sel, k: e.k, d: e.d, p: e.p, res: !!e.res }));
+if (LV && LV.f) st.stream = (() => { const seen = {}, o = []; for (let i = LV.f.length - 1; i >= 0; i--) { const e = LV.f[i], k = e.f + '|' + e.h + '|' + e.tg; if (seen[k]) continue; seen[k] = 1; o.push(e); } return o; })().map(e => ({ f: e.f, h: e.h, tg: e.tg, sel: e.sel, k: e.k, d: e.d, p: e.p, res: !!e.res }));
 if (P) st.p2 = P.res.map(r => ({ f: r.fam, h: r.h, m: r.m, kind: r.kind, st: r.st, hold: r.holdMean, p: r.p, q: r.q, indep: r.indep }));
 if (C) st.cov = C; if (Object.keys(V).length) st.vr = V;
 fs.writeFileSync(rf + '.tmp' + process.pid, JSON.stringify(cur)); fs.renameSync(rf + '.tmp' + process.pid, rf); console.log('published', ['res', 'agree', 'fin', 'nom', 'proj', 'stream', 'p2', 'cov', 'vr'].filter(k => st[k]).join(','));
