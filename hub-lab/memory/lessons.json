@@ -1,0 +1,1160 @@
+{
+ "at": "2026-12-02T20:43:14.705Z",
+ "nTrials": 312,
+ "lessons": [
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "index",
+    "horizon": 1
+   },
+   "text": "index h1: 3 پذیرفته، 2 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-index-h1-T1",
+     "d38-index-h1-T2",
+     "d38-index-h1-T3"
+    ],
+    "rejected": [
+     "d38-index-h1-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "index",
+    "horizon": 1
+   },
+   "text": "مدل «PPREV» در 2 آزمون پذیرفته‌شدهٔ index h1 انتخاب شد",
+   "grade": "corr",
+   "n": 2,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "index",
+    "horizon": 5
+   },
+   "text": "index h5: 1 پذیرفته، 3 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-index-h5-T3"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "index",
+    "horizon": 10
+   },
+   "text": "index h10: 0 پذیرفته، 1 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-index-h10-T1",
+     "d38-index-h10-T4",
+     "d38-index-h10-T5"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "index",
+    "horizon": 20
+   },
+   "text": "index h20: 0 پذیرفته، 1 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-index-h20-T4",
+     "d38-index-h20-T5"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "index",
+    "horizon": 60
+   },
+   "text": "index h60: 0 پذیرفته، 1 آزمایشی، 5 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-index-h60-T1",
+     "d38-index-h60-T2",
+     "d38-index-h60-T3",
+     "d38-index-h60-T4",
+     "d38-index-h60-T5"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cfund",
+    "horizon": 1
+   },
+   "text": "cfund h1: 0 پذیرفته، 6 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cfund",
+    "horizon": 5
+   },
+   "text": "cfund h5: 0 پذیرفته، 3 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-cfund-h5-T1",
+     "d38-cfund-h5-T5",
+     "d38-cfund-h5-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cfund",
+    "horizon": 10
+   },
+   "text": "cfund h10: 0 پذیرفته، 3 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-cfund-h10-T1",
+     "d38-cfund-h10-T5",
+     "d38-cfund-h10-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cfund",
+    "horizon": 20
+   },
+   "text": "cfund h20: 0 پذیرفته، 2 آزمایشی، 4 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-cfund-h20-T1",
+     "d38-cfund-h20-T4",
+     "d38-cfund-h20-T5",
+     "d38-cfund-h20-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cfund",
+    "horizon": 60
+   },
+   "text": "cfund h60: 0 پذیرفته، 1 آزمایشی، 4 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-cfund-h60-T1",
+     "d38-cfund-h60-T2",
+     "d38-cfund-h60-T3",
+     "d38-cfund-h60-T5"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cfund",
+    "horizon": 120
+   },
+   "text": "cfund h120: 0 پذیرفته، 3 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-cfund-h120-T1",
+     "d38-cfund-h120-T2",
+     "d38-cfund-h120-T3"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "world",
+    "horizon": 1
+   },
+   "text": "world h1: 2 پذیرفته، 1 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-world-h1-T2",
+     "d38-world-h1-T3"
+    ],
+    "rejected": [
+     "d38-world-h1-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "world",
+    "horizon": 5
+   },
+   "text": "world h5: 2 پذیرفته، 4 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-world-h5-T3",
+     "d38-world-h5-T5"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "world",
+    "horizon": 5
+   },
+   "text": "مدل «B1» در 2 آزمون پذیرفته‌شدهٔ world h5 انتخاب شد",
+   "grade": "corr",
+   "n": 2,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "world",
+    "horizon": 10
+   },
+   "text": "world h10: 1 پذیرفته، 4 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-world-h10-T5"
+    ],
+    "rejected": [
+     "d38-world-h10-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "world",
+    "horizon": 20
+   },
+   "text": "world h20: 0 پذیرفته، 5 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-world-h20-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "world",
+    "horizon": 60
+   },
+   "text": "world h60: 0 پذیرفته، 1 آزمایشی، 4 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-world-h60-T1",
+     "d38-world-h60-T2",
+     "d38-world-h60-T3",
+     "d38-world-h60-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "world",
+    "horizon": 120
+   },
+   "text": "world h120: 0 پذیرفته، 0 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-world-h120-T1",
+     "d38-world-h120-T4",
+     "d38-world-h120-T5"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "cmdty",
+    "horizon": 1
+   },
+   "text": "cmdty h1: 2 پذیرفته، 3 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-cmdty-h1-T2",
+     "d38-cmdty-h1-T4"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "cmdty",
+    "horizon": 1
+   },
+   "text": "مدل «B1» در 2 آزمون پذیرفته‌شدهٔ cmdty h1 انتخاب شد",
+   "grade": "corr",
+   "n": 2,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "cmdty",
+    "horizon": 5
+   },
+   "text": "cmdty h5: 1 پذیرفته، 4 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-cmdty-h5-T3"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cmdty",
+    "horizon": 10
+   },
+   "text": "cmdty h10: 0 پذیرفته، 5 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "cmdty",
+    "horizon": 20
+   },
+   "text": "cmdty h20: 1 پذیرفته، 1 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-cmdty-h20-T3"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cmdty",
+    "horizon": 60
+   },
+   "text": "cmdty h60: 0 پذیرفته، 1 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "cmdty",
+    "horizon": 120
+   },
+   "text": "cmdty h120: 0 پذیرفته، 1 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-cmdty-h120-T4"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 1
+   },
+   "text": "stock h1: 6 پذیرفته، 0 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-stock-h1-T1",
+     "d38-stock-h1-T2",
+     "d38-stock-h1-T3",
+     "d38-stock-h1-T4",
+     "d38-stock-h1-T5",
+     "d38-stock-h1-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 1
+   },
+   "text": "مدل «GBM» در 3 آزمون پذیرفته‌شدهٔ stock h1 انتخاب شد",
+   "grade": "corr",
+   "n": 3,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 5
+   },
+   "text": "stock h5: 6 پذیرفته، 0 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-stock-h5-T1",
+     "d38-stock-h5-T2",
+     "d38-stock-h5-T3",
+     "d38-stock-h5-T4",
+     "d38-stock-h5-T5",
+     "d38-stock-h5-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 5
+   },
+   "text": "مدل «GBM» در 2 آزمون پذیرفته‌شدهٔ stock h5 انتخاب شد",
+   "grade": "corr",
+   "n": 2,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 10
+   },
+   "text": "stock h10: 5 پذیرفته، 0 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-stock-h10-T1",
+     "d38-stock-h10-T3",
+     "d38-stock-h10-T4",
+     "d38-stock-h10-T5",
+     "d38-stock-h10-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 10
+   },
+   "text": "مدل «STK» در 3 آزمون پذیرفته‌شدهٔ stock h10 انتخاب شد",
+   "grade": "corr",
+   "n": 3,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 20
+   },
+   "text": "stock h20: 4 پذیرفته، 1 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-stock-h20-T3",
+     "d38-stock-h20-T4",
+     "d38-stock-h20-T5",
+     "d38-stock-h20-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 20
+   },
+   "text": "مدل «STK» در 2 آزمون پذیرفته‌شدهٔ stock h20 انتخاب شد",
+   "grade": "corr",
+   "n": 2,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": 60
+   },
+   "text": "stock h60: 0 پذیرفته، 3 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "eqfund",
+    "horizon": 1
+   },
+   "text": "eqfund h1: 5 پذیرفته، 1 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-eqfund-h1-T1",
+     "d38-eqfund-h1-T2",
+     "d38-eqfund-h1-T3",
+     "d38-eqfund-h1-T4",
+     "d38-eqfund-h1-T5"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "eqfund",
+    "horizon": 1
+   },
+   "text": "مدل «ENT» در 3 آزمون پذیرفته‌شدهٔ eqfund h1 انتخاب شد",
+   "grade": "corr",
+   "n": 3,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "eqfund",
+    "horizon": 5
+   },
+   "text": "eqfund h5: 3 پذیرفته، 0 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-eqfund-h5-T3",
+     "d38-eqfund-h5-T4",
+     "d38-eqfund-h5-T5"
+    ],
+    "rejected": [
+     "d38-eqfund-h5-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "eqfund",
+    "horizon": 10
+   },
+   "text": "eqfund h10: 1 پذیرفته، 2 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-eqfund-h10-T3"
+    ],
+    "rejected": [
+     "d38-eqfund-h10-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "eqfund",
+    "horizon": 20
+   },
+   "text": "eqfund h20: 1 پذیرفته، 1 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-eqfund-h20-T3"
+    ],
+    "rejected": [
+     "d38-eqfund-h20-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "eqfund",
+    "horizon": 60
+   },
+   "text": "eqfund h60: 0 پذیرفته، 0 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-eqfund-h60-T5",
+     "d38-eqfund-h60-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "eqfund",
+    "horizon": 120
+   },
+   "text": "eqfund h120: 0 پذیرفته، 2 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-eqfund-h120-T1",
+     "d38-eqfund-h120-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 1
+   },
+   "text": "fx h1: 3 پذیرفته، 3 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-fx-h1-T2",
+     "d38-fx-h1-T5",
+     "d38-fx-h1-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 1
+   },
+   "text": "مدل «GBM» در 2 آزمون پذیرفته‌شدهٔ fx h1 انتخاب شد",
+   "grade": "corr",
+   "n": 2,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 5
+   },
+   "text": "fx h5: 2 پذیرفته، 4 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-fx-h5-T3",
+     "d38-fx-h5-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 5
+   },
+   "text": "مدل «GBM» در 2 آزمون پذیرفته‌شدهٔ fx h5 انتخاب شد",
+   "grade": "corr",
+   "n": 2,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 10
+   },
+   "text": "fx h10: 1 پذیرفته، 5 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-fx-h10-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 20
+   },
+   "text": "fx h20: 0 پذیرفته، 6 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 60
+   },
+   "text": "fx h60: 1 پذیرفته، 3 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-fx-h60-T6"
+    ],
+    "rejected": [
+     "d38-fx-h60-T2"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": 120
+   },
+   "text": "fx h120: 0 پذیرفته، 4 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-fx-h120-T1",
+     "d38-fx-h120-T4"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "crypto",
+    "horizon": 1
+   },
+   "text": "crypto h1: 0 پذیرفته، 4 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "crypto",
+    "horizon": 5
+   },
+   "text": "crypto h5: 0 پذیرفته، 3 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-crypto-h5-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "crypto",
+    "horizon": 10
+   },
+   "text": "crypto h10: 0 پذیرفته، 3 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "crypto",
+    "horizon": 20
+   },
+   "text": "crypto h20: 0 پذیرفته، 1 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-crypto-h20-T1",
+     "d38-crypto-h20-T2",
+     "d38-crypto-h20-T3"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "crypto",
+    "horizon": 60
+   },
+   "text": "crypto h60: 0 پذیرفته، 1 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-crypto-h60-T2",
+     "d38-crypto-h60-T3"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "crypto",
+    "horizon": 120
+   },
+   "text": "crypto h120: 0 پذیرفته، 1 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-crypto-h120-T3",
+     "d38-crypto-h120-T5"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": 1
+   },
+   "text": "gold h1: 5 پذیرفته، 1 آزمایشی، 0 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-gold-h1-T1",
+     "d38-gold-h1-T3",
+     "d38-gold-h1-T4",
+     "d38-gold-h1-T5",
+     "d38-gold-h1-T6"
+    ],
+    "rejected": []
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "ویژگی‌های مؤثر",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": 1
+   },
+   "text": "مدل «GBM» در 3 آزمون پذیرفته‌شدهٔ gold h1 انتخاب شد",
+   "grade": "corr",
+   "n": 3,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": 5
+   },
+   "text": "gold h5: 2 پذیرفته، 2 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-gold-h5-T3",
+     "d38-gold-h5-T5"
+    ],
+    "rejected": [
+     "d38-gold-h5-T1",
+     "d38-gold-h5-T4"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار / قواعد موفق",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": 10
+   },
+   "text": "gold h10: 1 پذیرفته، 2 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [
+     "d38-gold-h10-T3"
+    ],
+    "rejected": [
+     "d38-gold-h10-T1",
+     "d38-gold-h10-T4",
+     "d38-gold-h10-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": 20
+   },
+   "text": "gold h20: 0 پذیرفته، 4 آزمایشی، 1 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-gold-h20-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": 60
+   },
+   "text": "gold h60: 0 پذیرفته، 1 آزمایشی، 3 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-gold-h60-T1",
+     "d38-gold-h60-T5",
+     "d38-gold-h60-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": 120
+   },
+   "text": "gold h120: 0 پذیرفته، 1 آزمایشی، 2 ردشده از 6 آزمون",
+   "grade": "corr",
+   "n": 6,
+   "evidence": {
+    "accepted": [],
+    "rejected": [
+     "d38-gold-h120-T1",
+     "d38-gold-h120-T6"
+    ]
+   },
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "محدودیت‌های اجرا",
+   "scope": {},
+   "text": "8 آزمون پس از هزینهٔ پایه امید ریاضی ناخالص مثبت را از دست دادند — پذیرش باید همیشه «خالص» باشد",
+   "grade": "corr",
+   "n": 8,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  }
+ ]
+}
