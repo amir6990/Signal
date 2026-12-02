@@ -18,7 +18,9 @@ const PJ = Object.assign({}, rd('proj38.json') || {}, rd('proj38b.json') || {});
 if (LV && LV.f) st.stream = (() => { const seen = {}, o = []; for (let i = LV.f.length - 1; i >= 0; i--) { const e = LV.f[i], k = e.f + '|' + e.h + '|' + e.tg; if (seen[k]) continue; seen[k] = 1; o.push(e); } return o; })().map(e => ({ f: e.f, h: e.h, tg: e.tg, sel: e.sel, k: e.k, d: e.d, p: e.p, res: !!e.res }));
 { const RP = {}, FC = []; [[OUT, rd], [OUT2, rd2]].forEach(([dir, rr]) => { if (!fs.existsSync(dir)) return; fs.readdirSync(dir).filter(f => /^replay38-.*\.json$/.test(f)).forEach(f => { const j = rr(f); if (!j) return; Object.keys(j.cells).forEach(tg => { const c = j.cells[tg], r = R && R.res.find(x => x.f === j.fam && x.h === j.h && x.tg === tg), fc = F && F.cells.find(x => x.f === j.fam && x.h === j.h && x.tg === tg);
       c.st = r ? r.st : c.st; c.tier = fc ? fc.tier : (c.st && c.st[0] === 'a' ? c.tier : null); c.mech = grade.mechanical(c, j.fam) || /mechanical/.test(c.tier || ''); c.grade = grade(c, j.fam, c.st, c.tier); if (c.grade && /mechanical/.test(c.tier || '')) c.grade = 'X'; if (c.nolock) { const k = c.nolock; c.nolock = { lockShare: k.lockShare, live: k.live, hold: k.hold }; } delete c.blocksFull; RP[j.fam + '|' + j.h + '|' + tg] = c; }); FC.push({ f: j.fam, h: j.h, W: j.W, window: j.window, holdout: j.holdout, fc: j.fc.filter(a => a.pub !== false) }); }); });
-  if (Object.keys(RP).length) { st.replay = RP; st.fcs = FC; } }
+  if (Object.keys(RP).length) { st.replay = RP; st.fcs = FC; }
+  // addendum L2/M: demoted or mechanical cells (grade X) are never nominated
+  if (st.nom && st.nom.cells) st.nom.cells = st.nom.cells.filter(c => { const r = RP[c.f + '|' + c.h + '|' + c.tg]; return !(r && r.grade === 'X'); }); }
 if (P) st.p2 = P.res.map(r => ({ f: r.fam, h: r.h, m: r.m, kind: r.kind, st: r.st, hold: r.holdMean, p: r.p, q: r.q, indep: r.indep }));
 const SV = rd('surv38.json'); if (SV) st.surv = SV;
 if (C) st.cov = C; if (Object.keys(V).length) st.vr = V;
