@@ -1,0 +1,306 @@
+{
+ "flat": 0.022,
+ "cls": {
+  "stock": {
+   "fa": "سهام بورس/فرابورس",
+   "unverified": [
+    "spread",
+    "slippage",
+    "other"
+   ],
+   "note": "کارمزد: خرید ۰٫۳۷۱۲٪ + فروش ۰٫۸۸٪ (شامل ۰٫۵٪ مالیات) طبق جدول مفید ۱۳۹۹ (منبع ثانویه؛ باید با جدول جاری کارگزاری تطبیق شود). اسپرد/لغزش/صف و ریسک دامنهٔ نوسان = فرض.",
+   "optimistic": {
+    "commission": 0.00752,
+    "tax": 0.005,
+    "spread": 0.001,
+    "slippage": 0.001,
+    "other": 0,
+    "total": 0.01452
+   },
+   "base": {
+    "commission": 0.00752,
+    "tax": 0.005,
+    "spread": 0.003,
+    "slippage": 0.004,
+    "other": 0.001,
+    "total": 0.02052
+   },
+   "pessimistic": {
+    "commission": 0.00752,
+    "tax": 0.005,
+    "spread": 0.006,
+    "slippage": 0.01,
+    "other": 0.003,
+    "total": 0.03152
+   }
+  },
+  "eqfund": {
+   "fa": "صندوق‌های سهامی/مختلط/شاخصی (ETF)",
+   "unverified": [
+    "tax",
+    "spread",
+    "slippage"
+   ],
+   "note": "کارمزد خرید+فروش ≈۰٫۲۳۵٪ (پاسخ کارگزاری مفید ۱۳۹۹، ثانویه). مالیات فروش ETF و اسپرد/حباب = فرض.",
+   "optimistic": {
+    "commission": 0.00235,
+    "tax": 0.0005,
+    "spread": 0.001,
+    "slippage": 0.0005,
+    "other": 0,
+    "total": 0.00435
+   },
+   "base": {
+    "commission": 0.00235,
+    "tax": 0.0005,
+    "spread": 0.003,
+    "slippage": 0.0015,
+    "other": 0.0005,
+    "total": 0.00785
+   },
+   "pessimistic": {
+    "commission": 0.00235,
+    "tax": 0.0005,
+    "spread": 0.006,
+    "slippage": 0.004,
+    "other": 0.002,
+    "total": 0.01485
+   }
+  },
+  "cfund": {
+   "fa": "صندوق‌های طلا/کالایی",
+   "unverified": [
+    "spread",
+    "slippage",
+    "other"
+   ],
+   "note": "کارمزد ≈۰٫۲۳٪ رفت‌وبرگشت (ثانویه). ریسک حباب و اسپرد = فرض.",
+   "optimistic": {
+    "commission": 0.0023,
+    "tax": 0,
+    "spread": 0.0015,
+    "slippage": 0.0005,
+    "other": 0,
+    "total": 0.0043
+   },
+   "base": {
+    "commission": 0.0023,
+    "tax": 0,
+    "spread": 0.004,
+    "slippage": 0.0015,
+    "other": 0.001,
+    "total": 0.0088
+   },
+   "pessimistic": {
+    "commission": 0.0023,
+    "tax": 0,
+    "spread": 0.008,
+    "slippage": 0.004,
+    "other": 0.003,
+    "total": 0.0173
+   }
+  },
+  "gold": {
+   "fa": "طلا و سکه (بازار آزاد/صرافی)",
+   "unverified": [
+    "commission",
+    "spread",
+    "slippage",
+    "other"
+   ],
+   "note": "بدون منبع رسمی تأییدشده؛ اسپرد خرید/فروش بازار سکه و طلا عامل اصلی است. همهٔ ارقام فرض.",
+   "optimistic": {
+    "commission": 0.001,
+    "tax": 0,
+    "spread": 0.003,
+    "slippage": 0.0005,
+    "other": 0,
+    "total": 0.0045
+   },
+   "base": {
+    "commission": 0.0025,
+    "tax": 0,
+    "spread": 0.008,
+    "slippage": 0.001,
+    "other": 0,
+    "total": 0.0115
+   },
+   "pessimistic": {
+    "commission": 0.005,
+    "tax": 0,
+    "spread": 0.015,
+    "slippage": 0.003,
+    "other": 0.002,
+    "total": 0.025
+   }
+  },
+  "fx": {
+   "fa": "ارز و تتر",
+   "unverified": [
+    "commission",
+    "spread",
+    "slippage",
+    "other"
+   ],
+   "note": "اسپرد خرید/فروش ارز آزاد و کارمزد تتر؛ همهٔ ارقام فرض (نوبیتکس ۰٫۲–۰٫۳۵٪ هر سمت، ثانویه).",
+   "optimistic": {
+    "commission": 0,
+    "tax": 0,
+    "spread": 0.002,
+    "slippage": 0.0005,
+    "other": 0,
+    "total": 0.0025
+   },
+   "base": {
+    "commission": 0.001,
+    "tax": 0,
+    "spread": 0.005,
+    "slippage": 0.001,
+    "other": 0,
+    "total": 0.007
+   },
+   "pessimistic": {
+    "commission": 0.0035,
+    "tax": 0,
+    "spread": 0.01,
+    "slippage": 0.003,
+    "other": 0.002,
+    "total": 0.0185
+   }
+  },
+  "crypto": {
+   "fa": "رمزارز (نوبیتکس)",
+   "unverified": [
+    "spread",
+    "slippage",
+    "other"
+   ],
+   "note": "کارمزد معامله ۰٫۲–۰٫۳۵٪ هر سمت (Bitget Academy، ثانویه) → رفت‌وبرگشت ۰٫۴–۰٫۷٪.",
+   "optimistic": {
+    "commission": 0.004,
+    "tax": 0,
+    "spread": 0.0002,
+    "slippage": 0.0002,
+    "other": 0,
+    "total": 0.0044
+   },
+   "base": {
+    "commission": 0.005,
+    "tax": 0,
+    "spread": 0.0005,
+    "slippage": 0.0005,
+    "other": 0,
+    "total": 0.006
+   },
+   "pessimistic": {
+    "commission": 0.007,
+    "tax": 0,
+    "spread": 0.001,
+    "slippage": 0.002,
+    "other": 0.001,
+    "total": 0.011
+   }
+  },
+  "cmdty": {
+   "fa": "نفت و کالاهای جهانی",
+   "unverified": [
+    "commission",
+    "spread",
+    "slippage"
+   ],
+   "note": "مرجع تحلیلی؛ برای سرمایه‌گذار ایرانی مستقیماً معامله‌پذیر نیست. ارقام فرض (بازار جهانی).",
+   "optimistic": {
+    "commission": 0.0002,
+    "tax": 0,
+    "spread": 0.0002,
+    "slippage": 0.0001,
+    "other": 0,
+    "total": 0.0005
+   },
+   "base": {
+    "commission": 0.0005,
+    "tax": 0,
+    "spread": 0.0005,
+    "slippage": 0.0003,
+    "other": 0,
+    "total": 0.0013
+   },
+   "pessimistic": {
+    "commission": 0.001,
+    "tax": 0,
+    "spread": 0.001,
+    "slippage": 0.001,
+    "other": 0.001,
+    "total": 0.004
+   }
+  },
+  "world": {
+   "fa": "انس و نرخ بهرهٔ جهانی",
+   "unverified": [
+    "commission",
+    "spread",
+    "slippage"
+   ],
+   "note": "مرجع تحلیلی؛ برای سرمایه‌گذار ایرانی مستقیماً معامله‌پذیر نیست. ارقام فرض (بازار جهانی).",
+   "optimistic": {
+    "commission": 0.0002,
+    "tax": 0,
+    "spread": 0.0002,
+    "slippage": 0.0001,
+    "other": 0,
+    "total": 0.0005
+   },
+   "base": {
+    "commission": 0.0005,
+    "tax": 0,
+    "spread": 0.0005,
+    "slippage": 0.0003,
+    "other": 0,
+    "total": 0.0013
+   },
+   "pessimistic": {
+    "commission": 0.001,
+    "tax": 0,
+    "spread": 0.001,
+    "slippage": 0.001,
+    "other": 0.001,
+    "total": 0.004
+   }
+  },
+  "index": {
+   "fa": "شاخص‌های بورس",
+   "unverified": [
+    "all"
+   ],
+   "note": "قابل معامله نیست؛ برای مقایسه با هزینهٔ سهام پایه استفاده می‌شود.",
+   "optimistic": {
+    "commission": 0.00752,
+    "tax": 0.005,
+    "spread": 0.001,
+    "slippage": 0.001,
+    "other": 0,
+    "total": 0.01452
+   },
+   "base": {
+    "commission": 0.00752,
+    "tax": 0.005,
+    "spread": 0.003,
+    "slippage": 0.004,
+    "other": 0.001,
+    "total": 0.02052
+   },
+   "pessimistic": {
+    "commission": 0.00752,
+    "tax": 0.005,
+    "spread": 0.006,
+    "slippage": 0.01,
+    "other": 0.003,
+    "total": 0.03152
+   }
+  }
+ },
+ "sources": [
+  "https://learning.emofid.com/trading-fees/ (جدول کارمزد، ۱۳۹۹/۲۰۲۰؛ ثانویه؛ بررسی تطبیق با جدول جاری ضروری)",
+  "https://www.bitget.cloud/academy/nobitex-review-2026 (نوبیتکس ۰٫۲–۰٫۳۵٪؛ ثانویه)"
+ ]
+}

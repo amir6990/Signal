@@ -1,0 +1,79 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>M0 — منحنی Win Rate و انتخاب فرصت</title>
+<style>
+:root{--bg:#0e1116;--card:#161b22;--ink:#e6edf3;--mut:#8b949e;--line:#2a313c;--acc:#58a6ff;--g:#3fb950;--r:#f85149;--y:#d29922;--p:#bc8cff}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f6f8fa;--card:#fff;--ink:#1f2328;--mut:#59636e;--line:#d1d9e0;--acc:#0969da;--g:#1a7f37;--r:#cf222e;--y:#9a6700;--p:#8250df}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 Vazirmatn,Tahoma,system-ui,sans-serif;padding:16px;max-width:1500px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0 2px}h2{font-size:16px;margin:22px 0 8px}.sub{color:var(--mut);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}@media(max-width:1000px){.charts{grid-template-columns:1fr}}
+svg{width:100%;height:auto;display:block}.t{fill:var(--mut);font-size:11px}.ax{stroke:var(--line)}.ttl{fill:var(--ink);font-size:12.5px;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{border-bottom:1px solid var(--line);padding:5px 7px;text-align:center;white-space:nowrap}th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--card)}td:first-child,th:first-child{text-align:right}
+.wrap{overflow:auto;max-height:520px}.neg{color:var(--r)}.pos{color:var(--g)}.mut{color:var(--mut)}.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11.5px;color:var(--mut)}
+.warn{border-inline-start:3px solid var(--y);padding:6px 10px;background:color-mix(in srgb,var(--y) 10%,transparent);border-radius:4px;margin:8px 0}.key{border-inline-start:3px solid var(--acc);padding:8px 12px;background:color-mix(in srgb,var(--acc) 9%,transparent);border-radius:4px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:4px 0}.lg i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-inline-end:4px}
+</style></head><body>
+<h1>M0 — منحنی Win Rate در برابر پوشش، سود خالص و افت سرمایه</h1>
+<p class="sub">دستور ۴۰ · آستانه‌ها فقط روی دادهٔ توسعه (اعتبارسنجی) تنظیم شده و بدون تغییر روی دادهٔ مستقل ارزیابی شده‌اند · همهٔ اعداد پس از هزینه به‌تفکیک کلاس دارایی · <span id="at"></span></p>
+<div id="mgmt" class="key"></div>
+<div class="warn"><b>محدودیت‌های داده (ثابت):</b> سوگیری بقا در سهام کنترل‌نشده است (نمادهای حذف/تعلیق‌شده در داده نیستند)؛ نتایج سهام «نامزد» هستند نه عملکرد قطعی. معاملات برای هر دارایی هم‌پوشان نیستند، اما بین دارایی‌ها همبستگی دارند؛ بنابراین «نمونهٔ مستقل مؤثر» کمتر از تعداد معاملات است (ستون «تاریخ‌های مستقل»). فقط خرید (Long)؛ معاملات روزهای قفل قیمتی حذف شده‌اند.</div>
+
+<h2>۱) منحنی‌ها (سه نمودار کنار هم)</h2>
+<div class="card"><div class="ctl"><label>بازار <select id="sf"></select></label><label>هدف <select id="stg"></select></label><label>افق <select id="sh"></select></label><label>مدل <select id="sm"><option value="sel">مدل منتخب</option><option value="B0">مبنا (بدون مدل)</option></select></label><span id="cellinfo" class="mut"></span></div>
+<div class="lg"><span><i style="background:var(--acc)"></i>پایه</span><span><i style="background:var(--g)"></i>خوش‌بینانه</span><span><i style="background:var(--r)"></i>بدبینانه</span><span><i style="background:var(--y)"></i>مرجع ۲٫۲٪</span><span><i style="background:var(--p)"></i>ناخالص (قبل از هزینه)</span></div>
+<div class="charts"><svg id="c1" viewBox="0 0 440 300"></svg><svg id="c2" viewBox="0 0 440 300"></svg><svg id="c3" viewBox="0 0 440 300"></svg></div>
+<p class="mut" style="margin:4px 0 0">محور افقی در هر سه نمودار: Win Rate خالص <b>تحقق‌یافته</b> در دادهٔ مستقل (نه هدف). هر نقطه یک هدف توسعه از ۵۰٪ تا ۹۹٪ است؛ اگر نقطه‌ای نیست، آن هدف در دادهٔ توسعه با حداقل ۳۰ معامله قابل‌دستیابی نبوده است.</p></div>
+
+<h2>۲) سطوح ۷۰ / ۸۰ / ۹۰ / ۹۵ / ۹۷٪ برای سلول انتخابی</h2>
+<div class="card wrap"><table id="tt"></table></div>
+
+<h2>۳) همهٔ سلول‌ها — کدام مدل‌ها بهترند؟</h2>
+<div class="card wrap"><table id="tm"></table></div>
+
+<h2>۴) مدل هزینه به‌تفکیک کلاس (رفت‌وبرگشت، کسری از ارزش معامله)</h2>
+<div class="card wrap"><table id="tc"></table><p class="mut">«تأییدنشده» یعنی ارقام فرض‌اند و باید با جدول جاری کارگزار/صرافی تطبیق شوند. سهام: جدول مفید ۱۳۹۹ (منبع ثانویه). ۲٫۲٪ فقط سناریوی مرجع است، نه مبنای تصمیم.</p></div>
+
+<h2>۵) سوگیری بقا و منابع رسمی داده</h2>
+<div class="card" id="surv"></div>
+<script>
+const D=/*DATA*/null;document.getElementById('at').textContent=D.at;
+const FA=D.fa,TG={T5:'معامله استاندارد (هدف قبل از حد ضرر)',T1:'جهت (خرید تا پایان افق)'},TIERS=[.7,.8,.9,.95,.97];
+const pc=v=>v==null?'—':(v*100).toFixed(1)+'٪',f2=v=>v==null?'—':(+v).toFixed(2),cls=v=>v==null?'':v>0?'pos':v<0?'neg':'';
+const cells=D.cells,by=(f,h,tg)=>cells.find(c=>c.f===f&&c.h===h&&c.tg===tg);
+function uniq(a){return[...new Set(a)]}
+const sf=document.getElementById('sf'),stg=document.getElementById('stg'),sh=document.getElementById('sh'),sm=document.getElementById('sm');
+uniq(cells.map(c=>c.f)).forEach(f=>sf.add(new Option(FA[f]||f,f)));
+function fillTg(){stg.innerHTML='';uniq(cells.filter(c=>c.f===sf.value).map(c=>c.tg)).forEach(t=>stg.add(new Option(TG[t]||t,t)));fillH()}
+function fillH(){sh.innerHTML='';uniq(cells.filter(c=>c.f===sf.value&&c.tg===stg.value).map(c=>c.h)).sort((a,b)=>a-b).forEach(h=>sh.add(new Option('افق '+h+' جلسه',h)));draw()}
+sf.onchange=fillTg;stg.onchange=fillH;sh.onchange=draw;sm.onchange=draw;
+function axes(svg,title,xl,yl,xs,ys,fmtY){const W=440,H=300,L=46,R=12,T=30,B=40;const x0=Math.min(...xs,.5),x1=Math.max(...xs,1);let y0=Math.min(...ys,0),y1=Math.max(...ys,0);if(y1===y0){y1=y0+1}const sx=v=>L+(v-x0)/(x1-x0||1)*(W-L-R),sy=v=>H-B-(v-y0)/(y1-y0)*(H-B-T);
+let s='<text class="ttl" x="'+(W/2)+'" y="16" text-anchor="middle">'+title+'</text>';for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4,y=sy(v);s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text class="t" x="'+(L-4)+'" y="'+(y+3)+'" text-anchor="end">'+fmtY(v)+'</text>'}
+for(let i=0;i<=4;i++){const v=x0+(x1-x0)*i/4,x=sx(v);s+='<text class="t" x="'+x+'" y="'+(H-B+14)+'" text-anchor="middle">'+(v*100).toFixed(0)+'</text>'}
+s+='<text class="t" x="'+(W/2)+'" y="'+(H-6)+'" text-anchor="middle">'+xl+'</text>';if(y0<0&&y1>0)s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+sy(0)+'" y2="'+sy(0)+'" stroke="var(--mut)" stroke-dasharray="3 3"/>';svg.innerHTML=s;svg._sx=sx;svg._sy=sy}
+function line(svg,pts,col,w){if(!pts.length)return;svg.innerHTML+='<polyline fill="none" stroke="'+col+'" stroke-width="'+(w||2)+'" points="'+pts.map(p=>svg._sx(p[0]).toFixed(1)+','+svg._sy(p[1]).toFixed(1)).join(' ')+'"/>'+pts.map(p=>'<circle cx="'+svg._sx(p[0]).toFixed(1)+'" cy="'+svg._sy(p[1]).toFixed(1)+'" r="2.2" fill="'+col+'"/>').join('')}
+function draw(){const c=by(sf.value,+sh.value,stg.value);if(!c)return;const M=c.M[sm.value]||c.M.sel,cv=(M.curve||[]).filter(p=>p.win!=null);
+document.getElementById('cellinfo').innerHTML='<span class="tag">'+c.sel+' · '+c.st+'</span> <span class="tag">dev '+M.nDev+' · holdout '+M.nHold+'</span> <span class="tag">بازهٔ مستقل '+c.win[2]+'–'+c.win[3]+'</span> <span class="tag">Win پایهٔ بدون انتخاب '+pc(M.bw)+'</span>';
+const c1=document.getElementById('c1'),c2=document.getElementById('c2'),c3=document.getElementById('c3');
+if(!cv.length){[c1,c2,c3].forEach(s=>s.innerHTML='<text x="220" y="150" text-anchor="middle" class="t">هیچ سطحی با ≥۳۰ معاملهٔ توسعه قابل‌دستیابی نبود</text>');tbl(c,M);return}
+const xs=cv.map(p=>p.win);axes(c1,'Win Rate در برابر پوشش','Win Rate خالص (٪)','',xs,cv.map(p=>p.cov*100),v=>v.toFixed(0)+'٪');line(c1,cv.map(p=>[p.win,p.cov*100]),'var(--acc)');
+const all=[].concat(cv.map(p=>p.mean*100),cv.map(p=>p.opt*100),cv.map(p=>p.pes*100),cv.map(p=>p.flat*100),cv.map(p=>p.gmean*100));axes(c2,'Win Rate در برابر سود خالص هر معامله','Win Rate خالص (٪)','',xs,all,v=>v.toFixed(1)+'٪');
+line(c2,cv.map(p=>[p.win,p.gmean*100]),'var(--p)',1.5);line(c2,cv.map(p=>[p.win,p.opt*100]),'var(--g)',1.5);line(c2,cv.map(p=>[p.win,p.mean*100]),'var(--acc)',2.4);line(c2,cv.map(p=>[p.win,p.pes*100]),'var(--r)',1.5);line(c2,cv.map(p=>[p.win,p.flat*100]),'var(--y)',1.5);
+axes(c3,'Win Rate در برابر بیشینه افت سرمایه (پایه)','Win Rate خالص (٪)','',xs,cv.map(p=>p.mdd*100),v=>v.toFixed(0)+'٪');line(c3,cv.map(p=>[p.win,p.mdd*100]),'var(--r)');tbl(c,M)}
+function tbl(c,M){const t=document.getElementById('tt');let h='<tr><th>سطح هدف</th><th>رسید؟</th><th>معاملات dev</th><th>معاملات holdout</th><th>تاریخ‌های مستقل</th><th>پوشش</th><th>Win خالص (CI ۹۵٪)</th><th>Win ناخالص</th><th>PF</th><th>EV ناخالص</th><th>EV خوش‌بین</th><th>EV پایه</th><th>EV بدبین</th><th>EV مرجع ۲٫۲٪</th><th>سود تجمعی (پایه)</th><th>MDD</th><th>فرصت/سال</th><th>رژیم روند (↓/→/↑)</th></tr>';
+TIERS.forEach(T=>{const x=M.tiers[T];if(!x||!x.reached){h+='<tr><td>'+pc(T)+'</td><td class="neg">خیر</td><td colspan="16" class="mut">در دادهٔ توسعه با حداقل ۳۰ معامله قابل‌دستیابی نبود'+(x&&x.bestDev!=null?' (بهترین Win توسعه '+pc(x.bestDev)+')':'')+'</td></tr>';return}
+const b=x.base;h+='<tr><td>'+pc(T)+'</td><td class="pos">بله</td><td>'+x.nDevSel+'</td><td>'+b.n+'</td><td>'+b.dates+'</td><td>'+pc(x.coverage)+'</td><td>'+pc(b.win)+' ('+pc(b.ci[0])+'–'+pc(b.ci[1])+')</td><td>'+pc(x.gross.win)+'</td><td>'+f2(b.pf)+'</td>'+['gross','optimistic','base','pessimistic','flat'].map(k=>'<td class="'+cls(x[k].mean)+'">'+pc(x[k].mean)+'</td>').join('')+'<td class="'+cls(b.total)+'">'+pc(b.total)+'</td><td class="neg">'+pc(b.mdd)+'</td><td>'+(b.n/c.y).toFixed(0)+'</td><td class="mut">'+x.reg.trend.map(r=>r.n>=5?pc(r.win)+'('+r.n+')':'·').join(' / ')+'</td></tr>'});
+const a=M.all;h+='<tr><td class="mut">همهٔ معاملات (بدون انتخاب)</td><td></td><td>'+M.nDev+'</td><td>'+a.base.n+'</td><td>'+a.base.dates+'</td><td>۱۰۰٪</td><td>'+pc(a.base.win)+' ('+pc(a.base.ci[0])+'–'+pc(a.base.ci[1])+')</td><td>'+pc(a.gross.win)+'</td><td>'+f2(a.base.pf)+'</td>'+['gross','optimistic','base','pessimistic','flat'].map(k=>'<td class="'+cls(a[k].mean)+'">'+pc(a[k].mean)+'</td>').join('')+'<td class="'+cls(a.base.total)+'">'+pc(a.base.total)+'</td><td class="neg">'+pc(a.base.mdd)+'</td><td>'+(a.base.n/c.y).toFixed(0)+'</td><td></td></tr>';t.innerHTML=h}
+// management table
+function mgmt(){const rows=cells.filter(c=>c.M.sel).map(c=>{const S=c.M.sel;let top=null;TIERS.forEach(T=>{const x=S.tiers[T];if(x&&x.reached&&x.base.n>=20)top={T,x}});const ok=TIERS.filter(T=>{const x=S.tiers[T];return x&&x.reached&&x.base.n>=30&&x.base.mean>0&&x.base.ci[0]>=.5}).pop();return{c,S,top,ok}});
+rows.sort((a,b)=>((b.top&&b.top.x.base.mean)||-9)-((a.top&&a.top.x.base.mean)||-9));
+const t=document.getElementById('tm');let h='<tr><th>بازار</th><th>هدف</th><th>افق</th><th>مدل</th><th>وضعیت</th><th>Win پایه (خالص)</th><th>بالاترین سطح در dev</th><th>n holdout</th><th>Win خالص (حد پایین CI)</th><th>EV پایه</th><th>EV بدبین</th><th>PF</th><th>MDD</th><th>فرصت/سال</th><th>فاصله تا ۹۵٪ (حد پایین)</th></tr>';
+rows.forEach(r=>{const x=r.top&&r.top.x,b=x&&x.base;h+='<tr><td>'+(FA[r.c.f]||r.c.f)+'</td><td>'+r.c.tg+'</td><td>'+r.c.h+'</td><td>'+r.c.sel+'</td><td>'+r.c.st+'</td><td>'+pc(r.S.bw)+'</td><td>'+(r.top?pc(r.top.T):'—')+'</td><td>'+(b?b.n:'—')+'</td><td>'+(b?pc(b.win)+' ('+pc(b.ci[0])+')':'—')+'</td><td class="'+cls(b&&b.mean)+'">'+(b?pc(b.mean):'—')+'</td><td class="'+cls(x&&x.pessimistic.mean)+'">'+(x?pc(x.pessimistic.mean):'—')+'</td><td>'+(b?f2(b.pf):'—')+'</td><td class="neg">'+(b?pc(b.mdd):'—')+'</td><td>'+(b?(b.n/r.c.y).toFixed(0):'—')+'</td><td>'+(b?((0.95-b.ci[0])*100).toFixed(1)+' نقطه':'—')+'</td></tr>'});t.innerHTML=h;
+const good=rows.filter(r=>r.ok&&!['index','cmdty','world'].includes(r.c.f));let m='<b>نتیجهٔ مدیریتی (محاسبهٔ خودکار از دادهٔ مستقل):</b><br>';
+if(!good.length)m+='در هیچ سلولِ قابل‌معاملهٔ اجراشده، سطحی پیدا نشد که هم در دادهٔ توسعه قابل‌دستیابی باشد، هم در دادهٔ مستقل با حداقل ۳۰ معامله، EV خالص پایه مثبت و حد پایین CI برای Win خالص ≥۵۰٪ داشته باشد.<br>';
+else{m+='سلول‌هایی که هر سه شرط را دارند: <b>'+good.length+'</b> از '+rows.length+'.<br>';good.slice(0,5).forEach(r=>{const x=r.S.tiers[r.ok],b=x.base;m+='• '+(FA[r.c.f]||r.c.f)+' · '+r.c.tg+' · افق '+r.c.h+' · '+r.c.sel+' — سطح '+pc(r.ok)+': '+b.n+' معامله ('+(b.n/r.c.y).toFixed(0)+' در سال)، Win خالص '+pc(b.win)+' (حد پایین '+pc(b.ci[0])+')، EV پایه '+pc(b.mean)+'، MDD '+pc(b.mdd)+'<br>'})}
+const n95=rows.filter(r=>r.S.tiers[.95]&&r.S.tiers[.95].reached).length;m+='سطح ۹۵٪ در دادهٔ توسعه در <b>'+n95+'</b> از '+rows.length+' سلول قابل‌دستیابی بود؛ هر جا رسید، حد پایین بازهٔ اطمینان روی دادهٔ مستقل را در جدول ۳ ببینید.';
+if(window.__NOTE)m+='<hr>'+window.__NOTE;document.getElementById('mgmt').innerHTML=m}
+function costs(){const t=document.getElementById('tc');let h='<tr><th>کلاس</th><th>سناریو</th><th>کارمزد/کارگزار</th><th>مالیات</th><th>اسپرد</th><th>لغزش/اثر قیمتی</th><th>سایر</th><th>جمع</th><th>تأییدنشده</th></tr>';Object.keys(D.costs.cls).forEach(k=>{const c=D.costs.cls[k];['optimistic','base','pessimistic'].forEach((s,i)=>{const x=c[s];h+='<tr><td>'+(i?'':(FA[k]||c.fa))+'</td><td>'+{optimistic:'خوش‌بینانه',base:'پایه',pessimistic:'بدبینانه'}[s]+'</td><td>'+pc(x.commission)+'</td><td>'+pc(x.tax)+'</td><td>'+pc(x.spread)+'</td><td>'+pc(x.slippage)+'</td><td>'+pc(x.other)+'</td><td><b>'+pc(x.total)+'</b></td><td class="mut">'+(i?'':c.unverified.join('، '))+'</td></tr>'});h+='<tr><td colspan="9" class="mut" style="text-align:right">'+c.note+'</td></tr>'});t.innerHTML=h}
+document.getElementById('surv').innerHTML='<p><b>وضعیت:</b> داده فقط نمادهای فعلی را دارد (از ۱۲۲۹ سهم، ۱ نماد غیرفعال). نمادهای حذف‌شده، متوقف، تغییرنام‌یافته یا بازسازی‌شده در تاریخچه نیستند؛ بنابراین بازده سهام به‌طور سیستماتیک خوش‌بینانه است و اندازهٔ این سوگیری با داده قابل برآورد نیست.</p><p><b>تحلیل حساسیت (از قبل انجام‌شده):</b> نرخ سالانهٔ λ رویداد زیان کامل/جزئی که در داده دیده نمی‌شود؛ λ* نقطهٔ سر‌به‌سر است. هیچ λ ادعا نمی‌شود؛ فقط حدود آن نشان داده می‌شود.</p><p><b>منابع کاندید برای ساخت تاریخچهٔ نمادهای خارج‌شده (باید تأیید شوند — دسترسی خودکار از این محیط ممکن نشد):</b> سامانهٔ TSETMC (صفحهٔ ابزار مالی و سابقهٔ تغییر وضعیت نماد)، سامانهٔ کدال (اطلاعیه‌های لغو پذیرش/توقف/تغییر نام)، سازمان بورس (seo.ir) و فرابورس (ifb.ir) برای تصمیم‌های لغو پذیرش. گام بعدی: دسترسی دستی/اینترنت آزاد از رایانهٔ کاربر برای استخراج فهرست و آخرین قیمت قبل از حذف، سپس افزودن به پانل با بازده نهایی (شامل بازده منفی ناشی از توقف طولانی).</p><p class="mut">تا آن زمان: همهٔ نتایج سهام با برچسب «سوگیری بقا کنترل‌نشده» نمایش داده می‌شوند و نتیجهٔ قطعی تلقی نمی‌شوند.</p>';
+mgmt();costs();fillTg();
+</script></body></html>
