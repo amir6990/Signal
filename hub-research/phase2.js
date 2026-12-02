@@ -69,6 +69,8 @@ function judgeFam(runs, h) { const dates = {}; runs.forEach(O => O.forEach(o => 
   Object.keys(MODS).forEach(m => { const [kind, key] = MODS[m], D = []; T.forEach(t => { let s = 0, k = 0; dates[t].forEach(o => { if (o[key] == null) return; let d; if (kind === 'vol') d = qlike(o.R, o.ewma) - qlike(o.R, o[key]); else { const L = (p) => -(o.up ? Math.log(p) : Math.log(1 - p)); d = L(o.pBase) - L(o[key]); } if (!isFinite(d)) return; s += d; k++; }); if (k) D.push(s / k); });
     const n = D.length, nv = Math.floor(n * 0.7), V = D.slice(0, nv), H = D.slice(nv), mean = a => a.reduce((x, y) => x + y, 0) / a.length, th = [0, Math.floor(n / 3), Math.floor(2 * n / 3), n].slice(0, 4), thirds = [0, 1, 2].map(i => mean(D.slice(th[i], th[i + 1])));
     const b = AL.boot(H, blk, 2000, 17); res[m] = { kind, n, nVal: nv, valMean: mean(V), holdMean: mean(H), thirds, nPos: thirds.filter(x => x > 0).length, p: b ? b.p : 1, indep: Math.floor(H.length * STEP / h) }; });
+  [['SARIMA', 'pSar'], ['THETA', 'pTheta']].forEach(([m, key]) => { const D = []; T.forEach(t => { let s = 0, k = 0; dates[t].forEach(o => { if (o[key] == null || o.pDrift == null) return; const L = p => -(o.up ? Math.log(p) : Math.log(1 - p)), d = L(o.pDrift) - L(o[key]); if (!isFinite(d)) return; s += d; k++; }); if (k) D.push(s / k); });
+    const nv = Math.floor(D.length * 0.7), H = D.slice(nv), b = AL.boot(H, blk, 2000, 19), mean = a => a.reduce((x, y) => x + y, 0) / a.length; res[m + '|DRIFT'] = { kind: 'inc', n: D.length, valMean: mean(D.slice(0, nv)), holdMean: mean(H), p: b ? b.p : 1, indep: Math.floor(H.length * STEP / h), nPos: 0, thirds: [] }; });
   return res; }
 // ---------- main
 const results = {}; for (const f of FAMS) { const F = family(f), t0 = Date.now(); results[f] = {};
