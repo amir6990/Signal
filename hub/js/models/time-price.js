@@ -61,7 +61,7 @@
     if (a && cur && cur.S) gr += TP.gradeLog(a.key, cur.S);
     var X = Hub.tradeUI && Hub.tradeUI.engineMemo ? Hub.tradeUI.engineMemo() : null; X = X && X.X ? X.X : X;
     return { A: A, a: a, cur: cur, sc: sc, reg: reg, gr: gr, C: (X && X.central) || (Hub.central && Hub.central.get()) || null, checks: ch }; }
-  function cenFa(R, key) { var C = R.C, r = C && C.by ? C.by[key] : null; return r ? r.actFa + ' — ' + r.stFa + (r.stage ? '' : '') : 'این دارایی رکورد مرکزی ندارد'; }
+  function cenFa(R, key) { var C = R.C, r = C && C.by ? C.by[key] : null; return r ? r.actFa + ' — ' + r.stFa + (r.stage ? '' : '') : Hub.central.statusFa(key); }
 
   /* ---------- the chart: price, the fan of the last swing, retracements, the deciding level and windows ---------- */
   function chart(S, sc) { var NS = 'http://www.w3.org/2000/svg', W = 760, Hh = 320, pad = 46, n0 = Math.max(0, Math.min(sc.sw.A.i - 10, S.n - 60)), n1 = S.n - 1 + 25, sw = sc.sw;

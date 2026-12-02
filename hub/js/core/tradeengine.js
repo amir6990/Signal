@@ -1120,7 +1120,7 @@
       // levels: from the engine's own card for this asset (confirmed signal, or plan levels of an unconfirmed one)
       var cr = key && X.central && X.central.by[key]; if (cr && cr.L && isF(cr.L.stop)) { var tok = cr.tier === 'ok'; o.lv = { stop: cr.L.stop, tp: cr.sell ? null : (cr.L.tp || [])[1], side: cr.sell ? 'down' : 'up', conf: tok, grade: cr.grade || null, act: cr.actFa + ' — ' + cr.stFa, ver: cr.ver || null, key: key }; it.push(o); return; }
       var c = key && byKey[key]; if (c && isF(c.stop)) { var conf = (c.type === 'long' || c.type === 'short') && c.val && (c.val.grade === 'A' || c.val.grade === 'B');
-        o.lv = { stop: c.stop, tp: c.type === 'close' ? null : c.tp2, side: c.type === 'close' ? 'down' : 'up', conf: conf, grade: c.val ? c.val.grade : null, act: 'بدون رکورد مرکزی (ورودی مدل، حکم نیست)' }; }
+        o.lv = { stop: c.stop, tp: c.type === 'close' ? null : c.tp2, side: c.type === 'close' ? 'down' : 'up', conf: conf, grade: c.val ? c.val.grade : null, act: 'ورودی مدل — هنوز حکم معاملاتی نیست' }; }
       it.push(o); };
     add('شاخص کل بورس', U && U.idx, 'واحد');
     var byTg = {}; (X.list || []).forEach(function (z) { if (z.a.tg) byTg[z.a.tg] = z.a; });

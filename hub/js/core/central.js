@@ -48,13 +48,16 @@
     ['hub.sig-gold.v1', 'hub.sig-fx.v1'].forEach(function (k) { var T = S.get(k, null); if (!T || !T.ins) return; T.ins.forEach(function (x) { if (!x.key) return; var rows = T.data && T.data[x.key] || [];
       add('g:' + x.key, { sym: x.series, name: x.series, market: 'بازار آزاد (TGJU)', cls: /^price_(dollar|eur|aed|gbp|try|cny)|tether|usdt/i.test(x.key) ? 'fx' : 'gold', ind: k === 'hub.sig-gold.v1' ? 'طلا و سکه' : 'ارز', type: x.type || '', active: x.active !== false, src: 'TGJU', rows: rows.length, last: rows.length ? rows[rows.length - 1].date : null, idStable: true }); }); });
     if (Hub.globalMkt && Hub.globalMkt.SER) Hub.globalMkt.SER.forEach(function (x) { add('x:' + String(x.id).replace(/^g:/, ''), { sym: x.name, name: x.name, market: 'بازار جهانی', cls: x.intl ? 'intl' : x.mk === 'crypto' ? 'crypto' : x.mk === 'rates' ? 'rate' : 'commodity', ind: x.mk || '', active: true, src: x.src || 'جهانی', idStable: true }); });
+    // Bourse indices: analysis-only references (trend / forecast), never a trading record — listed in the master so no page calls them «unknown»
+    try { if (Hub.cycles && Hub.cycles.seriesList) Hub.cycles.seriesList().forEach(function (x) { if (/^ix:/.test(x.key)) add(x.key, { sym: x.sym, name: x.sym, market: 'شاخص بورس', cls: 'index', ind: 'شاخص', active: true, src: 'TSETMC', rows: x.rows && x.rows.length || null }); }); } catch (e) { /* ignore */ }
     // every central record is in the master (options, and anything the engine analysed that the lists above do not name)
     var C = S.get(CKEY, null); if (C && C.by) Object.keys(C.by).forEach(function (k) { if (!map[k]) { var r = C.by[k]; add(k, { sym: r.sym, name: r.sym, cls: r.cls, active: true, src: r.cls === 'option' ? 'TSETMC' : '', idStable: false }); } });
     var OUT = {}; ((C && C.outside) || []).forEach(function (q) { OUT[q.sym] = q.why; });
     Object.keys(A).forEach(function (aid) { var a = A[aid], r = C && C.by ? a.keys.map(function (k) { return C.by[k]; }).filter(Boolean)[0] : null; a.inCentral = !!r; a.clsFa = CLSFA[a.cls] || a.cls || '';
-      a.cover = !a.active ? 'غیرفعال' + (a.inWhy ? ': ' + a.inWhy : '') : !r && OUT[a.sym] ? 'خارج از موتور: ' + OUT[a.sym] : r ? (r.st === 'nodata' ? 'در موتور، دادهٔ ناکافی' : 'تحت پوشش موتور مرکزی') : a.cls === 'fund' && /fixed/.test(a.type || '') ? 'خارج از موتور فنی (صندوق درآمد ثابت؛ معیار بازده)' : isF(a.rows) && a.rows < 30 ? 'تاریخچه کمتر از ۳۰ جلسه' : 'در موتور مرکزی نیست'; });
+      a.cover = a.cls === 'index' ? 'شاخص — مرجع تحلیلی (قابل معامله نیست)' : !a.active ? 'غیرفعال' + (a.inWhy ? ': ' + a.inWhy : '') : !r && OUT[a.sym] ? 'خارج از موتور: ' + OUT[a.sym] : r ? (r.st === 'nodata' ? 'در موتور، دادهٔ ناکافی' : 'تحت پوشش موتور مرکزی') : a.cls === 'fund' && /fixed/.test(a.type || '') ? 'خارج از موتور فنی (صندوق درآمد ثابت؛ معیار بازده)' : isF(a.rows) && a.rows < 30 ? 'تاریخچه کمتر از ۳۰ جلسه' : 'در موتور مرکزی نیست'; });
     MAP = map; var M = { at: Date.now(), n: Object.keys(A).length, A: A, map: map }; try { S.set(AKEY, M); } catch (e) { /* ignore */ } return M; }
-  function master() { var S = st(), M = S && S.get(AKEY, null); if (!M) M = buildMaster(); else if (!MAP) MAP = M.map; return M; }
+  function master() { var S = st(), M = S && (S.getRO || S.get)(AKEY, null);   // read-only share: callers never mutate the master
+    if (!M) M = buildMaster(); else if (!MAP) MAP = M.map; return M; }
 
   /* ---------- signal ID, version, ledger ---------- */
   function hashOf(o) { var s = JSON.stringify(o), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
@@ -94,10 +97,35 @@
   /* why an asset is not shown as an opportunity (directive 22 · 10) */
   function whyNot(key) {
     var r = rec(key); if (r) { if (r.tier === 'ok') return null; return r.stFa + ' — ' + (r.rcFa || r.why || '').toString().slice(0, 220); }
-    var M = master(), aid = aidOf(key), a = M && M.A[aid]; if (!a) return 'این دارایی در فهرست مرکزی دارایی‌ها نیست (پوشش داده نمی‌شود).';
-    return a.cover || 'در موتور مرکزی نیست';
+    return statusFa(key);
   }
-  function verdictFa(p) { return p ? p.actFa + ' — ' + p.stFa : 'بدون رکورد مرکزی'; }
+  /* THE one plain-language status of an asset (directive 39). Every page that must say «why there is no signal» calls this and nothing else.
+     Returns { code, fa, cause, action, at, tone } — code: ok | wait | none | stale | nodata | expired | rejected | ref | notrun.
+     «ref» = analysis-only reference (Bourse indices, monthly series): analysed for trend and forecast, not directly tradable. */
+  function ageDays(r) { var m = r && r.sid && /@(\d{8})/.exec(r.sid), t = Date.now() / 864e5;
+    if (m) { var d = +m[1]; return Math.max(0, Math.round(t - Date.UTC(Math.floor(d / 1e4), Math.floor(d / 100) % 100 - 1, d % 100) / 864e5)); }
+    var q = r && /(\d+)\s*روز قدیمی/.exec(r.why || ''); return q ? +q[1] : null; }
+  function status(key, C0) {
+    var C = C0 || get(), at = C && C.at || null, r = C && C.by ? C.by[key] || null : null, H = 'به‌روزرسانی داده در «مدیریت داده»';
+    if (r) {
+      var age = ageDays(r);
+      if (r.st === 'nodata') return r.rc === 'data' && age != null && age > 3
+        ? { code: 'stale', fa: 'اطلاعات به‌روز نیست', cause: 'آخرین دادهٔ ثبت‌شده ' + age + ' روز قبل است؛ سیگنال با داده‌های کهنه صادر نمی‌شود.', action: H, at: at, tone: 'warn' }
+        : { code: 'nodata', fa: 'داده برای تحلیل کافی نیست', cause: 'تاریخچهٔ قیمت این دارایی هنوز برای تحلیل کافی نیست.', action: 'منتظر ماندن برای انباشت داده یا افزودن تاریخچه', at: at, tone: 'muted' };
+      if (r.st === 'exp') return { code: 'expired', fa: 'طرح قبلی منقضی شده', cause: 'سطوح قبلی با ساختار فعلی قیمت سازگار نیست؛ طرح تازه پس از شکل‌گیری ساختار جدید ساخته می‌شود.', action: 'انتظار برای ساختار جدید', at: at, tone: 'muted' };
+      if (r.st === 'rej') return { code: 'rejected', fa: 'فرصت معتبر نیست', cause: String(r.why || 'یکی از دروازه‌های اعتبار رد شده است.').slice(0, 220), action: 'نیازی به اقدام نیست؛ پایش ادامه دارد', at: at, tone: 'muted' };
+      if (r.tier === 'ok') return { code: 'ok', fa: 'فرصت معتبر', cause: String(r.why || '').slice(0, 220), action: 'بررسی محدودهٔ ورود، حد ضرر و هدف‌ها', at: at, tone: 'ok' };
+      if (r.st === 'cond' || r.tier === 'wait' || r.tier === 'pos') return { code: 'wait', fa: 'در انتظار تأیید', cause: String(r.why || '').slice(0, 220), action: 'انتظار برای ورود قیمت به محدوده و تأیید', at: at, tone: 'wait' };
+      return { code: 'none', fa: 'فرصت معاملاتی وجود ندارد', cause: String(r.why || 'شرایط ورود فعلاً فراهم نیست.').slice(0, 220), action: 'پایش ادامه دارد', at: at, tone: 'muted' };
+    }
+    if (/^ix:/.test(key)) return { code: 'ref', fa: 'شاخص — مرجع تحلیلی', cause: 'شاخص مستقیماً قابل معامله نیست؛ برای روند و پیش‌بینی بازار تحلیل می‌شود و فرصت معاملاتی مستقل ندارد.', action: 'برای معامله، نماد قابل‌معاملهٔ همان بازار (سهم/صندوق) را ببینید', at: at, tone: 'muted' };
+    var M = master(), a = M && M.A[aidOf(key)];
+    if (a && a.active === false) return { code: 'ref', fa: 'دارایی غیرفعال', cause: a.inWhy || 'این دارایی از فهرست فعال خارج شده است.', action: 'نیازی به اقدام نیست', at: at, tone: 'muted' };
+    if (a && a.cls === 'commodity' && /^x:/.test(key)) return { code: 'ref', fa: 'مرجع تحلیلی (دادهٔ ماهانه)', cause: 'داده به‌صورت ماهانه منتشر می‌شود و برای صدور سیگنال روزانه کافی نیست؛ فقط برای روند و زمینهٔ کلان استفاده می‌شود.', action: 'نیازی به اقدام نیست', at: at, tone: 'muted' };
+    return { code: 'notrun', fa: 'هنوز تحلیل نشده', cause: a ? (a.cover || 'این دارایی در آخرین اجرای موتور تحلیل نشده است.') : 'این دارایی در فهرست دارایی‌های پوشش‌داده‌شده نیست.', action: 'اجرای «به‌روزرسانی و تحلیل» در مدیریت داده', at: at, tone: 'muted' };
+  }
+  function statusFa(key) { var o = status(key); return o.fa + ' — ' + o.cause; }
+  function verdictFa(p) { return p ? p.actFa + ' — ' + p.stFa : 'هنوز تحلیل نشده'; }
   /* the one trend of a series (directive 23 · 7): the central record's labels when the engine analyses it; otherwise the same three
      rules run on the given rows. Labels are per horizon; momentum, channel readings and the trading verdict are separate concepts. */
   var TFA = { up: 'صعودی', down: 'نزولی', flat: 'خنثی', none: 'دادهٔ کم' };
@@ -346,5 +374,5 @@
       return { side: 'sell', zone: L.ceil || null, zoneFa: 'محدودهٔ خروج / ذخیرهٔ سود', stop: isF(L.inv) ? L.inv : L.ceil ? Math.max(L.ceil[0], L.ceil[1]) : null, stopFa: 'ابطال دید نزولی (بسته‌شدن بالای)', tp: dn.slice(0, 3) }; }
     return { side: 'buy', zone: L.buy || null, zoneFa: 'محدودهٔ ورود', stop: isF(L.stop) ? L.stop : null, stopFa: 'حد ضرر', tp: (L.tp || []).filter(isF).slice(0, 3) }; }
   var flt = { trendOf: trendOf, strengthOf: strengthOf, pxNow: pxNow, distOf: distOf, hzOf: hzOf, o0: o0, OF: OF, passO: passO, sortO: sortO };
-  Hub.central = { planOf: planOf, norm: norm, flt: flt, settle: settle, refresh: refresh, onChange: onChange, announce: announce, tell: tell, A9: A9, A9EN: A9EN, A9O: A9O, SIGFA: SIGFA, HZFA: HZFA, finalOf: finalOf, decision: decision, decisionOf: decisionOf, decided: decided, mranks: mranks, DECVER: DECVER, MKO: MKO, MKFA: MKFA, mkOf: mkOf, ACTIVE: ACTIVE, byStage: byStage, life: life, LIFE: LIFE, LIFEO: LIFEO, pmOf: pmOf, entryNow: entryNow, livePx: livePx, LPX: LPX, trend: trend, trendFa: trendFa, TFA: TFA, CKEY: CKEY, LKEY: LKEY, AKEY: AKEY, CLSFA: CLSFA, aidOf: aidOf, buildMaster: buildMaster, master: master, stamp: stamp, ledger: ledger, asOf: asOf, get: get, rec: rec, present: present, cmp: cmp, list: list, whyNot: whyNot, verdictFa: verdictFa, content: content, hashOf: hashOf };
+  Hub.central = { planOf: planOf, norm: norm, flt: flt, settle: settle, refresh: refresh, onChange: onChange, announce: announce, tell: tell, A9: A9, A9EN: A9EN, A9O: A9O, SIGFA: SIGFA, HZFA: HZFA, finalOf: finalOf, decision: decision, decisionOf: decisionOf, decided: decided, mranks: mranks, DECVER: DECVER, MKO: MKO, MKFA: MKFA, mkOf: mkOf, ACTIVE: ACTIVE, byStage: byStage, life: life, LIFE: LIFE, LIFEO: LIFEO, pmOf: pmOf, entryNow: entryNow, livePx: livePx, LPX: LPX, trend: trend, trendFa: trendFa, TFA: TFA, CKEY: CKEY, LKEY: LKEY, AKEY: AKEY, CLSFA: CLSFA, aidOf: aidOf, buildMaster: buildMaster, master: master, stamp: stamp, ledger: ledger, asOf: asOf, get: get, rec: rec, present: present, cmp: cmp, list: list, whyNot: whyNot, status: status, statusFa: statusFa, verdictFa: verdictFa, content: content, hashOf: hashOf };
 })(typeof window !== 'undefined' ? window : globalThis);

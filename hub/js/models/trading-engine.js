@@ -33,7 +33,7 @@
   function list(a) { return h('ul', { class: 'studio-l' }, (a || []).filter(Boolean).map(function (x) { return h('li', { text: x }); })); }
   function table(head, rows, cls) { return h('div', { class: 'grid-wrap' }, [h('table', { class: 'grid aud se ' + (cls || '') }, [h('thead', null, [h('tr', null, head.map(function (t) { return h('th', { class: 'lbl', text: t }); }))]), h('tbody', null, rows.map(function (r) { return h('tr', r.attrs || null, (r.cells || r).map(function (c) { return c && c.nodeType ? h('td', null, [c]) : h('td', { class: 'small', style: 'white-space:normal', 'data-notr': '1', text: c == null ? '' : String(c) }); })); }))])]); }
   // directive 31: a card's label is the central decision of its asset, read at draw time (it follows a live decision change)
-  function cenFa(k) { var C0 = Hub.central && Hub.central.get(), r = C0 && C0.by ? C0.by[k] : null; return r ? r.actFa + ' — ' + r.stFa : 'بدون رکورد مرکزی'; }
+  function cenFa(k) { var C0 = Hub.central && Hub.central.get(), r = C0 && C0.by ? C0.by[k] : null; return r ? r.actFa + ' — ' + r.stFa : Hub.central.statusFa(k); }
   function tFa(c) { var r = c && c.central; return r ? r.actFa + ' — ' + r.stFa : c.typeFa; }
   function chip(t, cls) { return h('span', { class: 'sev ' + (cls || 'sev-info'), 'data-notr': '1', text: t }); }
   function px(x, c) { return fa(x, c && (c.cls === 'fx' || c.unit === 'دلار') && Math.abs(x) < 100 ? 2 : 0); }
@@ -1244,7 +1244,7 @@
   function pfTab(ctx) {
     var S = ctx.S, E = ensure(S), X = ctx.R.X, P = X.pf, eq = Number(E.acct.equity) || NaN, A = E.acct;
     // every pick comes from the central signal record: its rank, status, back-test and the reason it is in the basket
-    var whyIn = function (c) { var r = c.central; if (!r) return 'بدون رکورد مرکزی'; var b = r.bt; return (r.rank ? 'رتبهٔ ' + fa(r.rank, 0) + ' در فرصت‌های مرکزی · ' : '') + r.stFa + ' · ' + r.actFa + (b ? ' · بک‌تست ' + (b.k || '') + ': ' + fa(b.n, 0) + ' معامله، PF ' + fa(b.pf, 2) + (b.oos && b.oos.n ? '، برون‌نمونه ' + fa(b.oos.avgR, 2) + 'R' : '') : ''); };
+    var whyIn = function (c) { var r = c.central; if (!r) return Hub.central.statusFa(c.key || c.sym); var b = r.bt; return (r.rank ? 'رتبهٔ ' + fa(r.rank, 0) + ' در فرصت‌های مرکزی · ' : '') + r.stFa + ' · ' + r.actFa + (b ? ' · بک‌تست ' + (b.k || '') + ': ' + fa(b.n, 0) + ' معامله، PF ' + fa(b.pf, 2) + (b.oos && b.oos.n ? '، برون‌نمونه ' + fa(b.oos.avgR, 2) + 'R' : '') : ''); };
     var rows = P.pick.map(function (c, i) { return [fa(i + 1, 0), c.sym, c.sector || CLS[c.cls], c.strength + ' · ' + fa(c.conf, 0) + '٪', pct(c.posPct, 1), pct(c.riskPct, 2) + (P.heat > 0 ? ' (' + pct(c.riskPct / P.heat, 0) + ' از ریسک سبد)' : ''), isFinite(c.units) ? fa(c.units, 0) : '—', isFinite(eq) ? fa(c.posPct * eq, 0) : '—', px(c.lo, c) + '–' + px(c.hi, c), px(c.stop, c), px(c.tp2, c), isFinite(c.tp2) && isFinite(c.entry) ? pct(c.posPct * (c.tp2 - c.entry) / c.entry, 2) : '—', whyIn(c)]; });
     var wrows = P.watch.map(function (w, i) { var c = w.c, r = c.central; return [fa(i + 1, 0), c.sym, c.sector || CLS[c.cls], fa(c.conf, 0) + '٪', r ? r.stFa + ': ' + r.why : w.why, pct(c.potPct, 1), c.timing]; });
     var heatOut = P.out.filter(function (x) { return /ریسک کل/.test(x.why); }).length, slotOut = P.out.filter(function (x) { return /تعداد موقعیت/.test(x.why); }).length, tips = [];
