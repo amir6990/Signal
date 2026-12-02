@@ -1,0 +1,12 @@
+// directive 38 — combine AMMIM approvals with the drift control (TRD) and the regime-stability flag. Read-only; nothing is wired.
+// TRD family: BH over the approved binary-target cells actually tested (T1, T4, T5 as pre-registered, T6 added because it is a binary outcome too — a stricter reading than addendum D); deviation from addendum D (stated in the report): m = number of TRD tests, not 375, because a bootstrap p cannot go below 1/2001.
+const fs = require('fs'), path = require('path'), OUT = process.env.OUT || path.join(__dirname, 'out');
+const R = JSON.parse(fs.readFileSync(path.join(OUT, 'results38.json'))), D = {};
+fs.readdirSync(OUT).filter(f => /^diag-.*-h\d+\.json$/.test(f)).forEach(f => { const X = JSON.parse(fs.readFileSync(path.join(OUT, f))); D[X.fam + '|' + X.h] = X.out; });
+const cells = R.res.filter(x => x.st[0] === 'a').map(x => { const d = (D[x.f + '|' + x.h] || {})[x.tg] || {}; return { f: x.f, h: x.h, tg: x.tg, sel: x.sel, ext: x.ext, skillH: x.skillH, q: x.q, trd: d.trd || null, stable: d.reg ? d.reg.stable : null, reg: d.reg || null, hasDiag: !!d.sel }; });
+const dir = cells.filter(c => ['T1', 'T4', 'T5', 'T6'].includes(c.tg) && c.trd && c.trd.p != null).sort((a, b) => a.trd.p - b.trd.p), m = dir.length; let prev = 1; for (let i = m - 1; i >= 0; i--) { prev = Math.min(prev, Math.min(1, dir[i].trd.p * m / (i + 1))); dir[i].trdQ = prev; }
+cells.forEach(c => { const isDir = ['T1', 'T4', 'T5', 'T6'].includes(c.tg); c.drift = !isDir ? 'n/a (target not return-direction)' : !c.trd ? (c.hasDiag ? 'not testable' : 'not run') : c.trdQ < 0.05 ? 'beats trailing baseline' : 'does not beat trailing baseline';
+  c.tier = !c.hasDiag ? 'unchecked' : (isDir ? c.trdQ < 0.05 : true) && c.stable ? (isDir ? 'robust' : 'stable (drift control n/a)') : (isDir ? c.trdQ < 0.05 : true) ? 'beats baseline, regime-unstable' : 'drift-like'; });
+const T = {}; cells.forEach(c => T[c.tier] = (T[c.tier] || 0) + 1);
+fs.writeFileSync(path.join(OUT, 'final38.json'), JSON.stringify({ at: Date.now(), approved: cells.length, trdTests: m, tiers: T, cells }));
+console.log('approved', cells.length, 'TRD tests', m, JSON.stringify(T)); cells.forEach(c => console.log(c.f, 'h' + c.h, c.tg, c.sel + (c.ext ? '*' : ''), 'skillH', c.skillH.toFixed(3), c.trd && c.trd.p != null ? 'trdP ' + c.trd.p.toFixed(3) + ' q ' + (c.trdQ != null ? c.trdQ.toFixed(3) : '-') : '-', 'stable', c.stable, '=>', c.tier));
