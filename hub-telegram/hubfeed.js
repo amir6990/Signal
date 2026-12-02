@@ -1,0 +1,40 @@
+'use strict';
+/* Loads the SAME Finance Hub core modules the app uses (central decision, AMMIM, unified join) in Node and reads the Hub data files.
+   The bot never computes a signal of its own: everything below is read from Hub.unified / Hub.central. */
+const fs = require('fs'), path = require('path'), https = require('https'), http = require('http');
+const FILES = ['central.json', 'ammim.json', 'research.json', 'modellab.json'];
+let LOADED = null;
+function load(coreDir) {
+  if (LOADED) return LOADED; globalThis.window = globalThis; globalThis.Hub = { util: { lite: () => false } }; globalThis.ST = {};
+  const store = { get: (k, d) => ST[k] === undefined ? d : JSON.parse(JSON.stringify(ST[k])), getRO: (k, d) => ST[k] === undefined ? d : ST[k], set: (k, v) => { ST[k] = v; }, keys: () => ST };
+  Hub.util.store = store; globalThis.document = { hidden: false, addEventListener() {}, createElement() { return { style: {}, setAttribute() {}, appendChild() {} }; }, body: {} };
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  for (const m of ['cycles', 'central', 'modellab', 'ammim', 'ammimlab', 'ammimlive', 'unified']) require(path.resolve(coreDir, m + '.js'));
+  return (LOADED = Hub);
+}
+function get(url) { return new Promise((res, rej) => { (url.startsWith('https') ? https : http).get(url, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' ' + url)); } const b = []; r.on('data', c => b.push(c)); r.on('end', () => res(Buffer.concat(b).toString('utf8'))); }).on('error', rej); }); }
+async function readStores(src) {
+  const out = {};
+  for (const f of FILES) { let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/' + f); else { const p = path.resolve(src.dir, f); if (!fs.existsSync(p)) continue; txt = fs.readFileSync(p, 'utf8'); }
+    Object.assign(out, JSON.parse(txt).stores || {}); }
+  return out;
+}
+const SHEAD = { dir: process.cwd() };
+async function refresh(cfg) {
+  const H = load(cfg.hubCore); const S = await readStores(cfg.dataSource); if (!S['hub.central.v1']) throw new Error('Hub data has no central record (hub.central.v1)');
+  Object.keys(globalThis.ST).forEach(k => delete globalThis.ST[k]); Object.assign(globalThis.ST, S); H.unified.all(); return H;   // the join re-reads the stores through its own signature
+}
+const isF = x => typeof x === 'number' && isFinite(x);
+function plain(v) {   // one asset as plain data (no functions) — what the messages are built from
+  const o = v.opp, p = o && o.p, am = p && p.am;
+  return { key: v.key, sym: v.sym, name: v.name, market: v.market, px: v.px, status: v.status && v.status.fa, cov: v.cov && v.cov.fa,
+    model: ['S', 'M', 'L'].reduce((a, z) => { const m = v.model[z]; a[z] = m ? { tier: m.tier, tierFa: m.tierFa, why: m.why || '' } : null; return a; }, {}),
+    fc: ['S', 'M', 'L'].reduce((a, z) => { const f = v.fc[z]; a[z] = f ? { h: f.h, dir: f.dir, pu: f.pu, pd: f.pd, band: f.band, range: f.range, end: f.end, state: f.state, ext: f.ext, ev: f.ev } : null; return a; }, {}),
+    opp: o ? { active: o.active, stage: o.stage, statusFa: o.statusFa, side: o.side, a9: o.a9, a9Fa: o.a9Fa, buy: o.buy, stop: o.stop, tp: o.tp || [], rr: o.rr, inv: o.inv, up: o.up, hzc: o.hzc, hz: o.hz, px: o.px, why: o.why, sid: p && p.sigId || (v.key + '@' + (p && p.date || '')), created: p && p.created, upd: p && p.updAt,
+      probTarget: am && am.p && am.p.T5 ? am.p.T5[0] : null, ev: am && isF(am.ev) ? am.ev : null, bt: o.D && o.D.bt || null, src: v.src || null, date: p && p.date } : null };
+}
+function snapshot(H) {
+  const U = H.unified, D = U.datesInfo(), opps = U.opps().map(plain), near = U.near().map(x => Object.assign(plain(x.v), { nearWhy: x.why })), all = U.all();
+  return { at: Date.now(), dates: D, overview: U.overview(), opps, near, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
+}
+module.exports = { refresh, snapshot, plain, isF, load };

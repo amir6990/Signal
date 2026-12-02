@@ -1,0 +1,14 @@
+{
+  "token": "",
+  "_token_note": "Put the BotFather token here OR in the TELEGRAM_BOT_TOKEN environment variable. config.json is git-ignored — never commit a token.",
+  "allowedChatIds": [],
+  "_allowed_note": "Empty = the first user who sends /start becomes the owner; after that only the owner (and chats you add here) are served.",
+  "hubCore": "../hub/js/core",
+  "dataSource": { "type": "dir", "dir": "../hub/data" },
+  "_dataSource_note": "type 'dir' reads the Finance Hub data files from a folder; type 'url' downloads them from a base URL (e.g. the published Finance Hub site) before every cycle.",
+  "intervalMinutes": 10,
+  "staleDays": 6,
+  "apiBase": "https://api.telegram.org",
+  "stateFile": "state.json",
+  "defaults": { "buy": true, "sell": true, "alerts": true, "model": true, "data": true }
+}

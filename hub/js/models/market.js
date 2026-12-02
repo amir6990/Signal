@@ -21,7 +21,8 @@
   function P(t, c) { return h('p', { class: c || 'small', 'data-notr': '1', text: t }); }
   // trust states: colour never implies a direction — green = validated, amber = not proven / not current, grey = nothing valid
   var TRUST = { approved: ['تأییدشده', 'sev-good'], trial: ['آزمایشی', 'sev-warn'], none: ['مدل معتبر ندارد', 'sev-info'], stale: ['منقضی', 'sev-warn'], nodata: ['داده ناکافی', 'sev-info'] };
-  function trust(m) { var s = TRUST[m && m.state] || TRUST.none; return chip(s[0], s[1]); }
+  function trust(m, v) { if (m && m.tier) { var T4 = { 1: 'sev-good', 2: 'sev-warn', 3: 'sev-warn', 4: 'sev-info' }, lab = UN.TIERSH[m.tier]; if (m.tier === 4 && v && v.cov && m.state === 'nodata') lab = COVSH[v.cov.code] || lab; var c = chip(lab, T4[m.tier]); if (m.why) c.title = m.tier === 4 && v && v.cov && m.state === 'nodata' ? v.cov.fa : m.why; return c; } var s = TRUST[m && m.state] || TRUST.none; return chip(s[0], s[1]); }
+  var COVSH = { short: 'تاریخچه کوتاه', pending: 'در انتظار انتشار مدل', notmodelled: 'بدون مدل', ref: 'مرجع تحلیلی', unknown: 'بدون سابقه' };
   var OPPC = { confirmed: 'sev-good', progress: 'sev-good', pre: 'sev-warn', watch: 'sev-info', ended: 'sev-info', none: 'sev-info' };
   var DIRFA = { up: 'صعودی', down: 'نزولی', flat: 'خنثی' };
   function dirTxt(f) { return !f || !f.dir ? '—' : DIRFA[f.dir] + (f.st === 'approved' ? '' : ' (آزمایشی)') + (f.state !== 'current' ? ' — ' + (f.state === 'expired' ? 'منقضی' : 'قدیمی') : ''); }
@@ -79,7 +80,7 @@
     var fcs = []; all.forEach(function (v) { if (v.model.M.state === 'approved' && v.fc.M && v.fc.M.state === 'current' && v.fc.M.dir && v.fc.M.dir !== 'flat') fcs.push(v); });
     fcs.sort(function (a, b) { return Math.abs(b.fc.M.pu - b.fc.M.pd) - Math.abs(a.fc.M.pu - a.fc.M.pd); });
     secs.push(ctx.panel('۳ · پیش‌بینی‌های مهم', fcs.length ? [table(['دارایی', 'بازار', 'جهت', 'افق', 'احتمال رشد / افت', 'محدودهٔ محتمل قیمت (۱۰٪–۹۰٪)', 'مدل', 'فرصت معاملاتی؟'],
-      fcs.slice(0, 10).map(function (v) { var f = v.fc.M; return [aLink(v, ctx), UN.MKFA[v.market], dirTxt(f), '۲۰ جلسه', pc(f.pu) + ' / ' + pc(f.pd), f.band ? px(f.band[0]) + ' – ' + px(f.band[2]) : '—', trust(v.model.M), v.opp && v.opp.active ? 'بله — ' + v.opp.statusFa : 'خیر']; }))] :
+      fcs.slice(0, 10).map(function (v) { var f = v.fc.M; return [aLink(v, ctx), UN.MKFA[v.market], dirTxt(f), '۲۰ جلسه', pc(f.pu) + ' / ' + pc(f.pd), f.band ? px(f.band[0]) + ' – ' + px(f.band[2]) : '—', trust(v.model.M, v), v.opp && v.opp.active ? 'بله — ' + v.opp.statusFa : 'خیر']; }))] :
       [P('پیش‌بینی جاری با مدل تأییدشده وجود ندارد (پیش‌بینی‌ها منقضی شده‌اند یا مدل تأییدشده‌ای برای آن‌ها نیست).')]));
     // 4 near an opportunity
     secs.push(ctx.panel('۴ · دارایی‌های نزدیک به فرصت', near.length ? [table(['دارایی', 'قیمت', 'وضعیت', 'محدودهٔ ورود', 'دلیل'], near.slice(0, 12).map(function (x) { var v = x.v, o = v.opp; return [aLink(v, ctx), px(o.px), chip(o.statusFa, OPPC[o.stage]), o.buy ? px(o.buy[0]) + ' – ' + px(o.buy[1]) : '—', x.why]; })),
@@ -136,16 +137,19 @@
     var pick = sel(S, 'pick', 'دارایی', all.slice().sort(function (a, b) { return String(a.sym).localeCompare(String(b.sym), 'fa'); }).slice(0, 3000).map(function (x) { return [x.key, x.sym + ' · ' + (UN.MKFA[x.market] || '')]; }), ctx);
     var st = v.status, o = v.opp, ev = []; var f = v.fc.M || v.fc.S || v.fc.L;
     var cur = h('div', { class: 'panel' }, [h('h4', { text: '۱ · وضعیت فعلی' }), table(['مورد', 'مقدار'], [['دارایی', v.sym + ' · ' + (UN.MKFA[v.market] || '') + ' · ' + v.aid], ['آخرین قیمت', px(v.px != null ? v.px : f && f.px)], ['وضعیت', st.fa], ['علت', st.cause], ['اقدام لازم', st.action || '—'], ['آخرین پردازش', when(st.at)]])]);
+    var Dt = UN.datesInfo(), cv = v.cov, fcNone = !v.fc.S && !v.fc.M && !v.fc.L;
+    var cov = h('div', { class: 'panel' }, [h('h4', { text: 'پوشش داده و تاریخ‌ها' }), table(['مورد', 'مقدار'], [['تعداد جلسات معاملاتی', cv.n != null ? fa(cv.n, 0) : '—'], ['از تاریخ تا تاریخ', cv.first ? sh(cv.first) + ' تا ' + sh(cv.last) : (cv.last ? 'تا ' + sh(cv.last) : '—')], ['شکاف‌های بیش از ۱۰ روز', cv.gaps != null ? fa(cv.gaps, 0) : '—'], ['حداقل لازم', fa(UN.NEED.feat, 0) + ' جلسه برای ویژگی‌ها · ' + fa(UN.NEED.ext, 0) + ' برای پیش‌بینی با مدل گروه · ' + fa(UN.NEED.panel, 0) + ' برای عضویت در پنل اعتبارسنجی'], ['وضعیت پوشش', cv.fa || '—'], ['اقدام', cv.action || '—']]),
+      Dt ? table(['تاریخ', 'مقدار'], [['آخرین جلسهٔ داده (پیش‌بینی‌ها)', sh(Dt.lastData)], ['پایان دورهٔ آزمون مدل', sh(Dt.testTo)], ['زمان برازش/انتشار مدل', Dt.fitAt ? new Date(Dt.fitAt).toLocaleDateString('fa-IR') : '—'], ['زمان محاسبهٔ پیش‌بینی', Dt.forecastAt ? new Date(Dt.forecastAt).toLocaleString('fa-IR') : '—']]) : null, Dt && Dt.warn ? P(Dt.warn, 'small') : null]);
     var fcp = h('div', { class: 'panel' }, [h('h4', { text: '۲ · پیش‌بینی (جهت و محدودهٔ محتمل — نه دستور معامله)' }), table(['افق', 'جهت', 'رشد / افت', 'نزولی ۱۰٪ · پایه · صعودی ۹۰٪', 'کف – سقف محتمل', 'تا تاریخ', 'مدل'],
-      UN.HZ.map(function (z) { var x = v.fc[z[0]]; return x ? [z[2] + ' (' + fa(x.h, 0) + ' جلسه)', dirTxt(x), pc(x.pu) + ' / ' + pc(x.pd), x.band ? px(x.band[0]) + ' · ' + px(x.band[1]) + ' · ' + px(x.band[2]) : '—', x.range ? px(x.range[0]) + ' / ' + px(x.range[1]) : '—', x.end ? sh(x.end) : '—', trust(v.model[z[0]])] : [z[2], 'پیش‌بینی ندارد', '—', '—', '—', '—', trust(v.model[z[0]])]; }))]);
-    var opp = h('div', { class: 'panel' }, [h('h4', { text: '۳ · فرصت معاملاتی' }), o && o.active ? table(OPHEAD, [oppRow(v, ctx)]) : P(o ? 'فرصت فعالی نیست (وضعیت: ' + o.statusFa + '). ' + (o.why || '') : 'فرصت معاملاتی وجود ندارد — ' + st.cause), P(v.verdict.fa, 'small')]);
+      UN.HZ.map(function (z) { var x = v.fc[z[0]]; return x ? [z[2] + ' (' + fa(x.h, 0) + ' جلسه)', dirTxt(x), pc(x.pu) + ' / ' + pc(x.pd), x.band ? px(x.band[0]) + ' · ' + px(x.band[1]) + ' · ' + px(x.band[2]) : '—', x.range ? px(x.range[0]) + ' / ' + px(x.range[1]) : '—', x.end ? sh(x.end) : '—', trust(v.model[z[0]], v)] : [z[2], COVSH[v.cov.code] || 'پیش‌بینی ندارد', '—', '—', '—', '—', trust(v.model[z[0]], v)]; }))]);
+    var opp = h('div', { class: 'panel' }, [h('h4', { text: '۳ · فرصت معاملاتی' }), o && o.active ? table(OPHEAD, [oppRow(v, ctx)]) : P(o ? 'فرصت فعالی نیست (وضعیت: ' + o.statusFa + '). ' + (o.why || '') : 'فرصت معاملاتی وجود ندارد — ' + st.cause), P(v.verdict.fa, 'small'), v.src ? P('منبع فرصت: ' + v.src.engine + ' — ' + v.src.backing + '. این فرصت از موتور ساختار قیمت می‌آید و به پیش‌بینی افق‌ها وابسته نیست' + (fcNone ? '؛ پیش‌بینی افق‌ها برای این دارایی ندارد: ' + cv.fa : '') + '.', 'small muted') : null]);
     var why = h('div', { class: 'panel' }, [h('h4', { text: '۴ · دلیل و تحلیل' }), P(o && o.why ? o.why : st.cause), C.trendFa ? P(C.trendFa(C.trend(v.key)) , 'small muted') : null]);
     var m = v.model.M, mv = h('div', { class: 'panel' }, [h('h4', { text: '۵ · اعتبار مدل' }), table(['مورد', 'مقدار'], [['وضعیت مدل (۲۰ جلسه)', TRUST[m.state] ? TRUST[m.state][0] : '—'], ['مدل منتخب', m.sel || (m.state === 'none' ? 'هیچ مدلی از نرخ پایه بهتر نبود' : '—')], ['خطای تاریخی (مهارت نسبت به نرخ پایه)', isF(m.skill) ? pc(m.skill, 1) : '—'], ['دورهٔ آزمون دست‌نخورده', m.oos ? sh(m.oos.from) + ' تا ' + sh(m.oos.to) : '—'], ['مدل جایگزین', m.alt ? m.alt.fa + ' (' + m.alt.st + ')' : '—']]),
       P('عملکرد خوب در گذشته تضمین آینده نیست؛ اطمینان مدل برابر احتمال موفقیت معامله نیست.', 'small muted')]);
     var ch = h('div', { class: 'panel' }, [h('h4', { text: '۶ · نمودار' }), chartOf(v)]);
     var led = C.ledger(v.aid), hist = h('div', { class: 'panel' }, [h('h4', { text: '۷ · تاریخچهٔ تصمیم' }), led && led.length ? table(['نسخه', 'زمان', 'قیمت', 'تغییر'], led.slice(-8).reverse().map(function (x) { return [fa(x.v, 0), when(x.at), px(x.px), x.c && x.c.act || '—']; })) : P('تغییری ثبت نشده است.')]);
     var tech = h('details', { class: 'panel' }, [h('summary', { text: 'جزئیات فنی' }), P('کلید: ' + v.key + ' · شناسه: ' + v.aid + ' · نسخهٔ حکم: ' + (o && o.p && o.p.ver || '—') + ' · نسخهٔ مدل: ' + (f && f.ver || '—') + ' · کلاس: ' + (v.cls || '—'), 'small muted')]);
-    return ctx.group([h('div', { class: 'row-ctl', style: 'gap:.5rem;flex-wrap:wrap' }, [pick, search(ctx)]), cur, fcp, opp, why, mv, ch, hist, tech]);
+    return ctx.group([h('div', { class: 'row-ctl', style: 'gap:.5rem;flex-wrap:wrap' }, [pick, search(ctx)]), cur, fcp, cov, opp, why, mv, ch, hist, tech]);
   }
 
   /* ================= 4 · model center ================= */
@@ -161,7 +165,7 @@
   function modelTab2(ctx) {
     var S = ctx.S, all = UN.all().filter(function (v) { return v.fc.M || v.fc.S || v.fc.L; }); var q = (S.mq || '').trim();
     var inp = h('input', { class: 'f-text', type: 'search', placeholder: 'نماد…', value: S.mq || '' }); inp.addEventListener('change', function () { S.mq = inp.value; ctx.rerender(); });
-    var rows = all.filter(function (v) { return !q || String(v.sym).indexOf(q) >= 0; }).slice(0, 120).map(function (v) { var m = v.model; return [aLink(v, ctx), UN.MKFA[v.market], trust(m.S), trust(m.M), trust(m.L), m.M.sel || '—', m.M.ml && m.M.ml.fa ? m.M.ml.fa + ' (' + m.M.ml.st + ')' : '—']; });
+    var rows = all.filter(function (v) { return !q || String(v.sym).indexOf(q) >= 0; }).slice(0, 120).map(function (v) { var m = v.model; return [aLink(v, ctx), UN.MKFA[v.market], trust(m.S, v), trust(m.M, v), trust(m.L, v), m.M.sel || '—', m.M.ml && m.M.ml.fa ? m.M.ml.fa + ' (' + m.M.ml.st + ')' : '—']; });
     return ctx.panel('سطح ۲ · مقایسهٔ مدل‌ها برای هر دارایی', [inp, table(['دارایی', 'بازار', 'کوتاه‌مدت', 'میان‌مدت', 'بلندمدت', 'مدل منتخب (۲۰ جلسه)', 'آزمایشگاه مدل‌ها'], rows)]);
   }
   function modelTab3(ctx) {

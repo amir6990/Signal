@@ -356,13 +356,17 @@
   /* refresh(progress, opt): (re)computes the stale profiles — markets first, then shares and funds by liquidity — in small slices so the
      page stays responsive; opt.budget (ms) caps one call, the rest is picked up by the next call. Stale = new asset, ≥ 5 new sessions,
      a week old, or a new engine version. Corrections and the cross-market layer are recomputed at the end. */
+  /* d41: staleness thresholds are spread per asset (0–9) so ~900 profiles never all expire in the same week (that was a full re-evaluation every week, each round covering the page) */
+  function jit(k) { var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return h % 10; }
   function refresh(progress, opt) {
     opt = opt || {}; var D = load() || { v: VER, P: {} }, A = assets(), now = Date.now();
-    var todo = A.filter(function (a) { var p = D.P[a.key]; return opt.force || !p || p.v !== VER || (p.last !== a.last && (a.raw - p.raw >= 5 || now - p.at > 7 * 864e5)) || now - p.at > 14 * 864e5 || needsPtp(p) || p.xv !== XVER; }).sort(function (a, b) { return a.pri - b.pri; });
+    var todo = A.filter(function (a) { var p = D.P[a.key]; return opt.force || !p || p.v !== VER || (p.last !== a.last && (a.raw - p.raw >= 20 + jit(a.key) || now - p.at > (30 + jit(a.key)) * 864e5)) || now - p.at > (45 + jit(a.key)) * 864e5 || needsPtp(p) || p.xv !== XVER; }).sort(function (a, b) { return a.pri - b.pri; });
+    /* d41: nothing stale → return the stored result at once (the no-op pass used to recompute the corrections and library and rewrite ≈ 19 MB every time: 5 s of frozen page) */
+    if (!todo.length && D.P && D.v === VER && D.at && D.sync) { D.pending = 0; return Promise.resolve(D); }
     var i = 0, t0 = Date.now(), budget = opt.budget || Infinity;
     return new Promise(function (res) {
       var step = function () { var t1 = Date.now(); while (i < todo.length && Date.now() - t1 < 40) { var a = todo[i++]; try { var x = a.px ? { key: a.key, sym: a.sym, cls: a.cls, rows: stockRows(a.px), raw: a.raw } : a, p0 = D.P[a.key];
-          var fresh = p0 && p0.v === VER && p0.xv === XVER && !opt.force && !(p0.last !== a.last && (a.raw - p0.raw >= 5 || now - p0.at > 7 * 864e5)) && now - p0.at <= 14 * 864e5; D.P[a.key] = fresh ? addPtp(p0, x) : profile(x); } catch (e) { D.P[a.key] = { key: a.key, sym: a.sym, cls: a.cls, v: VER, at: Date.now(), raw: a.raw, last: a.last, ok: false, why: 'خطای محاسبه: ' + e.message }; } }
+          var fresh = p0 && p0.v === VER && p0.xv === XVER && !opt.force && !(p0.last !== a.last && (a.raw - p0.raw >= 20 + jit(a.key) || now - p0.at > (30 + jit(a.key)) * 864e5)) && now - p0.at <= (45 + jit(a.key)) * 864e5; D.P[a.key] = fresh ? addPtp(p0, x) : profile(x); } catch (e) { D.P[a.key] = { key: a.key, sym: a.sym, cls: a.cls, v: VER, at: Date.now(), raw: a.raw, last: a.last, ok: false, why: 'خطای محاسبه: ' + e.message }; } }
         if (progress) progress(i, todo.length, A.length);
         if (i < todo.length && Date.now() - t0 < budget && !(opt.stop && opt.stop())) return setTimeout(step, 0);
         correct(D); try { D.sync = syncLayer(D); } catch (e) { D.sync = { err: e.message }; } try { libBuild(D); } catch (e) { /* the library never blocks the profiles */ } D.at = Date.now(); D.pending = todo.length - i; D.total = A.length; save(D); res(D); };

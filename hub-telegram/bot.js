@@ -1,0 +1,111 @@
+'use strict';
+/* Finance Hub Telegram bot — information only. It never trades and never computes a signal of its own:
+   Hub data files -> Hub.unified (the same join the app uses) -> event detection + dedupe -> Telegram. */
+const fs = require('fs'), path = require('path'), https = require('https'), http = require('http');
+const feed = require('./hubfeed'), M = require('./messages');
+const DAY = 864e5;
+
+function loadConfig(file) {
+  const f = file || process.env.HUB_BOT_CONFIG || path.join(__dirname, 'config.json'); let c = {};
+  if (fs.existsSync(f)) c = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const ex = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.example.json'), 'utf8')); c = Object.assign({}, ex, c);
+  c.token = process.env.TELEGRAM_BOT_TOKEN || c.token; c.__dir = path.dirname(f);
+  ['hubCore', 'stateFile'].forEach(k => { if (c[k] && !path.isAbsolute(c[k])) c[k] = path.resolve(c.__dir, c[k]); });
+  if (c.dataSource && c.dataSource.dir && !path.isAbsolute(c.dataSource.dir)) c.dataSource.dir = path.resolve(c.__dir, c.dataSource.dir);
+  return c;
+}
+/* ---------- state (atomic write; contains no token) ---------- */
+function loadState(cfg) { try { return JSON.parse(fs.readFileSync(cfg.stateFile, 'utf8')); } catch (e) { return { owner: null, chats: {}, sent: {}, sig: {}, offset: 0, last: {} }; } }
+function saveState(cfg, st) { const tmp = cfg.stateFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(st)); fs.renameSync(tmp, cfg.stateFile); }
+/* ---------- Telegram API ---------- */
+function api(cfg, method, params) {
+  return new Promise((res, rej) => {
+    const u = new URL(cfg.apiBase.replace(/\/$/, '') + '/bot' + cfg.token + '/' + method), body = JSON.stringify(params || {}), lib = u.protocol === 'https:' ? https : http;
+    const rq = lib.request(u, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }, timeout: 40000 }, r => { const b = []; r.on('data', c => b.push(c)); r.on('end', () => { let j; try { j = JSON.parse(Buffer.concat(b).toString()); } catch (e) { return rej(new Error('bad response ' + r.statusCode)); } j.ok ? res(j.result) : rej(Object.assign(new Error(j.description || 'telegram error'), { code: j.error_code, retry: j.parameters && j.parameters.retry_after })); }); });
+    rq.on('timeout', () => rq.destroy(new Error('timeout'))); rq.on('error', e => rej(new Error(String(e.message).split(cfg.token).join('***')))); rq.end(body);
+  });
+}
+async function send(cfg, chat, text) {
+  const t = text.length > 4000 ? text.slice(0, 3990) + '…' : text;
+  for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
+}
+/* ---------- event detection (pure function of snapshot + state) ---------- */
+const isExit = M.isExit;
+function detect(S, st, cfg) {
+  const ev = [], byKey = {}; S.opps.forEach(a => { byKey[a.key] = a; }); const now = S.at, fresh = !(S.dates && S.dates.stale);
+  // 1) opportunities — only validated, active ones, and never when the data is stale
+  S.opps.forEach(a => { const o = a.opp; if (!o || !o.active || !fresh) return; const sid = o.sid, kind = isExit(o) ? 'sell' : 'buy', prev = st.sig[sid];
+    if (!prev) { st.sig[sid] = { key: a.key, sym: a.sym, kind, buy: o.buy, stop: o.stop, tp: o.tp, a9: o.a9, px: a.px, first: now, hit: [], open: true };
+      ev.push({ id: kind + ':' + sid, type: kind, sym: a.sym, text: M.opp(a) }); return; }
+    if (prev.open && prev.a9 !== o.a9) { ev.push({ id: 'chg:' + sid + ':' + o.a9, type: 'alerts', sym: a.sym, text: M.change(a, prev.a9Fa || prev.a9, o.a9Fa || o.a9) }); prev.a9 = o.a9; prev.a9Fa = o.a9Fa; }
+  });
+  // 2) every open signal: stop / target by current price (also when the Hub already retired it), then ended if the Hub no longer lists it
+  const ALL = {}; (S.assets || []).forEach(a => { ALL[a.key] = a; });
+  Object.keys(st.sig).forEach(sid => { const s = st.sig[sid]; if (!s.open) return; const cur = byKey[s.key], a = ALL[s.key] || cur, px = a && typeof a.px === 'number' ? a.px : null, listed = cur && cur.opp && cur.opp.sid === sid && cur.opp.active;
+    if (px != null && fresh && s.kind === 'buy') { if (typeof s.stop === 'number' && px <= s.stop) { ev.push({ id: 'stop:' + sid, type: 'alerts', sym: s.sym, text: M.hit({ sym: s.sym, px }, 'stop', s.stop) }); s.open = false; s.closed = 'stop'; return; }
+      (s.tp || []).forEach((t, i) => { if (px >= t && s.hit.indexOf(i) < 0) { s.hit.push(i); ev.push({ id: 'tp' + (i + 1) + ':' + sid, type: 'alerts', sym: s.sym, text: M.hit({ sym: s.sym, px }, 'هدف ' + M.fa(i + 1), t) }); } }); }
+    if (listed) return;
+    s.open = false; s.closed = s.closed || 'ended'; ev.push({ id: 'end:' + sid, type: 'alerts', sym: s.sym, text: M.ended({ sym: s.sym }, 'دیگر در فهرست فرصت‌های معتبر Finance Hub نیست (ابطال/خروج/عبور از افق). تصمیم نهایی با شماست.') }); });
+  // 3) Hub alerts (support/resistance break, trend change, rising risk …) — id carries the data date so one event is sent once
+  (S.alerts || []).forEach(al => { ev.push({ id: 'al:' + al.t + ':' + al.at, type: 'model', text: '🧪 ' + M.esc(al.fa) }); });
+  // invalidation-level break on valid signals / near-opportunities (the level comes from the Hub decision record)
+  S.opps.concat(S.near).forEach(a => { const o = a.opp; if (!o || typeof o.inv !== 'number' || typeof a.px !== 'number' || !fresh) return; if (a.px <= o.inv) ev.push({ id: 'inv:' + a.key + ':' + (S.dates && S.dates.lastData), type: 'alerts', sym: a.sym, text: '🔻 شکست سطح ابطال — ' + M.esc(a.sym) + '\nقیمت: ' + M.num(a.px) + ' · سطح: ' + M.num(o.inv) }); });
+  // 4) model validity / data health
+  const ms = JSON.stringify(S.models && (S.models.n || S.models.counts || S.models)); if (st.last.models && st.last.models !== ms) ev.push({ id: 'mdl:' + now, type: 'model', text: '🧪 وضعیت اعتبار مدل‌ها تغییر کرد\n' + M.esc(ms).slice(0, 600) }); st.last.models = ms;
+  const D = S.dates; if (D && (D.stale || D.needRetest)) ev.push({ id: 'data:' + (D.stale ? 'stale' : 'retest') + ':' + D.lastData, type: 'data', text: '🗄 ' + (D.stale ? 'داده کهنه است' : 'مدل‌ها پس از دادهٔ جدید بازآزمایی نشده‌اند') + '\n' + M.esc(D.fa || '') + (D.warn ? '\n' + M.esc(D.warn) : '') });
+  return ev;
+}
+/* ---------- routing / settings ---------- */
+const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', alerts: 'هشدارها', model: 'اعتبار مدل', data: 'وضعیت داده' };
+function chatCfg(cfg, st, id) { return st.chats[id] || (st.chats[id] = { on: Object.assign({}, cfg.defaults), watch: [] }); }
+function allowed(cfg, st, id) { return (cfg.allowedChatIds || []).map(String).includes(String(id)) || (st.owner != null && String(st.owner) === String(id)); }
+function wants(c, e) { if (!c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
+async function deliver(cfg, st, events) {
+  let sent = 0; const chats = Object.keys(st.chats).filter(id => allowed(cfg, st, id));
+  for (const e of events) { for (const id of chats) { const k = id + '|' + e.id; if (st.sent[k]) continue; if (!wants(chatCfg(cfg, st, id), e)) continue;
+    try { await send(cfg, id, e.text); st.sent[k] = Date.now(); sent++; } catch (er) { st.lastErr = er.message; } } }
+  const cut = Date.now() - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
+}
+/* ---------- commands ---------- */
+const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities — فرصت‌های معتبر اکنون', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals — فرصت‌های نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+async function onMessage(cfg, st, S, msg) {
+  const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
+  const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
+  if (cmd === '/start') { if (st.owner == null && !(cfg.allowedChatIds || []).length) st.owner = id; if (!allowed(cfg, st, id)) return 'دسترسی ندارید.'; chatCfg(cfg, st, id); return HELP; }
+  if (!allowed(cfg, st, id)) return 'دسترسی ندارید.';
+  const c = chatCfg(cfg, st, id); if (!S) return 'داده‌ای هنوز بارگذاری نشده است.';
+  switch (cmd) {
+    case '/help': return HELP;
+    case '/market': return M.market(S);
+    case '/opportunities': return M.oppList(S);
+    case '/signals': return S.near.length ? S.near.slice(0, 15).map(a => '🟡 ' + M.esc(a.sym) + ' — ' + M.esc((a.opp && a.opp.statusFa) || '') + (a.opp && a.opp.why ? ' · ' + M.esc(a.opp.why.slice(0, 120)) : '')).join('\n') : 'اکنون دارایی نزدیک به فرصت وجود ندارد.';
+    case '/portfolio': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
+      return 'سیگنال‌های صادرشده:\n' + L.map(s => (s.open ? '🟢 باز' : '⚪️ بسته (' + ({ stop: 'حد ضرر', ended: 'ابطال/پایان' }[s.closed] || s.closed) + ')') + ' · ' + M.esc(s.sym) + ' · ' + (s.kind === 'sell' ? 'فروش' : 'خرید') + ' · حد ضرر ' + M.num(s.stop) + ' · ' + M.when(s.first) + (s.hit.length ? ' · اهداف رسیده: ' + M.fa(s.hit.map(i => i + 1).join('،')) : '')).join('\n'); }
+    case '/asset': { if (!args[0]) return 'نماد را وارد کنید: /asset نماد'; const q = args.join(' ').toUpperCase(); const a = (S.assets || []).find(x => String(x.sym).toUpperCase() === q || String(x.name || '').toUpperCase() === q); return a ? M.asset(a) : 'نماد پیدا نشد.'; }
+    case '/status': return M.status(S, st.last);
+    case '/settings': return 'اعلان‌ها:\n' + Object.keys(TYPES).map(k => (c.on[k] ? '✅ ' : '⬜️ ') + TYPES[k] + ' (' + k + ')').join('\n') + '\nدارایی‌های پیگیری‌شده: ' + (c.watch.length ? c.watch.join('، ') : 'همه');
+    case '/notify': { const k = (args[0] || '').toLowerCase(), v = (args[1] || '').toLowerCase(); if (!TYPES[k] || !['on', 'off'].includes(v)) return 'نمونه: /notify buy off'; c.on[k] = v === 'on'; return TYPES[k] + (c.on[k] ? ' روشن شد.' : ' خاموش شد.'); }
+    case '/watch': { const s = (args[0] || '').toUpperCase(); if (!s) return 'نمونه: /watch فملی'; if (!c.watch.includes(s)) c.watch.push(s); return 'پیگیری: ' + c.watch.join('، '); }
+    case '/unwatch': { const s = (args[0] || '').toUpperCase(); c.watch = c.watch.filter(x => x !== s); return 'پیگیری: ' + (c.watch.join('، ') || 'همه'); }
+    case '/watchlist': return 'پیگیری: ' + (c.watch.join('، ') || 'همه');
+    default: return 'دستور ناشناخته. /help';
+  }
+}
+/* ---------- one cycle: refresh hub data -> detect -> deliver ---------- */
+async function cycle(cfg, st, hooks) {
+  const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); const S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain);
+  const ev = detect(S, st, cfg); const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
+}
+async function pollOnce(cfg, st, S, timeout) {
+  const ups = await api(cfg, 'getUpdates', { offset: st.offset || 0, timeout: timeout == null ? 20 : timeout, allowed_updates: ['message'] });
+  for (const u of ups) { st.offset = u.update_id + 1; if (!u.message) continue; let r; try { r = await onMessage(cfg, st, S, u.message); } catch (e) { r = 'خطا: ' + String(e.message).slice(0, 100); } if (r) { try { await send(cfg, u.message.chat.id, r); } catch (e) { st.last.lastErr = e.message; } } }
+  saveState(cfg, st); return ups.length;
+}
+async function main() {
+  const cfg = loadConfig(); if (!cfg.token) { console.error('No bot token: set TELEGRAM_BOT_TOKEN or "token" in config.json (git-ignored).'); process.exit(2); }
+  const st = loadState(cfg); let S = null, lastRun = 0;
+  const run = async () => { try { const r = await cycle(cfg, st); S = r.S; console.log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; console.error('cycle error:', e.message); } lastRun = Date.now(); };
+  await run(); for (;;) { try { await pollOnce(cfg, st, S, 20); } catch (e) { console.error('poll error:', e.message); await new Promise(r => setTimeout(r, 5000)); } if (Date.now() - lastRun > cfg.intervalMinutes * 60000) await run(); }
+}
+module.exports = { loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
+if (require.main === module) main();

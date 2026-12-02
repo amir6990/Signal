@@ -1,0 +1,1 @@
+{ "name": "finance-hub-telegram", "version": "1.0.0", "description": "Telegram notification bot for Finance Hub (read-only: no trading)", "main": "bot.js", "scripts": { "start": "node bot.js", "test": "node test/test-bot.js" }, "license": "UNLICENSED", "private": true }

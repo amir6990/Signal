@@ -1713,6 +1713,9 @@
   function busyBox(title, why) { var o = document.createElement('div'); o.className = 'hub-busy'; o.setAttribute('data-notr', '1');
     o.innerHTML = '<div><b></b><br><span></span><br><small>صفحه چند ثانیه (روی کامپیوتر کند تا حدود دو دقیقه) پاسخ نمی‌دهد؛ لطفاً صبر کنید و صفحه را نبندید.</small></div>';
     o.querySelector('b').textContent = title; o.querySelector('span').textContent = why || ''; document.body.appendChild(o); return o; }
+  /* d41: long background jobs (cycle re-evaluation) never cover the page: a small corner note, the page stays usable */
+  function quietBox(title, why) { var o = document.createElement('div'); o.className = 'hub-busy-quiet'; o.setAttribute('data-notr', '1'); o.setAttribute('style', 'position:fixed;inset-inline-start:12px;bottom:12px;z-index:50;max-width:340px;padding:6px 10px;border-radius:8px;font-size:12px;background:rgba(20,24,32,.88);color:#e6edf3;border:1px solid rgba(255,255,255,.15);pointer-events:none');
+    o.textContent = '⏳ ' + title + (why ? ' — ' + why : ''); document.body.appendChild(o); return o; }
   function hookIdle() { if (IDLE.hooked) return; IDLE.hooked = true; ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (ev) { root.addEventListener(ev, function () { IDLE.last = Date.now(); }, { passive: true, capture: true }); }); }
   hookIdle();
   function whenIdle(job) { if (viewerMode()) return; var same = IDLE.q.filter(function (x) { return x.id === job.id; })[0];
@@ -1721,7 +1724,7 @@
     pump(job.now); }
   function pump(now) { if (IDLE.busy || !IDLE.q.length) return; clearTimeout(IDLE.t); IDLE.t = null; var job = IDLE.q[0];
     if (!now && !(document.hidden || Date.now() - IDLE.last >= (job.idle || 8000))) { IDLE.t = setTimeout(function () { IDLE.t = null; pump(); }, 2000); return; }
-    IDLE.q.shift(); IDLE.busy = true; var o = busyBox(job.title, job.why);
+    IDLE.q.shift(); IDLE.busy = true; var o = job.quiet ? quietBox(job.title, job.why) : busyBox(job.title, job.why);
     requestAnimationFrame(function () { setTimeout(function () { var fin = function (res, err) { o.remove(); IDLE.busy = false; (job.cbs || []).forEach(function (f) { try { f(res, err); } catch (e) { /* ignore */ } });
           try { root.dispatchEvent(new CustomEvent('hub:engine', { detail: { job: job.id, err: err ? err.message : null } })); } catch (e) { /* ignore */ } pump(); };
         var r, err = null; try { r = job.run(); } catch (e) { err = e; }

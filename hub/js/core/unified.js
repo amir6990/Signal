@@ -50,14 +50,22 @@
     var L = AV().loadRO(), T = L && L.fam[a.fam] && L.fam[a.fam].h[String(a.h)], x = T && T.t.T1 || {};
     var state = end && end < today() ? 'expired' : age != null && age > 6 ? 'stale' : 'current';
     return { hz: hz, h: a.h, d: a.d, end: end, age: age, state: state, px: a.px, dir: dir, pu: pu, pd: pd, band: a.band || null, range: a.range || null,
-      st: a.st && a.st.T1 || 'none', sel: x.sel || null, skill: isF(x.skillH) ? x.skillH : null, ece: isF(x.ece) ? x.ece : null, oos: T && T.oos || null, fam: a.fam, ver: a.ver };
+      st: a.st && a.st.T1 || 'none', sel: x.sel || null, skill: isF(x.skillH) ? x.skillH : null, ece: isF(x.ece) ? x.ece : null, oos: T && T.oos || null, fam: a.fam, ver: a.ver, ext: !!a.ext, n: a.n || null, ev: isF(a.ev) ? a.ev : null };
   }
   /* the one selected model of an asset × horizon. Only existing grades decide: approved / trial / none — «none» is a valid answer. */
+  var TIERFA = { 1: 'تأییدشده و قابل استفاده', 2: 'آزمایشی — برای تصمیم معاملاتی قابل استفاده نیست', 3: 'تحت پایش — نیازمند شواهد بیشتر', 4: 'مردود یا غیرفعال' };
+  var TIERSH = { 1: 'تأییدشده', 2: 'آزمایشی', 3: 'تحت پایش', 4: 'مردود/غیرفعال' };
+  /* the one classification every page uses (d41): 1 approved & usable · 2 trial · 3 monitoring · 4 rejected / inactive */
   function model(key, hz, f) {
-    var ml = Hub.modellab && Hub.modellab.forKey ? Hub.modellab.forKey(key, hz) : null;
-    if (!f) return { state: ml && ml.st === 'approved' ? 'approved' : 'nodata', fa: ml && ml.st === 'approved' ? MODEL_FA.approved : MODEL_FA.nodata, sel: ml && ml.fa || null, ml: ml };
-    var st = f.state === 'expired' ? 'stale' : f.st === 'approved' ? 'approved' : f.st === 'trial' ? 'trial' : 'none';
-    return { state: st, fa: MODEL_FA[st], sel: f.sel, skill: f.skill, ece: f.ece, oos: f.oos, evalAt: f.ver ? null : null, alt: ml && ml.fa && ml.st ? { fa: ml.fa, st: ml.st } : null, ml: ml };
+    var ml = Hub.modellab && Hub.modellab.forKey ? Hub.modellab.forKey(key, hz) : null, D = datesInfo();
+    if (!f) { var ap = ml && ml.st === 'approved'; return { state: ap ? 'approved' : 'nodata', fa: ap ? MODEL_FA.approved : MODEL_FA.nodata, sel: ml && ml.fa || null, ml: ml, tier: ap ? 3 : 4, tierFa: TIERFA[ap ? 3 : 4], why: ap ? 'مدل آزمایشگاه تأیید کرده اما پیش‌بینی افق‌ها برای این دارایی منتشر نشده' : 'پیش‌بینی ندارد (علت در «پوشش داده»)' }; }
+    var st = f.state === 'expired' ? 'stale' : f.st === 'approved' ? 'approved' : f.st === 'trial' ? 'trial' : 'none', tier = st === 'approved' ? 1 : st === 'trial' ? 2 : st === 'stale' ? 3 : 4, why = '';
+    if (f.ext && st === 'approved') { st = 'trial'; tier = 2; }
+    if (tier === 1 && f.state === 'stale') { tier = 3; why = 'داده پیش‌بینی کهنه است'; }
+    if (tier === 1 && D && D.needRetest) { tier = 3; why = 'پس از پایان دورهٔ آزمون مدل داده‌ٔ جدید آمده و هنوز آزمون مجدد نشده است'; }
+    if (tier === 1 && isF(f.ev) && f.ev <= 0) { tier = 3; why = 'پس از هزینهٔ معامله و لغزش، بازده موردانتظار معامله استاندارد مثبت نیست'; }
+    if (tier === 2) why = f.ext ? 'تاریخچهٔ کوتاه (خارج از پنل اعتبارسنجی)' : 'آزمون‌های تأیید کامل نشده'; if (tier === 4 && !why) why = 'هیچ مدلی از نرخ پایه بهتر نبود'; if (st === 'stale') why = why || 'افق پیش‌بینی پایان یافته';
+    return { state: st, fa: MODEL_FA[st], sel: f.sel, skill: f.skill, ece: f.ece, oos: f.oos, ev: f.ev, ext: f.ext, tier: tier, tierFa: TIERFA[tier], why: why, alt: ml && ml.fa && ml.st ? { fa: ml.fa, st: ml.st } : null, ml: ml };
   }
 
   /* opportunity: only the central decision, life stage decides what is «active» */
@@ -83,6 +91,8 @@
     lazy(v, 'model', function () { var Mo = {}; HZ.forEach(function (z) { Mo[z[0]] = model(key, z[0], v.fc[z[0]]); }); return Mo; });
     lazy(v, 'opp', function () { return r && r.st !== 'nodata' && !(r.tier === 'none' && !r.held && r.sell !== 'confirmed' && !r.cyc && !r.cy && r.st !== 'exp') ? opportunity(key, r) : null; });
     lazy(v, 'main', function () { return r && r.hzc && v.fc[r.hzc] ? r.hzc : 'M'; });
+    lazy(v, 'cov', function () { return coverage(v, r); });
+    lazy(v, 'src', function () { return r && v.opp ? oppSource(r) : null; });
     lazy(v, 'tradable', function () { return !/^ix:/.test(key) && v.status.code !== 'ref'; });
     lazy(v, 'verdict', function () { return verdict(v); });
     CACHE.views[key] = v; return v;
@@ -154,5 +164,42 @@
     });
     return bad;
   }
-  Hub.unified = { view: view, all: all, opps: opps, near: near, overview: overview, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
+
+  /* ---- d41: why a forecast is missing — exact cause with numbers (sessions held / needed, first and last date) instead of «داده ناکافی» ---- */
+  var NEED = { feat: 260, ext: 300, panel: 750 };   // features use 250-session windows; 300 = scored with the family model (never above «trial»); 750 = member of the validation panel
+  function shamsiOf(d) { var TE = Hub.tradeEngine; if (!d) return '—'; try { if (TE && TE.shamsi) return TE.shamsi(d); } catch (e) { /* fall through */ } var s = String(d); return s.slice(0, 4) + '/' + s.slice(4, 6) + '/' + s.slice(6, 8); }
+  function histOf(key) {   // sessions actually stored for a share / fund: count, first and last date, internal gaps longer than 10 calendar days
+    var m = /^s:(.+)$/.exec(key); if (!m) return null; var S = Hub.util.store.getRO ? Hub.util.store.getRO('hub.sigstocks.v1', null) : null, d = S && S.data && S.data[m[1]], px = d && d.px; if (!px) return null;
+    var rows = px.__p === 1 ? px.r.map(function (a) { return { date: a[px.k.indexOf('date')], live: px.k.indexOf('live') >= 0 ? a[px.k.indexOf('live')] : 0 }; }) : px; rows = rows.filter(function (r) { return r && !r.live && r.date; });
+    var gaps = 0; for (var i = 1; i < rows.length; i++) { var a = String(rows[i - 1].date), b = String(rows[i].date); if ((Date.UTC(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8)) - Date.UTC(+a.slice(0, 4), +a.slice(4, 6) - 1, +a.slice(6, 8))) / 864e5 > 10) gaps++; }
+    return rows.length ? { n: rows.length, first: rows[0].date, last: rows[rows.length - 1].date, gaps: gaps } : { n: 0, first: null, last: null, gaps: 0 };
+  }
+  function coverage(v, r) {
+    var N = AV() && AV().nowRO(), o = N && N.by[v.key], n = r && isF(r.n) ? r.n : null, H = histOf(v.key); if (H && H.n) n = H.n;
+    var out = { code: 'ok', n: n, first: H && H.first || null, last: H && H.last || (r && r.date) || null, gaps: H ? H.gaps : null, need: NEED.ext, ext: !!(o && o.ext), fa: '', action: '' };
+    var have = Object.keys(o && o.h || {}).length; var last = out.last ? shamsiOf(out.last) : '—', span = out.first ? ' (از ' + shamsiOf(out.first) + ' تا ' + last + ')' : '';
+    if (/^ix:/.test(v.key)) { out.code = 'ref'; out.fa = 'شاخص مرجع تحلیلی است؛ پیش‌بینی قیمتی برای آن منتشر نمی‌شود.'; return out; }
+    if (have) { out.code = o.ext ? 'ext' : 'ok'; out.fa = o.ext ? 'پیش‌بینی با مدل اعتبارسنجی‌شدهٔ گروه محاسبه شده؛ تاریخچهٔ این دارایی (' + (n != null ? n + ' جلسه' : '—') + span + ') کمتر از ' + NEED.panel + ' جلسهٔ لازم برای عضویت در پنل اعتبارسنجی است، پس حداکثر «آزمایشی» است.' : 'در پنل اعتبارسنجی (' + (n != null ? n + ' جلسه' : '') + span + ').'; return out; }
+    if (v.cls === 'option') { out.code = 'notmodelled'; out.fa = 'اختیار معامله مدل پیش‌بینی قیمتی ندارد (فقط ابزار قیمت‌گذاری/استراتژی).'; return out; }
+    if (n != null && n < NEED.feat) { out.code = 'short'; var left = NEED.feat - n; out.fa = 'فقط ' + n + ' جلسهٔ معاملاتی' + span + '؛ ویژگی‌های مدل پنجرهٔ ۲۵۰ جلسه‌ای دارند و حداقل ' + NEED.feat + ' جلسه لازم است. حدود ' + left + ' جلسهٔ دیگر (≈ ' + Math.ceil(left / 5) + ' هفته) تا امکان پیش‌بینی.'; out.action = 'منتظر تکمیل تاریخچه'; return out; }
+    if (n != null && n < NEED.ext) { out.code = 'short'; var l2 = NEED.ext - n; out.fa = n + ' جلسه' + span + '؛ برای پیش‌بینی با مدل گروه ' + NEED.ext + ' جلسه لازم است؛ ' + l2 + ' جلسهٔ دیگر.'; out.action = 'منتظر تکمیل تاریخچه'; return out; }
+    if (n != null) { out.code = 'pending'; out.fa = 'تاریخچه کافی است (' + n + ' جلسه' + span + ') اما این دارایی هنوز در خروجی مدل‌ها نیست: در آخرین انتشار مدل‌ها وارد نشده است (یا گروه آن، مثل صندوق‌های درآمد ثابت، مدل پیش‌بینی ندارد).'; out.action = 'نیاز به انتشار/اجرای دوبارهٔ مدل‌ها'; return out; }
+    out.code = 'unknown'; out.fa = 'سابقهٔ این دارایی روی این دستگاه یافت نشد؛ «به‌روزرسانی همه» را اجرا کنید.'; out.action = 'به‌روزرسانی داده'; return out;
+  }
+  /* the four dates that were being confused: last data session · model test window end · model fit/publish time · forecast calculation time */
+  function datesInfo() {
+    var L = AV() && AV().loadRO(), N = AV() && AV().nowRO(), dataTo = null, fcFor = null; if (!L || !N) return null;
+    Object.keys(N.by).forEach(function (k) { var o = N.by[k]; Object.keys(o.h || {}).forEach(function (h) { var d = o.h[h].d; if (d && (!fcFor || d > fcFor)) fcFor = d; }); });
+    var test = L.dataTo || null, out = { lastData: fcFor, testTo: test, fitAt: L.at || null, forecastAt: N.at || null, gapDays: fcFor ? ageDays(fcFor) : null, testGapDays: test && fcFor ? Math.round((Date.UTC(+String(fcFor).slice(0, 4), +String(fcFor).slice(4, 6) - 1, +String(fcFor).slice(6, 8)) - Date.UTC(+String(test).slice(0, 4), +String(test).slice(4, 6) - 1, +String(test).slice(6, 8))) / 864e5) : null };
+    out.needRetest = !!(out.testGapDays != null && out.testGapDays > 3); out.stale = out.gapDays != null && out.gapDays > 6;
+    out.fa = 'آخرین جلسهٔ داده: ' + shamsiOf(out.lastData) + ' · پایان دورهٔ آزمون مدل: ' + shamsiOf(out.testTo) + ' · زمان برازش/انتشار مدل: ' + (out.fitAt ? new Date(out.fitAt).toLocaleDateString('fa-IR') : '—') + ' · زمان محاسبهٔ پیش‌بینی: ' + (out.forecastAt ? new Date(out.forecastAt).toLocaleString('fa-IR') : '—');
+    out.warn = out.stale ? 'داده ' + out.gapDays + ' روز قدیمی است؛ پیش‌بینی‌ها بر پایهٔ آخرین جلسهٔ داده‌اند، نه امروز.' : out.needRetest ? 'داده ' + out.testGapDays + ' روز جلوتر از پایان دورهٔ آزمون مدل است؛ مدل برای این بخش از داده هنوز آزمون نشده و تا آزمون مجدد حداکثر «آزمایشی» است.' : null; return out;
+  }
+  /* where an opportunity comes from and what backs it — independent of the horizon forecasts */
+  function oppSource(r) {
+    if (!r) return null; var bt = r.bt, s = 'موتور معاملاتی مرکزی (ساختار قیمت، سطوح ورود/حد ضرر/هدف)'; if (r.hzc) s += ' · افق ' + ({ S: 'کوتاه‌مدت', M: 'میان‌مدت', L: 'بلندمدت' }[r.hzc] || r.hzc);
+    var back = bt && isF(bt.n) ? 'بک‌تست ساختاری: ' + bt.n + ' سیگنال، نرخ برخورد هدف ' + (isF(bt.hit) ? Math.round(bt.hit * 1000) / 10 + '٪' : '—') + (bt.oos && isF(bt.oos.n) ? '؛ خارج از نمونه: ' + bt.oos.n + ' سیگنال، PF ' + (isF(bt.oos.pf) ? bt.oos.pf : '—') + '، میانگین R ' + (isF(bt.oos.avgR) ? bt.oos.avgR : '—') : '') : 'بک‌تست ساختاری ثبت نشده';
+    return { engine: s, backing: back, asOf: r.date || null };
+  }
+  Hub.unified = { TIERFA: TIERFA, TIERSH: TIERSH, coverage: coverage, datesInfo: datesInfo, oppSource: oppSource, histOf: histOf, NEED: NEED, view: view, all: all, opps: opps, near: near, overview: overview, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
 })(typeof window !== 'undefined' ? window : this);

@@ -18,7 +18,7 @@ function family(f) { const g = k => mkA('g:' + k, NAMES[k] || k, M[k]), x = k =>
   if (f === 'index') { const t = idx('شاخص کل بورس'), e = idx('شاخص هم‌وزن بورس'); return { A: [mkA('i:tot', 'شاخص کل بورس', t), mkA('i:eqw', 'شاخص هم‌وزن بورس', e)], ext: { usd, ons, tot: ser(t), eqw: ser(e) } }; }
   const S = L.stocks(); const W = {}; JSON.parse(fs.readFileSync((process.env.DATA_DIR||require('path').join(__dirname,'..','hub','data'))+'/stocks-base.json')).stores['hub.sigstocks.v1'].watch.forEach(w => W[w.symbol] = w);
   const pick = s => f === 'stock' ? s.cls === 'stock' : f === 'eqfund' ? /^(equity|mixed|index|sector|lev)$/.test(s.ftype || '') : f === 'fixed' ? s.ftype === 'fixed' : f === 'cfund' ? /^(commodity|gold)$/.test(s.ftype || '') : false;
-  const A = S.filter(s => pick(s) && s.rows.length >= 750).map(s => { const X = L.prep(s.rows); return { key: 's:' + s.sym, sym: s.sym, d: X.d, c: X.c, h: X.h, l: X.l, v: X.v, val: X.val, lock: X.lock, o: X.o, sector: (W[s.sym] || {}).sector || '-' }; });
+  const A = S.filter(s => pick(s) && s.rows.length >= (+process.env.MINROWS || 750)).map(s => { const X = L.prep(s.rows); return { key: 's:' + s.sym, sym: s.sym, d: X.d, c: X.c, h: X.h, l: X.l, v: X.v, val: X.val, lock: X.lock, o: X.o, sector: (W[s.sym] || {}).sector || '-' }; });
   return { A, ext: f === 'cfund' ? { usd, ons, gold: ser(M.mesghal) } : { usd } }; }
 
 module.exports = { family, NAMES, M, ser };
