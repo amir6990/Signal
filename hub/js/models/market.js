@@ -47,12 +47,20 @@
   }
 
   /* ---------- global data-state line: honest, plain, with the cause and the action ---------- */
+  var LIVEFA = { Live: 'زنده', Delayed: 'تأخیردار', Stale: 'کهنه', Offline: 'قطع', Closed: 'بازار بسته (آخرین معامله)', Estimated: 'تخمینی' }, BASISFA = { last: 'آخرین معامله', mid: 'میانگین بهترین خرید و فروش', close: 'قیمت پایانی' };
+  function liveRows(v) {
+    var L = v.live, S = Hub.live && Hub.live.status ? Hub.live.status() : null;
+    if (!L) return [['قیمت زنده', S && S.connected ? 'برای این دارایی منبع زنده ندارد (فقط آخرین انتشار)' : 'جمع‌آوری‌کنندهٔ داده زنده وصل نیست؛ قیمت بالا از آخرین انتشار است']];
+    return [['قیمت زنده', px(L.px) + ' · ' + (BASISFA[L.basis] || L.basis || '')], ['وضعیت داده', (LIVEFA[L.status] || L.status) + ' · منبع ' + L.source + (L.conflict ? ' · ⚠ اختلاف با ' + L.conflict.source : '')],
+      ['زمان آخرین معامله', when(L.ts) + (L.tsApprox ? ' (زمان دریافت؛ منبع زمان معامله نمی‌دهد)' : '')], ['زمان دریافت', when(L.recv)], ['تأخیر', L.delay == null ? 'نامشخص' : fa(Math.round(L.delay / 1000), 0) + ' ثانیه'], ['کیفیت داده', fa(Math.round((L.quality || 0) * 100), 0) + '٪']].concat(L.block ? [['⛔ توقف سیگنال', L.block + ' — فرصت جدید از این دارایی صادر نمی‌شود']] : []);
+  }
+  function liveLine() { var S = Hub.live && Hub.live.status ? Hub.live.status() : null; if (!S) return ''; if (!S.connected) return ' · داده زنده: وصل نیست'; var m = Hub.live.summary(), b = m.by; return ' · داده زنده: ' + fa(b.Live || 0, 0) + ' زنده، ' + fa(b.Delayed || 0, 0) + ' تأخیردار، ' + fa(b.Closed || 0, 0) + ' بازار بسته، ' + fa((b.Stale || 0) + (b.Offline || 0), 0) + ' کهنه/قطع'; }
   function freshness() {
     var Cc = C.get(), all = UN.all(), n = all.length, st = {}; all.forEach(function (v) { st[v.status.code] = (st[v.status.code] || 0) + 1; });
     var stale = st.stale || 0, tr = all.filter(function (v) { return v.tradable; }).length, at = Cc && Cc.at;
     if (!Cc) return { tone: 'sev-warn', fa: 'هنوز تحلیلی روی این دستگاه نیست', cause: 'موتور تصمیم مرکزی هنوز اجرا نشده یا داده‌ها همگام نشده‌اند.', action: 'در «مدیریت داده» یک بار «به‌روزرسانی همه» را بزنید.', at: null };
     if (stale > tr * 0.3) return { tone: 'sev-warn', fa: 'اطلاعات بازار به‌روز نیست', cause: 'برای ' + fa(stale, 0) + ' دارایی از ' + fa(tr, 0) + ' دارایی، آخرین داده کهنه است؛ با داده کهنه فرصت معاملاتی صادر نمی‌شود.', action: 'به‌روزرسانی داده در «مدیریت داده».', at: at };
-    return { tone: 'sev-good', fa: 'اطلاعات به‌روز است', cause: fa(tr, 0) + ' دارایی تحلیل‌پذیر در آخرین اجرا بررسی شد.', action: '', at: at };
+    return { tone: 'sev-good', fa: 'اطلاعات به‌روز است', cause: fa(tr, 0) + ' دارایی تحلیل‌پذیر در آخرین اجرا بررسی شد.' + liveLine(), action: '', at: at };
   }
   function fresh(ctx) { var f = freshness(); return h('div', { class: 'panel', style: 'display:flex;gap:.6rem;align-items:center;flex-wrap:wrap' }, [chip(f.fa, f.tone), P(f.cause + (f.action ? ' اقدام: ' + f.action : ''), 'small'), P('آخرین پردازش: ' + when(f.at), 'small muted')]); }
 
@@ -136,7 +144,7 @@
     var v = all.filter(function (x) { return x.key === S.pick; })[0] || all.filter(function (x) { return x.opp && x.opp.active; })[0] || all[0]; S.pick = v.key;
     var pick = sel(S, 'pick', 'دارایی', all.slice().sort(function (a, b) { return String(a.sym).localeCompare(String(b.sym), 'fa'); }).slice(0, 3000).map(function (x) { return [x.key, x.sym + ' · ' + (UN.MKFA[x.market] || '')]; }), ctx);
     var st = v.status, o = v.opp, ev = []; var f = v.fc.M || v.fc.S || v.fc.L;
-    var cur = h('div', { class: 'panel' }, [h('h4', { text: '۱ · وضعیت فعلی' }), table(['مورد', 'مقدار'], [['دارایی', v.sym + ' · ' + (UN.MKFA[v.market] || '') + ' · ' + v.aid], ['آخرین قیمت', px(v.px != null ? v.px : f && f.px)], ['وضعیت', st.fa], ['علت', st.cause], ['اقدام لازم', st.action || '—'], ['آخرین پردازش', when(st.at)]])]);
+    var cur = h('div', { class: 'panel' }, [h('h4', { text: '۱ · وضعیت فعلی' }), table(['مورد', 'مقدار'], [['دارایی', v.sym + ' · ' + (UN.MKFA[v.market] || '') + ' · ' + v.aid], ['آخرین قیمت', px(v.px != null ? v.px : f && f.px)]].concat(liveRows(v), [['وضعیت', st.fa], ['علت', st.cause], ['اقدام لازم', st.action || '—'], ['آخرین پردازش', when(st.at)]]))]);
     var Dt = UN.datesInfo(), cv = v.cov, fcNone = !v.fc.S && !v.fc.M && !v.fc.L;
     var cov = h('div', { class: 'panel' }, [h('h4', { text: 'پوشش داده و تاریخ‌ها' }), table(['مورد', 'مقدار'], [['تعداد جلسات معاملاتی', cv.n != null ? fa(cv.n, 0) : '—'], ['از تاریخ تا تاریخ', cv.first ? sh(cv.first) + ' تا ' + sh(cv.last) : (cv.last ? 'تا ' + sh(cv.last) : '—')], ['شکاف‌های بیش از ۱۰ روز', cv.gaps != null ? fa(cv.gaps, 0) : '—'], ['حداقل لازم', fa(UN.NEED.feat, 0) + ' جلسه برای ویژگی‌ها · ' + fa(UN.NEED.ext, 0) + ' برای پیش‌بینی با مدل گروه · ' + fa(UN.NEED.panel, 0) + ' برای عضویت در پنل اعتبارسنجی'], ['وضعیت پوشش', cv.fa || '—'], ['اقدام', cv.action || '—']]),
       Dt ? table(['تاریخ', 'مقدار'], [['آخرین جلسهٔ داده (پیش‌بینی‌ها)', sh(Dt.lastData)], ['پایان دورهٔ آزمون مدل', sh(Dt.testTo)], ['زمان برازش/انتشار مدل', Dt.fitAt ? new Date(Dt.fitAt).toLocaleDateString('fa-IR') : '—'], ['زمان محاسبهٔ پیش‌بینی', Dt.forecastAt ? new Date(Dt.forecastAt).toLocaleString('fa-IR') : '—']]) : null, Dt && Dt.warn ? P(Dt.warn, 'small') : null]);
@@ -179,6 +187,29 @@
   try { setInterval(function () { try { if (LAST && document.body.contains(LAST.el || document.body) && !document.hidden) { var g = UN.sig(); if (LSIG !== null && g !== LSIG) { LSIG = g; LAST.rerender(); } } } catch (e) { /* ignore */ } }, 2500); } catch (e) { /* ignore */ }
   try { document.addEventListener('hub:store', function (ev) { var k = ev && ev.detail && ev.detail.k; if (!LAST || !k || !/^hub\.(central|ammimnow|ammim|modellab|research|livepx)\./.test(k)) return;
     clearTimeout(RT); RT = setTimeout(function () { try { if (LAST && document.body.contains(LAST.el || document.body)) LAST.rerender(); } catch (e) { /* ignore */ } }, 1500); }); } catch (e) { /* ignore */ }
+
+  /* ================= 5 · live data monitor (D43) ================= */
+  var MON = { d: null, at: 0, err: null, busy: false };
+  function liveTab(ctx) {
+    var S = Hub.live && Hub.live.status ? Hub.live.status() : { connected: false }, box = h('div', null, []);
+    function draw() {
+      var m = MON.d, secs = [];
+      if (!S.connected || !m) {
+        box.replaceChildren(ctx.panel('وضعیت اتصال', [h('p', { class: 'note' }, [S.connected ? 'در حال دریافت وضعیت از جمع‌آوری‌کننده…' : 'جمع‌آوری‌کنندهٔ داده زنده (hub-live) وصل نیست. برنامه مانند قبل با آخرین انتشار کار می‌کند و هیچ قیمتی «زنده» نمایش داده نمی‌شود. برای اجرا: پوشهٔ hub-live → node main.js (راهنما در README). آدرس فعلی: ' + (S.base || '—') + (S.error ? ' · خطا: ' + S.error : '')])])); return;
+      }
+      var B = m.assets.byStatus || {};
+      secs.push(ctx.panel('خلاصهٔ پوشش', [table(['شاخص', 'مقدار'], [['دارایی ردیابی‌شده', fa(m.assets.tracked, 0)], ['زنده', fa(B.Live || 0, 0)], ['تأخیردار', fa(B.Delayed || 0, 0)], ['بازار بسته (آخرین معامله)', fa(B.Closed || 0, 0)], ['کهنه', fa(B.Stale || 0, 0)], ['قطع', fa(B.Offline || 0, 0)], ['بدون داده زنده', fa(m.assets.withoutLive, 0)], ['روی منبع جایگزین', fa((m.assets.onBackup || []).length, 0)], ['اختلاف بین منابع', fa((m.assets.conflicts || []).length, 0)], ['وضعیت بازار ایران', m.market && m.market.state ? String(m.market.state) : 'نامشخص']])]));
+      if (m.alerts && m.alerts.length) secs.push(ctx.panel('هشدارهای داده', [table(['نوع', 'شرح'], m.alerts.map(function (a) { return [a.t, a.text]; }))]));
+      secs.push(ctx.panel('منابع', [table(['منبع', 'وضعیت', 'آخرین دریافت موفق', 'تأخیر پاسخ', 'خطای پیاپی', 'امتیاز کیفیت', 'رکورد', 'ردشده', 'نوع/تأخیر اسمی', 'راستی‌آزمایی', 'مجوز'], (m.sources || []).map(function (x) { return [x.name, x.state, x.ageSec == null ? '—' : fa(x.ageSec, 0) + ' ثانیه پیش', x.latencyMs == null ? '—' : fa(x.latencyMs, 0) + ' ms', fa(x.fails, 0) + (x.lastErr ? ' · ' + x.lastErr : ''), x.score, fa(x.records, 0), fa(x.rejected, 0), x.nominal, x.verified, x.license]; }))]));
+      if ((m.assets.withoutLiveList || []).length) secs.push(ctx.panel('دارایی‌های بدون داده زنده (نمونه)', [h('p', { class: 'note' }, [m.assets.withoutLiveList.join('، ')])]));
+      if ((m.assets.conflicts || []).length) secs.push(ctx.panel('اختلاف قیمت بین منابع', [table(['دارایی', 'اختلاف', 'منبع مقابل'], m.assets.conflicts.map(function (c) { return [c.asset, fa((c.diff || 0) * 100, 2) + '٪', c.source]; }))]));
+      box.replaceChildren.apply(box, secs.map(function (x) { return x; }));
+    }
+    function pull() { if (MON.busy || !(Hub.live && Hub.live.monitor)) return; MON.busy = true; Hub.live.monitor().then(function (j) { MON.d = j; MON.at = Date.now(); MON.err = null; }).catch(function (e) { MON.err = String(e && e.message || e); MON.d = null; }).then(function () { MON.busy = false; try { if (document.body.contains(box)) draw(); } catch (e) { /* ignore */ } }); }
+    draw(); pull();
+    var iv = setInterval(function () { if (!document.body.contains(box)) { clearInterval(iv); return; } S = Hub.live.status(); pull(); }, 5000);
+    return box;
+  }
   /* ---------- registration ---------- */
   function mk(id, title, heading, summary, tabs, kp) {
     Hub.toolkit.define({ id: id, title: title, sections: ['desk'], priority: 0, version: 1, storeKey: 'hub.' + id.replace(/-/g, '') + 'UI.v1', noFile: true, summary: summary,
@@ -190,6 +221,7 @@
   mk('market-dash', 'Market Intelligence & Trading Dashboard', 'داشبورد هوش بازار و فرصت‌های معاملاتی', 'The first page: market overview, valid trading opportunities, forecasts, assets near an opportunity, model status and alerts — from one decision layer.', [['dash', 'داشبورد', dash]], kp);
   mk('opportunities', 'Unified Trading Opportunities', 'فرصت‌های معاملاتی یکپارچه', 'Every opportunity of every market in one standard row with filters; click a row for the asset page.', [['opps', 'فرصت‌ها', oppsTab]], kp);
   mk('asset', 'Asset analysis', 'تحلیل دارایی', 'One page per asset: current status, forecast, trading opportunity, reason, model validity, chart and decision history.', [['asset', 'دارایی', assetTab]]);
+  mk('live-monitor', 'Live Data Monitoring Center', 'مرکز پایش داده زنده', 'Sources, delay, completeness, assets without live data, backup sources, source disagreements and data alerts of the local live-data collector.', [['live', 'پایش داده', liveTab]], kp);
   mk('model-center', 'Model Intelligence Center', 'مرکز مدل‌ها', 'Three levels: the final result, the comparison, and the specialist lab (walk-forward, parameters, new models, validation).', [['l1', 'نتیجهٔ نهایی', modelTab1], ['l2', 'مقایسه', modelTab2], ['l3', 'آزمایشگاه تخصصی', modelTab3]]);
   Hub.market = { openAsset: openAsset, freshness: freshness };
 })(window);

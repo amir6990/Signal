@@ -25,7 +25,7 @@
 
   function C() { return Hub.central; }
   function AV() { return Hub.ammimlive; }
-  function sig() { var c = C() && C().get(), n = AV() && AV().nowRO(), l = AV() && AV().loadRO(); var lp = Hub.util.store.getRO ? Hub.util.store.getRO('hub.livepx.v1', null) : null; return [c && c.at, n && n.at, l && l.ver, lp && lp.at, Math.floor(Date.now() / 6e5), (function () { try { var m = Hub.modellab && Hub.modellab.KEY && Hub.util.store.getRO ? Hub.util.store.getRO(Hub.modellab.KEY, null) : null; return m ? (m.ver || '') + ':' + ((m.mat && m.mat.at) || '') : 0; } catch (e) { return 0; } })()].join('|'); }
+  function sig() { var c = C() && C().get(), n = AV() && AV().nowRO(), l = AV() && AV().loadRO(); var lp = Hub.util.store.getRO ? Hub.util.store.getRO('hub.livepx.v1', null) : null; return [c && c.at, n && n.at, l && l.ver, lp && lp.at, Math.floor(Date.now() / 6e5), (Hub.live && Hub.live.ver) || 0, (function () { try { var m = Hub.modellab && Hub.modellab.KEY && Hub.util.store.getRO ? Hub.util.store.getRO(Hub.modellab.KEY, null) : null; return m ? (m.ver || '') + ':' + ((m.mat && m.mat.at) || '') : 0; } catch (e) { return 0; } })()].join('|'); }
   function fresh(force) { var now = Date.now(); if (!force && CACHE.sig && now - CACHE.t < 1500) return; var s = sig(); CACHE.t = now; if (s !== CACHE.sig) { if (s !== CACHE.sig) CACHE = { sig: s, t: now, views: {}, all: null, opps: null, near: null, C: C().get(), M: C().master() }; } }
   function today() { var d = new Date(); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); }
   function addDays(d, n) { var s = String(d), t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))); t.setUTCDate(t.getUTCDate() + n); return t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate(); }
@@ -86,6 +86,7 @@
     var cls = r ? r.cls : a ? a.cls : null;
     v = { key: key, aid: Cc.aidOf(key), sym: r ? r.sym : a ? a.sym : key.replace(/^[a-z]+:/, ''), name: a && a.name || (r && r.sym) || key, cls: cls, market: marketOf(key, cls), px: r ? r.px : null };
     // heavy parts are computed on first use and memoised for this data version (one join per data load, not per render)
+    lazy(v, 'live', function () { return Hub.live && Hub.live.get ? Hub.live.get(key) : null; });
     lazy(v, 'status', function () { return Cc.status(key, CC); });
     lazy(v, 'fc', function () { var F = {}; HZ.forEach(function (z) { F[z[0]] = forecast(key, z[0]); }); return F; });
     lazy(v, 'model', function () { var Mo = {}; HZ.forEach(function (z) { Mo[z[0]] = model(key, z[0], v.fc[z[0]]); }); return Mo; });
@@ -118,13 +119,13 @@
   function all() { fresh(true); if (!CACHE.all) CACHE.all = keys().map(view); return CACHE.all; }
   function opps() {
     fresh(true); if (CACHE.opps) return CACHE.opps;
-    CACHE.opps = all().filter(function (v) { return v.opp && v.opp.active && v.tradable; }).sort(function (a, b) { return C().cmp(a.opp.p, b.opp.p); }); return CACHE.opps;
+    CACHE.opps = all().filter(function (v) { return v.opp && v.opp.active && v.tradable && !(v.live && v.live.block); }).sort(function (a, b) { return C().cmp(a.opp.p, b.opp.p); }); return CACHE.opps;
   }
   /* near an opportunity but not one yet: near entry, near probable floor / ceiling, awaiting confirmation, completing time correction */
   function near() {
     fresh(true); if (CACHE.near) return CACHE.near;
     var out = [];
-    all().forEach(function (v) { var o = v.opp; if (!v.tradable || !o || o.active) return; var why = null;
+    all().forEach(function (v) { var o = v.opp; if (!v.tradable || !o || o.active || (v.live && v.live.block)) return; var why = null;
       if (o.stage === 'pre') why = 'نزدیک محدودهٔ ورود / در انتظار تأیید';
       else if (o.stage === 'watch') why = o.near === 'floor' ? 'نزدیک کف احتمالی' : o.near === 'ceil' ? 'نزدیک سقف احتمالی' : 'تحت پایش — در انتظار تأیید';
       else if (o.tz === 'approach' && (o.near === 'floor' || o.near === 'ceil')) why = o.near === 'floor' ? 'نزدیک کف احتمالی' : 'نزدیک سقف احتمالی';

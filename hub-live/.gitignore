@@ -1,0 +1,4 @@
+config.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
