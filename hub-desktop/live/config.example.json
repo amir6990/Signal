@@ -1,0 +1,12 @@
+{
+  "dbFile": "livedata.sqlite",
+  "port": 8791,
+  "universeFrom": "../hub/data/central.json",
+  "_universe_note": "Asset list is read from the Hub's central record (one universe for the whole app). Options (o:*) are not collected yet.",
+  "enabled": ["tsetmc", "tgju", "nobitex", "wallex", "bitpin", "kucoin", "mexc", "bitget", "coingecko", "yahoo"],
+  "backfill": { "budget": 25, "initial": 250 },
+  "fallbackMarketHours": { "tz": "Asia/Tehran", "days": [6, 0, 1, 2, 3], "from": "08:45", "to": "12:45", "_note": "ASSUMPTION used only when TSETMC's own market state is unavailable; not verified against an official source" },
+  "snapshotFile": "../hub/data/live-latest.json",
+  "snapshotEverySec": 30,
+  "_proxy_note": "If the PC reaches the internet only through a proxy/VPN client, run Node 24 with NODE_USE_ENV_PROXY=1 and HTTPS_PROXY=http://127.0.0.1:<port>."
+}

@@ -363,7 +363,7 @@
   var WKEY = 'hub.watch.v1';
   function watchList() { var w = U.store.get(WKEY, null); return w && Array.isArray(w.keys) ? w.keys : []; }
   function watchToggle(k) { var L = watchList(), i = L.indexOf(k); if (i >= 0) L.splice(i, 1); else L.push(k); U.store.set(WKEY, { keys: L, at: Date.now() }); return i < 0; }
-  function g0() { return { q: '', cls: 'all', grp: [], cat: 'all', str: 'all', hz: 'all', st4: 'all', exec: 'all', minRR: '', minLiq: '', days: '', sort: 'pri' }; }
+  function g0() { return { q: '', cls: 'all', grp: [], cat: 'all', str: 'all', hz: 'all', st4: 'all', exec: 'ok', minRR: '', minLiq: '', days: '', sort: 'pri' }; }
   function G(S) { if (!S.g) S.g = g0(); if (!Array.isArray(S.g.grp)) S.g.grp = []; return S.g; }
   // age of the signal, in days, from the signal registry (first identification date)
   function sigAge() { var T = U.store.get('hub.tradedesk.v1', null), o = {}, now = Date.now() / 864e5;
@@ -376,7 +376,7 @@
     if (f.str !== 'all' && strengthOf(r) !== f.str) return false;
     if (f.hz !== 'all' && !(r.hzv && r.hzv[f.hz] && r.hzv[f.hz].view === 'up')) return false;
     if (f.st4 !== 'all' && r.st4 !== f.st4) return false;
-    if (f.exec !== 'all' && r.exec !== f.exec) return false;
+    if (f.exec === 'ok' ? (r.exec !== 'executable' && r.exec !== 'confirmed') : (f.exec !== 'all' && r.exec !== f.exec)) return false;
     if (f.minRR !== '' && !(isF(r.rr) && r.rr >= Number(f.minRR))) return false;
     if (f.minLiq !== '' && (r.cls === 'stock' || r.cls === 'fund') && !(isF(r.val20) && r.val20 / 1e9 >= Number(f.minLiq))) return false;
     if (f.days !== '' && !(ages && isF(ages[r.key]) && ages[r.key] <= Number(f.days))) return false;
@@ -399,7 +399,7 @@
       sel('str', [['all', 'همه'], ['strong', 'قوی'], ['mid', 'متوسط'], ['weak', 'ضعیف']], 'قدرت سیگنال'),
       sel('hz', [['all', 'همه'], ['s', 'کوتاه‌مدت صعودی'], ['m', 'میان‌مدت صعودی'], ['l', 'بلندمدت صعودی']], 'افق زمانی'),
       sel('st4', [['all', 'همه']].concat(Object.keys(O.ST4).map(function (k) { return [k, O.ST4[k]]; })), 'نزدیک کف یا سقف'),
-      sel('exec', [['all', 'همه'], ['executable', 'قابل اجرا'], ['confirmed', 'تأییدشده'], ['analytic', 'تحلیلی (تأییدنشده)'], ['none', 'بدون فرصت']], 'وضعیت تأیید'),
+      sel('exec', [['ok', 'تأییدشده (پیش‌فرض)'], ['all', 'همه'], ['executable', 'قابل اجرا'], ['confirmed', 'تأییدشده'], ['analytic', 'تحلیلی (تأییدنشده)'], ['none', 'بدون فرصت']], 'وضعیت تأیید'),
       inp('minRR', 'حداقل R:R', '', 4), inp('minLiq', 'حداقل ارزش معاملات ۲۰ روزه (میلیارد ریال)', '', 6), inp('days', 'سیگنال در N روز اخیر', '', 4),
       sel('sort', [['pri', 'امتیاز اولویت'], ['rr', 'بازده به ریسک'], ['liq', 'نقدشوندگی'], ['conf', 'قدرت / اطمینان'], ['hz', 'افق کوتاه‌تر'], ['name', 'نام']], 'مرتب‌سازی'),
       h('button', { class: 'btn ghost', type: 'button', text: 'پاک کردن فیلترها', onclick: function () { S.g = g0(); S.lim = 60; ctx.rerender(); } })]); }
@@ -502,7 +502,7 @@
     // directive 22 · 10: a filter only hides; how many it hides is always said, and the order is the one central rank (options: their market rank)
     var hidN = function (L0, L1) { return L0.length > L1.length ? P('فیلترهای شما ' + fa(L0.length - L1.length, 0) + ' مورد از این فهرست را پنهان کرده‌اند (محتوای سیگنال‌ها تغییر نکرده است).', 'small muted') : null; };
     var buyT = function (L0, ttl, empty) { var L = F(L0).sort(function (a, b) { return Hub.central.cmp(a, b); }); var lim = S.lim || 60;
-      return ctx.panel(ttl + ' — ' + fa(L.length, 0), [hidN(L0, L), L.length ? table(['رتبه', 'پایش', 'مقایسه', 'نماد', 'بازار', 'قیمت', 'محدودهٔ ورود', 'حد ضرر', 'هدف ۱', 'هدف ۲', 'R:R', 'افق', 'قدرت / اطمینان', 'وضعیت تأیید', 'اقدام پیشنهادی', 'امتیاز (سه عامل اصلی)'], L.slice(0, lim).map(function (r) { var Lv = r.L || {}, tp = Lv.tp || [];
+      return ctx.panel(ttl + ' — ' + fa(L.length, 0), [hidN(L0, L), P('R:R ۳٫۴ یعنی: سودِ رسیدن به هدف ۲، ۳٫۴ برابرِ زیانِ خوردن حد ضرر است (مثال: ریسک ۵٬۰۰۰، سود ۱۷٬۰۰۰). این نسبت احتمال برد نیست. توضیح کامل و افق‌ها: «مرکز پیش‌بینی ← راهنما و واژه‌نامه».', 'small muted'), L.length ? table(['رتبه', 'پایش', 'مقایسه', 'نماد', 'بازار', 'قیمت', 'محدودهٔ ورود', 'حد ضرر', 'هدف ۱', 'هدف ۲', 'R:R', 'افق', 'قدرت / اطمینان', 'وضعیت تأیید', 'اقدام پیشنهادی', 'امتیاز (سه عامل اصلی)'], L.slice(0, lim).map(function (r) { var Lv = r.L || {}, tp = Lv.tp || [];
         return [isF(r.rank) ? fa(r.rank, 0) : isF(r.rankCls) ? 'اختیار #' + fa(r.rankCls, 0) : '—', star(ctx, r), cmpBox(ctx, S, r), symBtn(ctx, S, r), (CLS[r.cls] || r.cls) + (r.cls === 'stock' || r.cls === 'fund' ? ' · ' + r.grpFa : ''), n(r.px, r), Lv.buy ? zone(Lv.buy) : Lv.floor ? 'کف ' + zone(Lv.floor) : '—', isF(Lv.stop) ? n(Lv.stop) : '—', isF(tp[0]) ? n(tp[0]) : '—', isF(tp[1]) ? n(tp[1]) : '—', isF(r.rr) ? fa(r.rr, 1) : '—', r.hz || '—',
           ({ strong: 'قوی', mid: 'متوسط', weak: 'ضعیف' })[strengthOf(r)] + (isF(r.conf) ? ' · ' + fa(r.conf, 0) + '٪' : ''), r.execFa + (r.execWhy && r.execWhy.length && r.exec !== 'analytic' ? ' — ' + r.execWhy[0] : ''), (actionOf(r) || [0, 0, r.actFa])[2], priShort(r)]; })) : P(empty),
         L.length > lim ? h('button', { class: 'btn ghost', type: 'button', text: 'نمایش بیشتر', onclick: function () { S.lim = lim + 60; ctx.rerender(); } }) : null]); };

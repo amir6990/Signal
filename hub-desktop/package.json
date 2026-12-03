@@ -1,7 +1,7 @@
 {
   "name": "finance-hub",
   "productName": "Finance Hub",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "Finance Hub — personal models and Iranian trading desk (desktop)",
   "author": "Amir Darvishi",
   "main": "main.js",
@@ -22,6 +22,8 @@
       "main.js",
       "preload.js",
       "allow.js",
+      "live-run.js",
+      "live/**",
       "public/**",
       "build/icon.png",
       "package.json"

@@ -5,7 +5,7 @@
  *   - a hidden background window (app.html?role=engine) runs the full data update, the central engine and the AMMIM rescoring when the
  *     main window asks, then closes itself after 60 s of nothing to do. The main window never freezes on those jobs. */
 'use strict';
-const { app, BrowserWindow, protocol, net, ipcMain, shell, Menu, dialog } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, shell, Menu, dialog, utilityProcess } = require('electron');
 const path = require('path'), fs = require('fs');
 const PUB = path.join(__dirname, 'public');
 const { ALLOW } = require('./allow.js');
@@ -62,6 +62,18 @@ ipcMain.on('bg:idle', (e) => { if (bg && e.sender === bg.webContents) { const w 
 ipcMain.handle('info', async () => { const m = app.getAppMetrics(); let ws = 0, priv = 0; m.forEach(p => { ws += (p.memory && p.memory.workingSetSize) || 0; priv += (p.memory && p.memory.privateBytes) || 0; });
   return { version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, uptime: Date.now() - T0, processes: m.length, workingSetMB: Math.round(ws / 1024), privateMB: Math.round(priv / 1024), cpu: m.reduce((s, p) => s + ((p.cpu && p.cpu.percentCPUUsage) || 0), 0), bg: !!bg, userData: app.getPath('userData') }; });
 
+/* live-data collector: a utility process (plain Node, no window) that polls TSETMC / TGJU / exchanges and serves 127.0.0.1:8791 for the app.
+   Restarted if it dies; an optional proxy (for sources that need a VPN) is read from live-proxy.txt in the data folder, e.g. socks5://127.0.0.1:10808. */
+let coll = null, collTries = 0, quitting = false;
+function startCollector() {
+  if (coll || quitting) return;
+  const env = Object.assign({}, process.env, { HUB_LIVE_DB: path.join(app.getPath('userData'), 'live.sqlite'), HUB_LIVE_PORT: '8791', NODE_NO_WARNINGS: '1' });
+  try { const px = fs.readFileSync(path.join(app.getPath('userData'), 'live-proxy.txt'), 'utf8').trim(); if (/^(https?|socks5h?):\/\//.test(px)) env.HTTPS_PROXY = env.HTTP_PROXY = px; } catch (e) { /* no proxy file */ }
+  try { coll = utilityProcess.fork(path.join(__dirname, 'live-run.js'), [], { env, serviceName: 'Finance Hub data collector', stdio: 'pipe' }); } catch (e) { if (process.env.HUB_LOG) console.log('[hub] collector fork failed', e.message); return; }
+  const up = Date.now(); if (coll.stdout) coll.stdout.on('data', d => { if (process.env.HUB_LOG) process.stdout.write('[live] ' + d); }); if (coll.stderr) coll.stderr.on('data', d => { if (process.env.HUB_LOG) process.stdout.write('[live!] ' + d); });
+  coll.on('exit', code => { coll = null; if (quitting) return; collTries = Date.now() - up > 120e3 ? 0 : collTries + 1; if (collTries <= 6) setTimeout(startCollector, Math.min(60e3, 3e3 * collTries)); }); }
+app.on('before-quit', () => { quitting = true; if (coll) try { coll.kill(); } catch (e) { /* ignore */ } });
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(() => {
   protocol.handle('hub', serve);
@@ -69,5 +81,5 @@ app.whenReady().then(() => {
     { label: 'Finance Hub', submenu: [{ role: 'reload', label: 'بارگذاری دوباره' }, { role: 'toggleDevTools', label: 'ابزار توسعه' }, { type: 'separator' }, { role: 'resetZoom', label: 'اندازهٔ عادی' }, { role: 'zoomIn', label: 'بزرگ‌تر' }, { role: 'zoomOut', label: 'کوچک‌تر' }, { role: 'togglefullscreen', label: 'تمام‌صفحه' }, { type: 'separator' },
       { label: 'محل ذخیرهٔ داده‌ها', click: () => shell.openPath(app.getPath('userData')) }, { label: 'درباره', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Finance Hub', message: 'Finance Hub ' + app.getVersion(), detail: 'Electron ' + process.versions.electron + ' · Chromium ' + process.versions.chrome + '\nداده‌ها: ' + app.getPath('userData') }) },
       { type: 'separator' }, { role: 'quit', label: 'خروج' }] }]));
-  createMain(); });
+  startCollector(); createMain(); });
 app.on('window-all-closed', () => app.quit());
