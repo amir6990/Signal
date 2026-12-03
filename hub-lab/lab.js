@@ -50,8 +50,20 @@ function extractLessons() {
     const sel = {}; ap.forEach(x => { sel[x.result.model] = (sel[x.result.model] || 0) + 1; }); Object.keys(sel).forEach(m => { if (sel[m] >= 2) L.push({ cat: 'ویژگی‌های مؤثر', scope: { assetClass: cls, horizon: +h }, text: 'مدل «' + m + '» در ' + sel[m] + ' آزمون پذیرفته‌شدهٔ ' + cls + ' h' + h + ' انتخاب شد', grade: 'corr', n: sel[m] }); }); });
   // cross-cell: where does cost destroy gross edge?
   const cost = E.filter(e => e.result.grossEv > 0 && e.result.netEv != null && e.result.netEv <= 0); if (cost.length) L.push({ cat: 'محدودیت‌های اجرا', scope: {}, text: cost.length + ' آزمون پس از هزینهٔ پایه امید ریاضی ناخالص مثبت را از دست دادند — پذیرش باید همیشه «خالص» باشد', grade: 'corr', n: cost.length });
+  strategyLessons().forEach(x => L.push(x));
   L.forEach(l => { l.gradeFa = GRADE[l.grade]; l.nTrialsTotal = nTrials; }); writeJ('les', { at: new Date().toISOString(), nTrials, lessons: L }); return L;
 }
+
+/* ---- lessons from rule-based strategy experiments (type 'strategy'); evidence grade is always observed correlation or hypothesis — never causal ---- */
+function strategyLessons() {
+  const E = experiments().filter(e => e.result && e.type === 'strategy'), L = [], fa = (a, b) => a + ' · ' + b;
+  E.forEach(e => { const r = e.result, sc = { assetClass: e.assetClass, horizon: e.horizon, family: e.params && e.params.family, filter: e.params && e.params.filter || null, version: e.version };
+    const tag = fa(e.strategy, 'v' + e.version);
+    if (r.verdict === 'rejected' || r.verdict === 'trial') { const why = []; if (r.stats && r.stats.q != null && r.stats.q >= 0.05) why.push('برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=' + r.stats.q.toFixed(3) + ')'); if (r.grossEv > 0 && r.netEv <= 0) why.push('امید ریاضی ناخالص مثبت بود ولی هزینه آن را از بین برد'); if (r.netPessMean != null && r.netPessMean <= 0) why.push('زیر هزینهٔ بدبینانه سودآور نیست'); if (r.dsr != null && r.dsr < 0.95) why.push('شاخص شارپ تعدیل‌شده (DSR=' + r.dsr.toFixed(2) + ') کمتر از ۰٫۹۵'); if (r.pbo != null && r.pbo >= 0.5) why.push('احتمال بیش‌برازش انتخاب پارامتر (PBO=' + r.pbo.toFixed(2) + ')'); if (why.length) L.push({ cat: 'الگوی شکست', scope: sc, grade: 'corr', text: tag + ' (' + (r.verdict === 'trial' ? 'آزمایشی' : 'ردشده') + '): ' + why.join('؛ ') + '.', from: e.id }); }
+    if (r.verdict === 'accepted') L.push({ cat: 'قوانین موفق ورود', scope: sc, grade: 'corr', text: tag + ' همهٔ معیارهای از پیش‌ثبت‌شده را در دادهٔ کنارگذاشته گذراند؛ علیت آزموده نشده و هنوز Paper Trading لازم است.', from: e.id });
+    const R = r.regimes || {}; ['down', 'wild'].forEach(k => { if (R[k] && R[k].days >= 60 && R[k].excess != null) L.push({ cat: R[k].excess < 0 ? 'شرایط نامناسب بازار' : 'شرایط مناسب بازار', scope: sc, grade: 'corr', text: tag + ': در رژیم «' + (k === 'down' ? 'روند نزولی بازار' : 'نوسان بالا') + '» برتری روزانه نسبت به معیار هم‌نوسان ' + (R[k].excess * 100).toFixed(3) + '٪ (' + R[k].days + ' روز، مشاهده‌ای).', from: e.id }); });
+    if (e.derivedFrom && r.improvedVsPrev != null) L.push({ cat: 'روش‌های موفق اعتبارسنجی', scope: sc, grade: 'corr', text: tag + ' نسبت به ' + e.derivedFrom + ': ' + (r.improvedVsPrev ? 'بهبود مستقل نشان داد' : 'بهبود مستقل نشان نداد') + ' (p=' + (r.improvedP != null ? r.improvedP.toFixed(3) : '—') + ').', from: e.id }); });
+  return L; }
 /* ---- next-experiment generator: ranked by information value, each linked to the lesson/experiment it came from ---- */
 function nextExperiments(limit) {
   const E = experiments(), out = [], tried = new Set(E.map(e => e.hypothesis));
@@ -61,6 +73,17 @@ function nextExperiments(limit) {
   Object.keys(cls).filter(c => cls[c].n >= 4 && cls[c].ap === 0).forEach(c => out.push({ info: 0.6, from: 'lesson:' + c, hypothesis: 'خانوادهٔ ویژگی متفاوت (مثلاً ساختار بازار/نقدشوندگی) برای «' + c + '» لبهٔ آزمون‌پذیر دارد', change: 'افزودن گروه ویژگی جدید با فرضیهٔ مکتوب', fixes: 'هیچ آزمون پذیرفته‌شده‌ای برای این کلاس نیست', metric: 'q<0.05 در holdout با کنترل تعداد آزمایش‌ها', accept: 'q<0.05', reject: 'q≥0.05 → ثبت به‌عنوان «ویژگی کم‌اثر»' }));
   const seen = new Set(); return out.filter(o => { if (tried.has(o.hypothesis) || seen.has(o.hypothesis)) return false; seen.add(o.hypothesis); return true; }).sort((a, b) => b.info - a.info).slice(0, limit || 10);
 }
+
+/* ---- next experiments for rule-based strategies: every item names its source experiment, hypothesis, change, expected fix, evaluation and accept/reject rule ---- */
+function nextStrategyExperiments(limit) {
+  const E = experiments().filter(e => e.type === 'strategy' && e.result), out = [];
+  E.forEach(e => { const r = e.result, o = r.oos || {}, m = o.metrics || {}, base = { from: e.id, cls: e.assetClass, family: e.params && e.params.family };
+    if ((r.verdict === 'trial' || r.verdict === 'inconclusive') && o.excessDailyMean > 0 && o.folds && o.folds.filter(f => f.meanExcess > 0).length >= 3) out.push(Object.assign({ info: 0.9, hypothesis: 'برتری مثبت و پایدار در بازه‌هاست ولی نمونهٔ مستقل کوچک است؛ افزودن شواهد مستقل (ابزارهای دیگر همان بازار، بازهٔ زمانی بیشتر یا Paper Trading) باید یا q را زیر ۰٫۰۵ ببرد یا برتری را رد کند.', change: 'بدون تغییر قاعده؛ فقط افزایش داده/زمان مستقل', fixes: 'نمونهٔ ناکافی و q بالا', evaluate: 'q پس از BH، تعداد معاملات، تکرار در بازه‌ها', accept: 'q<0.05 و باقی معیارهای A2–A5', reject: 'برتری در داده/زمان جدید صفر یا منفی شود' }, base));
+    if (r.grossEv > 0 && r.netEv <= 0) out.push(Object.assign({ info: 0.85, hypothesis: 'سود ناخالص مثبت است ولی هزینه آن را می‌خورد؛ کاهش گردش (حداقل نگهداری یا آستانهٔ ورود سخت‌گیرانه‌تر) باید امید ریاضی خالص را مثبت کند.', change: 'افزودن حداقل نگهداری یا آستانهٔ سخت‌گیرانه', fixes: 'فرسایش هزینه', evaluate: 'امید ریاضی خالص، تعداد معاملات، امید ریاضی ناخالص', accept: 'امید ریاضی خالص>0 زیر هزینهٔ بدبینانه', reject: 'ناخالص هم صفر شود' }, base));
+    if (r.verdict === 'rejected' && o.excessDailyMean < 0 && !e.params.filter) out.push(Object.assign({ info: 0.55, hypothesis: 'این خانواده روی ' + e.assetClass + ' پس از هزینه از معیار هم‌میانگین‌مواجهه ضعیف‌تر است؛ فقط نسخه با افق نگهداری بلندتر (گردش کمتر) ارزش آزمودن دارد، نه پارامتر بیشتر.', change: 'افق نگهداری/سیگنال کندتر', fixes: 'گردش بالا', evaluate: 'برتری روزانه OOS و PBO', accept: 'q<0.05', reject: 'برتری منفی بماند' }, base)); });
+  const cls = {}; E.forEach(e => { const c = cls[e.assetClass] = cls[e.assetClass] || { n: 0, rej: 0 }; c.n++; if (e.result.verdict === 'rejected') c.rej++; });
+  Object.keys(cls).filter(c => cls[c].n >= 5 && cls[c].rej / cls[c].n >= 0.8).forEach(c => out.push({ info: 0.7, from: 'lesson:' + c, cls: c, hypothesis: 'قواعد تکنیکال ساده برای «' + c + '» لبهٔ پس از هزینه ندارند؛ خانوادهٔ ورودی متفاوت (مثلاً حجم/نقدشوندگی/اختلاف قیمت با ارزش ذاتی صندوق) فرضیهٔ جدیدی است که باید از صفر پیش‌ثبت شود.', change: 'خانوادهٔ ویژگی جدید، نه پارامتر بیشتر', fixes: 'شکست همهٔ خانواده‌های فعلی', evaluate: 'همان A1–A5', accept: 'همهٔ معیارها', reject: 'q≥0.05' }));
+  const seen = new Set(); return out.filter(o => { const k = (o.cls || '') + '|' + (o.family || '') + '|' + o.hypothesis.slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.info - a.info).slice(0, limit || 10); }
 /* ---- decisions + strategy versions ---- */
 function decide(d) { if (!d.strategy || !d.action || !d.reason) throw new Error('decision needs strategy, action, reason'); const r = Object.assign({ at: new Date().toISOString() }, d); append('dec', r); return r; }
 function decisions() { return readL('dec'); }
@@ -74,4 +97,4 @@ function metrics() {   // project-level success measure: not the count of experi
   const E = experiments().filter(e => e.result), n = E.length, by = v => E.filter(e => e.result.verdict === v).length, imp = E.filter(e => e.derivedFrom && e.result.improvedVsPrev != null);
   return { experiments: E.length, registered: experiments().length, accepted: by('accepted'), trial: by('trial'), rejected: by('rejected'), inconclusive: by('inconclusive'), derived: imp.length, improved: imp.filter(e => e.result.improvedVsPrev).length, lessons: (readJ('les', { lessons: [] }).lessons || []).length, decisions: decisions().length };
 }
-module.exports = { register, result, experiments, analyze, extractLessons, nextExperiments, decide, decisions, addVersion, promote, strategies, metrics, readJ, hash, GRADE, DIR };
+module.exports = { nextStrategyExperiments, strategyLessons, register, result, experiments, analyze, extractLessons, nextExperiments, decide, decisions, addVersion, promote, strategies, metrics, readJ, hash, GRADE, DIR };

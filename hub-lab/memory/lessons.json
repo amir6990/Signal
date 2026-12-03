@@ -1,5 +1,5 @@
 {
- "at": "2026-12-02T20:43:14.705Z",
+ "at": "2026-12-03T07:27:43.327Z",
  "nTrials": 312,
  "lessons": [
   {
@@ -1153,6 +1153,1011 @@
    "text": "8 آزمون پس از هزینهٔ پایه امید ریاضی ناخالص مثبت را از دست دادند — پذیرش باید همیشه «خالص» باشد",
    "grade": "corr",
    "n": 8,
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/stock · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ شاخص شارپ تعدیل‌شده (DSR=0.05) کمتر از ۰٫۹۵؛ احتمال بیش‌برازش انتخاب پارامتر (PBO=0.53).",
+   "from": "d45-stock-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/stock · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.067٪ (171 روز، مشاهده‌ای).",
+   "from": "d45-stock-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/stock · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.096٪ (229 روز، مشاهده‌ای).",
+   "from": "d45-stock-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/stock · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵.",
+   "from": "d45-stock-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/stock · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.080٪ (171 روز، مشاهده‌ای).",
+   "from": "d45-stock-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/stock · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.078٪ (229 روز، مشاهده‌ای).",
+   "from": "d45-stock-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "rsirev",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "RSIrev/stock · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ امید ریاضی ناخالص مثبت بود ولی هزینه آن را از بین برد؛ زیر هزینهٔ بدبینانه سودآور نیست؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵.",
+   "from": "d45-stock-rsirev-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "rsirev",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "RSIrev/stock · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.067٪ (171 روز، مشاهده‌ای).",
+   "from": "d45-stock-rsirev-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "rsirev",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "RSIrev/stock · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.027٪ (229 روز، مشاهده‌ای).",
+   "from": "d45-stock-rsirev-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/stock · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ زیر هزینهٔ بدبینانه سودآور نیست؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵.",
+   "from": "d45-stock-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/stock · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.103٪ (171 روز، مشاهده‌ای).",
+   "from": "d45-stock-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/stock · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.088٪ (229 روز، مشاهده‌ای).",
+   "from": "d45-stock-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/stock · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ امید ریاضی ناخالص مثبت بود ولی هزینه آن را از بین برد؛ زیر هزینهٔ بدبینانه سودآور نیست؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵.",
+   "from": "d45-stock-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/stock · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.039٪ (171 روز، مشاهده‌ای).",
+   "from": "d45-stock-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/stock · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.021٪ (229 روز، مشاهده‌ای).",
+   "from": "d45-stock-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/gold · v1 (آزمایشی): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=0.264)؛ شاخص شارپ تعدیل‌شده (DSR=0.94) کمتر از ۰٫۹۵.",
+   "from": "d45-gold-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/gold · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.107٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/gold · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.007٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/gold · v1 (آزمایشی): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=0.517)؛ شاخص شارپ تعدیل‌شده (DSR=0.87) کمتر از ۰٫۹۵؛ احتمال بیش‌برازش انتخاب پارامتر (PBO=0.77).",
+   "from": "d45-gold-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/gold · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.150٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/gold · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.005٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "rsirev",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "RSIrev/gold · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان 0.100٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-rsirev-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "rsirev",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "RSIrev/gold · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان 0.014٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-rsirev-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/gold · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ شاخص شارپ تعدیل‌شده (DSR=0.05) کمتر از ۰٫۹۵.",
+   "from": "d45-gold-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/gold · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.141٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/gold · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.051٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/gold · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ زیر هزینهٔ بدبینانه سودآور نیست؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵؛ احتمال بیش‌برازش انتخاب پارامتر (PBO=0.64).",
+   "from": "d45-gold-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/gold · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان 0.039٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/gold · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان 0.023٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/fx · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان 0.005٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Donchian/fx · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.030٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-donchian-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/fx · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.009٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "SMAcross/fx · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.041٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-smacross-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "rsirev",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "RSIrev/fx · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.030٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-rsirev-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "rsirev",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "RSIrev/fx · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان 0.014٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-rsirev-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/fx · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ زیر هزینهٔ بدبینانه سودآور نیست؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵.",
+   "from": "d45-fx-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/fx · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.022٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Momentum/fx · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.092٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-momentum-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/fx · v1 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ امید ریاضی ناخالص مثبت بود ولی هزینه آن را از بین برد؛ زیر هزینهٔ بدبینانه سودآور نیست؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵.",
+   "from": "d45-fx-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/fx · v1: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.013٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "pullback",
+    "filter": null,
+    "version": 1
+   },
+   "grade": "corr",
+   "text": "Pullback/fx · v1: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.027٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-pullback-v1",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/stock · v2 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ شاخص شارپ تعدیل‌شده (DSR=0.00) کمتر از ۰٫۹۵.",
+   "from": "d45-stock-donchian-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/stock · v2: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.079٪ (171 روز، مشاهده‌ای).",
+   "from": "d45-stock-donchian-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/stock · v2: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.149٪ (229 روز، مشاهده‌ای).",
+   "from": "d45-stock-donchian-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "روش‌های موفق اعتبارسنجی",
+   "scope": {
+    "assetClass": "stock",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/stock · v2 نسبت به d45-stock-donchian-v1: بهبود مستقل نشان نداد (p=0.981).",
+   "from": "d45-stock-donchian-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/gold · v2: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.106٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-donchian-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/gold · v2: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.004٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-donchian-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "روش‌های موفق اعتبارسنجی",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/gold · v2 نسبت به d45-gold-donchian-v1: بهبود مستقل نشان نداد (p=0.074).",
+   "from": "d45-gold-donchian-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/gold · v2 (آزمایشی): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=0.688)؛ شاخص شارپ تعدیل‌شده (DSR=0.74) کمتر از ۰٫۹۵.",
+   "from": "d45-gold-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/gold · v2: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.116٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/gold · v2: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان 0.003٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "روش‌های موفق اعتبارسنجی",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/gold · v2 نسبت به d45-gold-smacross-v1: بهبود مستقل نشان نداد (p=0.777).",
+   "from": "d45-gold-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/gold · v2 (ردشده): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=1.000)؛ شاخص شارپ تعدیل‌شده (DSR=0.10) کمتر از ۰٫۹۵؛ احتمال بیش‌برازش انتخاب پارامتر (PBO=0.53).",
+   "from": "d45-gold-momentum-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/gold · v2: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.113٪ (194 روز، مشاهده‌ای).",
+   "from": "d45-gold-momentum-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/gold · v2: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.049٪ (682 روز، مشاهده‌ای).",
+   "from": "d45-gold-momentum-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "روش‌های موفق اعتبارسنجی",
+   "scope": {
+    "assetClass": "gold",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/gold · v2 نسبت به d45-gold-momentum-v1: بهبود مستقل نشان نداد (p=0.060).",
+   "from": "d45-gold-momentum-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط مناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/fx · v2: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان 0.014٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-donchian-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/fx · v2: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.017٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-donchian-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "روش‌های موفق اعتبارسنجی",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "donchian",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Donchian/fx · v2 نسبت به d45-fx-donchian-v1: بهبود مستقل نشان داد (p=0.009).",
+   "from": "d45-fx-donchian-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/fx · v2 (آزمایشی): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=0.787)؛ شاخص شارپ تعدیل‌شده (DSR=0.57) کمتر از ۰٫۹۵.",
+   "from": "d45-fx-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/fx · v2: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.008٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/fx · v2: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.030٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "روش‌های موفق اعتبارسنجی",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "smacross",
+    "filter": "trend",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "SMAcross/fx · v2 نسبت به d45-fx-smacross-v1: بهبود مستقل نشان نداد (p=0.466).",
+   "from": "d45-fx-smacross-trend-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "الگوی شکست",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/fx · v2 (آزمایشی): برتری آماری پس از کنترل آزمون‌های چندگانه معنادار نیست (q=0.264)؛ شاخص شارپ تعدیل‌شده (DSR=0.71) کمتر از ۰٫۹۵.",
+   "from": "d45-fx-momentum-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/fx · v2: در رژیم «روند نزولی بازار» برتری روزانه نسبت به معیار هم‌نوسان -0.017٪ (703 روز، مشاهده‌ای).",
+   "from": "d45-fx-momentum-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "شرایط نامناسب بازار",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/fx · v2: در رژیم «نوسان بالا» برتری روزانه نسبت به معیار هم‌نوسان -0.009٪ (694 روز، مشاهده‌ای).",
+   "from": "d45-fx-momentum-calmvol-v2",
+   "gradeFa": "همبستگی مشاهده‌شده",
+   "nTrialsTotal": 312
+  },
+  {
+   "cat": "روش‌های موفق اعتبارسنجی",
+   "scope": {
+    "assetClass": "fx",
+    "horizon": "روزانه",
+    "family": "momentum",
+    "filter": "calmvol",
+    "version": 2
+   },
+   "grade": "corr",
+   "text": "Momentum/fx · v2 نسبت به d45-fx-momentum-v1: بهبود مستقل نشان داد (p=0.009).",
+   "from": "d45-fx-momentum-calmvol-v2",
    "gradeFa": "همبستگی مشاهده‌شده",
    "nTrialsTotal": 312
   }
