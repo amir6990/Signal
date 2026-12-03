@@ -63,7 +63,7 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   // --- commands (fresh data)
   SC.stale = false; r = await bot.cycle(cfg, st, hooks); const S = r.S; sent.length = 0; let id = 10;
   const cmd = async t => { sent.length = 0; queue.push(U(111, t, ++id)); await bot.pollOnce(cfg, st, S, 0); return sent.map(m => m.text).join('\n'); };
-  let o = await cmd('/opportunities'); ok('/opportunities lists each Hub opportunity', S.opps.every(x => o.indexOf(x.sym) >= 0)); ok('/market', /وضعیت بازار/.test(await cmd('/market'))); o = await cmd('/status'); ok('/status shows the four dates line', /آخرین جلسهٔ داده/.test(o) && /وضعیت سیستم/.test(o), o);
+  let o = await cmd('/opportunities'); ok('/opportunities lists the first 15 Hub opportunities (message cap)', S.opps.slice(0, 15).every(x => o.indexOf(x.sym) >= 0)); ok('/market', /وضعیت بازار/.test(await cmd('/market'))); o = await cmd('/status'); ok('/status shows the four dates line', /آخرین جلسهٔ داده/.test(o) && /وضعیت سیستم/.test(o), o);
   o = await cmd('/asset ' + S.opps[0].sym); ok('/asset shows price & status', o.indexOf(S.opps[0].sym) >= 0 && /وضعیت/.test(o)); ok('/asset unknown symbol handled', /پیدا نشد/.test(await cmd('/asset ZZZZ-NOPE')));
   ok('/portfolio lists issued signals', /سیگنال‌های صادرشده/.test(await cmd('/portfolio'))); ok('/signals', (await cmd('/signals')).length > 5);
   // --- per-chat settings
