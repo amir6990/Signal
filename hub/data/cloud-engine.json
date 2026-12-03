@@ -1,0 +1,35 @@
+{
+ "at": "2026-12-03T10:06:00.052Z",
+ "update": {
+  "why": "done",
+  "ms": 545611
+ },
+ "engine": {
+  "ok": true,
+  "sample": false
+ },
+ "pulled": [
+  "hub.modellab.v1",
+  "hub.central.v1",
+  "hub.sigoptions.v1",
+  "hub.sigtemporal.v1",
+  "hub.longview.v1",
+  "hub.sig-gold.v1",
+  "hub.sig-fx.v1",
+  "hub.sigglobal.v1",
+  "hub.news.v1",
+  "hub.research.v1",
+  "hub.ammim.v1",
+  "hub.ammimnow.v1",
+  "hub.sigstocks.v1"
+ ],
+ "files": [
+  "central",
+  "tse",
+  "tgju",
+  "news",
+  "modellab",
+  "ammim",
+  "research"
+ ]
+}
