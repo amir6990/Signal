@@ -1,94 +1,101 @@
 {
- "at": "2026-12-03T09:16:21.093Z",
+ "at": "2026-12-03T09:17:52.907Z",
  "results": {
   "tsetmc": {
    "ok": true,
    "status": 200,
-   "ms": 1549,
+   "ms": 1136,
    "bytes": 462,
    "head": "{\"marketOverview\":{\"lastDataDEven\":0,\"lastDataHEven\":0,\"inde"
   },
   "tsetmc_watch": {
    "ok": true,
    "status": 200,
-   "ms": 1462,
+   "ms": 1245,
    "bytes": 3819040,
-   "head": "{\"marketwatch\":[{\"lva\":\"مشهد072\",\"lvc\":\"مشاركت ش مشهد072-3ما"
+   "head": "{\"marketwatch\":[{\"lva\":\"\u0645\u0634\u0647\u062f072\",\"lvc\":\"\u0645\u0634\u0627\u0631\u0643\u062a \u0634 \u0645\u0634\u0647\u062f072-3\u0645\u0627"
   },
   "tgju": {
    "ok": true,
    "status": 200,
-   "ms": 1356,
-   "bytes": 176704,
+   "ms": 1077,
+   "bytes": 176691,
    "head": "{\"current\":{\"zinc\":{\"p\":\"2575.6\",\"h\":\"2575.6\",\"l\":\"2575.6\",\""
   },
   "tgju2": {
    "ok": true,
    "status": 200,
-   "ms": 942,
-   "bytes": 176704,
+   "ms": 774,
+   "bytes": 176668,
    "head": "{\"current\":{\"zinc\":{\"p\":\"2575.6\",\"h\":\"2575.6\",\"l\":\"2575.6\",\""
   },
   "nobitex": {
    "ok": true,
    "status": 200,
-   "ms": 1184,
-   "bytes": 907,
+   "ms": 731,
+   "bytes": 911,
    "head": "{\"status\":\"ok\",\"stats\":{\"btc-rls\":{\"isClosed\":false,\"bestSel"
   },
   "wallex": {
    "ok": true,
    "status": 200,
-   "ms": 3356,
+   "ms": 1190,
    "bytes": 430002,
    "head": "{\"result\":{\"symbols\":{\"XLMTMN\":{\"symbol\":\"XLMTMN\",\"baseAsset"
   },
   "bitpin": {
    "ok": true,
    "status": 200,
-   "ms": 1850,
-   "bytes": 174036,
-   "head": "[{\"symbol\":\"BTC_IRT\",\"price\":\"17059635431\",\"daily_change_pri"
+   "ms": 670,
+   "bytes": 174018,
+   "head": "[{\"symbol\":\"BTC_IRT\",\"price\":\"17023926512\",\"daily_change_pri"
   },
   "kucoin": {
    "ok": true,
    "status": 200,
-   "ms": 235,
+   "ms": 252,
    "bytes": 200,
-   "head": "{\"code\":\"200000\",\"data\":{\"time\":1796289392865,\"sequence\":\"41"
+   "head": "{\"code\":\"200000\",\"data\":{\"time\":1796289478997,\"sequence\":\"41"
   },
   "bitget": {
    "ok": true,
    "status": 200,
-   "ms": 308,
-   "bytes": 419,
-   "head": "{\"code\":\"00000\",\"msg\":\"success\",\"requestTime\":1796289393255,"
+   "ms": 350,
+   "bytes": 421,
+   "head": "{\"code\":\"00000\",\"msg\":\"success\",\"requestTime\":1796289480241,"
   },
   "mexc": {
    "ok": true,
    "status": 200,
-   "ms": 257,
+   "ms": 213,
    "bytes": 108,
-   "head": "{\"symbol\":\"BTCUSDT\",\"bidPrice\":\"55835.65\",\"bidQty\":\"0.000028"
+   "head": "{\"symbol\":\"BTCUSDT\",\"bidPrice\":\"55822.42\",\"bidQty\":\"0.008186"
   },
   "coingecko": {
    "ok": true,
    "status": 200,
-   "ms": 114,
+   "ms": 59,
    "bytes": 54,
-   "head": "{\"bitcoin\":{\"usd\":55779,\"last_updated_at\":1796289302}}"
+   "head": "{\"bitcoin\":{\"usd\":55825,\"last_updated_at\":1796289442}}"
   },
   "yahoo_ons": {
    "ok": true,
    "status": 200,
-   "ms": 118,
-   "bytes": 1521,
+   "ms": 55,
+   "bytes": 1524,
    "head": "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"USD\",\"symbol\":\"GC=F"
   },
   "telegram": {
-   "ok": false,
-   "ms": 265,
-   "err": "ETIMEDOUT"
+   "ok": true,
+   "status": 200,
+   "ms": 640,
+   "bytes": 25028,
+   "head": "<!DOCTYPE html> <html class=\"\" data-theme=\"light\"> <head> "
   }
- }
+ },
+ "telegramCurl": [
+  "curl -4: 401 0.260060s",
+  "curl -6: 000 0.000553sFAIL",
+  "curl : 401 0.419113s"
+ ]
 }
