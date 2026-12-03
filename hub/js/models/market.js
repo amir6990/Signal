@@ -70,12 +70,66 @@
     return [aLink(v, ctx), px(o.px), o.a9Fa + (o.side === 'sell' ? ' (خروج)' : ''), z ? px(z[0]) + ' – ' + px(z[1]) : '—', px(o.stop), px(o.tp[0]), o.tp.length > 1 ? o.tp.slice(1).map(px).join(' · ') : '—', isF(o.rr) ? fa(o.rr, 1) : '—',
       o.hzc === 'S' ? 'کوتاه‌مدت' : o.hzc === 'L' ? 'بلندمدت' : 'میان‌مدت', o.conf != null ? (isF(o.conf) && o.conf <= 1 ? pc(o.conf) : fa(o.conf, 0)) : '—', chip(o.statusFa, OPPC[o.stage]), String(o.why || '').slice(0, 140), isF(o.inv) ? 'زیر/بالای ' + px(o.inv) : '—']; }
 
+
+  /* ================= D44 · visual components (read-only views of the same records) ================= */
+  var RM = false; try { RM = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, at, kids) { var e = document.createElementNS(SVGNS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); (kids || []).forEach(function (c) { if (c) e.appendChild(c); }); return e; }
+  function countUp(el, to, d) { if (RM || !isF(to) || to === 0) { el.textContent = fa(to, d || 0); return; } var t0 = null, dur = 650; function step(t) { if (t0 == null) t0 = t; var k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fa(to * e, d || 0); if (k < 1) requestAnimationFrame(step); else el.textContent = fa(to, d || 0); } requestAnimationFrame(step); }
+  function ringEl(p, color, text) { var r = h('div', { class: 'ringv', 'data-t': text == null ? fa(Math.round(p), 0) + '٪' : text, role: 'img', 'aria-label': (text || '') + '' }); r.style.setProperty('--p', Math.max(0, Math.min(100, p || 0))); if (color) r.style.setProperty('--rc', color); return r; }
+  function kcard(i, label, val, sub, tone, gauge) { var kv = h('div', { class: 'kv', 'data-notr': '1' }); if (typeof val === 'number') countUp(kv, val, 0); else kv.textContent = val;
+    var c = h('div', { class: 'kcard ' + (tone || ''), style: '--i:' + i }, [h('div', { class: 'kl', text: label }), kv, gauge ? h('div', { class: 'kg' }, [gauge]) : null, h('div', { class: 'ks', text: sub || '' })]); return c; }
+  var LIVEFA2 = { Live: ['زنده', 'live'], Delayed: ['تأخیردار', 'delayed'], Closed: ['بازار بسته', 'closed'], Stale: ['کهنه', 'stale'], Offline: ['قطع', 'offline'], Estimated: ['تخمینی', 'est'] };
+  function livePill(v) { var L = v && v.live; if (!L) return h('span', { class: 'pill est', title: 'قیمت زنده‌ای برای این دارایی نیست؛ آخرین انتشار نمایش داده می‌شود' }, [h('i', { class: 'dot' }), document.createTextNode('آخرین انتشار')]);
+    var m = LIVEFA2[L.status] || [L.status, 'est']; return h('span', { class: 'pill ' + m[1], title: 'منبع: ' + L.source + (L.delay != null ? ' · تأخیر ' + Math.round(L.delay / 1000) + ' ثانیه' : '') }, [h('i', { class: 'dot' }), document.createTextNode(m[0])]); }
+  /* price ladder: stop · entry zone · now · targets on one price axis (left = low). Values are the record's own numbers. */
+  function ladder(v) { var o = v.opp, now = isF(o.px) ? o.px : v.px, pts = [], zone = o.buy, tps = (o.tp || []).filter(isF);
+    [o.stop, now].concat(zone || [], tps).forEach(function (x) { if (isF(x)) pts.push(x); }); if (pts.length < 2) return null;
+    var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts), W = 300, pad = 14, span = (hi - lo) || 1, X = function (x) { return pad + (x - lo) / span * (W - 2 * pad); }, y = 34;
+    var svg = sv('svg', { viewBox: '0 0 ' + W + ' 74', class: 'ladder', role: 'img', 'aria-label': 'نردبان قیمت: حد ضرر، محدودهٔ ورود، قیمت فعلی و اهداف' }), mid = zone ? (zone[0] + zone[1]) / 2 : now;
+    if (isF(o.stop)) svg.appendChild(sv('rect', { x: Math.min(X(o.stop), X(mid)), y: y - 9, width: Math.abs(X(mid) - X(o.stop)), height: 18, class: 'risk', rx: 3 }));
+    if (tps.length) svg.appendChild(sv('rect', { x: Math.min(X(mid), X(tps[tps.length - 1])), y: y - 9, width: Math.abs(X(tps[tps.length - 1]) - X(mid)), height: 18, class: 'rew', rx: 3 }));
+    svg.appendChild(sv('line', { x1: pad, x2: W - pad, y1: y, y2: y, class: 'rail' }));
+    if (zone) svg.appendChild(sv('rect', { x: X(Math.min(zone[0], zone[1])), y: y - 12, width: Math.max(3, Math.abs(X(zone[1]) - X(zone[0]))), height: 24, class: 'zone', rx: 4 }));
+    var lab = function (x, txt, cls, row) { svg.appendChild(sv('line', { x1: X(x), x2: X(x), y1: y - 14, y2: y + 14, class: cls, 'stroke-width': 2, 'stroke-linecap': 'round' })); var t = sv('text', { x: X(x), y: row ? y + 28 : y - 19, 'text-anchor': 'middle' }); t.textContent = txt; svg.appendChild(t); };
+    if (isF(o.stop)) lab(o.stop, 'SL ' + px(o.stop), 'stop', true); tps.slice(0, 3).forEach(function (t, i) { lab(t, 'T' + (i + 1) + (i === 0 || i === tps.length - 1 || i === 2 ? ' ' + px(t) : ''), 'tp', i % 2 === 0 ? false : true); });
+    if (isF(now)) { svg.appendChild(sv('path', { d: 'M' + (X(now) - 6) + ',' + (y - 24) + 'L' + (X(now) + 6) + ',' + (y - 24) + 'L' + X(now) + ',' + (y - 13) + 'Z', class: 'px' })); }
+    return svg; }
+  function oppCard(v, ctx, i) { var o = v.opp, sell = o.side === 'sell', wait = !o.active, cls = 'ocard' + (sell ? ' sell' : wait ? ' wait' : ''), lad = ladder(v);
+    var card = h('div', { class: cls, style: '--i:' + Math.min(i, 12), role: 'link', tabindex: '0', 'aria-label': 'تحلیل ' + v.sym }, [
+      h('div', { class: 'oc-h' }, [h('div', null, [h('div', { class: 'oc-sym', 'data-notr': '1', text: v.sym }), h('div', { class: 'oc-nm', text: (v.name && v.name !== v.sym ? v.name + ' · ' : '') + (UN.MKFA[v.market] || '') })]), h('div', { class: 'oc-px', 'data-notr': '1' }, [document.createTextNode(px(o.px)), h('small', { text: 'قیمت' })])]),
+      h('div', { class: 'oc-badges' }, [h('span', { class: 'tag act' }, [document.createTextNode((sell ? '▼ ' : '▲ ') + o.a9Fa + (sell ? ' (خروج)' : ''))]), livePill(v), h('span', { class: 'tag', text: o.hzc === 'S' ? 'کوتاه‌مدت' : o.hzc === 'L' ? 'بلندمدت' : 'میان‌مدت' }), chip(o.statusFa, OPPC[o.stage])]),
+      lad, h('div', { class: 'oc-m' }, [h('div', null, [h('small', { text: 'سود به ریسک' }), h('b', { 'data-notr': '1', text: isF(o.rr) ? fa(o.rr, 1) : '—' })]), h('div', null, [h('small', { text: 'اطمینان مدل' }), h('b', { 'data-notr': '1', text: o.conf != null ? (isF(o.conf) && o.conf <= 1 ? pc(o.conf) : fa(o.conf, 0)) : '—' })]), h('div', null, [h('small', { text: 'ابطال' }), h('b', { 'data-notr': '1', text: isF(o.inv) ? px(o.inv) : '—' })])]),
+      h('div', { class: 'oc-why', text: String(o.why || '') })]);
+    var go = function () { openAsset(v.key); }; card.addEventListener('click', go); card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); return card; }
+  function heatTile(g, i) { var tot = g.up + g.down + g.flat, pu = tot ? g.up / tot * 100 : 0, pd = tot ? g.down / tot * 100 : 0, pf = tot ? 100 - pu - pd : 100;
+    var bar = h('div', { class: 'dirbar', title: g.up + ' صعودی · ' + g.flat + ' خنثی · ' + g.down + ' نزولی' }, [h('i', { class: 'u', style: 'width:' + pu + '%' }), h('i', { class: 'f', style: 'width:' + pf + '%' }), h('i', { class: 'd', style: 'width:' + pd + '%' })]);
+    return h('div', { class: 'htile', style: '--i:' + i }, [h('div', { class: 't' }, [h('b', { text: g.fa }), h('span', { text: fa(g.n, 0) + ' دارایی' })]), bar,
+      h('div', { class: 'm' }, [h('span', null, [document.createTextNode('▲ '), h('b', { text: fa(g.up, 0) })]), h('span', null, [document.createTextNode('● '), h('b', { text: fa(g.flat, 0) })]), h('span', null, [document.createTextNode('▼ '), h('b', { text: fa(g.down, 0) })]), h('span', null, [document.createTextNode('فرصت '), h('b', { text: fa(g.nOpp, 0) })])]),
+      h('div', { class: 'm' }, [h('span', { text: g.dom ? 'غالب: ' + DIRFA[g.dom] : 'پیش‌بینی جاری ندارد' }), g.nofc ? h('span', { text: fa(g.nofc, 0) + ' بدون پیش‌بینی جاری' }) : null])]); }
+  function heroEl(title, sub, f) { var S = Hub.live && Hub.live.status ? Hub.live.status() : null, sm = Hub.live && Hub.live.summary ? Hub.live.summary() : null, pills = [];
+    pills.push(h('span', { class: 'pill ' + (f.tone === 'sev-good' ? 'ok' : f.tone === 'sev-warn' ? 'near' : 'est') }, [h('i', { class: 'dot' }), document.createTextNode(f.fa)]));
+    if (S && S.connected && sm) { var b = sm.by || {}; pills.push(h('span', { class: 'pill live', title: 'جمع‌آوری‌کنندهٔ داده زنده وصل است' }, [h('i', { class: 'dot' }), document.createTextNode(fa(b.Live || 0, 0) + ' زنده')])); if (b.Delayed) pills.push(h('span', { class: 'pill delayed' }, [h('i', { class: 'dot' }), document.createTextNode(fa(b.Delayed, 0) + ' تأخیردار')])); if ((b.Stale || 0) + (b.Offline || 0)) pills.push(h('span', { class: 'pill stale' }, [h('i', { class: 'dot' }), document.createTextNode(fa((b.Stale || 0) + (b.Offline || 0), 0) + ' کهنه/قطع')])); }
+    else pills.push(h('span', { class: 'pill est', title: 'برای قیمت زنده، hub-live را اجرا کنید' }, [h('i', { class: 'dot' }), document.createTextNode('داده زنده: وصل نیست')]));
+    return h('section', { class: 'hero' }, [h('div', { class: 'hero-top' }, [h('div', null, [h('h1', { text: title }), h('div', { class: 'hero-sub', 'data-notr': '1', text: sub + ' · آخرین پردازش ' + when(f.at) })]), h('div', { class: 'oc-badges' }, pills)]), f.tone !== 'sev-good' ? h('p', { class: 'small', style: 'margin:10px 0 0', text: f.cause + (f.action ? ' · اقدام: ' + f.action : '') }) : null]); }
+  function segCtl(S, key, opts, ctx) { return h('div', { class: 'seg', role: 'tablist' }, opts.map(function (o) { return h('button', { type: 'button', class: (S[key] || opts[0][0]) === o[0] ? 'on' : '', text: o[1], onclick: function () { S[key] = o[0]; ctx.rerender(); } }); })); }
+  function emptyState(title, why) { return h('div', { class: 'empty' }, [h('b', { text: title }), h('span', { text: why })]); }
+
   /* ================= 1 · the dashboard ================= */
   function dash(ctx) {
     
     var ov = UN.overview(), opps = UN.opps(), near = UN.near(), ms = UN.modelSummary(), al = UN.alerts(), all = UN.all();
-    var secs = [];
-    secs.push(search(ctx), fresh(ctx));
+    var secs = [], f0 = freshness(), lv = Hub.live && Hub.live.summary ? Hub.live.summary() : null, curF = all.filter(function (v) { return v.fc.M && v.fc.M.state === 'current'; }).length, trk = all.filter(function (v) { return v.tradable; }).length;
+    var ok = lv && lv.connected ? ((lv.by.Live || 0) + (lv.by.Delayed || 0) + (lv.by.Closed || 0)) : 0, okp = lv && lv.n ? ok / lv.n * 100 : 0;
+    var vis = [heroEl('داشبورد هوش بازار', fa(all.length, 0) + ' دارایی در ' + fa(ov.length, 0) + ' بازار', f0), search(ctx),
+      h('div', { class: 'kcards' }, [kcard(0, 'فرصت معتبر', opps.length, near.length ? fa(near.length, 0) + ' دارایی نزدیک به فرصت' : 'فقط تأییدشده و فعال', opps.length ? 'good' : ''),
+        kcard(1, 'پیش‌بینی جاری', curF, 'از ' + fa(trk, 0) + ' دارایی قابل‌معامله', '', ringEl(trk ? curF / trk * 100 : 0, 'var(--accent-2)')),
+        kcard(2, 'سلامت داده زنده', lv && lv.connected ? fa(Math.round(okp), 0) + '٪' : '—', lv && lv.connected ? fa(ok, 0) + ' از ' + fa(lv.n, 0) + ' قیمت قابل‌استفاده' : 'جمع‌آوری‌کنندهٔ زنده وصل نیست', lv && lv.connected ? (okp >= 80 ? 'good' : okp >= 50 ? 'warn' : 'crit') : '', lv && lv.connected ? ringEl(okp, okp >= 80 ? 'var(--good)' : okp >= 50 ? 'var(--warn)' : 'var(--crit)') : null),
+        kcard(3, 'مدل تأییدشده', ms.n.approved, 'آزمایشی: ' + fa(ms.n.trial, 0)), kcard(4, 'هشدار', al.length, al.length ? 'در جدول هشدارها' : 'هشداری نیست', al.length ? 'warn' : '')]),
+      h('div', { class: 'sec-h' }, [h('h3', { text: 'بازارها' }), h('small', { text: 'جهت پیش‌بینی ۲۰ جلسه‌ای · رنگ به معنی خوب/بد نیست' })]), h('div', { class: 'heat' }, ov.map(heatTile)),
+      h('div', { class: 'sec-h' }, [h('h3', { text: 'برترین فرصت‌ها' }), h('small', { text: opps.length ? 'روی کارت بزنید تا تحلیل کامل باز شود' : '' })]),
+      opps.length ? h('div', { class: 'ocards' }, opps.slice(0, 6).map(function (v, i) { return oppCard(v, ctx, i); })) : emptyState('اکنون فرصت معتبری نیست', f0.tone === 'sev-warn' ? f0.cause : 'هیچ دارایی همزمان شرایط ورود، حد ضرر و اعتبار مدل را ندارد؛ فهرست «نزدیک به فرصت» را ببینید.')];
+    if (near.length) { vis.push(h('div', { class: 'sec-h' }, [h('h3', { text: 'نزدیک به فرصت' }), h('small', { text: 'هنوز معتبر نیستند' })]), h('div', { class: 'ocards' }, near.slice(0, 4).map(function (x, i) { var v = x.v; return v.opp && ladder(v) ? oppCard(v, ctx, i) : null; }).filter(Boolean))); }
     // 1 market overview
     secs.push(ctx.panel('۱ · نمای کلی بازارها', [table(['بازار', 'دارایی', 'پیش‌بینی غالب (۲۰ جلسه)', 'فرصت معتبر', 'بدون پیش‌بینی جاری', 'آخرین داده'],
       ov.map(function (g) { return [g.fa, fa(g.n, 0), g.dom ? DIRFA[g.dom] + ' (' + fa(g.up, 0) + ' صعودی · ' + fa(g.down, 0) + ' نزولی · ' + fa(g.flat, 0) + ' خنثی)' : 'پیش‌بینی جاری ندارد', fa(g.nOpp, 0), fa(g.nofc, 0), g.last ? sh(g.last) : '—']; })),
@@ -99,7 +153,8 @@
       P('«تأییدشده» یعنی مدل در آزمون پیش‌ثبت‌شده از نرخ پایه بهتر بود؛ تضمین عملکرد آینده نیست و با احتمال موفقیت یک معامله یکی نیست.', 'small muted')]));
     // 6 alerts
     secs.push(ctx.panel('۶ · هشدارها', al.length ? [table(['نوع', 'دارایی', 'شرح'], al.slice(0, 15).map(function (a) { return [({ new: 'فرصت جدید', near: 'نزدیک ورود', ended: 'خاتمه', model: 'تغییر مدل' })[a.t] || a.t, a.v ? aLink(a.v, ctx) : '—', a.t === 'new' ? 'فرصت معتبر تازه ثبت شد' : a.fa]; }))] : [P('هشدار تازه‌ای نیست.')]));
-    return ctx.group(secs);
+    var det = h('details', { class: 'details' }, [h('summary', { text: 'جزئیات جدولی (بازارها، فرصت‌ها، پیش‌بینی‌ها، مدل‌ها، هشدارها)' })].concat(secs));
+    return ctx.group(vis.concat([det]));
   }
 
   /* ================= 2 · unified opportunities ================= */
@@ -119,7 +174,13 @@
       sel(S, 'dir', 'جهت', [['all', 'همه'], ['up', 'صعودی (خرید)'], ['down', 'نزولی (خروج)']], ctx), sel(S, 'hz', 'افق', [['all', 'همه'], ['S', 'کوتاه‌مدت'], ['M', 'میان‌مدت'], ['L', 'بلندمدت']], ctx),
       sel(S, 'nr', 'نزدیکی', [['all', 'همه'], ['floor', 'نزدیک کف احتمالی'], ['ceil', 'نزدیک سقف احتمالی']], ctx), num('minRR', 'حداقل سود به ریسک'), num('minC', 'حداقل اطمینان')]);
     var lim = 150;
-    return ctx.group([fresh(ctx), ctx.panel('فرصت‌های معاملاتی یکپارچه', [bar, rows.length ? table(OPHEAD, rows.slice(0, lim).map(function (v) { return oppRow(v, ctx); }), function (i) { openAsset(rows[i].key); }) :
+    var view = S.view || 'cards', cap = 60, body;
+    if (!rows.length) body = emptyState(st === 'valid' ? 'با این فیلترها فرصت معتبری نیست' : 'موردی با این فیلترها نیست', st === 'valid' ? 'وضعیت «در انتظار» را ببینید. ' + freshness().cause : 'فیلترها را باز کنید.');
+    else if (view === 'cards') body = h('div', { class: 'ocards' }, rows.slice(0, cap).map(function (v, i) { return v.opp.buy || v.opp.stop ? oppCard(v, ctx, i) : null; }).filter(Boolean));
+    if (view === 'cards' && rows.length > cap) body = h('div', null, [body, P('نمایش ' + fa(cap, 0) + ' کارت از ' + fa(rows.length, 0) + '؛ برای دیدن همه به نمای جدول بروید.', 'small muted')]);
+    var viewBar = h('div', { class: 'sec-h', style: 'margin-top:4px' }, [h('h3', { text: fa(rows.length, 0) + ' فرصت' }), segCtl(S, 'view', [['cards', 'کارت'], ['table', 'جدول']], ctx)]);
+    if (view === 'cards') return ctx.group([heroEl('فرصت‌های معاملاتی', 'همهٔ بازارها در یک قالب استاندارد', freshness()), ctx.panel('فیلترها', [bar]), viewBar, body, P('اطمینان مدل با احتمال موفقیت معامله یکی نیست. هر کارت از همان حکم مرکزی دارایی می‌آید.', 'small muted')]);
+    return ctx.group([heroEl('فرصت‌های معاملاتی', 'همهٔ بازارها در یک قالب استاندارد', freshness()), viewBar, ctx.panel('فرصت‌های معاملاتی یکپارچه', [bar, rows.length ? table(OPHEAD, rows.slice(0, lim).map(function (v) { return oppRow(v, ctx); }), function (i) { openAsset(rows[i].key); }) :
       P(st === 'valid' ? 'با این فیلترها فرصت معتبری وجود ندارد. وضعیت «در انتظار» را ببینید یا ' + freshness().cause : 'موردی با این فیلترها نیست.'),
       rows.length > lim ? P('نمایش ' + fa(lim, 0) + ' از ' + fa(rows.length, 0) + '؛ با فیلتر محدود کنید.', 'small muted') : P(fa(rows.length, 0) + ' مورد · فیلترها فقط نمایش را محدود می‌کنند و در این دستگاه ذخیره می‌شوند.', 'small muted'),
       P('اطمینان مدل با احتمال موفقیت معامله یکی نیست. هر ردیف از همان حکم مرکزی دارایی می‌آید؛ برای جزئیات روی ردیف بزنید.', 'small muted')])]);
@@ -157,7 +218,11 @@
     var ch = h('div', { class: 'panel' }, [h('h4', { text: '۶ · نمودار' }), chartOf(v)]);
     var led = C.ledger(v.aid), hist = h('div', { class: 'panel' }, [h('h4', { text: '۷ · تاریخچهٔ تصمیم' }), led && led.length ? table(['نسخه', 'زمان', 'قیمت', 'تغییر'], led.slice(-8).reverse().map(function (x) { return [fa(x.v, 0), when(x.at), px(x.px), x.c && x.c.act || '—']; })) : P('تغییری ثبت نشده است.')]);
     var tech = h('details', { class: 'panel' }, [h('summary', { text: 'جزئیات فنی' }), P('کلید: ' + v.key + ' · شناسه: ' + v.aid + ' · نسخهٔ حکم: ' + (o && o.p && o.p.ver || '—') + ' · نسخهٔ مدل: ' + (f && f.ver || '—') + ' · کلاس: ' + (v.cls || '—'), 'small muted')]);
-    return ctx.group([h('div', { class: 'row-ctl', style: 'gap:.5rem;flex-wrap:wrap' }, [pick, search(ctx)]), cur, fcp, cov, opp, why, mv, ch, hist, tech]);
+    var L0 = v.live, fx = v.fc.M || v.fc.S || v.fc.L, shown = L0 ? L0.px : (v.px != null ? v.px : fx && fx.px), facts = [['منبع قیمت', L0 ? L0.source + ' · ' + ((BASISFA[L0.basis]) || L0.basis || '') : 'آخرین انتشار Hub'], ['زمان آخرین معامله', L0 ? when(L0.ts) + (L0.tsApprox ? ' (تقریبی)' : '') : '—'], ['تأخیر', L0 && L0.delay != null ? fa(Math.round(L0.delay / 1000), 0) + ' ثانیه' : '—'], ['کیفیت داده', L0 ? fa(Math.round((L0.quality || 0) * 100), 0) + '٪' : '—'], ['وضعیت تصمیم', st.fa]];
+    var ahero = h('section', { class: 'hero' }, [h('div', { class: 'ahero' }, [h('div', null, [h('h1', { 'data-notr': '1', text: v.sym }), h('div', { class: 'hero-sub', text: (v.name && v.name !== v.sym ? v.name + ' · ' : '') + (UN.MKFA[v.market] || '') }), h('div', { class: 'oc-badges', style: 'margin-top:10px' }, [livePill(v), o && o.active ? h('span', { class: 'tag act' }, [document.createTextNode((o.side === 'sell' ? '▼ ' : '▲ ') + o.a9Fa)]) : h('span', { class: 'tag', text: 'بدون فرصت فعال' }), trust(v.model.M, v)])]), h('div', { class: 'big', 'data-notr': '1', text: px(shown) })]),
+      h('div', { class: 'facts', style: 'margin-top:14px' }, facts.map(function (x, i) { return h('div', { class: 'fact' + (L0 && L0.block && i === 0 ? ' bad' : '') }, [h('small', { text: x[0] }), h('b', { 'data-notr': '1', text: x[1] })]); })),
+      L0 && L0.block ? h('p', { class: 'small', style: 'margin:10px 0 0;color:var(--crit)', text: '⛔ ' + L0.block + ' — فرصت جدید از این دارایی صادر نمی‌شود.' }) : null, o && (o.buy || o.stop) && ladder(v) ? h('div', { style: 'margin-top:14px;max-width:760px' }, [ladder(v)]) : null]);
+    return ctx.group([ahero, h('div', { class: 'row-ctl', style: 'gap:.5rem;flex-wrap:wrap' }, [pick, search(ctx)]), cur, fcp, cov, opp, why, mv, ch, hist, tech]);
   }
 
   /* ================= 4 · model center ================= */
@@ -218,7 +283,7 @@
       tabs: [{ group: heading, items: tabs.map(function (t) { return [t[0], t[1], function (ctx) { LAST = ctx; LSIG = UN.sig(); var r = t[2](ctx); return r && r.el && !r.nodeType ? r : ctx.group([r]); }]; }) }] });
   }
   function kp(ctx) { var o = UN.opps(), f = freshness(); return [['Valid opportunities', function () { return fa(o.length, 0); }, function () { return 'فقط معتبرها'; }], ['Data state', function () { return f.fa; }, function () { return 'آخرین پردازش ' + when(f.at); }]]; }
-  mk('market-dash', 'Market Intelligence & Trading Dashboard', 'داشبورد هوش بازار و فرصت‌های معاملاتی', 'The first page: market overview, valid trading opportunities, forecasts, assets near an opportunity, model status and alerts — from one decision layer.', [['dash', 'داشبورد', dash]], kp);
+  mk('market-dash', 'Market Intelligence & Trading Dashboard', 'داشبورد هوش بازار و فرصت‌های معاملاتی', 'The first page: market overview, valid trading opportunities, forecasts, assets near an opportunity, model status and alerts — from one decision layer.', [['dash', 'داشبورد', dash]]);
   mk('opportunities', 'Unified Trading Opportunities', 'فرصت‌های معاملاتی یکپارچه', 'Every opportunity of every market in one standard row with filters; click a row for the asset page.', [['opps', 'فرصت‌ها', oppsTab]], kp);
   mk('asset', 'Asset analysis', 'تحلیل دارایی', 'One page per asset: current status, forecast, trading opportunity, reason, model validity, chart and decision history.', [['asset', 'دارایی', assetTab]]);
   mk('live-monitor', 'Live Data Monitoring Center', 'مرکز پایش داده زنده', 'Sources, delay, completeness, assets without live data, backup sources, source disagreements and data alerts of the local live-data collector.', [['live', 'پایش داده', liveTab]], kp);
