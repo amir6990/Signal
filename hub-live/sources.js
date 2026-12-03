@@ -15,7 +15,7 @@ S.tsetmc = { id: 'tsetmc', name: 'TSETMC (cdn.tsetmc.com)', nominal: 'live', ver
   parse(js) {
     const ov = (js[0] && js[0].marketOverview) || {}, d = num(ov.marketActivityDEven), recs = [], now = Date.now();
     if (!(d > 20000000)) throw new Error('session date missing in market overview (response structure changed?)');
-    const open = ov.marketState === 'F' || /باز/.test(ov.marketStateTitle || '');
+    const ttl = String(ov.marketStateTitle || ''), open = ttl ? (/باز/.test(ttl) && !/بسته/.test(ttl)) : null; /* live probe 2026-12-03: state code 'F' came with title 'بسته' — the code's meaning is unverified, so only the title is trusted; no title -> unknown (null) */
     ((js[1] && js[1].marketwatch) || []).forEach(m => { if (!m || !m.insCode) return; const sym = faNorm(m.lva), last = num(m.pdv), close = num(m.pcl), px = last > 0 ? last : close; if (!(px > 0) || !sym) return;
       const bl = Array.isArray(m.blDs) && m.blDs[0] ? m.blDs[0] : null, h = num(m.hEven);
       recs.push({ asset: 's:' + sym, sym, ts: h > 0 ? tehranMs(d, h) : null, px, basis: last > 0 ? 'last' : 'close', close, open: num(m.pf), high: num(m.pmx), low: num(m.pmn), vol: num(m.qtj), value: num(m.qtc), bid: bl ? num(bl.pmd) : NaN, ask: bl ? num(bl.pmo) : NaN, day: d, ymd: d, upper: num(m.pMax), lower: num(m.pMin), cls: 'iran', insCode: String(m.insCode) }); });
