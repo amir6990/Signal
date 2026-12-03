@@ -4,6 +4,7 @@
  * models read like a banker's workbook — dense tables, tabular figures,
  * blue inputs, white formulas, green fetched data. Dark first.
  * ===================================================================== */
+/* tokens:begin — generated from design/tokens.json (node design/sync-tokens.js); do not edit by hand */
 :root {
   --bg: #0b1114;
   --panel: #10181c;
@@ -28,24 +29,65 @@
   --font-display: "IBM Plex Sans Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
   --font-num: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
   --r: 6px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #f3f5f4; --panel: #ffffff; --panel-2: #f7f9f8; --line: #dde3e5; --line-strong: #c6cfd3;
-    --fg: #131b1f; --muted: #5a6870; --input: #0a4fd0; --input-bg: rgba(10, 79, 208, 0.05); --link: #137a45;
-    --accent: #a56c12; --accent-2: #1b7f88; --good: #1d8a5b; --warn: #b8640d; --crit: #c23634;
-    --hist: rgba(0, 0, 0, 0.025); --heat-lo: #e08c88; --heat-hi: #79c79f; --shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+    --bg: #f3f5f4;
+    --panel: #ffffff;
+    --panel-2: #f7f9f8;
+    --line: #dde3e5;
+    --line-strong: #c6cfd3;
+    --fg: #131b1f;
+    --muted: #5a6870;
+    --input: #0a4fd0;
+    --input-bg: rgba(10, 79, 208, 0.05);
+    --link: #137a45;
+    --accent: #a56c12;
+    --accent-2: #1b7f88;
+    --good: #1d8a5b;
+    --warn: #b8640d;
+    --crit: #c23634;
+    --hist: rgba(0, 0, 0, 0.025);
+    --heat-lo: #e08c88;
+    --heat-hi: #79c79f;
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --bg: #f3f5f4; --panel: #ffffff; --panel-2: #f7f9f8; --line: #dde3e5; --line-strong: #c6cfd3;
-  --fg: #131b1f; --muted: #5a6870; --input: #0a4fd0; --input-bg: rgba(10, 79, 208, 0.05); --link: #137a45;
-  --accent: #a56c12; --accent-2: #1b7f88; --good: #1d8a5b; --warn: #b8640d; --crit: #c23634;
-  --hist: rgba(0, 0, 0, 0.025); --heat-lo: #e08c88; --heat-hi: #79c79f; --shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+  --bg: #f3f5f4;
+  --panel: #ffffff;
+  --panel-2: #f7f9f8;
+  --line: #dde3e5;
+  --line-strong: #c6cfd3;
+  --fg: #131b1f;
+  --muted: #5a6870;
+  --input: #0a4fd0;
+  --input-bg: rgba(10, 79, 208, 0.05);
+  --link: #137a45;
+  --accent: #a56c12;
+  --accent-2: #1b7f88;
+  --good: #1d8a5b;
+  --warn: #b8640d;
+  --crit: #c23634;
+  --hist: rgba(0, 0, 0, 0.025);
+  --heat-lo: #e08c88;
+  --heat-hi: #79c79f;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
   color-scheme: light;
 }
+/* tokens:end */
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
