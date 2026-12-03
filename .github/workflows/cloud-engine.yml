@@ -1,0 +1,33 @@
+# Cloud engine: the app's own full update + central / AMMIM engine runs in headless Chromium on GitHub's server (no PC, no VPN),
+# then the refreshed data sets (central, tse, tgju, news, modellab, ammim, research) are committed to hub/data — the Telegram bot and the apps read them from there.
+name: cloud-engine
+on:
+  schedule:
+    - cron: '20 5,7,9,12,16,20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: cloud-engine
+  cancel-in-progress: false
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: install headless Chromium
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: run the engine
+        run: NODE_PATH=/tmp/pw/node_modules ENGINE_MAX_MIN=30 node scripts/cloud/engine.mjs hub
+      - name: commit refreshed data
+        run: |
+          git config user.name "hub-cloud-engine"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data/*.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "data: cloud engine snapshot $(date -u +%FT%TZ)"
+          for i in 1 2 3; do git pull --rebase -X theirs origin "$GITHUB_REF_NAME" && git push && break || sleep 5; done
