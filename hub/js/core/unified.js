@@ -204,16 +204,18 @@
   }
   /* Funnel: every stage from «tracked» to «valid trading opportunity», with the reason for each exclusion. One place, one timestamp. */
   function funnel() {
-    var all_ = all(), F = { at: Date.now(), tracked: all_.length, tradable: 0, enoughHistory: 0, validForecast: 0, approved: 0, approvedAwaitingRetest: 0, trial: 0, noEdge: 0, opportunities: 0, near: 0, excluded: { short: 0, pending: 0, notmodelled: 0, unknown: 0, other: 0 }, byHorizon: {}, byMarket: {}, dates: datesInfo() };
-    HZ.forEach(function (z) { F.byHorizon[z[0]] = { forecast: 0, approved: 0, awaitingRetest: 0, trial: 0, none: 0 }; });
+    var all_ = all(), F = { at: Date.now(), tracked: all_.length, tradable: 0, enoughHistory: 0, validForecast: 0, approved: 0, approvedAwaitingRetest: 0, approvedCostBlocked: 0, trial: 0, noEdge: 0, opportunities: 0, near: 0, excluded: { short: 0, pending: 0, notmodelled: 0, unknown: 0, other: 0 }, byHorizon: {}, byMarket: {}, dates: datesInfo() };
+    HZ.forEach(function (z) { F.byHorizon[z[0]] = { forecast: 0, approved: 0, awaitingRetest: 0, costBlocked: 0, trial: 0, none: 0, _sk: [], _ev: [], _ece: [], _oos: [] }; });
     all_.forEach(function (v) {
       var m = F.byMarket[v.market] || (F.byMarket[v.market] = { tracked: 0, forecast: 0, approved: 0, opps: 0 }); m.tracked++; if (v.tradable) F.tradable++;
-      var has = false, ap = false, aw = false, tr = false;
+      var has = false, ap = false, aw = false, tr = false, cb = false;
       HZ.forEach(function (z) { var h = z[0], f = v.fc[h], mo = v.model[h], B = F.byHorizon[h]; if (!f) return; has = true; B.forecast++;
-        if (mo.tier === 1) { B.approved++; ap = true; } else if (mo.tier === 3) { B.awaitingRetest++; aw = true; } else if (mo.tier === 2) { B.trial++; tr = true; } else B.none++; });
-      if (has) { F.validForecast++; F.enoughHistory++; m.forecast++; if (ap) { F.approved++; m.approved++; } else if (aw) F.approvedAwaitingRetest++; else if (tr) F.trial++; else F.noEdge++; }
+        if (mo.tier === 1) { B.approved++; ap = true; if (isF(mo.skill)) B._sk.push(mo.skill); if (isF(mo.ev)) B._ev.push(mo.ev); if (isF(mo.ece)) B._ece.push(mo.ece); if (mo.oos && mo.oos.rows) B._oos.push(mo.oos.rows); } else if (mo.tier === 3 && /هزینهٔ معامله/.test(mo.why || '')) { B.costBlocked++; cb = true; } else if (mo.tier === 3) { B.awaitingRetest++; aw = true; } else if (mo.tier === 2) { B.trial++; tr = true; } else B.none++; });
+      if (has) { F.validForecast++; F.enoughHistory++; m.forecast++; if (ap) { F.approved++; m.approved++; } else if (cb) F.approvedCostBlocked = (F.approvedCostBlocked || 0) + 1; else if (aw) F.approvedAwaitingRetest++; else if (tr) F.trial++; else F.noEdge++; }
       else { var c = v.cov && v.cov.code; if (c === 'pending') { F.enoughHistory++; F.excluded.pending++; } else if (F.excluded[c] != null) F.excluded[c]++; else F.excluded.other++; }
     });
+    var med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : null; };
+    HZ.forEach(function (z) { var B = F.byHorizon[z[0]]; B.skillMed = med(B._sk); B.evMed = med(B._ev); B.eceMed = med(B._ece); B.oosRows = med(B._oos); delete B._sk; delete B._ev; delete B._ece; delete B._oos; });
     var O = opps(); F.opportunities = O.length; F.near = near().length; O.forEach(function (v) { var m = F.byMarket[v.market]; if (m) m.opps++; });
     return F;
   }
