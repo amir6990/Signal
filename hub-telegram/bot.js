@@ -36,8 +36,11 @@ function detect(S, st, cfg) {
   // 1) opportunities — only validated, active ones, and never when the data is stale
   S.opps.forEach(a => { const o = a.opp; if (!o || !o.active || !fresh) return; const sid = o.sid, kind = isExit(o) ? 'sell' : 'buy', prev = st.sig[sid];
     if (!prev) { st.sig[sid] = { key: a.key, sym: a.sym, kind, buy: o.buy, stop: o.stop, tp: o.tp, a9: o.a9, px: a.px, first: now, hit: [], open: true };
-      ev.push({ id: kind + ':' + sid, type: kind, sym: a.sym, text: M.opp(a) }); return; }
-    if (prev.open && prev.a9 !== o.a9) { ev.push({ id: 'chg:' + sid + ':' + o.a9, type: 'alerts', sym: a.sym, text: M.change(a, prev.a9Fa || prev.a9, o.a9Fa || o.a9) }); prev.a9 = o.a9; prev.a9Fa = o.a9Fa; }
+      ev.push({ id: kind + ':' + sid, type: kind, sym: a.sym, px: a.px, st: o.statusFa, text: M.opp(a) }); return; }
+    if (prev.open) { const mid = b => b ? (b[0] + b[1]) / 2 : null, mv = (x, y) => typeof x === 'number' && typeof y === 'number' && x !== 0 ? Math.abs(y / x - 1) : (x == null) !== (y == null) ? 1 : 0, why = [];
+      if (mv(mid(prev.buy), mid(o.buy)) >= 0.01) why.push('محدودهٔ ورود جابه‌جا شد'); if (mv(prev.stop, o.stop) >= 0.01) why.push('حد ضرر تغییر کرد'); if (mv((prev.tp || [])[0], (o.tp || [])[0]) >= 0.01 || (prev.tp || []).length !== (o.tp || []).length) why.push('هدف‌ها تغییر کردند');
+      if (why.length) { ev.push({ id: 'lvl:' + sid + ':' + [mid(o.buy), o.stop, (o.tp || [])[0]].map(v => Math.round(v || 0)).join('_'), type: 'alerts', sym: a.sym, px: a.px, st: o.statusFa, text: M.levelChange(a, o, prev, why) }); prev.buy = o.buy; prev.stop = o.stop; prev.tp = o.tp; } }
+    if (prev.open && prev.a9 !== o.a9) { ev.push({ id: 'chg:' + sid + ':' + o.a9, type: 'alerts', sym: a.sym, px: a.px, st: o.statusFa, text: M.change(a, prev.a9Fa || prev.a9, o.a9Fa || o.a9) }); prev.a9 = o.a9; prev.a9Fa = o.a9Fa; }
   });
   // 2) every open signal: stop / target by current price (also when the Hub already retired it), then ended if the Hub no longer lists it
   const ALL = {}; (S.assets || []).forEach(a => { ALL[a.key] = a; });
@@ -53,6 +56,7 @@ function detect(S, st, cfg) {
   // 4) model validity / data health
   const ms = JSON.stringify(S.models && (S.models.n || S.models.counts || S.models)); if (st.last.models && st.last.models !== ms) ev.push({ id: 'mdl:' + now, type: 'model', text: '🧪 وضعیت اعتبار مدل‌ها تغییر کرد\n' + M.esc(ms).slice(0, 600) }); st.last.models = ms;
   const D = S.dates; if (D && (D.stale || D.needRetest)) ev.push({ id: 'data:' + (D.stale ? 'stale' : 'retest') + ':' + D.lastData, type: 'data', text: '🗄 ' + (D.stale ? 'داده کهنه است' : 'مدل‌ها پس از دادهٔ جدید بازآزمایی نشده‌اند') + '\n' + M.esc(D.fa || '') + (D.warn ? '\n' + M.esc(D.warn) : '') });
+  ev.forEach(e => { if (!e.text.includes('زمان تولید')) e.text += M.foot(S, e.px != null ? e.px : ((S.assets || []).find(x => x.sym === e.sym) || {}).px, e.st); });
   return ev;
 }
 /* ---------- routing / settings ---------- */
@@ -97,11 +101,11 @@ async function onMessage(cfg, st, S, msg) {
 async function overlayLive(cfg, S) {
   const base = (cfg.liveBase || process.env.HUB_LIVE_URL || 'http://127.0.0.1:8791').replace(/\/$/, ''); let j;
   try { const r = await fetch(base + '/api/latest', { signal: AbortSignal.timeout(4000) }); if (!r.ok) throw new Error('HTTP ' + r.status); j = await r.json(); } catch (e) { return { connected: false, ev: cfg.liveBase || process.env.HUB_LIVE_URL ? [{ id: 'live:down:' + Math.floor(Date.now() / 3600000), type: 'data', text: '🔌 جمع‌آوری‌کنندهٔ داده زنده در دسترس نیست؛ ربات از آخرین انتشار Hub استفاده می‌کند.' }] : [] }; }
-  const by = j.by || {}, blocked = []; let used = 0;
+  const by = j.by || {}, blocked = []; let used = 0; let srcs = null; try { const m = await (await fetch(base + '/api/monitor', { signal: AbortSignal.timeout(4000) })).json(); srcs = (m.sources || []).map(s => ({ id: s.id, name: s.name, state: s.state, lastOk: s.lastOk })); } catch (e) { /* monitor optional */ }
   const apply = a => { const q = by[a.key]; if (!q || !(q.px > 0)) return; if (q.status === 'Live' || q.status === 'Delayed' || q.status === 'Closed') { a.px = q.px; a.liveStatus = q.status; used++; } else if (q.status === 'Stale' || q.status === 'Offline') { a.liveBlock = q.status; blocked.push(a.key); } };
   (S.assets || []).forEach(apply); S.opps.concat(S.near || []).forEach(a => { if (!a.liveStatus && !a.liveBlock) apply(a); });
   S.opps = S.opps.filter(a => !a.liveBlock); S.near = (S.near || []).filter(a => !a.liveBlock);
-  return { connected: true, used, blocked, ev: [] };
+  return { connected: true, used, blocked, sources: srcs, ev: [] };
 }
 async function cycle(cfg, st, hooks) {
   const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); const S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain);

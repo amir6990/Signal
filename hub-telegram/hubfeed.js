@@ -13,10 +13,11 @@ function load(coreDir) {
   return (LOADED = Hub);
 }
 function get(url) { return new Promise((res, rej) => { (url.startsWith('https') ? https : http).get(url, url.startsWith('https') ? { agent: require('./proxy').agentFor() } : {}, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' ' + url)); } const b = []; r.on('data', c => b.push(c)); r.on('end', () => res(Buffer.concat(b).toString('utf8'))); }).on('error', rej); }); }
+let FILEMETA = {};
 async function readStores(src) {
-  const out = {};
+  const out = {}; FILEMETA = {};
   for (const f of FILES) { let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/' + f); else { const p = path.resolve(src.dir, f); if (!fs.existsSync(p)) continue; txt = fs.readFileSync(p, 'utf8'); }
-    Object.assign(out, JSON.parse(txt).stores || {}); }
+    const J = JSON.parse(txt); FILEMETA[f.replace('.json', '')] = { at: J.publishedAt || null, by: J.by || 'pc' }; Object.assign(out, J.stores || {}); }
   return out;
 }
 const SHEAD = { dir: process.cwd() };
@@ -35,6 +36,7 @@ function plain(v) {   // one asset as plain data (no functions) — what the mes
 }
 function snapshot(H) {
   const U = H.unified, D = U.datesInfo(), opps = U.opps().map(plain), near = U.near().map(x => Object.assign(plain(x.v), { nearWhy: x.why })), all = U.all();
-  return { at: Date.now(), dates: D, overview: U.overview(), opps, near, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
+  const stAt = k => { const v = globalThis.ST && ST[k]; return v && (v.at || v.upd) || null; };
+  return { at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
 }
 module.exports = { refresh, snapshot, plain, isF, load };

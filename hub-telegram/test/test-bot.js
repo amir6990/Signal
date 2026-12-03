@@ -32,7 +32,7 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   ok('owner = first /start chat', String(st.owner) === '111'); ok('stranger refused', sent.some(m => m.chat === '222' && /دسترسی ندارید/.test(m.text)) && !sent.some(m => m.chat === '222' && /Finance Hub —/.test(m.text)));
   // --- cycle 1: current data -> opportunities delivered with all numbers
   sent.length = 0; let r = await bot.cycle(cfg, st, hooks); const U1 = r.S, opps = U1.opps;
-  ok('fixture produced valid opportunities', opps.length >= 3, opps.length); const buys = sent.filter(m => /فرصت خرید/.test(m.text));
+  ok('fixture produced valid opportunities', opps.length >= 3, opps.length); const buys = sent.filter(m => /فرصت معاملاتی — خرید/.test(m.text));
   ok('one buy message per valid opportunity', buys.length === opps.length, buys.length + ' vs ' + opps.length); ok('all messages go only to the owner chat', sent.every(m => m.chat === '111'));
   const a = opps[0], txt = fa2en(buys.find(m => m.text.indexOf(a.sym) >= 0).text);
   ok('message carries entry zone, stop, targets, R/R, horizon, reason, times', [a.opp.buy[0], a.opp.buy[1], a.opp.stop, a.opp.tp[0]].every(v => txt.indexOf(fmt(v)) >= 0) && /محدودهٔ ورود/.test(txt) && /حد ضرر/.test(txt) && /نسبت ریسک/.test(txt) && /افق/.test(txt) && /دلیل/.test(txt) && /صدور/.test(txt), txt);
@@ -43,6 +43,13 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   // --- dedupe: same data again, then after restart from the state file
   sent.length = 0; await bot.cycle(cfg, st, hooks); ok('no duplicate on 2nd cycle', sent.length === 0, sent.length);
   st = bot.loadState(cfg); await bot.cycle(cfg, st, hooks); ok('no duplicate after restart (state persisted)', sent.length === 0, sent.length);
+  // --- level change (entry/stop/target move >=1%): one message, with footer; no repeat
+  ok('every opportunity message carries generation time + base price + status footer', buys.every(m => /زمان تولید/.test(m.text) && /قیمت مبنا/.test(m.text) && /وضعیت فعلی/.test(m.text)));
+  ok('horizon legend (forecast vs trade-plan) in opportunity message', /افق پیش‌بینی/.test(buys[0].text) && /افق طرح معامله/.test(buys[0].text));
+  const kL = opps[0].key; sent.length = 0; SC.tweak = C => { const x = C.by[kL]; if (x.lv && x.lv.buy) { x.lv = JSON.parse(JSON.stringify(x.lv)); x.lv.buy = [x.lv.buy[0] * 1.03, x.lv.buy[1] * 1.03]; x.lv.stop = x.lv.stop * 1.03; x.lv.tp = x.lv.tp.map(v => v * 1.03); x.px = x.px * 1.03; } };
+  await bot.cycle(cfg, st, hooks); const lv1 = sent.filter(m => /تغییر سطوح سیگنال/.test(m.text)); ok('level change -> exactly one notice with footer', lv1.length === 1 && /زمان تولید/.test(lv1[0].text), lv1.length + ' | ' + sent.map(m => m.text.slice(0, 30)).join(' // '));
+  sent.length = 0; await bot.cycle(cfg, st, hooks); ok('level change not repeated', sent.filter(m => /تغییر سطوح سیگنال/.test(m.text)).length === 0);
+  SC.tweak = null; sent.length = 0; await bot.cycle(cfg, st, hooks); ok('level revert also one notice (real change)', sent.filter(m => /تغییر سطوح سیگنال/.test(m.text)).length === 1);
   // --- lifecycle: stop hit / target hit / ended
   const kS = opps[0].key, kT = opps[1].key, kE = opps[2].key; sent.length = 0;
   SC.tweak = C => { const s = C.by[kS], t = C.by[kT], e = C.by[kE]; s.px = s.lv.stop * 0.99; t.px = t.lv.tp[0] * 1.001; e.st = 'rej'; e.stFa = 'مردود'; e.tier = 'none'; e.act = 'wait'; e.rc = 'rej'; };
@@ -51,7 +58,7 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   sent.length = 0; await bot.cycle(cfg, st, hooks); ok('lifecycle events not repeated', sent.filter(m => /برخورد به حد ضرر|رسیدن به|خاتمه/.test(m.text)).length === 0, sent.map(m => m.text.slice(0, 40)));
   // --- stale data: silence on opportunities, one data-health message
   SC.tweak = null; SC.stale = true; sent.length = 0; r = await bot.cycle(cfg, st, hooks); ok('stale data flagged by Hub dates', r.S.dates.stale === true, JSON.stringify(r.S.dates));
-  ok('no new opportunity message on stale data', sent.filter(m => /فرصت خرید|فرصت فروش/.test(m.text)).length === 0); const dm = sent.filter(m => /داده کهنه/.test(m.text)); ok('one stale-data message', dm.length === 1, dm.length);
+  ok('no new opportunity message on stale data', sent.filter(m => /فرصت معاملاتی — (خرید|فروش)/.test(m.text)).length === 0); const dm = sent.filter(m => /داده کهنه/.test(m.text)); ok('one stale-data message', dm.length === 1, dm.length);
   sent.length = 0; await bot.cycle(cfg, st, hooks); ok('stale message not repeated', sent.filter(m => /داده کهنه/.test(m.text)).length === 0);
   // --- commands (fresh data)
   SC.stale = false; r = await bot.cycle(cfg, st, hooks); const S = r.S; sent.length = 0; let id = 10;
