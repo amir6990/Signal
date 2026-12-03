@@ -202,5 +202,20 @@
     var back = bt && isF(bt.n) ? 'بک‌تست ساختاری: ' + bt.n + ' سیگنال، نرخ برخورد هدف ' + (isF(bt.hit) ? Math.round(bt.hit * 1000) / 10 + '٪' : '—') + (bt.oos && isF(bt.oos.n) ? '؛ خارج از نمونه: ' + bt.oos.n + ' سیگنال، PF ' + (isF(bt.oos.pf) ? bt.oos.pf : '—') + '، میانگین R ' + (isF(bt.oos.avgR) ? bt.oos.avgR : '—') : '') : 'بک‌تست ساختاری ثبت نشده';
     return { engine: s, backing: back, asOf: r.date || null };
   }
-  Hub.unified = { TIERFA: TIERFA, TIERSH: TIERSH, coverage: coverage, datesInfo: datesInfo, oppSource: oppSource, histOf: histOf, NEED: NEED, view: view, all: all, opps: opps, near: near, overview: overview, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
+  /* Funnel: every stage from «tracked» to «valid trading opportunity», with the reason for each exclusion. One place, one timestamp. */
+  function funnel() {
+    var all_ = all(), F = { at: Date.now(), tracked: all_.length, tradable: 0, enoughHistory: 0, validForecast: 0, approved: 0, approvedAwaitingRetest: 0, trial: 0, noEdge: 0, opportunities: 0, near: 0, excluded: { short: 0, pending: 0, notmodelled: 0, unknown: 0, other: 0 }, byHorizon: {}, byMarket: {}, dates: datesInfo() };
+    HZ.forEach(function (z) { F.byHorizon[z[0]] = { forecast: 0, approved: 0, awaitingRetest: 0, trial: 0, none: 0 }; });
+    all_.forEach(function (v) {
+      var m = F.byMarket[v.market] || (F.byMarket[v.market] = { tracked: 0, forecast: 0, approved: 0, opps: 0 }); m.tracked++; if (v.tradable) F.tradable++;
+      var has = false, ap = false, aw = false, tr = false;
+      HZ.forEach(function (z) { var h = z[0], f = v.fc[h], mo = v.model[h], B = F.byHorizon[h]; if (!f) return; has = true; B.forecast++;
+        if (mo.tier === 1) { B.approved++; ap = true; } else if (mo.tier === 3) { B.awaitingRetest++; aw = true; } else if (mo.tier === 2) { B.trial++; tr = true; } else B.none++; });
+      if (has) { F.validForecast++; F.enoughHistory++; m.forecast++; if (ap) { F.approved++; m.approved++; } else if (aw) F.approvedAwaitingRetest++; else if (tr) F.trial++; else F.noEdge++; }
+      else { var c = v.cov && v.cov.code; if (c === 'pending') { F.enoughHistory++; F.excluded.pending++; } else if (F.excluded[c] != null) F.excluded[c]++; else F.excluded.other++; }
+    });
+    var O = opps(); F.opportunities = O.length; F.near = near().length; O.forEach(function (v) { var m = F.byMarket[v.market]; if (m) m.opps++; });
+    return F;
+  }
+  Hub.unified = { funnel: funnel, TIERFA: TIERFA, TIERSH: TIERSH, coverage: coverage, datesInfo: datesInfo, oppSource: oppSource, histOf: histOf, NEED: NEED, view: view, all: all, opps: opps, near: near, overview: overview, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
 })(typeof window !== 'undefined' ? window : this);
