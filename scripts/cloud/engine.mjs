@@ -26,6 +26,9 @@ const done = await pg.evaluate(max => new Promise(res => { const t0 = Date.now()
 log('updateAll', JSON.stringify(done));
 const eng = await pg.evaluate(async () => { try { const TU = Hub.tradeUI; const R = TU && TU.engineNow ? await TU.engineNow(true) : null; return { ok: !!(R && R.X), sample: !!(R && R.X && R.X.sample) }; } catch (e) { return { err: String(e.message || e) }; } });
 log('engine', JSON.stringify(eng));
+// AMMIM: re-score the frozen forecasts on the fresh prices (what the app's background window does after a full update), then the central verdict again
+const am = await pg.evaluate(async () => { try { const AV = Hub.ammimlive; if (!AV || !AV.rescore) return { skip: true }; const r = await Promise.race([AV.rescore({}), new Promise(res => setTimeout(() => res('timeout'), 8 * 60000))]); const TU = Hub.tradeUI; if (TU && TU.engineNow) await TU.engineNow(true); const N = AV.nowRO(); return { ok: !!N, at: N && N.at, n: N ? Object.keys(N.by).length : 0, r: r === 'timeout' ? 'timeout' : 'done' }; } catch (e) { return { err: String(e.message || e) }; } });
+log('ammim', JSON.stringify(am));
 // 3 · export the small sets exactly like datasync.build()
 const files = await pg.evaluate(() => { const D = Hub.dataSync, S = Hub.util.store, out = [];
   const live = x => !!x && (x.meta ? (x.meta.asOfTs || x.meta.live !== false) : (x.versions || x.items ? (x.versions || x.items).length > 0 : true));
@@ -39,5 +42,5 @@ if (!DRY) for (const f of files) {
   if (f.name === 'central') { const c = JSON.parse(f.content).stores['hub.central.v1']; if (!c || !c.by || !Object.keys(c.by).length) { log('skip central: empty'); continue; } }
   fs.writeFileSync(path.join(OUT, f.name + '.json'), f.content);
 }
-if (!DRY) fs.writeFileSync(path.join(OUT, 'cloud-engine.json'), JSON.stringify({ at: new Date().toISOString(), update: done, engine: eng, pulled: pulled.updated || null, files: files.map(f => f.name) }, null, 1));
+if (!DRY) fs.writeFileSync(path.join(OUT, 'cloud-engine.json'), JSON.stringify({ at: new Date().toISOString(), update: done, engine: eng, ammim: am, pulled: pulled.updated || null, files: files.map(f => f.name) }, null, 1));
 await b.close(); srv.close(); log('finished');
