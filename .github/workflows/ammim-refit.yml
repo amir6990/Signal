@@ -1,0 +1,60 @@
+# AMMIM refit in the cloud (pre-registration d37: monthly refit allowed; every refit is a NEW VERSION, results are reported pooled and per version).
+# Same walk-forward harness as the first study (research/refit): per family × horizon walk-forward test, BH correction over all tests, final models refit, today's forecasts scored.
+# The H-ECM register (frozen 2026-12-01) and the study diagnostics are carried forward unchanged. Nothing about the approval rules is changed here.
+name: ammim-refit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 2 1 * *'
+permissions:
+  contents: write
+jobs:
+  fam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        fam: [gold, fx, crypto, cmdty, world, index, cfund, fixed, eqfund, stock]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: walk-forward test (${{ matrix.fam }})
+        working-directory: research/refit
+        run: |
+          FAM=${{ matrix.fam }} node --max-old-space-size=6144 am.js 2>&1 | tee am-${{ matrix.fam }}.out
+          ls -la am-${{ matrix.fam }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: am-${{ matrix.fam }}
+          path: research/refit/am-${{ matrix.fam }}.json
+          retention-days: 7
+  publish:
+    needs: fam
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: cloud-engine
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with:
+          path: research/refit/in
+          pattern: am-*
+          merge-multiple: true
+      - name: decide statuses, refit final models, score today, write ammim.json
+        working-directory: research/refit
+        run: |
+          cp in/am-*.json . && ls am-*.json
+          REFIT_TO=$(date -u +%F) REFIT_NOTE="بازبرازش ابری (داده تا $(date -u +%F))" node --max-old-space-size=6144 pub34.js 2>&1 | tee pub.out
+      - name: commit
+        run: |
+          git config user.name "hub-ammim-refit"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data/ammim.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "data: AMMIM refit (new version) $(date -u +%FT%TZ)"
+          for i in 1 2 3; do git pull --rebase -X theirs origin "$GITHUB_REF_NAME" && git push && break || sleep 5; done
