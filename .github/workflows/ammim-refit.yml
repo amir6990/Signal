@@ -4,18 +4,24 @@
 name: ammim-refit
 on:
   workflow_dispatch:
+    inputs:
+      reuse_run:
+        description: 'run id whose walk-forward artifacts are reused (publish only)'
+        required: false
+        default: ''
   schedule:
     - cron: '30 2 1 * *'
 permissions:
   contents: write
 jobs:
   fam:
+    if: ${{ inputs.reuse_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
-        fam: [gold, fx, crypto, cmdty, world, index, cfund, fixed, eqfund, stock]
+        fam: [gold, fx, crypto, cmdty, world, index, cfund, eqfund, stock]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +38,7 @@ jobs:
           retention-days: 7
   publish:
     needs: fam
+    if: ${{ always() && (needs.fam.result == 'success' || inputs.reuse_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -42,14 +49,23 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.reuse_run == '' }}
         with:
           path: research/refit/in
           pattern: am-*
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.reuse_run != '' }}
+        with:
+          path: research/refit/in
+          pattern: am-*
+          merge-multiple: true
+          run-id: ${{ inputs.reuse_run }}
+          github-token: ${{ github.token }}
       - name: decide statuses, refit final models, score today, write ammim.json
         working-directory: research/refit
         run: |
-          cp in/am-*.json . && ls am-*.json
+          cp in/am-*.json . && cp frozen/am-fixed.json . && ls am-*.json   # the excluded family keeps its pre-registered result: it only fixes the number of tests (m = 180) in the BH correction
           REFIT_TO=$(date -u +%F) REFIT_NOTE="بازبرازش ابری (داده تا $(date -u +%F))" node --max-old-space-size=6144 pub34.js 2>&1 | tee pub.out
       - name: commit
         run: |
