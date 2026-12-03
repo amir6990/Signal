@@ -1,15 +1,25 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo Live-source probe. Keep v2rayN running.
-echo Enter the HTTP proxy port of v2rayN (shown in its status bar, often 10809). Press Enter alone to run WITHOUT proxy.
+set "RUNNER="
+where node >nul 2>nul && set "RUNNER=node"
+if not defined RUNNER if exist "%LOCALAPPDATA%\Programs\Finance Hub\Finance Hub.exe" (
+  set "ELECTRON_RUN_AS_NODE=1"
+  set "RUNNER="%LOCALAPPDATA%\Programs\Finance Hub\Finance Hub.exe""
+)
+if not defined RUNNER (
+  echo Neither Node.js nor the installed Finance Hub app was found.
+  echo Install Finance Hub 1.0.11 or Node.js LTS, then run this again.
+  pause & exit /b 1
+)
+echo Live-source probe. Keep your VPN/proxy client (Happ / v2rayN) running.
+echo Enter its local HTTP proxy port ^(Happ: Settings - often 10809 or 7890^). Press Enter alone to run WITHOUT proxy.
 set /p PORT=Port: 
 if not "%PORT%"=="" (
-  set NODE_USE_ENV_PROXY=1
   set HTTPS_PROXY=http://127.0.0.1:%PORT%
   set HTTP_PROXY=http://127.0.0.1:%PORT%
 )
-node probe.js
+%RUNNER% probe.js
 echo.
 echo Done. Send the file probe-report.md from this folder.
 pause

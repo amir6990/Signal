@@ -27,7 +27,7 @@ async function probeOne(id) {
 }
 (async () => {
   const res = []; for (const id of ids) { process.stdout.write('probing ' + id + ' … '); const r = await probeOne(id); res.push(r); console.log(r.verdict); }
-  const rep = { at: new Date().toISOString(), node: process.version, proxy: process.env.NODE_USE_ENV_PROXY === '1' ? (process.env.HTTPS_PROXY || process.env.https_proxy || 'env') : 'none', sources: res };
+  const rep = { at: new Date().toISOString(), node: process.version, proxy: (process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || 'none'), sources: res };
   fs.writeFileSync(path.join(__dirname, 'probe-report.json'), JSON.stringify(rep, null, 1));
   const L = ['# Live-source probe — ' + rep.at, '', 'Node ' + rep.node + ' · proxy: ' + rep.proxy, '', '| Source | Verdict | Records | Assets | Latency ms | Median delay s | Newest event | Previously verified | Licence |', '|---|---|---|---|---|---|---|---|---|'];
   res.forEach(r => { const m = r.mirrors.find(x => x.ok) || r.mirrors[0] || {}; L.push('| ' + [r.name, r.verdict, m.records == null ? '—' : m.records, m.assets == null ? '—' : m.assets, m.latencyMs == null ? '—' : m.latencyMs, m.delaySecMedian == null ? '—' : m.delaySecMedian, m.newest || '—', r.verifiedBefore, r.license].join(' | ') + ' |'); });
