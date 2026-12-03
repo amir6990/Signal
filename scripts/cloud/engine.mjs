@@ -19,11 +19,16 @@ log('page ready', PAGE);
 // 1 · restore the last published snapshot (stocks base + tail, central, learn …) into the page's stores
 const pulled = await pg.evaluate(async () => { try { const r = await Hub.dataSync.pull(true); return { updated: r.updated, errors: r.errors }; } catch (e) { return { err: String(e.message || e) }; } });
 log('pull', JSON.stringify(pulled).slice(0, 400));
+const STK = () => pg.evaluate(() => { const S = Hub.util.store.get('hub.sigstocks.v1', null), D = S && S.data || {}, ds = []; let n = 0;
+  Object.keys(D).forEach(k => { const v = D[k]; if (k[0] === '_' || !v || !v.px) return; const px = v.px, last = px && px.__p === 1 ? px.r[px.r.length - 1] && px.r[px.r.length - 1][px.k.indexOf('date')] : px[px.length - 1] && (px[px.length - 1].date || px[px.length - 1][0]); if (typeof last === 'number') { ds.push(last); n++; } });
+  const max = ds.reduce((m, d) => d > m ? d : m, 0); return { n, max, atMax: ds.filter(d => d === max).length, within5: ds.filter(d => d >= max - 5).length }; });
+const stkBefore = await STK(); log('stocks before', JSON.stringify(stkBefore));
 // 2 · full update (live fetch of every source from the runner) + engine
 const done = await pg.evaluate(max => new Promise(res => { const t0 = Date.now(); let fin = false; const end = (why) => { if (fin) return; fin = true; res({ why, ms: Date.now() - t0 }); };
   const ok = Hub.updateAll(null, { auto: true }, () => end('done')); if (ok === false) return end('busy');
   setTimeout(() => end('timeout'), max * 60000); }), MAXMIN);
 log('updateAll', JSON.stringify(done));
+const stkAfter = await STK(); log('stocks after', JSON.stringify(stkAfter));
 const eng = await pg.evaluate(async () => { try { const TU = Hub.tradeUI; const R = TU && TU.engineNow ? await TU.engineNow(true) : null; return { ok: !!(R && R.X), sample: !!(R && R.X && R.X.sample) }; } catch (e) { return { err: String(e.message || e) }; } });
 log('engine', JSON.stringify(eng));
 // AMMIM: re-score the frozen forecasts on the fresh prices (what the app's background window does after a full update), then the central verdict again
@@ -42,5 +47,14 @@ if (!DRY) for (const f of files) {
   if (f.name === 'central') { const c = JSON.parse(f.content).stores['hub.central.v1']; if (!c || !c.by || !Object.keys(c.by).length) { log('skip central: empty'); continue; } }
   fs.writeFileSync(path.join(OUT, f.name + '.json'), f.content);
 }
-if (!DRY) fs.writeFileSync(path.join(OUT, 'cloud-engine.json'), JSON.stringify({ at: new Date().toISOString(), update: done, engine: eng, ammim: am, pulled: pulled.updated || null, files: files.map(f => f.name) }, null, 1));
+// 4 · stock history tail (last 40 sessions) — published ONLY when this run advanced the last session date, so a failed fetch can never overwrite good data with old data
+let stockPub = { published: false, why: 'not-advanced' };
+if (stkAfter.max > stkBefore.max && stkAfter.atMax >= 0.5 * stkAfter.n && !DRY) {
+  let baseInfo = null; try { baseInfo = JSON.parse(fs.readFileSync(path.join(OUT, 'stocks.json'), 'utf8')).base || null; } catch (e) { /* no manifest yet */ }
+  const sf = await pg.evaluate(bi => Hub.dataSync._buildStocks(40, bi), baseInfo);
+  if (sf && sf.length && baseInfo) { sf.forEach(f => fs.writeFileSync(path.join(OUT, f.name + '.json'), f.content.replace('"by":"pc"', '"by":"cloud"'))); stockPub = { published: true, shards: sf.length, last: stkAfter.max }; }
+  else stockPub = { published: false, why: !baseInfo ? 'no-base-manifest' : 'empty' };
+}
+log('stocks tail', JSON.stringify(stockPub));
+if (!DRY) fs.writeFileSync(path.join(OUT, 'cloud-engine.json'), JSON.stringify({ at: new Date().toISOString(), update: done, engine: eng, ammim: am, pulled: pulled.updated || null, stocks: { before: stkBefore, after: stkAfter, tail: stockPub }, files: files.map(f => f.name) }, null, 1));
 await b.close(); srv.close(); log('finished');
