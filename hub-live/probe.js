@@ -14,10 +14,10 @@ async function probeOne(id) {
     const urls = S.mirrors[mi], m = { urls: urls.map(u => u.replace(/^https?:\/\//, '').split('?')[0]), ok: false }; const t0 = Date.now();
     try {
       const js = []; for (const u of urls) js.push(await fetchJson(u, S.timeout || 15000)); m.latencyMs = Date.now() - t0;
-      const recs = S.parse(js) || [], now = Date.now(); m.ok = true; m.records = recs.length;
+      const po = S.parse(js) || {}, recs = Array.isArray(po) ? po : (po.recs || []), now = Date.now(); m.records = recs.length; if (po.meta) m.meta = po.meta;
       const dl = recs.filter(r => r.ts).map(r => now - r.ts); m.withEventTime = dl.length; m.delaySecMedian = dl.length ? Math.round(med(dl) / 1000) : null; m.delaySecMin = dl.length ? Math.round(Math.min.apply(null, dl) / 1000) : null;
       m.newest = dl.length ? new Date(now - Math.min.apply(null, dl)).toISOString() : null; m.sample = recs.slice(0, 5).map(r => ({ asset: r.asset, px: r.px, basis: r.basis, ts: r.ts ? new Date(r.ts).toISOString() : null }));
-      m.assets = [...new Set(recs.map(r => r.asset))].length;
+      m.assets = [...new Set(recs.map(r => r.asset))].length; m.ok = true;
     } catch (e) { m.error = String(e.message || e).slice(0, 160); m.latencyMs = Date.now() - t0; }
     out.mirrors.push(m);
   }
