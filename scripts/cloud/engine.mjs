@@ -39,5 +39,5 @@ if (!DRY) for (const f of files) {
   if (f.name === 'central') { const c = JSON.parse(f.content).stores['hub.central.v1']; if (!c || !c.by || !Object.keys(c.by).length) { log('skip central: empty'); continue; } }
   fs.writeFileSync(path.join(OUT, f.name + '.json'), f.content);
 }
-fs.writeFileSync(path.join(OUT, 'cloud-engine.json'), JSON.stringify({ at: new Date().toISOString(), update: done, engine: eng, pulled: pulled.updated || null, files: files.map(f => f.name) }, null, 1));
+if (!DRY) fs.writeFileSync(path.join(OUT, 'cloud-engine.json'), JSON.stringify({ at: new Date().toISOString(), update: done, engine: eng, pulled: pulled.updated || null, files: files.map(f => f.name) }, null, 1));
 await b.close(); srv.close(); log('finished');
