@@ -1,5 +1,16 @@
 /* Persian dictionary for the interface (English → فارسی). Exact strings and segments; extend freely. */
 (function (root) { var Hub = root.Hub = root.Hub || {}; Hub.FA = {
+"Time & price scenarios (Fibonacci fan, time windows, conditional scenarios)": "سناریوهای زمان و قیمت (بادبزن فیبوناچی، پنجره‌های زمانی، سناریوهای شرطی)",
+"Model lab (compare and select forecasting models per asset and horizon)": "آزمایشگاه مدل (مقایسه و انتخاب مدل پیش‌بینی برای هر دارایی و افق)",
+"AMMIM — adaptive multi-factor market intelligence model": "AMMIM — مدل هوش بازار چندعاملی تطبیقی",
+"Adaptive historical model research & selection engine": "موتور پژوهش و انتخاب مدل تاریخی تطبیقی",
+"Market Forecasting Center": "مرکز پیش‌بینی بازار",
+"Market Intelligence & Trading Dashboard": "داشبورد هوش بازار و معامله",
+"Unified Trading Opportunities": "فرصت‌های معاملاتی یکپارچه",
+"Asset analysis": "تحلیل دارایی",
+"Live Data Monitoring Center": "مرکز پایش داده زنده",
+"Model Intelligence Center": "مرکز هوش مدل‌ها",
+"Self-Improving Trading System": "سیستم معاملاتی خودبهبوددهنده",
 "Data update center": "مرکز به‌روزرسانی داده‌ها",
 "Iran economy: real-economy monitor (PMI, inflation, growth)": "اقتصاد ایران: پایش اقتصاد واقعی (PMI، تورم، رشد)",
 "Write what you know about a company; get the strategy from each framework (Five Forces, PESTEL, SWOT/TOWS, VRIO, value chain, 7S, Business Model Canvas, Ansoff, Rumelt, Blue Ocean, Playing to Win), one conclusion across all of them and a prioritised improvement plan.": "آنچه دربارهٔ شرکت می‌دانید بنویسید؛ تحلیل هر چارچوب (پنج نیروی پورتر، PESTEL، SWOT/TOWS، VRIO، زنجیرهٔ ارزش، 7S مکنزی، بوم مدل کسب‌وکار، انسوف، روملت، اقیانوس آبی، بازی برای بردن)، یک جمع‌بندی واحد و یک برنامهٔ بهبود اولویت‌بندی‌شده بگیرید.",

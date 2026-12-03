@@ -649,3 +649,8 @@ details.fold { margin: .6rem 0; } details.fold > summary { cursor: pointer; padd
 @media (max-width: 720px) { .hero { padding: 14px; } .ocards { grid-template-columns: 1fr; } .kcard .kv { font-size: 1.6rem; } .ahero { grid-template-columns: 1fr; } .ahero .big { font-size: 2rem; text-align: right; } }
 @media (prefers-reduced-motion: reduce) { .hero, .hero::after, .kcard, .htile, .ocard, .dirbar, .spark path, .pill .dot { animation: none !important; } .kcard, .htile, .ocard { transition: none; } }
 @media (hover: none) { .kcard:hover, .htile:hover, .ocard:hover { transform: none; } }
+
+.fc-area { fill: var(--accent); opacity: .10; stroke: none; }
+.fc-ax { fill: var(--muted); font-size: 10px; }
+.fc-dot { fill: var(--accent); stroke: var(--panel-2); stroke-width: 2; }
+.fc-cross { stroke: var(--muted); stroke-dasharray: 3 3; stroke-width: 1; }
