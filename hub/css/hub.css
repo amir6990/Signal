@@ -654,3 +654,4 @@ details.fold { margin: .6rem 0; } details.fold > summary { cursor: pointer; padd
 .fc-ax { fill: var(--muted); font-size: 10px; }
 .fc-dot { fill: var(--accent); stroke: var(--panel-2); stroke-width: 2; }
 .fc-cross { stroke: var(--muted); stroke-dasharray: 3 3; stroke-width: 1; }
+@media (max-width: 600px) { .kcards { grid-template-columns: repeat(2, 1fr); gap: 8px; } }

@@ -1,5 +1,8 @@
 /* Persian dictionary for the interface (English → فارسی). Exact strings and segments; extend freely. */
 (function (root) { var Hub = root.Hub = root.Hub || {}; Hub.FA = {
+"Market intelligence": "هوش بازار",
+"Valid opportunities": "فرصت‌های معتبر",
+"Data state": "وضعیت داده",
 "Time & price scenarios (Fibonacci fan, time windows, conditional scenarios)": "سناریوهای زمان و قیمت (بادبزن فیبوناچی، پنجره‌های زمانی، سناریوهای شرطی)",
 "Model lab (compare and select forecasting models per asset and horizon)": "آزمایشگاه مدل (مقایسه و انتخاب مدل پیش‌بینی برای هر دارایی و افق)",
 "AMMIM — adaptive multi-factor market intelligence model": "AMMIM — مدل هوش بازار چندعاملی تطبیقی",

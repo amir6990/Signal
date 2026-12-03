@@ -12,7 +12,7 @@ function load(coreDir) {
   for (const m of ['cycles', 'central', 'modellab', 'ammim', 'ammimlab', 'ammimlive', 'unified']) require(path.resolve(coreDir, m + '.js'));
   return (LOADED = Hub);
 }
-function get(url) { return new Promise((res, rej) => { (url.startsWith('https') ? https : http).get(url, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' ' + url)); } const b = []; r.on('data', c => b.push(c)); r.on('end', () => res(Buffer.concat(b).toString('utf8'))); }).on('error', rej); }); }
+function get(url) { return new Promise((res, rej) => { (url.startsWith('https') ? https : http).get(url, url.startsWith('https') ? { agent: require('./proxy').agentFor() } : {}, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' ' + url)); } const b = []; r.on('data', c => b.push(c)); r.on('end', () => res(Buffer.concat(b).toString('utf8'))); }).on('error', rej); }); }
 async function readStores(src) {
   const out = {};
   for (const f of FILES) { let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/' + f); else { const p = path.resolve(src.dir, f); if (!fs.existsSync(p)) continue; txt = fs.readFileSync(p, 'utf8'); }

@@ -21,7 +21,7 @@ function saveState(cfg, st) { const tmp = cfg.stateFile + '.tmp'; fs.writeFileSy
 function api(cfg, method, params) {
   return new Promise((res, rej) => {
     const u = new URL(cfg.apiBase.replace(/\/$/, '') + '/bot' + cfg.token + '/' + method), body = JSON.stringify(params || {}), lib = u.protocol === 'https:' ? https : http;
-    const rq = lib.request(u, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }, timeout: 40000 }, r => { const b = []; r.on('data', c => b.push(c)); r.on('end', () => { let j; try { j = JSON.parse(Buffer.concat(b).toString()); } catch (e) { return rej(new Error('bad response ' + r.statusCode)); } j.ok ? res(j.result) : rej(Object.assign(new Error(j.description || 'telegram error'), { code: j.error_code, retry: j.parameters && j.parameters.retry_after })); }); });
+    const rq = lib.request(u, { method: 'POST', agent: u.protocol === 'https:' ? require('./proxy').agentFor() : undefined, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }, timeout: 40000 }, r => { const b = []; r.on('data', c => b.push(c)); r.on('end', () => { let j; try { j = JSON.parse(Buffer.concat(b).toString()); } catch (e) { return rej(new Error('bad response ' + r.statusCode)); } j.ok ? res(j.result) : rej(Object.assign(new Error(j.description || 'telegram error'), { code: j.error_code, retry: j.parameters && j.parameters.retry_after })); }); });
     rq.on('timeout', () => rq.destroy(new Error('timeout'))); rq.on('error', e => rej(new Error(String(e.message).split(cfg.token).join('***')))); rq.end(body);
   });
 }
