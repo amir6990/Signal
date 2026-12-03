@@ -28,6 +28,8 @@ const done = await pg.evaluate(max => new Promise(res => { const t0 = Date.now()
   const ok = Hub.updateAll(null, { auto: true }, () => end('done')); if (ok === false) return end('busy');
   setTimeout(() => end('timeout'), max * 60000); }), MAXMIN);
 log('updateAll', JSON.stringify(done));
+const updrun = await pg.evaluate(() => { try { const R = Hub.util.store.get('hub.updrun.v1', null) || {}, L = Hub.util.store.get('hub.sigstocks.v1', null) || {}; return { st: R.st || null, calcOk: R.calcOk, asOf: L.meta && L.meta.asOf, depth: L.meta && L.meta.depth, session: L.meta && L.meta.session, lite: !!(Hub.util.lite && Hub.util.lite()), logs: (Hub.smartRefresh && Hub.smartRefresh.state ? 1 : 0) }; } catch (e) { return { err: String(e.message || e) }; } });
+log('updrun', JSON.stringify(updrun).slice(0, 1500));
 const stkAfter = await STK(); log('stocks after', JSON.stringify(stkAfter));
 const eng = await pg.evaluate(async () => { try { const TU = Hub.tradeUI; const R = TU && TU.engineNow ? await TU.engineNow(true) : null; return { ok: !!(R && R.X), sample: !!(R && R.X && R.X.sample) }; } catch (e) { return { err: String(e.message || e) }; } });
 log('engine', JSON.stringify(eng));
