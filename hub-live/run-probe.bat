@@ -13,11 +13,11 @@ if not defined RUNNER (
   pause & exit /b 1
 )
 echo Live-source probe. Keep your VPN/proxy client (Happ / v2rayN) running.
-echo Enter its local HTTP proxy port ^(Happ: Settings - often 10809 or 7890^). Press Enter alone to run WITHOUT proxy.
-set /p PORT=Port: 
+echo Enter the SOCKS5 port shown in Happ (Settings, "SOCKS5 proxy"; yours was 10808). Press Enter alone to run WITHOUT proxy.
+set /p PORT=SOCKS5 port: 
 if not "%PORT%"=="" (
-  set HTTPS_PROXY=http://127.0.0.1:%PORT%
-  set HTTP_PROXY=http://127.0.0.1:%PORT%
+  set HTTPS_PROXY=socks5://127.0.0.1:%PORT%
+  set HTTP_PROXY=socks5://127.0.0.1:%PORT%
 )
 %RUNNER% probe.js
 echo.
