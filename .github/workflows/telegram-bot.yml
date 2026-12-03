@@ -1,0 +1,46 @@
+# Telegram bot in the cloud: no PC, no VPN. Every 10 minutes GitHub's server (a) runs the live-data collector against TSETMC / TGJU / Iranian & global exchanges,
+# (b) runs the bot once (events + commands), (c) keeps the bot's state in the Actions cache (the repo is public, so no chat ids are committed).
+# Needs two repository secrets:  TELEGRAM_BOT_TOKEN  (from @BotFather)  — the first chat that sends /start becomes the owner.
+name: telegram-bot
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: telegram-bot
+  cancel-in-progress: false
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: restore bot state
+        uses: actions/cache/restore@v4
+        with:
+          path: hub-telegram/state.json
+          key: tgstate-none
+          restore-keys: tgstate-
+      - name: start the live-data collector
+        run: |
+          cd hub-live && (node cloud-main.js > /tmp/collector.log 2>&1 &) ; sleep 75
+          curl -s localhost:8791/api/monitor | python3 -c "import json,sys;d=json.load(sys.stdin);print('tracked',d['assets']['tracked'],'byStatus',d['assets']['byStatus'],'market',d['market']);[print(' ',s['id'],s['state'],s.get('lastErr')) for s in d['sources']]" || (echo collector not answering; tail -30 /tmp/collector.log)
+      - name: run the bot once
+        if: env.TELEGRAM_BOT_TOKEN != ''
+        run: cd hub-telegram && node bot.js --once
+      - name: no token yet
+        if: env.TELEGRAM_BOT_TOKEN == ''
+        run: echo "TELEGRAM_BOT_TOKEN secret is not set - collector check only"
+      - name: save bot state
+        if: always() && env.TELEGRAM_BOT_TOKEN != ''
+        uses: actions/cache/save@v4
+        with:
+          path: hub-telegram/state.json
+          key: tgstate-${{ github.run_id }}

@@ -1,0 +1,2 @@
+{ "dbFile": "/tmp/live.sqlite", "port": 8791, "universeFrom": "../hub/data/central.json", "enabled": ["tsetmc", "tgju", "nobitex", "wallex", "bitpin", "kucoin", "mexc", "bitget", "coingecko"], "backfill": { "budget": 0, "initial": 0 }, "snapshotFile": null, "snapshotEverySec": 3600,
+  "fallbackMarketHours": { "tz": "Asia/Tehran", "days": [6, 0, 1, 2, 3], "from": "08:45", "to": "12:45" } }

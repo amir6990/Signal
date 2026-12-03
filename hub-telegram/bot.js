@@ -116,6 +116,11 @@ async function pollOnce(cfg, st, S, timeout) {
 async function main() {
   const cfg = loadConfig(); if (!cfg.token) { console.error('No bot token: set TELEGRAM_BOT_TOKEN or "token" in config.json (git-ignored).'); process.exit(2); }
   const st = loadState(cfg); let S = null, lastRun = 0;
+  if (process.argv.includes('--once')) {   // scheduled/cloud mode (GitHub Actions): one cycle + answer pending commands, then exit; state is kept by the caller
+    let r = null; try { r = await cycle(cfg, st); console.log(new Date().toISOString(), 'once ok · opps', r.S.opps.length, '· events', r.ev.length, '· sent', r.sent, '· owner', st.owner != null); } catch (e) { st.last.lastErr = e.message; saveState(cfg, st); console.error('cycle error:', e.message); }
+    try { const n = await pollOnce(cfg, st, r && r.S, 0); console.log('commands handled', n); } catch (e) { console.error('poll error:', e.message); }
+    process.exit(0);
+  }
   const run = async () => { try { const r = await cycle(cfg, st); S = r.S; console.log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; console.error('cycle error:', e.message); } lastRun = Date.now(); };
   await run(); for (;;) { try { await pollOnce(cfg, st, S, 20); } catch (e) { console.error('poll error:', e.message); await new Promise(r => setTimeout(r, 5000)); } if (Date.now() - lastRun > cfg.intervalMinutes * 60000) await run(); }
 }
