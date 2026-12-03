@@ -1,0 +1,94 @@
+{
+ "at": "2026-12-03T09:16:21.093Z",
+ "results": {
+  "tsetmc": {
+   "ok": true,
+   "status": 200,
+   "ms": 1549,
+   "bytes": 462,
+   "head": "{\"marketOverview\":{\"lastDataDEven\":0,\"lastDataHEven\":0,\"inde"
+  },
+  "tsetmc_watch": {
+   "ok": true,
+   "status": 200,
+   "ms": 1462,
+   "bytes": 3819040,
+   "head": "{\"marketwatch\":[{\"lva\":\"مشهد072\",\"lvc\":\"مشاركت ش مشهد072-3ما"
+  },
+  "tgju": {
+   "ok": true,
+   "status": 200,
+   "ms": 1356,
+   "bytes": 176704,
+   "head": "{\"current\":{\"zinc\":{\"p\":\"2575.6\",\"h\":\"2575.6\",\"l\":\"2575.6\",\""
+  },
+  "tgju2": {
+   "ok": true,
+   "status": 200,
+   "ms": 942,
+   "bytes": 176704,
+   "head": "{\"current\":{\"zinc\":{\"p\":\"2575.6\",\"h\":\"2575.6\",\"l\":\"2575.6\",\""
+  },
+  "nobitex": {
+   "ok": true,
+   "status": 200,
+   "ms": 1184,
+   "bytes": 907,
+   "head": "{\"status\":\"ok\",\"stats\":{\"btc-rls\":{\"isClosed\":false,\"bestSel"
+  },
+  "wallex": {
+   "ok": true,
+   "status": 200,
+   "ms": 3356,
+   "bytes": 430002,
+   "head": "{\"result\":{\"symbols\":{\"XLMTMN\":{\"symbol\":\"XLMTMN\",\"baseAsset"
+  },
+  "bitpin": {
+   "ok": true,
+   "status": 200,
+   "ms": 1850,
+   "bytes": 174036,
+   "head": "[{\"symbol\":\"BTC_IRT\",\"price\":\"17059635431\",\"daily_change_pri"
+  },
+  "kucoin": {
+   "ok": true,
+   "status": 200,
+   "ms": 235,
+   "bytes": 200,
+   "head": "{\"code\":\"200000\",\"data\":{\"time\":1796289392865,\"sequence\":\"41"
+  },
+  "bitget": {
+   "ok": true,
+   "status": 200,
+   "ms": 308,
+   "bytes": 419,
+   "head": "{\"code\":\"00000\",\"msg\":\"success\",\"requestTime\":1796289393255,"
+  },
+  "mexc": {
+   "ok": true,
+   "status": 200,
+   "ms": 257,
+   "bytes": 108,
+   "head": "{\"symbol\":\"BTCUSDT\",\"bidPrice\":\"55835.65\",\"bidQty\":\"0.000028"
+  },
+  "coingecko": {
+   "ok": true,
+   "status": 200,
+   "ms": 114,
+   "bytes": 54,
+   "head": "{\"bitcoin\":{\"usd\":55779,\"last_updated_at\":1796289302}}"
+  },
+  "yahoo_ons": {
+   "ok": true,
+   "status": 200,
+   "ms": 118,
+   "bytes": 1521,
+   "head": "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"USD\",\"symbol\":\"GC=F"
+  },
+  "telegram": {
+   "ok": false,
+   "ms": 265,
+   "err": "ETIMEDOUT"
+  }
+ }
+}
