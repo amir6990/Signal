@@ -700,3 +700,4 @@ details.fold { margin: .6rem 0; } details.fold > summary { cursor: pointer; padd
 .tfind { display:flex; gap:.6rem; align-items:center; margin:.4rem 0 .3rem; }
 .tfind input { max-width: 18rem; flex: 1 1 10rem; }
 th[aria-sort="ascending"]::after { content:" ▲"; font-size:.7em; } th[aria-sort="descending"]::after { content:" ▼"; font-size:.7em; }
+.tf-row th { padding: .15rem .25rem; font-weight: normal; } .tf-ctl { width: 100%; min-width: 4.5rem; font: inherit; font-size: .8em; padding: .15rem .25rem; }

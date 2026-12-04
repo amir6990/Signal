@@ -19,15 +19,23 @@
     var cnt = document.createElement('span'); cnt.className = 'small muted';
     bar.appendChild(inp); bar.appendChild(cnt);
     var host = t.closest('.grid-wrap, .tbl-wrap, .scroll') || t; host.parentNode.insertBefore(bar, host);
-    var txt = rows.map(function (r) { return norm(r.textContent); });
+    var colF = {}, txt = rows.map(function (r) { return norm(r.textContent); });
     function run() {
       var q = norm(inp.value).trim().split(/\s+/).filter(Boolean), n = 0;
-      rows.forEach(function (r, i) { var ok = q.every(function (w) { return txt[i].indexOf(w) >= 0; }); r.style.display = ok ? '' : 'none'; if (ok) n++; });
+      rows.forEach(function (r, i) { var ok = q.every(function (w) { return txt[i].indexOf(w) >= 0; }); if (ok) Object.keys(colF).forEach(function (c) { var f = colF[c], v = r.cells[c] ? r.cells[c].textContent.trim() : ''; if (f.eq && v !== f.eq) ok = false; if (f.has && norm(v).indexOf(f.has) < 0) ok = false; }); r.style.display = ok ? '' : 'none'; if (ok) n++; });
       cnt.textContent = q.length ? (n + ' از ' + rows.length) : (rows.length + ' ردیف');
     }
     inp.addEventListener('input', run); run();
+    /* per-column filters: a drop-down for columns with few distinct values (horizon, group, direction, status), a text box otherwise */
+    var hr = t.tHead ? t.tHead.rows[t.tHead.rows.length - 1] : null;
+    if (hr) { var fr = document.createElement('tr'); fr.className = 'tf-row';
+      Array.prototype.forEach.call(hr.cells, function (th, c) { var td = document.createElement('th'), vals = {}, nv = 0; rows.forEach(function (r) { var v = r.cells[c] ? r.cells[c].textContent.trim() : ''; if (v && !vals[v]) { vals[v] = 1; nv++; } });
+        var ctl; if (nv >= 1 && nv <= 12) { ctl = document.createElement('select'); var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'همه'; ctl.appendChild(o0); Object.keys(vals).sort(function (a, b) { return a.localeCompare(b, 'fa'); }).forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v.length > 28 ? v.slice(0, 28) + '…' : v; ctl.appendChild(o); }); ctl.addEventListener('change', function () { colF[c] = { eq: ctl.value }; run(); }); }
+        else { ctl = document.createElement('input'); ctl.type = 'search'; ctl.placeholder = '…'; ctl.addEventListener('input', function () { colF[c] = { has: norm(ctl.value).trim() }; run(); }); }
+        ctl.className = 'tf-ctl'; ctl.setAttribute('aria-label', 'فیلتر ستون ' + th.textContent.trim()); td.appendChild(ctl); fr.appendChild(td); });
+      hr.parentNode.appendChild(fr); }
     var dir = {};
-    var ths = t.tHead ? Array.prototype.slice.call(t.tHead.rows[t.tHead.rows.length - 1].cells) : [];
+    var ths = hr ? Array.prototype.slice.call(hr.cells) : [];
     ths.forEach(function (th, c) {
       th.style.cursor = 'pointer'; th.title = 'مرتب‌سازی'; th.setAttribute('aria-sort', 'none');
       th.addEventListener('click', function () {
@@ -39,7 +47,7 @@
       });
     });
   }
-  function scan() { if (busy) return; busy = true; try { var root = view || document; Array.prototype.forEach.call(root.querySelectorAll('table'), function (t) { if (t.getAttribute('data-find') !== 'on' && eligible(t)) { try { attach(t); } catch (e) {} } }); } finally { busy = false; } }
+  function scan() { if (busy) return; busy = true; try { var root = view || document; Array.prototype.forEach.call(root.querySelectorAll('table'), function (t) { if (t.getAttribute('data-find') !== 'on' && eligible(t)) { try { attach(t); } catch (e) { if (window.console) console.error('tablefind: ' + e.message); } } }); } finally { busy = false; } }
   function later() { clearTimeout(timer); timer = setTimeout(scan, 250); }
   function init() { view = document.getElementById('view'); if (!view || typeof MutationObserver === 'undefined') return; new MutationObserver(function () { if (!busy) later(); }).observe(view, { childList: true, subtree: true }); scan(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

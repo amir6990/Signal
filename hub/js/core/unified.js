@@ -119,7 +119,7 @@
   function all() { fresh(true); if (!CACHE.all) CACHE.all = keys().map(view); return CACHE.all; }
   function opps() {
     fresh(true); if (CACHE.opps) return CACHE.opps;
-    CACHE.opps = all().filter(function (v) { return v.opp && v.opp.active && v.tradable && !(v.live && v.live.block); }).sort(function (a, b) { return C().cmp(a.opp.p, b.opp.p); }); return CACHE.opps;
+    CACHE.opps = all().filter(function (v) { return v.opp && v.opp.active && v.tradable && !(v.live && v.live.block); }).sort(function (a, b) { var H = { S: 0, M: 1, L: 2 }; return ((H[a.opp.hzc] == null ? 1 : H[a.opp.hzc]) - (H[b.opp.hzc] == null ? 1 : H[b.opp.hzc])) || C().cmp(a.opp.p, b.opp.p); }); return CACHE.opps;
   }
   /* near an opportunity but not one yet: near entry, near probable floor / ceiling, awaiting confirmation, completing time correction */
   function near() {
