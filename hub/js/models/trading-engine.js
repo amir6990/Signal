@@ -755,7 +755,7 @@
       h('p', { class: 'small muted', text: 'سه مفهوم جداست: بک‌تست (اگر این استراتژی در گذشته اجرا می‌شد چه می‌شد)، پایش سیگنال (سیگنالی که صادر شد تا امروز چه مسیری رفت) و تصمیم فعلی (با قیمت امروز چه باید کرد). استراتژی خوب در بک‌تست و سیگنال تأییدشده هنوز ممکن است در قیمت فعلی ورود نداشته باشد.' })]));
     // ---- signal validation status: one row per signal and horizon; no row is "confirmed" without a Validation ID and all eight checks
     (function () {
-      var E = ensure(S), db = E.val && E.val.db, GC = { ok: 'fit-rec', review: 'fit-cond', nocond: 'fit-cond', nobt: 'fit-no', nodata: 'fit-no', down: 'fit-no' };
+      var E = ensure(S), db = E.val && E.val.db, GC = { ok: 'fit-rec', review: 'fit-cond', nocond: 'fit-cond', nobt: 'fit-no', noasset: 'fit-no', nodata: 'fit-no', down: 'fit-no' };
       var gChip = function (g) { return h('span', { class: 'sev ' + (GC[g.code] || 'fit-ok'), text: g.status }); };
       var btSt = function (g) { return !db ? 'انجام نشده' : db.sample ? 'ناکافی (دادهٔ نمونه)' : !g.k ? 'ناکافی (استراتژی معتبر نیست)' : g.row && g.row.ok ? 'انجام‌شده و معتبر' : 'نامعتبر'; };
       var per = db && db.from ? TE.shamsi(db.from) + ' تا ' + TE.shamsi(db.asOf) : '—', at = db ? new Date(db.at).toLocaleString('fa-IR') : '—';

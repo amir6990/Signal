@@ -147,7 +147,7 @@
         kcard(3, 'مدل تأییدشده', ms.n.approved, 'آزمایشی: ' + fa(ms.n.trial, 0)), kcard(4, 'هشدار', al.length, al.length ? 'در جدول هشدارها' : 'هشداری نیست', al.length ? 'warn' : '')]),
       h('div', { class: 'sec-h' }, [h('h3', { text: 'بازارها' }), h('small', { text: 'جهت پیش‌بینی ۲۰ جلسه‌ای · رنگ به معنی خوب/بد نیست' })]), h('div', { class: 'heat' }, ov.map(heatTile)),
       h('div', { class: 'sec-h' }, [h('h3', { text: 'برترین فرصت‌ها' }), h('small', { text: opps.length ? 'روی کارت بزنید تا تحلیل کامل باز شود' : '' })]),
-      opps.length ? h('div', { class: 'ocards' }, opps.slice(0, 6).map(function (v, i) { return oppCard(v, ctx, i); })) : emptyState('اکنون فرصت معتبری نیست', f0.tone === 'sev-warn' ? f0.cause : 'هیچ دارایی همزمان شرایط ورود، حد ضرر و اعتبار مدل را ندارد؛ فهرست «نزدیک به فرصت» را ببینید.')];
+      opps.length ? h('div', { class: 'ocards' }, opps.slice(0, 6).map(function (v, i) { return oppCard(v, ctx, i); })) : emptyState('NO ACTION — اکنون فرصت معتبری نیست', f0.tone === 'sev-warn' ? f0.cause : 'هیچ دارایی همزمان این‌ها را ندارد: آزمون مستقل خودِ دارایی (Walk-Forward، برون‌نمونه، هزینهٔ دوبرابر)، شرط ورود، حد ضرر و داده‌ٔ تازه. تصمیم نهایی: عدم اقدام.')];
     if (near.length) { vis.push(h('div', { class: 'sec-h' }, [h('h3', { text: 'نزدیک به فرصت' }), h('small', { text: 'هنوز معتبر نیستند' })]), h('div', { class: 'ocards' }, near.slice(0, 4).map(function (x, i) { var v = x.v; return v.opp && ladder(v) ? oppCard(v, ctx, i) : null; }).filter(Boolean))); }
     // 1 market overview
     secs.push(ctx.panel('۱ · نمای کلی بازارها', [table(['بازار', 'دارایی', 'پیش‌بینی غالب (۲۰ جلسه)', 'فرصت معتبر', 'بدون پیش‌بینی جاری', 'آخرین داده'],

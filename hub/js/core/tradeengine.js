@@ -698,6 +698,22 @@
   /* selection per market × horizon: every test must pass (sample, out-of-sample, walk-forward blocks, doubled cost, drawdown,
      parameter sensitivity); among those, stability score = out-of-sample R × share of positive blocks. Hysteresis: the strategy
      selected in the previous validation is kept unless it fails or a challenger beats it by more than 25% (no switching for a short-term better return). */
+  /* directive 46: asset-level validation. The class-level selection only chooses the strategy; permission to act on ONE asset needs that asset's own
+     trades of the selected strategy to pass: sample, out-of-sample sample, out-of-sample expectancy > 0, and positive at DOUBLE cost (whole sample and out-of-sample).
+     Wilson 95 % interval of the out-of-sample hit rate is stored so a win rate is never shown without its uncertainty. Survivorship bias is not removable from the data. */
+  var AV = { n: 20, oos: 8 };
+  function wilson(k, n) { if (!n) return null; var z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, w = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, c - w), Math.min(1, c + w)]; }
+  function assetVerdicts(trades, split, H) {
+    var by = {}; trades.forEach(function (x) { if (x.asset != null) (by[x.asset] = by[x.asset] || []).push(x); }); var out = {};
+    Object.keys(by).forEach(function (a) { var tr = by[a], oo = tr.filter(function (x) { return x.d > split; }), n = tr.length, on = oo.length, fails = [];
+      var avg = function (arr, f) { return arr.length ? arr.reduce(function (s, x) { return s + f(x); }, 0) / arr.length : NaN; };
+      var oR = avg(oo, function (x) { return x.r; }), c2 = avg(tr, function (x) { return x.r - (x.cr || 0); }), oc2 = avg(oo, function (x) { return x.r - (x.cr || 0); });
+      if (n < AV.n) fails.push('نمونهٔ دارایی کم (' + n + ' < ' + AV.n + ')'); if (on < AV.oos) fails.push('برون‌نمونهٔ دارایی کم (' + on + ' < ' + AV.oos + ')'); else if (!(oR > 0)) fails.push('برون‌نمونهٔ دارایی منفی');
+      if (n >= AV.n && !(c2 > 0)) fails.push('با هزینهٔ دوبرابر منفی'); if (on >= AV.oos && !(oc2 > 0)) fails.push('برون‌نمونه با هزینهٔ دوبرابر منفی');
+      var w = oo.filter(function (x) { return x.r > 0; }).length, ci = wilson(w, on);
+      out[a] = { n: n, on: on, oR: isF(oR) ? Math.round(oR * 100) / 100 : null, c2: isF(c2) ? Math.round(c2 * 100) / 100 : null, hit: on ? Math.round(1000 * w / on) / 1000 : null, ci: ci ? [Math.round(ci[0] * 1000) / 1000, Math.round(ci[1] * 1000) / 1000] : null, ok: !fails.length, f: fails.join('؛ ') }; });
+    return out;
+  }
   function stratSel(bt, E, list) {
     var th = Object.assign({}, VTH, E.val && E.val.th), rp = Number(E.acct.riskPct) || 0.01, out = {}, prev = E.val && E.val.db && E.val.db.strat || {};
     Object.keys(bt.strat || {}).forEach(function (key) { var o = bt.strat[key], cls = key.split('|')[0], h = key.split('|')[1], H = HZN[h], rows = {};
@@ -717,7 +733,8 @@
       else why = 'هیچ استراتژی‌ای همهٔ آزمون‌ها را برای این بازار و افق نگذراند؛ سیگنال قابل اتکایی در این افق وجود ندارد.';
       var lk = E.val && E.val.lock && E.val.lock[key]; if (lk && rows[lk]) { why = 'قفل کاربر روی «' + rows[lk].fa + '»' + (lk !== best ? ' (انتخاب خودکار: ' + (best ? '«' + rows[best].fa + '»' : 'هیچ') + ')' : '') + (rows[lk].ok ? '' : ' — هشدار: این استراتژی آزمون‌ها را نمی‌گذراند (' + rows[lk].why + ')؛ دروازهٔ اعتبار سیگنال آن را رد می‌کند'); best = lk; }
       var dataNote = h !== 'l' && list.filter(function (z) { return z.a.cls === cls; }).every(function (z) { return z.R.X.n < HIST[h].need; }) ? 'تاریخچهٔ همهٔ دارایی‌های این بازار کمتر از ' + fa(HIST[h].need, 0) + ' جلسهٔ هدف این افق است؛ نتایج بر نمونهٔ کوتاه‌تر استوارند' : h === 'l' && !Object.keys(rows).some(function (k) { return rows[k].n >= H.n; }) ? 'تاریخچهٔ داده برای افق بلندمدت کافی نیست (' + fa(HIST.l.need, 0) + ' جلسه لازم است: ' + fa(HIST.l.warm, 0) + ' جلسه گرم‌شدن + ' + fa(HIST.l.test, 0) + ' جلسه آزمون). یک بار «به‌روزرسانی داده» بزنید؛ اگر منبع تاریخچهٔ کمتری بدهد، همین پیام می‌ماند' : '';
-      out[key] = { cls: cls, h: h, rows: rows, sel: best, was: was || null, changed: !!(was && best !== was), why: why, data: dataNote, locked: !!(lk && rows[lk]) }; });
+      var assets = best && o[best] ? assetVerdicts(o[best], bt.split, H) : null;
+      out[key] = { cls: cls, h: h, rows: rows, sel: best, was: was || null, changed: !!(was && best !== was), why: why, data: dataNote, locked: !!(lk && rows[lk]), assets: assets }; });
     return out;
   }
 
@@ -760,7 +777,7 @@
    * A card gets grade A–D from explicit, adjustable thresholds (VTH). C and D entry signals are NOT issued ("no signal").
    * Protective exits (stop, invalidation, close advice) are graded but never suppressed.
    * The evidence is stored (Strategy & Signal Database) and expires when weights, costs, thresholds or the engine change. */
-  var ENG_VER = '2026.11-val4', MODEL_VER = 'd23-1405.09.01';   // MODEL_VER: version of the decision model (levels, execution, trend, verdict) stamped on every central record
+  var ENG_VER = '2026.12-val5-asset', MODEL_VER = 'd23-1405.09.01';   // MODEL_VER: version of the decision model (levels, execution, trend, verdict) stamped on every central record
   var VTH = { ddMode: 'portfolio', costX: 2, nA: 60, nB: 30, nC: 15, oosA: 20, oosB: 10, pfA: 1.3, pfB: 1.1, expA: 0.1, tA: 2, tB: 1, foldA: 0.75, foldB: 0.5, decay: 0.5, maxAge: 30 };
   var VLIM = [
     'بک‌تست فقط هستهٔ تاریخی‌پذیر موتور را می‌آزماید (مدل‌های قیمت، حجم و جریان پول حقیقی). امتیاز کاربرگ سهام/طلا/ارز، خبر، جفت‌ها و رتبه‌بندی مقطعی در تاریخچه ذخیره نشده‌اند و در بک‌تست نیستند.',
@@ -1288,7 +1305,7 @@
   }
 
   /* ---------------- per-horizon signals and the validation gate (no signal is "confirmed" without passing all eight checks) ---------------- */
-  var GST = { ok: 'معتبر — سیگنال تأییدشده', nodata: 'داده ناکافی', nobt: 'بک‌تست نامعتبر', review: 'استراتژی نیازمند بازنگری', nocond: 'سیگنال فاقد تأیید کافی', down: 'دید نزولی (استراتژی فروش آزموده نشده)' };
+  var GST = { ok: 'معتبر — سیگنال تأییدشده', nodata: 'داده ناکافی', nobt: 'بک‌تست نامعتبر', noasset: 'اعتبار مستقل دارایی ندارد', review: 'استراتژی نیازمند بازنگری', nocond: 'سیگنال فاقد تأیید کافی', down: 'دید نزولی (استراتژی فروش آزموده نشده)' };
   function valIdOf(db, cls, h, k) { var y = db && db.at ? new Date(db.at).getFullYear() : ''; return db ? 'VAL-' + y + '-' + ('0000' + (db.ver || 0)).slice(-5) + '-' + cls + '-' + h + '-' + k : null; }
   function liveBy() { var o = {}, R = Hub.util && Hub.util.store ? Hub.util.store.get(DKEY, null) : null; (R && R.sig || []).forEach(function (s) { if (ACTIVE[s.st] || !s.strat) return; var k = s.cls + '|' + (s.h || 'm') + '|' + s.strat, g = o[k] = o[k] || { n: 0, stop: 0, ok: 0 }; g.n++; if (s.st === 'stopped') g.stop++; if (s.dirOK) g.ok++; }); return o; }
   function hzSignals(x, z, E, db, live) {
@@ -1310,6 +1327,8 @@
       // 3 back-test valid and current
       var age = db ? (Date.now() - db.at) / 864e5 : NaN, lag = db && isF(d2days(db.asOf)) && isF(d2days(X.d[t])) ? d2days(X.d[t]) - d2days(db.asOf) : NaN;
       var d3 = add('bt', !!(db && !db.sample && db.sig === valSig(E) && row && row.ok && !(age > 2 * th.maxAge) && !(lag > 2 * th.maxAge)), !db ? 'اعتبارسنجی اجرا نشده' : db.sample ? 'روی دادهٔ نمونه' : db.sig !== valSig(E) ? 'تنظیمات پس از آخرین اعتبارسنجی تغییر کرده' : age > 2 * th.maxAge ? 'اعتبارسنجی قدیمی (' + fa(age, 0) + ' روز پیش اجرا شده)' : lag > 2 * th.maxAge ? 'داده ' + fa(lag, 0) + ' روز جلوتر از آخرین اعتبارسنجی است' : row ? (row.ok ? 'آخرین اعتبارسنجی: نسخهٔ ' + fa(db.ver, 0) + '؛ ' + row.why : row.why) : 'استراتژی منتخب ندارد');
+      // 3b (directive 46) the selected strategy must pass the tests on THIS asset's own trades, not only on its market class
+      var av = sr && sr.assets ? sr.assets[x.sym] : null, dA = add('asset', !!(row && av && av.ok), !row ? '—' : !sr.assets ? 'اعتبارسنجی سطح دارایی هنوز اجرا نشده (اعتبارسنجی را دوباره اجرا کنید)' : !av ? 'برای این دارایی معاملهٔ آزمون‌پذیر در تاریخچه نیست' : av.ok ? 'آزمون مستقل دارایی گذشت: ' + av.n + ' معامله، برون‌نمونه ' + av.on + ' با ' + av.oR + 'R؛ مثبت با هزینهٔ دوبرابر؛ نرخ برد برون‌نمونه ' + Math.round(av.hit * 100) + '٪ (بازهٔ ۹۵٪: ' + Math.round(av.ci[0] * 100) + '–' + Math.round(av.ci[1] * 100) + ')' : 'آزمون مستقل دارایی رد شد: ' + av.f);
       // 4 still reliable now: recent block, live record, current regime
       var lb = row ? live[x.cls + '|' + h + '|' + k] : null, rgv = row && row.byRg && row.byRg[rg], bad = [];
       if (row && row.decay) bad.push('بلوک زمانی آخر ضعیف‌تر از نصف میانگین'); if (lb && lb.n >= 8 && lb.stop / lb.n > 0.6) bad.push('در اجرای ثبت‌شده ' + fa(lb.stop, 0) + ' از ' + fa(lb.n, 0) + ' سیگنال به حد ضرر خورده'); if (rgv && rgv[0] >= 10 && rgv[2] <= 0) bad.push('در رژیم فعلی (' + (REG[rg] || rg) + ') میانگین ' + fa(rgv[2], 2) + 'R');
@@ -1326,7 +1345,7 @@
       // 8 execution and market-specific risk
       var lock = limitOf(z.a, E.acct).lim && X.h[t] === X.l[t] && cl > X.c[t - 1], exb = []; if (lock) exb.push('صف خرید (قفل سقف دامنه)'); if ((x.cls === 'stock' || x.cls === 'fund') && !x.c.liqOK) exb.push('نقدشوندگی کم'); if (rg === 'crisis') exb.push('رژیم بحرانی');
       add('exec', !exb.length, exb.length ? exb.join('؛ ') : 'محدودیت اجرایی دیده نشد');
-      var fail = chk.filter(function (c) { return !c.ok; }), code = view !== 'up' ? (view === 'down' ? 'down' : !d1 ? 'nodata' : 'nocond') : !d1 ? 'nodata' : !d2 || !d3 ? 'nobt' : !d4 ? 'review' : fail.length ? 'nocond' : 'ok';
+      var fail = chk.filter(function (c) { return !c.ok; }), code = view !== 'up' ? (view === 'down' ? 'down' : !d1 ? 'nodata' : 'nocond') : !d1 ? 'nodata' : !d2 || !d3 ? 'nobt' : !dA ? 'noasset' : !d4 ? 'review' : fail.length ? 'nocond' : 'ok';
       out[h] = { h: h, fa: H.fa, view: view, k: k, kfa: k ? STRFA[k] : null, row: row, fired: fired, chk: chk, code: code, status: GST[code], lv: lv, rrNow: rrNow, valId: k ? valIdOf(db, x.cls, h, k) : null, sigId: 'SIG-' + x.sym + '-' + X.d[t] + '-' + h, why: sr ? sr.why : '', data: sr ? sr.data : '' };
     });
     return out;
@@ -1653,7 +1672,7 @@
     if (x.c && x.c.sample || g.code === 'nodata') { o.st = 'nodata'; o.why = (g.chk && g.chk[0] && !g.chk[0].ok ? g.chk[0].t : 'دادهٔ کافی برای ارزیابی نیست') + '؛ سیگنال صادر نمی‌شود.'; }
     else if (p.st === 'target' || p.st === 'invalid' || o.en === 'stop' || (tr && /^(expired|stopped|invalid|t3)$/.test(tr.st))) { o.st = 'exp'; o.why = p.st === 'target' ? 'هدف قبلی محقق شده؛ بخش اصلی حرکت گذشته است. منتظر تنظیم تازه.' : o.en === 'stop' ? (tr0 && tr0.dIn ? 'پس از ورود، قیمت ' + fa(cl) + ' به حد ضرر ' + fa(lv.stop) + ' رسیده؛ سیگنال بسته شد.' : 'ابطال پیش از ورود: قیمت ' + fa(cl) + ' از محدودهٔ ورود عبور کرد و زیر سطح ابطال ' + fa(lv.stop) + ' رفت؛ طرح کنار گذاشته شد.') : p.st === 'invalid' ? 'ابطال ساختار: ' + (p.why || '') + '. طرح قبلی کنار گذاشته شد؛ تا شکل‌گیری تنظیم تازه سیگنالی نیست.'
       : 'سیگنال ثبت‌شدهٔ قبلی بسته شده: ' + ({ expired: 'افق زمانی آن تمام شد' + (tr.dIn ? ' بدون رسیدن به هدف' : ' و تأیید ورود رخ نداد'), stopped: 'پس از ورود به حد ضرر رسید', invalid: 'پیش از ورود باطل شد (بسته‌شدن زیر سطح ابطال یا ازبین‌رفتن شرایط فرصت)', t3: 'به هدف سوم رسید' }[tr.st] || tr.st) + '. تا تنظیم تازه سیگنالی نیست.'; }
-    else if (g.code === 'nobt' || g.code === 'review' || g.code === 'down') { o.st = 'rej'; o.why = 'دروازهٔ اعتبار ' + (g.fa || '') + ': ' + g.status + (g.chk ? ' — ' + String((g.chk.filter(function (c) { return !c.ok; })[0] || {}).t || '').replace(/[.؛\s]+$/, '') : '') + '. تا رفع این مورد سیگنال تأییدشده نیست.'; }
+    else if (g.code === 'nobt' || g.code === 'noasset' || g.code === 'review' || g.code === 'down') { o.st = 'rej'; o.why = 'دروازهٔ اعتبار ' + (g.fa || '') + ': ' + g.status + (g.chk ? ' — ' + String((g.chk.filter(function (c) { return !c.ok; })[0] || {}).t || '').replace(/[.؛\s]+$/, '') : '') + '. تا رفع این مورد سیگنال تأییدشده نیست.'; }
     else if (o.en === 'missed') { o.st = 'review'; o.why = 'قیمت فعلی ' + fa(cl) + ' از سقف محدودهٔ ورود ' + z0 + ' عبور کرده (' + pct(o.dist, 1) + ')؛ ورود در محدودهٔ قبلی دیگر ممکن نیست و از این قیمت بازده به ریسک ' + fa(o.rr, 1) + ' است. تعقیب قیمت توصیه نمی‌شود؛ با اصلاح به محدوده یا تأیید شکست و تثبیت مقاومتی تازه (فقط با استراتژی آزموده‌شده) دوباره ارزیابی می‌شود.'; }
     else if (o.en === 'above') { o.st = 'review'; o.why = 'قیمت ' + fa(cl) + ' بالاتر از محدودهٔ ورود ' + z0 + ' است (' + pct(o.dist, 1) + ')؛ محدوده جابه‌جا نمی‌شود. ورود فقط در پولبک به محدوده؛ بازده به ریسک از قیمت فعلی ' + fa(o.rr, 1) + '.'; }
     else if (g.code === 'ok' && o.en === 'in' && x.act && (x.act.k === 'now' || x.act.k === 'zone')) { o.st = 'ok'; o.why = 'دروازهٔ اعتبار ' + g.fa + ' گذشت (' + (g.kfa || '') + ') و قیمت ' + fa(cl) + ' داخل محدودهٔ ورود ' + z0 + ' است.'; }
