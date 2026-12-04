@@ -40,7 +40,7 @@
   function block(k) { var q = get(k); return q ? q.block || null : null; }
   function monitor() { var c = cfg(); return root.fetch(c.base.replace(/\/$/, '') + '/api/monitor', { cache: 'no-store' }).then(function (r) { return r.json(); }); }
   function summary() { var by = {}, n = 0; Object.keys(M).forEach(function (k) { var s = M[k].status; by[s] = (by[s] || 0) + 1; n++; }); return { n: n, by: by, connected: alive() }; }
-  Hub.live = { get: get, block: block, status: function () { return Object.assign({ base: cfg().base, connected: alive() }, S, { connected: alive() }); }, monitor: monitor, summary: summary, cfg: cfg, setCfg: setCfg, restart: restart, _apply: apply, _flush: flush };
+  Hub.live = { get: get, block: block, status: function () { return Object.assign({ base: cfg().base, connected: alive() }, S, { connected: alive() }); }, monitor: monitor, summary: summary, all: function () { var o = {}; Object.keys(M).forEach(function (k) { o[k] = Object.assign({}, M[k]); }); return o; }, cfg: cfg, setCfg: setCfg, restart: restart, _apply: apply, _flush: flush };
   Object.defineProperty(Hub.live, 'ver', { get: function () { return S.ver; } });
   if (root.document) { var go = function () { try { restart(); } catch (e) { /* offline */ } }; if (root.document.readyState === 'complete') setTimeout(go, 1500); else root.addEventListener('load', function () { setTimeout(go, 1500); }); }
 })(typeof window !== 'undefined' ? window : globalThis);

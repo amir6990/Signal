@@ -38,6 +38,8 @@
     if (S && S.jobs && S.rs === 'd38') return S.at || 0;
     if (S && (S.by || (S.fam && S.v === 'am1')) && !S.meta) return S.at || 0; return (S && S.meta && S.meta.asOfTs) || 0; }
   function served() { var L = root.location || {}; return /^https?:$/.test(L.protocol || '') && !/claude|anthropic|localhost|127\.0\.0\.1/.test(L.host || ''); }
+  /* the desktop app runs on hub://app (not http): it has no own data/ folder, so it pulls the published snapshot from the site (c.site) — before 1.0.17 it never did, and kept showing its last local run */
+  function pullable() { var L = root.location || {}; return served() || (L.protocol === 'hub:' && !/role=engine/.test(L.search || '')); }
   function round(k, v) { return typeof v === 'number' && isFinite(v) && v % 1 ? +v.toPrecision(7) : v; }
 
   /* ---------- pull (phone): newer snapshot replaces the local data, keeps local settings ---------- */
@@ -182,17 +184,20 @@
      the engine twice on opening (once on the old data, again after the pull) — two runs at once were the cause of the iPhone tab crashes */
   var BOOTP = null;
   function bootFirst() {
-    if (BOOTP) return BOOTP; if (!served() || !cfg().autoPull) return (BOOTP = Promise.resolve(null));
+    if (BOOTP) return BOOTP; if (!pullable() || !cfg().autoPull) return (BOOTP = Promise.resolve(null));
     var rd = Hub.util && Hub.util.store && Hub.util.store.ready ? Hub.util.store.ready() : Promise.resolve();
     BOOTP = rd.then(function () { return pull(false); }).then(function (r) { BOOTED = true; if (r && r.updated.length) Hub.util && Hub.util.toast((fa() ? 'دادهٔ جدید از کامپیوتر رسید: ' : 'New data arrived: ') + r.updated.length + (fa() ? ' مجموعه' : ' sets'), 'good'); if (r && r.updated.length && Hub.__appStarted && Hub.rerenderAll) Hub.rerenderAll(); return r; }, function () { BOOTED = true; return null; });
     return BOOTP; }
   var BOOTED = false;
   function boot() {
     if (BOOTP) return;   // the app already pulled before mounting
-    if (!served() || !cfg().autoPull) return;
+    if (!pullable() || !cfg().autoPull) return;
     var rd = Hub.util && Hub.util.store && Hub.util.store.ready ? Hub.util.store.ready() : Promise.resolve();
     rd.then(function () { return pull(false); }).then(function (r) { if (r.updated.length) { Hub.util && Hub.util.toast((fa() ? 'دادهٔ جدید از کامپیوتر رسید: ' : 'New data arrived: ') + r.updated.length + (fa() ? ' مجموعه' : ' sets'), 'good'); if (Hub.rerenderAll) Hub.rerenderAll(); } });
   }
+  (function () { var L = root.location || {}; if (L.protocol !== 'hub:' || !root.document || /role=engine/.test(L.search || '')) return; var busy = false, last = 0;
+    function again() { if (busy || Date.now() - last < 20 * 60 * 1000 || !cfg().autoPull) return; busy = true; last = Date.now(); pull(false).then(function (r) { if (r && r.updated.length) { Hub.util && Hub.util.toast((fa() ? 'دادهٔ جدید دریافت شد: ' : 'New data: ') + r.updated.length + (fa() ? ' مجموعه' : ' sets'), 'good'); if (Hub.rerenderAll) Hub.rerenderAll(); } }).catch(function () {}).then(function () { busy = false; }); }
+    setInterval(again, 5 * 60 * 1000); root.addEventListener('focus', again); setTimeout(function () { last = Date.now() - 19 * 60 * 1000; }, 0); })();
   if (root.document) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 800); }); else setTimeout(boot, 800); }
 
   /* token check without writing anything: valid? this repository? write access? (GET the repository; permissions come back for the token) */

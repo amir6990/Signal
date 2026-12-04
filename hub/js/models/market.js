@@ -107,11 +107,30 @@
     return h('div', { class: 'htile', style: '--i:' + i }, [h('div', { class: 't' }, [h('b', { text: g.fa }), h('span', { text: fa(g.n, 0) + ' دارایی' })]), bar,
       h('div', { class: 'm' }, [h('span', null, [document.createTextNode('▲ '), h('b', { text: fa(g.up, 0) })]), h('span', null, [document.createTextNode('● '), h('b', { text: fa(g.flat, 0) })]), h('span', null, [document.createTextNode('▼ '), h('b', { text: fa(g.down, 0) })]), h('span', null, [document.createTextNode('فرصت '), h('b', { text: fa(g.nOpp, 0) })])]),
       h('div', { class: 'm' }, [h('span', { text: g.dom ? 'غالب: ' + DIRFA[g.dom] : 'پیش‌بینی جاری ندارد' }), g.nofc ? h('span', { text: fa(g.nofc, 0) + ' بدون پیش‌بینی جاری' }) : null])]); }
+
+  /* what «زنده / تأخیردار / کهنه-قطع» count: assets that have a live quote source in the collector, by asset class, with the reason per asset */
+  function liveBreakdown() {
+    var A = Hub.live && Hub.live.all ? Hub.live.all() : {}, G = {}, order = ['Live', 'Delayed', 'Stale', 'Offline'];
+    Object.keys(A).forEach(function (k) { var q = A[k], v = UN.view ? UN.view(k) : null, mk = (v && UN.MKFA && UN.MKFA[v.market]) || 'سایر', st = q.status === 'Offline' ? 'Offline' : q.status; if (order.indexOf(st) < 0) return;
+      var g = G[st] = G[st] || {}; (g[mk] = g[mk] || []).push({ sym: (v && v.sym) || k, why: q.block || (st === 'Delayed' ? 'تأخیر ' + fa(Math.round((q.delay || 0) / 1000), 0) + ' ثانیه' : ''), src: q.source || '', age: q.ageSec }); });
+    return { G: G, order: order };
+  }
+  function liveWhy(st) { return { Live: 'قیمت چند ثانیه پیش از منبع رسیده است.', Delayed: 'قیمت رسیده ولی با تأخیر بیش از حد زنده (معمولاً منبع کند است).', Stale: 'آخرین قیمت از منبع زنده قدیمی است (بازار بسته یا منبع بی‌پاسخ)؛ برای این دارایی سیگنال جدید صادر نمی‌شود.', Offline: 'منبع زنده این دارایی در دسترس نیست؛ برای آن سیگنال جدید صادر نمی‌شود.' }[st]; }
+  function livePanel() {
+    var B = liveBreakdown(), box = h('details', { class: 'panel', style: 'margin-top:.6rem' }), any = false;
+    box.appendChild(h('summary', { text: 'جزئیات وضعیت داده زنده: کدام داراییِ هر کلاس و چرا' }));
+    B.order.forEach(function (st) { var g = B.G[st]; if (!g) return; any = true; var n = 0; Object.keys(g).forEach(function (m) { n += g[m].length; });
+      box.appendChild(h('h4', { text: (LIVEFA[st] || st) + ' — ' + fa(n, 0) + ' دارایی' })); box.appendChild(P(liveWhy(st), 'small muted'));
+      Object.keys(g).forEach(function (m) { box.appendChild(P(m + ' (' + fa(g[m].length, 0) + '): ' + g[m].slice(0, 25).map(function (x) { return x.sym + (st === 'Stale' || st === 'Offline' ? (x.src ? ' [' + x.src + ']' : '') + (x.age ? ' ' + fa(Math.round(x.age / 60), 0) + ' دقیقه' : '') : ''); }).join('، ') + (g[m].length > 25 ? ' …' : ''), 'small')); }); });
+    if (!any) box.appendChild(P('در حال حاضر چیزی از جمع‌کنندهٔ زنده نرسیده است.', 'small muted'));
+    box.appendChild(P('این شمارش فقط دارایی‌هایی است که برای قیمت لحظه‌ای منبع زنده دارند، نه همهٔ دارایی‌ها. «کهنه/قطع» یعنی آن منبع زنده جواب نمی‌دهد؛ تحلیل بر پایهٔ آخرین قیمت منتشرشده ادامه دارد ولی سیگنال جدید از آن دارایی صادر نمی‌شود.', 'small muted'));
+    return box;
+  }
   function heroEl(title, sub, f) { var S = Hub.live && Hub.live.status ? Hub.live.status() : null, sm = Hub.live && Hub.live.summary ? Hub.live.summary() : null, pills = [];
     pills.push(h('span', { class: 'pill ' + (f.tone === 'sev-good' ? 'ok' : f.tone === 'sev-warn' ? 'near' : 'est') }, [h('i', { class: 'dot' }), document.createTextNode(f.fa)]));
     if (S && S.connected && sm) { var b = sm.by || {}; pills.push(h('span', { class: 'pill live', title: 'جمع‌آوری‌کنندهٔ داده زنده وصل است' }, [h('i', { class: 'dot' }), document.createTextNode(fa(b.Live || 0, 0) + ' زنده')])); if (b.Delayed) pills.push(h('span', { class: 'pill delayed' }, [h('i', { class: 'dot' }), document.createTextNode(fa(b.Delayed, 0) + ' تأخیردار')])); if ((b.Stale || 0) + (b.Offline || 0)) pills.push(h('span', { class: 'pill stale' }, [h('i', { class: 'dot' }), document.createTextNode(fa((b.Stale || 0) + (b.Offline || 0), 0) + ' کهنه/قطع')])); }
     else pills.push(h('span', { class: 'pill est', title: 'برای قیمت زنده، hub-live را اجرا کنید' }, [h('i', { class: 'dot' }), document.createTextNode('داده زنده: وصل نیست')]));
-    return h('section', { class: 'hero' }, [h('div', { class: 'hero-top' }, [h('div', null, [h('h1', { text: title }), h('div', { class: 'hero-sub', 'data-notr': '1', text: sub + ' · آخرین پردازش ' + when(f.at) })]), h('div', { class: 'oc-badges' }, pills)]), f.tone !== 'sev-good' ? h('p', { class: 'small', style: 'margin:10px 0 0', text: f.cause + (f.action ? ' · اقدام: ' + f.action : '') }) : null]); }
+    return h('section', { class: 'hero' }, [h('div', { class: 'hero-top' }, [h('div', null, [h('h1', { text: title }), h('div', { class: 'hero-sub', 'data-notr': '1', text: sub + ' · آخرین پردازش ' + when(f.at) })]), h('div', { class: 'oc-badges' }, pills)]), f.tone !== 'sev-good' ? h('p', { class: 'small', style: 'margin:10px 0 0', text: f.cause + (f.action ? ' · اقدام: ' + f.action : '') }) : null, (S && S.connected && sm) ? livePanel() : null]); }
   function segCtl(S, key, opts, ctx) { return h('div', { class: 'seg', role: 'tablist' }, opts.map(function (o) { return h('button', { type: 'button', class: (S[key] || opts[0][0]) === o[0] ? 'on' : '', text: o[1], onclick: function () { S[key] = o[0]; ctx.rerender(); } }); })); }
   function emptyState(title, why) { return h('div', { class: 'empty' }, [h('b', { text: title }), h('span', { text: why })]); }
 
