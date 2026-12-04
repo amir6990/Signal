@@ -1,8 +1,8 @@
 {
- "at": "2026-12-04T11:17:40.119Z",
+ "at": "2026-12-04T11:42:52.539Z",
  "update": {
   "why": "done",
-  "ms": 221661
+  "ms": 187953
  },
  "engine": {
   "ok": true,
@@ -10,11 +10,12 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1796382998699,
+  "at": 1796384490314,
   "n": 733,
   "r": "done"
  },
  "pulled": [
+  "hub.news.v1",
   "hub.sigoptions.v1",
   "hub.sigtemporal.v1",
   "hub.longview.v1",
@@ -23,7 +24,6 @@
   "hub.sig-fx.v1",
   "hub.sigglobal.v1",
   "hub.central.v1",
-  "hub.news.v1",
   "hub.research.v1",
   "hub.ammim.v1",
   "hub.ammimnow.v1",
@@ -37,10 +37,10 @@
    "within5": 1087
   },
   "after": {
-   "n": 1661,
+   "n": 1667,
    "max": 20261202,
-   "atMax": 1078,
-   "within5": 1094
+   "atMax": 1083,
+   "within5": 1099
   },
   "tail": {
    "published": false,
