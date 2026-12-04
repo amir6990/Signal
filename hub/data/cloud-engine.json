@@ -1,8 +1,8 @@
 {
- "at": "2026-12-04T11:10:19.384Z",
+ "at": "2026-12-04T11:17:40.119Z",
  "update": {
   "why": "done",
-  "ms": 399545
+  "ms": 221661
  },
  "engine": {
   "ok": true,
@@ -10,7 +10,7 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1796382546163,
+  "at": 1796382998699,
   "n": 733,
   "r": "done"
  },
@@ -22,8 +22,8 @@
   "hub.sig-gold.v1",
   "hub.sig-fx.v1",
   "hub.sigglobal.v1",
-  "hub.news.v1",
   "hub.central.v1",
+  "hub.news.v1",
   "hub.research.v1",
   "hub.ammim.v1",
   "hub.ammimnow.v1",
@@ -39,8 +39,8 @@
   "after": {
    "n": 1661,
    "max": 20261202,
-   "atMax": 1072,
-   "within5": 1087
+   "atMax": 1078,
+   "within5": 1094
   },
   "tail": {
    "published": false,
