@@ -75,7 +75,7 @@
     var P = C().present(Object.assign({ key: key }, r)), k = D.stage, act = (k === 'confirmed' || k === 'progress') && r.st !== 'rej' && r.st !== 'exp' && r.st !== 'nodata';   // valid = confirmed or in progress only; pre-alerts and watch are «waiting»
     var statusFa = k === 'confirmed' ? 'تأییدشده' : k === 'progress' ? 'فعال' : k === 'pre' || k === 'watch' ? 'در انتظار' : k === 'ended' ? 'منقضی' : 'نامعتبر';
     return { active: act, stage: k, statusFa: statusFa, a9: D.a9, a9Fa: D.a9Fa, side: D.life && D.life.side || 'buy', why: D.life && D.life.why || r.why || '', e: D.life && D.life.e || null,
-      buy: P.buy, stop: P.stop, tp: P.tp, up: P.up, inv: P.inv, rr: P.rr, conf: P.conf, rank: P.rank, hz: r.hz || null, hzc: r.hzc || 'M', px: P.px, near: r.near || null, tz: r.tzState || null, p: P, D: D };
+      buy: P.buy, stop: P.stop, tp: P.tp, up: P.up, inv: P.inv, rr: P.rr, conf: P.conf, rank: P.rank, hz: r.hz || null, hzc: r.hzc || 'M', av: (r.hzv && r.hzv[String(r.hzc || 'M').toLowerCase()] || {}).av || null, px: P.px, near: r.near || null, tz: r.tzState || null, p: P, D: D };
   }
 
   function lazy(o, name, fn) { var v, done = false; Object.defineProperty(o, name, { enumerable: true, get: function () { if (!done) { v = fn(); done = true; } return v; } }); }

@@ -711,7 +711,14 @@
       if (n < AV.n) fails.push('نمونهٔ دارایی کم (' + n + ' < ' + AV.n + ')'); if (on < AV.oos) fails.push('برون‌نمونهٔ دارایی کم (' + on + ' < ' + AV.oos + ')'); else if (!(oR > 0)) fails.push('برون‌نمونهٔ دارایی منفی');
       if (n >= AV.n && !(c2 > 0)) fails.push('با هزینهٔ دوبرابر منفی'); if (on >= AV.oos && !(oc2 > 0)) fails.push('برون‌نمونه با هزینهٔ دوبرابر منفی');
       var w = oo.filter(function (x) { return x.r > 0; }).length, ci = wilson(w, on);
-      out[a] = { n: n, on: on, oR: isF(oR) ? Math.round(oR * 100) / 100 : null, c2: isF(c2) ? Math.round(c2 * 100) / 100 : null, hit: on ? Math.round(1000 * w / on) / 1000 : null, ci: ci ? [Math.round(ci[0] * 1000) / 1000, Math.round(ci[1] * 1000) / 1000] : null, ok: !fails.length, f: fails.join('؛ ') }; });
+      var tt = on >= AV.oos ? tstat(oo.map(function (x) { return x.r - (x.cr || 0); })) : NaN, pv = isF(tt) ? 1 - ncdf(tt) : NaN;
+      out[a] = { pv: isF(pv) ? Math.round(pv * 1e4) / 1e4 : null, n: n, on: on, oR: isF(oR) ? Math.round(oR * 100) / 100 : null, c2: isF(c2) ? Math.round(c2 * 100) / 100 : null, hit: on ? Math.round(1000 * w / on) / 1000 : null, ci: ci ? [Math.round(ci[0] * 1000) / 1000, Math.round(ci[1] * 1000) / 1000] : null, ok: !fails.length, f: fails.join('؛ ') }; });
+    // multiple testing: hundreds of assets are tested per market × horizon, so some pass by luck. Benjamini–Hochberg at q = 10 % over the assets that reached the
+    // sample thresholds; an asset that passes the plain tests but not BH is not approved.
+    var te = Object.keys(out).filter(function (a) { return out[a].ok && out[a].pv != null; }), all = Object.keys(out).filter(function (a) { return out[a].pv != null; }).sort(function (a, b) { return out[a].pv - out[b].pv; }), m = all.length, kmax = 0;
+    all.forEach(function (a, i) { if (out[a].pv <= 0.10 * (i + 1) / m) kmax = i + 1; });
+    var pass = {}; all.slice(0, kmax).forEach(function (a) { pass[a] = 1; });
+    te.forEach(function (a) { if (!pass[a]) { out[a].ok = false; out[a].f = 'پس از کنترل آزمون‌های چندگانه (BH، q=۱۰٪ روی ' + m + ' دارایی) معنادار نیست؛ ممکن است شانسی باشد'; } });
     return out;
   }
   function stratSel(bt, E, list) {
@@ -777,7 +784,7 @@
    * A card gets grade A–D from explicit, adjustable thresholds (VTH). C and D entry signals are NOT issued ("no signal").
    * Protective exits (stop, invalidation, close advice) are graded but never suppressed.
    * The evidence is stored (Strategy & Signal Database) and expires when weights, costs, thresholds or the engine change. */
-  var ENG_VER = '2026.12-val5-asset', MODEL_VER = 'd23-1405.09.01';   // MODEL_VER: version of the decision model (levels, execution, trend, verdict) stamped on every central record
+  var ENG_VER = '2026.12-val6-asset-bh', MODEL_VER = 'd23-1405.09.01';   // MODEL_VER: version of the decision model (levels, execution, trend, verdict) stamped on every central record
   var VTH = { ddMode: 'portfolio', costX: 2, nA: 60, nB: 30, nC: 15, oosA: 20, oosB: 10, pfA: 1.3, pfB: 1.1, expA: 0.1, tA: 2, tB: 1, foldA: 0.75, foldB: 0.5, decay: 0.5, maxAge: 30 };
   var VLIM = [
     'بک‌تست فقط هستهٔ تاریخی‌پذیر موتور را می‌آزماید (مدل‌های قیمت، حجم و جریان پول حقیقی). امتیاز کاربرگ سهام/طلا/ارز، خبر، جفت‌ها و رتبه‌بندی مقطعی در تاریخچه ذخیره نشده‌اند و در بک‌تست نیستند.',
@@ -1346,7 +1353,7 @@
       var lock = limitOf(z.a, E.acct).lim && X.h[t] === X.l[t] && cl > X.c[t - 1], exb = []; if (lock) exb.push('صف خرید (قفل سقف دامنه)'); if ((x.cls === 'stock' || x.cls === 'fund') && !x.c.liqOK) exb.push('نقدشوندگی کم'); if (rg === 'crisis') exb.push('رژیم بحرانی');
       add('exec', !exb.length, exb.length ? exb.join('؛ ') : 'محدودیت اجرایی دیده نشد');
       var fail = chk.filter(function (c) { return !c.ok; }), code = view !== 'up' ? (view === 'down' ? 'down' : !d1 ? 'nodata' : 'nocond') : !d1 ? 'nodata' : !d2 || !d3 ? 'nobt' : !dA ? 'noasset' : !d4 ? 'review' : fail.length ? 'nocond' : 'ok';
-      out[h] = { h: h, fa: H.fa, view: view, k: k, kfa: k ? STRFA[k] : null, row: row, fired: fired, chk: chk, code: code, status: GST[code], lv: lv, rrNow: rrNow, valId: k ? valIdOf(db, x.cls, h, k) : null, sigId: 'SIG-' + x.sym + '-' + X.d[t] + '-' + h, why: sr ? sr.why : '', data: sr ? sr.data : '' };
+      out[h] = { av: av ? { n: av.n, on: av.on, oR: av.oR, c2: av.c2, hit: av.hit, ci: av.ci, ok: av.ok } : null, h: h, fa: H.fa, view: view, k: k, kfa: k ? STRFA[k] : null, row: row, fired: fired, chk: chk, code: code, status: GST[code], lv: lv, rrNow: rrNow, valId: k ? valIdOf(db, x.cls, h, k) : null, sigId: 'SIG-' + x.sym + '-' + X.d[t] + '-' + h, why: sr ? sr.why : '', data: sr ? sr.data : '' };
     });
     return out;
   }
@@ -2275,7 +2282,7 @@
       var Lq = rec.L, odd = function (v) { return isF(v) && (v > rec.px * 5 || v < rec.px / 5); };
       if (!(rec.px > 1) || odd(Lq.buy && Lq.buy[0]) || odd(Lq.upConf) || odd(rec.stop) || odd(Lq.dnConf)) { rec.st = 'nodata'; rec.stFa = ST6.nodata; rec.why = 'دادهٔ قیمت ناسازگار است (قیمت ' + fa(rec.px) + ' با سطوح محاسبه‌شده از تاریخچه هم‌خوان نیست)؛ تا اصلاح داده هیچ سطح یا سیگنالی نمایش داده نمی‌شود.';
         rec.lo = rec.hi = rec.stop = rec.rr = NaN; rec.tp = []; rec.rank = null; rec.act = 'none'; rec.actFa = ACT8.none; rec.dataBad = true; rec.tier = 'none'; rec.tierFa = TIERFA.none;
-        rec.L = { buy: null, stop: null, tp: [], upConf: null, dnConf: null, inv: null, dnTp: [], floor: null, ceil: null, sup: [], res: [], tzT: [], after: [] }; } rec.hzv = {}; ['s', 'm', 'l'].forEach(function (h) { if (hv[h]) rec.hzv[h] = { view: hv[h].view, code: hv[h].code, fa: hv[h].fa, status: hv[h].status }; });
+        rec.L = { buy: null, stop: null, tp: [], upConf: null, dnConf: null, inv: null, dnTp: [], floor: null, ceil: null, sup: [], res: [], tzT: [], after: [] }; } rec.hzv = {}; ['s', 'm', 'l'].forEach(function (h) { if (hv[h]) rec.hzv[h] = { view: hv[h].view, code: hv[h].code, fa: hv[h].fa, status: hv[h].status, av: hv[h].av || null }; });
       var zT = R0 && R0.zmap && R0.zmap[x.key]; rec.trx = zT ? trendOfZ(zT) : null;
       rec.alt = altOf(R0, x, rec); if (rec.alt) { if (rec.alt.sup) { rec.L.sup = rec.alt.sup; rec.L.supSrc = rec.alt.supSrc; } if (rec.alt.res) { rec.L.res = rec.alt.res; rec.L.resSrc = rec.alt.resSrc; } rec.L.upD = rec.alt.upD; rec.L.dnD = rec.alt.dnD; rec.L.struct = rec.alt.struct;
         if (rec.L.far && rec.alt.best) { var bq = rec.alt.best; rec.L.farTxt += ' سناریوی جایگزین (آزموده‌نشده، سیگنال قطعی نیست): ' + bq.fa + ' در ' + fa(bq.entry) + ' (' + pct(bq.dist, 1) + ')، حد ضرر ' + fa(bq.stop) + '، اهداف ' + fa(bq.tp[0]) + ' / ' + fa(bq.tp[1]) + '، R:R ' + fa(bq.rr, 1) + '.'; rec.farTxt = rec.L.farTxt; } }
