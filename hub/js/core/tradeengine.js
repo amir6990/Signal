@@ -1807,6 +1807,8 @@
       if (s.st === 'confirmed') s.dIn = s.d0; R.sig.push(s); log(s, '—', s.st, 'فرصت جدید: ' + x.mk + '، اطمینان ' + fa(x.conf, 0) + '٪، درجه ' + x.grade + '، بازده به ریسک ' + fa(x.rr, 1), x.date); });
     if (R.sig.length > 1500) { R.arch = (R.arch || 0) + (R.sig.length - 1500); R.sig = R.sig.filter(function (s) { return ACTIVE[s.st]; }).concat(R.sig.filter(function (s) { return !ACTIVE[s.st]; }).slice(-(1500 - R.sig.filter(function (s) { return ACTIVE[s.st]; }).length))); }   // browser storage cap; the count of archived calls is kept
     if (R.log.length > 1500) R.log.splice(0, R.log.length - 1500);
+    // published with the central file (directive 46): keep it small — the replay needs lv/lv0/st/dates, not the long histories
+    R.sig.forEach(function (q) { if (q.hist && q.hist.length > 6) q.hist = q.hist.slice(-6); if (q.lvlog && q.lvlog.length > 12) q.lvlog = q.lvlog.slice(-12); });
     try { Ust.set(DKEY, R); } catch (e) { /* storage full: tracking continues in memory */ }
     var map = {}; R.sig.forEach(function (s) { if (ACTIVE[s.st]) map[s.key] = s; });
     // accountability: every issued call, never deleted or rewritten, scored against what happened

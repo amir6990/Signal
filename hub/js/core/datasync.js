@@ -15,7 +15,7 @@
   /* stocks (≈ 100 MB as plain JSON with full history) are published apart: rows packed as arrays and split in shards (stocks.json + stocks-1…n.json),
      each well under GitHub's limits; the small sets go first in their own commit, so a slow upload of the stocks never holds back the rest */
   var SKEY = 'hub.sigstocks.v1', SHARD = 6e6;
-  var FILES = { central: ['hub.central.v1', 'hub.learn.v1', 'hub.missed.v1', 'hub.scorecard.v1'], tse: ['hub.sigoptions.v1', 'hub.sigtemporal.v1', 'hub.longview.v1'], tgju: ['hub.sig-gold.v1', 'hub.sig-fx.v1', 'hub.sigglobal.v1'], news: ['hub.news.v1'], modellab: ['hub.modellab.v1'], ammim: ['hub.ammim.v1', 'hub.ammimnow.v1'], research: ['hub.research.v1'] };
+  var FILES = { central: ['hub.central.v1', 'hub.learn.v1', 'hub.missed.v1', 'hub.scorecard.v1', 'hub.tradedesk.v1'], tse: ['hub.sigoptions.v1', 'hub.sigtemporal.v1', 'hub.longview.v1'], tgju: ['hub.sig-gold.v1', 'hub.sig-fx.v1', 'hub.sigglobal.v1'], news: ['hub.news.v1'], modellab: ['hub.modellab.v1'], ammim: ['hub.ammim.v1', 'hub.ammimnow.v1'], research: ['hub.research.v1'] };
   var KEEP = ['set', 'tk', 'settings', 'f', 'sel', 'opt'];               // the phone keeps its own settings / filters
   var DEF = { repo: 'amir6990/Signal', branch: 'claude/iran-stock-signals-excel-guqwon', dir: 'hub/data', token: '', auto: false, autoPull: true, site: 'https://amir6990.github.io/Signal/hub/' };
   function ls() { try { return root.localStorage; } catch (e) { return null; } }
@@ -30,7 +30,8 @@
   function setCfg(c) { if (c && 'token' in c) c = Object.assign({}, c, { token: cleanTok(c.token) }); put(KEY, Object.assign(cfg(), c)); }
   // the central record has no meta (it is a computed verdict, not a feed): it counts as live when it has records, its time is its «at»
   // (before 2026-11-24 the phone skipped it as «not live», so the phone never received the computer's verdicts)
-  function live(S) { if (S && !S.meta && (S.versions || S.items)) return (S.versions || S.items).length > 0;   // learning-loop stores (directive 27)
+  function live(S) { if (S && S.version === 1 && Array.isArray(S.sig) && !S.meta) return S.sig.length > 0;   // signal registry (directive 46)
+    if (S && !S.meta && (S.versions || S.items)) return (S.versions || S.items).length > 0;   // learning-loop stores (directive 27)
     if (S && S.jobs && S.rs === 'd38') return S.jobs.length > 0;   // research trainer queue (directive 38)
     if (S && S.fam && S.v === 'am1') return Object.keys(S.fam).length > 0;   // AMMIM results (directive 34)
     if (S && S.by && !S.meta) return Object.keys(S.by).length > 0; return S && S.meta && S.meta.source && !/synthetic|illustrative/i.test(S.meta.source); }
