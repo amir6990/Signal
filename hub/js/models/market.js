@@ -335,6 +335,18 @@
         ctx.panel('موقعیت‌های من', [tr.length ? table(['نماد', 'قیمت خرید', 'قیمت فعلی', 'تعداد', 'سود/زیان خالص (ریال)', 'بازده', 'حد ضرر فعلی', 'اهداف', 'توصیهٔ سامانه', 'دلیل اصلی / هشدار', ''], tr) : emptyState('موقعیتی ثبت نشده', 'نماد، تاریخ، قیمت، تعداد و هزینه را وارد کنید تا سامانه به‌طور مداوم HOLD / SELL / REDUCE / ADD را با حد ضرر و هدف به‌روز نشان دهد.')]),
         ctx.panel('سابقهٔ تغییر توصیه‌ها (برای سنجش بعدی با نتیجهٔ واقعی)', [lg.length ? table(['زمان', 'نماد', 'از', 'به', 'قیمت', 'دلیل'], lg) : P('هنوز تغییری ثبت نشده است.')])); }
     draw(); return box; }
+  /* directive 46 · 4: past decisions against the real outcome (Hub.scorecard) */
+  function scoreTab(ctx) {
+    var SC = Hub.scorecard, box = h('div', { class: 'stack' });
+    if (!SC) return ctx.panel('کارنامه', [emptyState('ماژول کارنامه بارگذاری نشده است.')]);
+    var S = SC.summary(), cell = function (g) { return g.n ? [g.name, fa(g.n, 0), pc(g.hitNet, 1), g.ciNet ? pc(g.ciNet[0], 0) + ' تا ' + pc(g.ciNet[1], 0) : '—', pc(g.avgGross, 2), pc(g.avgNet, 2), pc(g.avg2, 2), g.n < 30 ? 'نمونهٔ کم — نتیجه‌گیری نکنید' : ''] : [g.name, '۰', '—', '—', '—', '—', '—', 'هنوز نتیجه‌ای نرسیده']; };
+    var span = S.span ? 'بازهٔ نتایج: ' + S.span[0] + ' تا ' + S.span[1] + ' (میلادی)' : '';
+    box.replaceChildren(
+      ctx.panel('روش', [P('در هر ساخت تصمیم مرکزی، «دید» موتور (صعودی/نزولی) هر دارایی در هر افق ثبت می‌شود؛ ردیف‌های یک دارایی و افق روی هم نمی‌افتند. پس از گذشت افق (' + ['s', 'm', 'l'].map(function (k) { return SC.HFA[k] + ' ' + fa(SC.HD[k], 0) + ' جلسه'; }).join('، ') + ') با قیمت تعدیل‌شدهٔ واقعی سنجیده می‌شود. نرخ برد پس از هزینهٔ رفت‌وبرگشت ' + pc(SC.COST, 1) + ' و بازده با هزینهٔ دوبرابر گزارش می‌شود؛ بازهٔ اطمینان ویلسون ۹۵٪ همراه با تعداد. این صفحه تصمیمی را تغییر نمی‌دهد و فقط می‌سنجد.'),
+        P('ثبت‌شده: ' + fa(S.rows, 0) + ' · نتیجه‌دار: ' + fa(S.scored, 0) + ' · در انتظار پایان افق: ' + fa(S.pending, 0) + (span ? ' · ' + span : ''))]),
+      ctx.panel('خط پایه: خرید بی‌قاعدهٔ همهٔ دارایی‌ها در همان افق (پس از هزینه)', [table(['افق', 'تعداد', 'نرخ برد', 'بازده خالص میانگین'], ['s', 'm', 'l'].map(function (k) { var b = S.base[k]; return [SC.HFA[k], fa(b.n, 0), b.n ? pc(b.hit, 1) : '—', b.n ? pc(b.avgNet, 2) : '—']; })), P('دید «صعودی» فقط وقتی ارزش دارد که از این خط پایه بهتر باشد؛ در بازار صعودی نرخ برد بالا به‌تنهایی دلیل مهارت نیست.')]),
+      ctx.panel('نتیجهٔ واقعی تصمیم‌ها', [S.scored ? table(['گروه', 'تعداد', 'نرخ برد پس از هزینه', 'بازهٔ اطمینان ۹۵٪', 'بازده ناخالص میانگین', 'بازده خالص', 'خالص با هزینهٔ دوبرابر', 'هشدار'], S.groups.map(cell)) : emptyState('هنوز هیچ افقی کامل نشده است. اولین نتایج کوتاه‌مدت پس از ' + fa(SC.HD.s, 0) + ' جلسهٔ معاملاتی از اولین ثبت می‌رسد؛ تا آن زمان عددی برای ادعا وجود ندارد.')]));
+    return box; }
   /* ---------- registration ---------- */
   function mk(id, title, heading, summary, tabs, kp) {
     Hub.toolkit.define({ id: id, title: title, sections: ['desk'], priority: 0, version: 1, storeKey: 'hub.' + id.replace(/-/g, '') + 'UI.v1', noFile: true, summary: summary,
@@ -345,7 +357,7 @@
   function kp(ctx) { var o = UN.opps(), f = freshness(); return [['Valid opportunities', function () { return fa(o.length, 0); }, function () { return 'فقط معتبرها'; }], ['Data state', function () { return f.fa; }, function () { return 'آخرین پردازش ' + when(f.at); }]]; }
   mk('market-dash', 'Market Intelligence & Trading Dashboard', 'داشبورد هوش بازار و فرصت‌های معاملاتی', 'The first page: market overview, valid trading opportunities, forecasts, assets near an opportunity, model status and alerts — from one decision layer.', [['dash', 'داشبورد', dash]]);
   mk('opportunities', 'Unified Trading Opportunities', 'فرصت‌های معاملاتی یکپارچه', 'Every opportunity of every market in one standard row with filters; click a row for the asset page.', [['opps', 'فرصت‌ها', oppsTab]], kp);
-  mk('my-invest', 'My Investments', 'سرمایه‌گذاری‌های من', 'Your positions judged by the same central decision: HOLD / SELL / REDUCE / ADD with stop, targets, reason and a log of every change.', [['mine', 'موقعیت‌ها', myInvestTab]]);
+  mk('my-invest', 'My Investments', 'سرمایه‌گذاری‌های من', 'Your positions judged by the same central decision: HOLD / SELL / REDUCE / ADD with stop, targets, reason and a log of every change.', [['mine', 'موقعیت‌ها', myInvestTab], ['score', 'کارنامه: پیش‌بینی در برابر واقعیت', scoreTab]]);
   mk('asset', 'Asset analysis', 'تحلیل دارایی', 'One page per asset: current status, forecast, trading opportunity, reason, model validity, chart and decision history.', [['asset', 'دارایی', assetTab]]);
   mk('live-monitor', 'Live Data Monitoring Center', 'مرکز پایش داده زنده', 'Sources, delay, completeness, assets without live data, backup sources, source disagreements and data alerts of the local live-data collector.', [['live', 'پایش داده', liveTab]], kp);
   mk('model-center', 'Model Intelligence Center', 'مرکز مدل‌ها', 'Three levels: the final result, the comparison, and the specialist lab (walk-forward, parameters, new models, validation).', [['l1', 'نتیجهٔ نهایی', modelTab1], ['l2', 'مقایسه', modelTab2], ['l3', 'آزمایشگاه تخصصی', modelTab3]]);

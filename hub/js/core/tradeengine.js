@@ -2308,6 +2308,8 @@
     if (Hub.moves && R0 && R0.zmap) { try { moveContext(by, R0); } catch (e) { /* the decompositions are optional */ } }
     // directive 27: the active learned version scores every asset at its last bar (pre-move probability, point in time) and is watched live
     if (Hub.learnRun && R0 && R0.zmap) { try { Hub.learnRun.score(by, R0.zmap); Hub.learnRun.monitor(R0.zmap); } catch (e) { /* the learned layer is optional */ } }
+    // directive 46 · 4: every view is recorded and, once its horizon has passed, scored against the real bars (past decisions vs outcomes)
+    if (Hub.scorecard && R0 && R0.zmap) { try { Hub.scorecard.update(by, R0.zmap); } catch (e) { /* the scorecard is a measurement, never a gate */ } }
     if (Hub.alerts && Hub.alerts.grade && R0 && R0.zmap) { try { Hub.alerts.grade(function (k) { var z = R0.zmap[k]; return z && z.a && !z.a.sample ? z.a.rows : null; }); } catch (e) { /* grading is best-effort */ } }
     // options (directive 22 · 2): the option model's proposals are recorded here too, so no page shows an option verdict of its own.
     // Their status is the option model's (liquidity-gated, not back-tested — stated on every record); they carry a rank within options only.
