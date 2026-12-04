@@ -32,8 +32,10 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   ok('owner = first /start chat', String(st.owner) === '111'); ok('stranger refused', sent.some(m => m.chat === '222' && /دسترسی ندارید/.test(m.text)) && !sent.some(m => m.chat === '222' && /Finance Hub —/.test(m.text)));
   // --- cycle 1: current data -> opportunities delivered with all numbers
   sent.length = 0; let r = await bot.cycle(cfg, st, hooks); const U1 = r.S, opps = U1.opps;
-  ok('fixture produced valid opportunities', opps.length >= 3, opps.length); const buys = sent.filter(m => /فرصت معاملاتی — خرید/.test(m.text));
-  ok('one buy message per valid opportunity', buys.length === opps.length, buys.length + ' vs ' + opps.length); ok('all messages go only to the owner chat', sent.every(m => m.chat === '111'));
+  ok('fixture produced valid opportunities', opps.length >= 3, opps.length); const digs = sent.filter(m => /فرصت‌های (خرید|فروش)/.test(m.text) && /مورد/.test(m.text)); const M = require('../messages');
+  ok('many new opportunities -> digest messages (not one message each)', digs.length >= 1 && sent.length <= 4, sent.length + ' msgs for ' + opps.length); ok('all messages go only to the owner chat', sent.every(m => m.chat === '111'));
+  ok('digest carries footer (time/base price/freshness)', digs.every(m => /زمان تولید/.test(m.text)));
+  const buys = opps.map(o => ({ chat: '111', text: M.opp(o) + M.foot(U1, o.px, o.opp.statusFa) }));
   const a = opps[0], txt = fa2en(buys.find(m => m.text.indexOf(a.sym) >= 0).text);
   ok('message carries entry zone, stop, targets, R/R, horizon, reason, times', [a.opp.buy[0], a.opp.buy[1], a.opp.stop, a.opp.tp[0]].every(v => txt.indexOf(fmt(v)) >= 0) && /محدودهٔ ورود/.test(txt) && /حد ضرر/.test(txt) && /نسبت ریسک/.test(txt) && /افق/.test(txt) && /دلیل/.test(txt) && /صدور/.test(txt), txt);
   ok('success probability is shown only if validation measured it, else the backing text', /احتمال رسیدن|منبع|پشتوانه/.test(txt) || !a.opp.probTarget);
@@ -63,7 +65,11 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   // --- commands (fresh data)
   SC.stale = false; r = await bot.cycle(cfg, st, hooks); const S = r.S; sent.length = 0; let id = 10;
   const cmd = async t => { sent.length = 0; queue.push(U(111, t, ++id)); await bot.pollOnce(cfg, st, S, 0); return sent.map(m => m.text).join('\n'); };
-  let o = await cmd('/opportunities'); ok('/opportunities lists the first 15 Hub opportunities (message cap)', S.opps.slice(0, 15).every(x => o.indexOf(x.sym) >= 0)); ok('/market', /وضعیت بازار/.test(await cmd('/market'))); o = await cmd('/status'); ok('/status shows the four dates line', /آخرین جلسهٔ داده/.test(o) && /وضعیت سیستم/.test(o), o);
+  let o = await cmd('/opportunities'); ok('/opportunities lists the first page (12) with paging hint', S.opps.slice(0, 12).every(x => o.indexOf(x.sym) >= 0) && (S.opps.length <= 12 || /صفحهٔ بعد/.test(o)));
+  { const x = S.opps[0], oo = await cmd('/opportunities ' + x.sym); ok('/opportunities <symbol> filters', oo.indexOf(x.sym) >= 0 && (oo.match(/ورود/g) || []).length <= 3, oo.slice(0, 200));
+    const f = await cmd('/find ' + String(x.sym).slice(0, 2)); ok('/find searches all assets', f.indexOf(x.sym) >= 0 && /\/asset/.test(f)); ok('/find with no text explains usage', /\/find/.test(await cmd('/find')));
+    const sl = await cmd('/opportunities sell'); ok('side filter yields only sell rows', !/🟢/.test(sl)); }
+  { const M = require('../messages'); ok('parseArgs: side/market/page/query', (p => p.side === 'buy' && p.market === 'bourse' && p.page === 3 && p.q === 'ABC')(M.parseArgs(['buy', 'بورس', '3', 'abc']))); } ok('/market', /وضعیت بازار/.test(await cmd('/market'))); o = await cmd('/status'); ok('/status shows the four dates line', /آخرین جلسهٔ داده/.test(o) && /وضعیت سیستم/.test(o), o);
   o = await cmd('/asset ' + S.opps[0].sym); ok('/asset shows price & status', o.indexOf(S.opps[0].sym) >= 0 && /وضعیت/.test(o)); ok('/asset unknown symbol handled', /پیدا نشد/.test(await cmd('/asset ZZZZ-NOPE')));
   ok('/portfolio lists issued signals', /سیگنال‌های صادرشده/.test(await cmd('/portfolio'))); ok('/signals', (await cmd('/signals')).length > 5);
   // --- per-chat settings

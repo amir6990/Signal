@@ -25,9 +25,10 @@ function api(cfg, method, params) {
     rq.on('timeout', () => rq.destroy(new Error('timeout'))); rq.on('error', e => rej(new Error(String(e.message).split(cfg.token).join('***')))); rq.end(body);
   });
 }
+const MENU = { keyboard: [[{ text: '/opportunities' }, { text: '/signals' }], [{ text: '/find' }, { text: '/status' }], [{ text: '/market' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
 async function send(cfg, chat, text) {
   const t = text.length > 4000 ? text.slice(0, 3990) + '…' : text;
-  for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
+  for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
 }
 /* ---------- event detection (pure function of snapshot + state) ---------- */
 const isExit = M.isExit;
@@ -52,7 +53,7 @@ function detect(S, st, cfg) {
   // 3) Hub alerts (support/resistance break, trend change, rising risk …) — id carries the data date so one event is sent once
   (S.alerts || []).forEach(al => { ev.push({ id: 'al:' + al.t + ':' + al.at, type: 'model', text: '🧪 ' + M.esc(al.fa) }); });
   // invalidation-level break on valid signals / near-opportunities (the level comes from the Hub decision record)
-  S.opps.concat(S.near).forEach(a => { const o = a.opp; if (!o || typeof o.inv !== 'number' || typeof a.px !== 'number' || !fresh) return; if (a.px <= o.inv) ev.push({ id: 'inv:' + a.key + ':' + (S.dates && S.dates.lastData), type: 'alerts', sym: a.sym, text: '🔻 شکست سطح ابطال — ' + M.esc(a.sym) + '\nقیمت: ' + M.num(a.px) + ' · سطح: ' + M.num(o.inv) }); });
+  S.opps.concat(S.near).forEach(a => { const o = a.opp; if (!o || !o.active || !Array.isArray(o.buy) || typeof o.inv !== 'number' || typeof a.px !== 'number' || !fresh) return; const sell = isExit(o), broken = sell ? (o.inv >= o.buy[1] && a.px >= o.inv) : (o.inv <= o.buy[0] && a.px <= o.inv); if (broken) ev.push({ id: 'inv:' + a.key + ':' + (S.dates && S.dates.lastData), type: 'alerts', sym: a.sym, text: '🔻 شکست سطح ابطال — ' + M.esc(a.sym) + '\nقیمت: ' + M.num(a.px) + ' · سطح: ' + M.num(o.inv) }); });
   // 4) model validity / data health
   const ms = JSON.stringify(S.models && (S.models.n || S.models.counts || S.models)); if (st.last.models && st.last.models !== ms) ev.push({ id: 'mdl:' + now, type: 'model', text: '🧪 وضعیت اعتبار مدل‌ها تغییر کرد\n' + M.esc(ms).slice(0, 600) }); st.last.models = ms;
   const D = S.dates; if (D && (D.stale || D.needRetest)) ev.push({ id: 'data:' + (D.stale ? 'stale' : 'retest') + ':' + D.lastData, type: 'data', text: '🗄 ' + (D.stale ? 'داده کهنه است' : 'مدل‌ها پس از دادهٔ جدید بازآزمایی نشده‌اند') + '\n' + M.esc(D.fa || '') + (D.warn ? '\n' + M.esc(D.warn) : '') });
@@ -64,14 +65,25 @@ const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', al
 function chatCfg(cfg, st, id) { return st.chats[id] || (st.chats[id] = { on: Object.assign({}, cfg.defaults), watch: [] }); }
 function allowed(cfg, st, id) { return (cfg.allowedChatIds || []).map(String).includes(String(id)) || (st.owner != null && String(st.owner) === String(id)); }
 function wants(c, e) { if (!c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
+/* many events of one kind in one cycle -> ONE digest message (the full text of each stays available via /asset SYMBOL); opportunity messages stay individual up to 3 */
+const KIND_TITLE = { inv: '🔻 شکست سطح ابطال', chg: '🔄 تغییر وضعیت', lvl: '✏️ تغییر سطوح سیگنال', end: '⚪️ خاتمه/ابطال سیگنال', buy: '🟢 فرصت‌های خرید', sell: '🔴 فرصت‌های فروش/خروج', hit: '🎯 رسیدن به هدف/حد ضرر', model: '🧪 تغییر اعتبار مدل' };
+function digest(pend) {
+  const g = {}; pend.forEach(e => { const k = String(e.id).split(':')[0]; (g[k] = g[k] || []).push(e); }); const out = [];
+  Object.keys(g).forEach(k => { const L = g[k]; if (L.length <= 3 || !e0(L).sym) { out.push(...L); return; }
+    const lines = L.slice(0, 30).map(e => { const t = e.text.split('\n'); const body = t.find((x, i) => i > 0 && x && !/^(—|⏱)/.test(x)) || ''; return '• ' + M.esc(e.sym) + (body ? ' — ' + body.slice(0, 110) : ''); });
+    const foot = (L[0].text.split('\n— — —\n')[1] || '').split('\n').slice(0, 2).join('\n');
+    out.push({ id: 'dig:' + k + ':' + L.length + ':' + L[0].id, type: L[0].type, members: L.map(e => e.id), text: (KIND_TITLE[k] || '🔔 رویدادها') + ' — ' + L.length + ' مورد\n' + lines.join('\n') + (L.length > 30 ? '\n… و ' + (L.length - 30) + ' مورد دیگر' : '') + '\nجزئیات هر مورد: /asset نماد' + (foot ? '\n— — —\n' + foot : '') }); });
+  return out;
+}
+function e0(L) { return L[0]; }
 async function deliver(cfg, st, events) {
   let sent = 0; const chats = Object.keys(st.chats).filter(id => allowed(cfg, st, id));
-  for (const e of events) { for (const id of chats) { const k = id + '|' + e.id; if (st.sent[k]) continue; if (!wants(chatCfg(cfg, st, id), e)) continue;
-    try { await send(cfg, id, e.text); st.sent[k] = Date.now(); sent++; } catch (er) { st.lastErr = er.message; } } }
+  for (const id of chats) { const pend = events.filter(e => !st.sent[id + '|' + e.id] && wants(chatCfg(cfg, st, id), e));
+    for (const e of digest(pend)) { try { await send(cfg, id, e.text); (e.members || [e.id]).forEach(m => { st.sent[id + '|' + m] = Date.now(); }); sent++; } catch (er) { st.lastErr = er.message; } } }
   const cut = Date.now() - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities — فرصت‌های معتبر اکنون', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals — فرصت‌های نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -81,8 +93,10 @@ async function onMessage(cfg, st, S, msg) {
   switch (cmd) {
     case '/help': return HELP;
     case '/market': return M.market(S);
-    case '/opportunities': return M.oppList(S);
-    case '/signals': return S.near.length ? S.near.slice(0, 15).map(a => '🟡 ' + M.esc(a.sym) + ' — ' + M.esc((a.opp && a.opp.statusFa) || '') + (a.opp && a.opp.why ? ' · ' + M.esc(a.opp.why.slice(0, 120)) : '')).join('\n') : 'اکنون دارایی نزدیک به فرصت وجود ندارد.';
+    case '/opportunities': return M.oppList(S, args);
+    case '/find': return M.find(S, args);
+    case '/menu': return HELP;
+    case '/signals': return M.nearList(S, args);
     case '/portfolio': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
       return 'سیگنال‌های صادرشده:\n' + L.map(s => (s.open ? '🟢 باز' : '⚪️ بسته (' + ({ stop: 'حد ضرر', ended: 'ابطال/پایان' }[s.closed] || s.closed) + ')') + ' · ' + M.esc(s.sym) + ' · ' + (s.kind === 'sell' ? 'فروش' : 'خرید') + ' · حد ضرر ' + M.num(s.stop) + ' · ' + M.when(s.first) + (s.hit.length ? ' · اهداف رسیده: ' + M.fa(s.hit.map(i => i + 1).join('،')) : '')).join('\n'); }
     case '/asset': { if (!args[0]) return 'نماد را وارد کنید: /asset نماد'; const q = args.join(' ').toUpperCase(); const a = (S.assets || []).find(x => String(x.sym).toUpperCase() === q || String(x.name || '').toUpperCase() === q); return a ? M.asset(a) : 'نماد پیدا نشد.'; }

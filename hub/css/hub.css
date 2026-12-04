@@ -697,3 +697,6 @@ details.fold { margin: .6rem 0; } details.fold > summary { cursor: pointer; padd
 .fc-dot { fill: var(--accent); stroke: var(--panel-2); stroke-width: 2; }
 .fc-cross { stroke: var(--muted); stroke-dasharray: 3 3; stroke-width: 1; }
 @media (max-width: 600px) { .kcards { grid-template-columns: repeat(2, 1fr); gap: 8px; } }
+.tfind { display:flex; gap:.6rem; align-items:center; margin:.4rem 0 .3rem; }
+.tfind input { max-width: 18rem; flex: 1 1 10rem; }
+th[aria-sort="ascending"]::after { content:" ▲"; font-size:.7em; } th[aria-sort="descending"]::after { content:" ▼"; font-size:.7em; }
