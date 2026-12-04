@@ -309,21 +309,9 @@
   function esSave(S) { try { U.store.set(ESK, S); } catch (e) { /* storage full */ } }
   function myGet() { var m = U.store.get(MYK, null) || {}; m.log = m.log || []; m.last = m.last || {}; return m; }
   function jnow() { var J = Hub.jalali; try { return J && J.jstr ? J.jstr(Math.floor(Date.now() / 864e5) + 2440588) : ''; } catch (e) { return ''; } }
-  function viewOf(p) { var all = UN.all(), k = p.key, v = k ? all.filter(function (x) { return x.key === k; })[0] : null; return v || all.filter(function (x) { return x.sym === p.asset || x.name === p.asset; })[0] || null; }
   var REC = { HOLD: 'نگهداری (HOLD)', SELL: 'فروش (SELL)', REDUCE: 'کاهش (REDUCE)', ADD: 'افزودن (ADD)', NA: 'عدم اقدام (NO ACTION)' };
   var RECC = { HOLD: 'sev-info', SELL: 'sev-crit', REDUCE: 'sev-warn', ADD: 'sev-good', NA: 'sev-info' };
-  /* the recommendation of ONE position: the central decision of the held asset, mapped to five outputs. A price fall alone never produces SELL and a price rise alone never
-     produces HOLD — the central decision rests on thesis validity, forecast validity, trend and reward/risk. Stale data blocks any action. */
-  function evalPos(p) {
-    var v = viewOf(p), o = { p: p, v: v, rec: 'NA', why: 'این دارایی در سامانه شناسایی نشد؛ نماد را با فهرست سامانه تطبیق دهید.' }; if (!v) return o;
-    var Cn = C.get(), r = Cn && Cn.by ? Cn.by[v.key] : null, st = v.status; o.key = v.key; o.px = v.live && isF(v.live.px) ? v.live.px : (r && r.px); if (!r) { o.why = 'رکورد مرکزی این دارایی نیست.'; return o; }
-    if (!isF(o.px)) { o.why = 'قیمت در دسترس نیست؛ توصیه‌ای صادر نمی‌شود.'; return o; }
-    if (st && (st.code === 'stale' || st.code === 'nodata')) { o.why = 'قیمت/داده کهنه است؛ روی قیمت قدیمی توصیه خرید یا فروش صادر نمی‌شود. ' + (st.cause || ''); return o; }
-    var D = C.decision(Object.assign({ key: v.key }, r, { held: true }), { C: Cn, noLedger: true }); if (!D) { o.why = 'تصمیم مرکزی در دسترس نیست.'; return o; }
-    var a = D.a9, ok = r.st === 'ok'; o.a9 = a; o.a9Fa = D.a9Fa; o.why = (D.why || (D.life && D.life.why) || D.a9Fa || '');
-    o.rec = a === 'sell' || a === 'close' ? 'SELL' : a === 'reduce' || a === 'tp' ? 'REDUCE' : a === 'scale' && ok ? 'ADD' : 'HOLD';
-    var L = r.lv || {}; o.stop = isF(+p.stop) && +p.stop > 0 ? Math.max(+p.stop, isF(L.stop) ? L.stop : 0) : (isF(L.stop) ? L.stop : null); o.tp = (L.tp || []).slice(0, 3); return o; }
-  function posRows() { var S = esGet(); return S.e.positions.filter(function (p) { return p.asset; }).map(evalPos); }
+  function posRows() { var S = esGet(); return S.e.positions.filter(function (p) { return p.asset; }).map(UN.position); }
   /* every change of recommendation is written once to a permanent log (for later comparison with outcomes) */
   function logChanges(rows) { var M = myGet(), ch = false; rows.forEach(function (o) { if (!o.key) return; var id = o.key + '|' + (o.p.date || '') + '|' + (o.p.entry || ''), was = M.last[id]; if (was !== o.rec) { M.log.push({ at: Date.now(), id: id, key: o.key, sym: o.v && o.v.sym, from: was || null, to: o.rec, why: String(o.why || '').slice(0, 240), px: o.px }); M.last[id] = o.rec; ch = true; } }); if (ch) { M.log = M.log.slice(-1000); try { U.store.set(MYK, M); } catch (e) { /* full */ } } return M; }
   function addPos(v, price, qty, fees, date, stop, tp1) { var S = esGet(), r = C.get() && C.get().by ? C.get().by[v.key] : null, L = r && r.lv || {};

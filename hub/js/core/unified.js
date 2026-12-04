@@ -219,5 +219,18 @@
     var O = opps(); F.opportunities = O.length; F.near = near().length; O.forEach(function (v) { var m = F.byMarket[v.market]; if (m) m.opps++; });
     return F;
   }
-  Hub.unified = { funnel: funnel, TIERFA: TIERFA, TIERSH: TIERSH, coverage: coverage, datesInfo: datesInfo, oppSource: oppSource, histOf: histOf, NEED: NEED, view: view, all: all, opps: opps, near: near, overview: overview, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
+  function viewOf(p) { var al = all(), k = p.key, v = k ? al.filter(function (x) { return x.key === k; })[0] : null; return v || al.filter(function (x) { return x.sym === p.asset || x.name === p.asset; })[0] || null; }
+  /* the recommendation of ONE position: the central decision of the held asset, mapped to five outputs. A price fall alone never produces SELL and a price rise alone never
+     produces HOLD — the central decision rests on thesis validity, forecast validity, trend and reward/risk. Stale data blocks any action. */
+  function position(p) {
+    var v = viewOf(p), o = { p: p, v: v, rec: 'NA', why: 'این دارایی در سامانه شناسایی نشد؛ نماد را با فهرست سامانه تطبیق دهید.' }; if (!v) return o;
+    var Cn = C().get(), r = Cn && Cn.by ? Cn.by[v.key] : null, st = v.status; o.key = v.key; o.px = v.live && isF(v.live.px) ? v.live.px : (r && r.px); if (!r) { o.why = 'رکورد مرکزی این دارایی نیست.'; return o; }
+    if (!isF(o.px)) { o.why = 'قیمت در دسترس نیست؛ توصیه‌ای صادر نمی‌شود.'; return o; }
+    if (st && (st.code === 'stale' || st.code === 'nodata')) { o.why = 'قیمت/داده کهنه است؛ روی قیمت قدیمی توصیه خرید یا فروش صادر نمی‌شود. ' + (st.cause || ''); return o; }
+    var D = C().decision(Object.assign({ key: v.key }, r, { held: true }), { C: Cn, noLedger: true }); if (!D) { o.why = 'تصمیم مرکزی در دسترس نیست.'; return o; }
+    var a = D.a9, ok = r.st === 'ok'; o.a9 = a; o.a9Fa = D.a9Fa; o.why = (D.why || (D.life && D.life.why) || D.a9Fa || '');
+    o.rec = a === 'sell' || a === 'close' ? 'SELL' : a === 'reduce' || a === 'tp' ? 'REDUCE' : a === 'scale' && ok ? 'ADD' : 'HOLD';
+    if (isF(+p.stop) && +p.stop > 0 && o.px <= +p.stop) { o.rec = 'SELL'; o.stopHit = true; o.why = 'قیمت ' + o.px + ' به حد ضرر ثبت‌شدهٔ شما (' + p.stop + ') رسید یا زیر آن است: خروج.'; }
+    var L = r.lv || {}; o.stop = isF(+p.stop) && +p.stop > 0 ? Math.max(+p.stop, isF(L.stop) ? L.stop : 0) : (isF(L.stop) ? L.stop : null); o.tp = (L.tp || []).slice(0, 3); return o; }
+  Hub.unified = { position: position, funnel: funnel, TIERFA: TIERFA, TIERSH: TIERSH, coverage: coverage, datesInfo: datesInfo, oppSource: oppSource, histOf: histOf, NEED: NEED, view: view, all: all, opps: opps, near: near, overview: overview, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
 })(typeof window !== 'undefined' ? window : this);

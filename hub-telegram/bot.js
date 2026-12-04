@@ -31,7 +31,7 @@ async function send(cfg, chat, text) {
   for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
 }
 /* ---------- event detection (pure function of snapshot + state) ---------- */
-const isExit = M.isExit;
+const isExit = M.isExit, isF0 = x => typeof x === 'number' && isFinite(x);
 function detect(S, st, cfg) {
   const ev = [], byKey = {}; S.opps.forEach(a => { byKey[a.key] = a; }); const now = S.at, fresh = !(S.dates && S.dates.stale);
   // 1) opportunities — only validated, active ones, and never when the data is stale
@@ -57,14 +57,20 @@ function detect(S, st, cfg) {
   // 4) model validity / data health
   const ms = JSON.stringify(S.models && (S.models.n || S.models.counts || S.models)); if (st.last.models && st.last.models !== ms) ev.push({ id: 'mdl:' + now, type: 'model', text: '🧪 وضعیت اعتبار مدل‌ها تغییر کرد\n' + M.esc(ms).slice(0, 600) }); st.last.models = ms;
   const D = S.dates; if (D && (D.stale || D.needRetest)) ev.push({ id: 'data:' + (D.stale ? 'stale' : 'retest') + ':' + D.lastData, type: 'data', text: '🗄 ' + (D.stale ? 'داده کهنه است' : 'مدل‌ها پس از دادهٔ جدید بازآزمایی نشده‌اند') + '\n' + M.esc(D.fa || '') + (D.warn ? '\n' + M.esc(D.warn) : '') });
+  // 5) my positions (directive 46): the same central decision as the app; only a CHANGE into SELL / REDUCE / ADD (or back) is sent, never on stale data
+  if (typeof Hub !== 'undefined' && Hub.unified && Hub.unified.position && fresh) { st.posRec = st.posRec || {}; const day = Math.floor(now / 864e5);
+    Object.keys(st.pos || {}).forEach(chat => (st.pos[chat] || []).forEach(p => { let o; try { o = Hub.unified.position({ asset: p.sym, key: p.key, entry: p.price, qty: p.qty, fees: p.fees, stop: p.stop, date: p.date }); } catch (e) { return; }
+      if (!o || o.rec === 'NA' || !isF0(o.px)) return; const rid = chat + '|' + p.id, prev = st.posRec[rid];
+      if (prev == null) { st.posRec[rid] = o.rec; return; }
+      if (prev !== o.rec) { ev.push({ id: 'pos:' + rid + ':' + prev + '>' + o.rec + ':' + day, type: 'pos', chat, sym: p.sym, px: o.px, text: M.posChange(p, o, prev) }); st.posRec[rid] = o.rec; } })); }
   ev.forEach(e => { if (!e.text.includes('زمان تولید')) e.text += M.foot(S, e.px != null ? e.px : ((S.assets || []).find(x => x.sym === e.sym) || {}).px, e.st); });
   return ev;
 }
 /* ---------- routing / settings ---------- */
-const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', alerts: 'هشدارها', model: 'اعتبار مدل', data: 'وضعیت داده' };
+const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', alerts: 'هشدارها', model: 'اعتبار مدل', data: 'وضعیت داده', pos: 'تغییر توصیهٔ موقعیت‌های من' };
 function chatCfg(cfg, st, id) { return st.chats[id] || (st.chats[id] = { on: Object.assign({}, cfg.defaults), watch: [] }); }
 function allowed(cfg, st, id) { return (cfg.allowedChatIds || []).map(String).includes(String(id)) || (st.owner != null && String(st.owner) === String(id)); }
-function wants(c, e) { if (!c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
+function wants(c, e) { if (e.type === 'pos' ? c.on.pos === false : !c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
 /* many events of one kind in one cycle -> ONE digest message (the full text of each stays available via /asset SYMBOL); opportunity messages stay individual up to 3 */
 const KIND_TITLE = { inv: '🔻 شکست سطح ابطال', chg: '🔄 تغییر وضعیت', lvl: '✏️ تغییر سطوح سیگنال', end: '⚪️ خاتمه/ابطال سیگنال', buy: '🟢 فرصت‌های خرید', sell: '🔴 فرصت‌های فروش/خروج', hit: '🎯 رسیدن به هدف/حد ضرر', model: '🧪 تغییر اعتبار مدل' };
 function digest(pend) {
@@ -78,12 +84,12 @@ function digest(pend) {
 function e0(L) { return L[0]; }
 async function deliver(cfg, st, events) {
   let sent = 0; const chats = Object.keys(st.chats).filter(id => allowed(cfg, st, id));
-  for (const id of chats) { const pend = events.filter(e => !st.sent[id + '|' + e.id] && wants(chatCfg(cfg, st, id), e));
+  for (const id of chats) { const pend = events.filter(e => (!e.chat || String(e.chat) === String(id)) && !st.sent[id + '|' + e.id] && wants(chatCfg(cfg, st, id), e));
     for (const e of digest(pend)) { try { await send(cfg, id, e.text); (e.members || [e.id]).forEach(m => { st.sent[id + '|' + m] = Date.now(); }); sent++; } catch (er) { st.lastErr = er.message; } } }
   const cut = Date.now() - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/buy نماد قیمت تعداد هزینه — ثبت موقعیت من (فقط برای پایش)', '/sell نماد — حذف موقعیت از پایش', '/positions — موقعیت‌های من با توصیهٔ HOLD / SELL / REDUCE / ADD', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -100,6 +106,12 @@ async function onMessage(cfg, st, S, msg) {
     case '/portfolio': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
       return 'سیگنال‌های صادرشده:\n' + L.map(s => (s.open ? '🟢 باز' : '⚪️ بسته (' + ({ stop: 'حد ضرر', ended: 'ابطال/پایان' }[s.closed] || s.closed) + ')') + ' · ' + M.esc(s.sym) + ' · ' + (s.kind === 'sell' ? 'فروش' : 'خرید') + ' · حد ضرر ' + M.num(s.stop) + ' · ' + M.when(s.first) + (s.hit.length ? ' · اهداف رسیده: ' + M.fa(s.hit.map(i => i + 1).join('،')) : '')).join('\n'); }
     case '/asset': { if (!args[0]) return 'نماد را وارد کنید: /asset نماد'; const q = args.join(' ').toUpperCase(); const a = (S.assets || []).find(x => String(x.sym).toUpperCase() === q || String(x.name || '').toUpperCase() === q); return a ? M.asset(a) : 'نماد پیدا نشد.'; }
+    case '/buy': { const s = (args[0] || '').toUpperCase(), n = a => Number(String(a || '').replace(/[,٬]/g, '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))), price = n(args[1]), qty = n(args[2]), fees = n(args[3]) || 0;
+      const a = (S.assets || []).find(x => String(x.sym).toUpperCase() === s); if (!s || !a) return 'نماد پیدا نشد. نمونه: /buy فملی 12500 1000 50000 (نماد، قیمت خرید، تعداد، هزینه‌ها به ریال). برای جستجو: /find متن';
+      if (!(price > 0)) return 'قیمت خرید معتبر نیست. نمونه: /buy ' + s + ' 12500 1000 50000';
+      st.pos = st.pos || {}; const L = st.pos[id] = st.pos[id] || []; const pid = String(Date.now()); L.push({ id: pid, sym: a.sym, key: a.key, price, qty: qty > 0 ? qty : null, fees, date: new Date().toISOString().slice(0, 10) }); return 'ثبت شد: ' + M.esc(a.sym) + ' با قیمت ' + M.num(price) + (qty > 0 ? ' و تعداد ' + M.num(qty) : '') + '\nهر تغییر توصیه (فروش/کاهش/افزودن) به شما اطلاع داده می‌شود. فهرست: /positions'; }
+    case '/sell': { const s = (args[0] || '').toUpperCase(); const L = (st.pos && st.pos[id]) || []; const k = L.findIndex(p => String(p.sym).toUpperCase() === s); if (k < 0) return 'این نماد در موقعیت‌های شما نیست. فهرست: /positions'; const p = L.splice(k, 1)[0]; if (st.posRec) delete st.posRec[id + '|' + p.id]; return 'از فهرست حذف شد: ' + M.esc(p.sym) + ' (این ربات هیچ معامله‌ای انجام نمی‌دهد؛ فقط فهرست پایش را به‌روز می‌کند).'; }
+    case '/positions': { const L = (st.pos && st.pos[id]) || []; const rows = L.map(p => ({ p, o: Hub.unified.position({ asset: p.sym, key: p.key, entry: p.price, qty: p.qty, fees: p.fees, stop: p.stop, date: p.date }) })); return M.posList(rows); }
     case '/status': return M.status(S, st.last);
     case '/settings': return 'اعلان‌ها:\n' + Object.keys(TYPES).map(k => (c.on[k] ? '✅ ' : '⬜️ ') + TYPES[k] + ' (' + k + ')').join('\n') + '\nدارایی‌های پیگیری‌شده: ' + (c.watch.length ? c.watch.join('، ') : 'همه');
     case '/notify': { const k = (args[0] || '').toLowerCase(), v = (args[1] || '').toLowerCase(); if (!TYPES[k] || !['on', 'off'].includes(v)) return 'نمونه: /notify buy off'; c.on[k] = v === 'on'; return TYPES[k] + (c.on[k] ? ' روشن شد.' : ' خاموش شد.'); }

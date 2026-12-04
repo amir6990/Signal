@@ -72,6 +72,16 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   { const M = require('../messages'); ok('parseArgs: side/market/page/query', (p => p.side === 'buy' && p.market === 'bourse' && p.page === 3 && p.q === 'ABC')(M.parseArgs(['buy', 'بورس', '3', 'abc']))); } ok('/market', /وضعیت بازار/.test(await cmd('/market'))); o = await cmd('/status'); ok('/status shows the four dates line', /آخرین جلسهٔ داده/.test(o) && /وضعیت سیستم/.test(o), o);
   o = await cmd('/asset ' + S.opps[0].sym); ok('/asset shows price & status', o.indexOf(S.opps[0].sym) >= 0 && /وضعیت/.test(o)); ok('/asset unknown symbol handled', /پیدا نشد/.test(await cmd('/asset ZZZZ-NOPE')));
   ok('/portfolio lists issued signals', /سیگنال‌های صادرشده/.test(await cmd('/portfolio'))); ok('/signals', (await cmd('/signals')).length > 5);
+  // --- directive 46: positions (private bot state), the same central decision as the app, change alerts only on a real change
+  { const A0 = S.opps[0], pr = Math.round((A0.px || 1000) * 0.97); const r1 = await cmd('/buy ' + A0.sym + ' ' + pr + ' 1000 50000'); ok('/buy registers a position', /ثبت شد/.test(r1), r1);
+    ok('/buy rejects an unknown symbol', /پیدا نشد/.test(await cmd('/buy ZZZZNOPE 100 1')));
+    const rl = await cmd('/positions'); ok('/positions shows symbol, P&L and one of the five outputs', rl.indexOf(A0.sym) >= 0 && /HOLD|SELL|REDUCE|ADD|NO ACTION/.test(rl) && /سود\/زیان خالص/.test(rl), rl.slice(0, 200));
+    const p0 = st.pos['111'][0], rid = '111|' + p0.id, cur = Object.assign({}, st.posRec || {}); const evs0 = bot.detect(S, st, cfg); ok('first look at a position stores the state, sends nothing', !evs0.some(e => e.type === 'pos'));
+    const now = st.posRec[rid]; ok('a recommendation is stored', !!now, JSON.stringify(st.posRec)); st.posRec[rid] = now === 'SELL' ? 'HOLD' : 'SELL';
+    const evs1 = bot.detect(S, st, cfg).filter(e => e.type === 'pos'); ok('a changed recommendation produces ONE alert to the owner only', evs1.length === 1 && evs1[0].chat === '111' && /تغییر توصیه/.test(evs1[0].text), evs1.length);
+    ok('no repeat while unchanged', bot.detect(S, st, cfg).filter(e => e.type === 'pos').length === 0);
+    st.posRec[rid] = now === 'SELL' ? 'HOLD' : 'SELL'; const S2 = Object.assign({}, S, { dates: Object.assign({}, S.dates, { stale: true }) }); ok('stale data: no position alerts', bot.detect(S2, st, cfg).filter(e => e.type === 'pos').length === 0);
+    ok('/sell removes it', /حذف شد/.test(await cmd('/sell ' + A0.sym)) && st.pos['111'].length === 0); }
   // --- per-chat settings
   await cmd('/notify buy off'); ok('/notify buy off stored', st.chats['111'].on.buy === false); await cmd('/watch ' + S.opps[1].sym); ok('/watch stored', st.chats['111'].watch.length === 1);
   const k2 = S.opps[3] && S.opps[3].key; sent.length = 0;
