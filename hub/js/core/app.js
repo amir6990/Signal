@@ -46,7 +46,7 @@
   var PLACE = { 'strategy-engine': 'strategy', company: 'statements', auditor: 'statements', valsummary: 'valuation', dcf: 'valuation', comps: 'valuation', precedents: 'valuation', wacc: 'valuation', 'rm-valuation': 'valuation',
     financing: 'financing', fundraise: 'financing', 'rm-capital': 'financing', 'rm-finmgmt': 'financing', 'debt-capacity': 'bonds', 'bond-issue': 'bonds', bond: 'bonds', 'bond-suite': 'bonds',
     ipo: 'ipo', 'ipo-suite': 'ipo', 'rm-governance': 'ipo', 'ma-suite': 'ib', accretion: 'ib', 'acq-pricing': 'ib', 'target-screen': 'ib', 'buyer-universe': 'ib', 'bid-compare': 'ib',
-    lbo: 'pe', 'pe-suite': 'pe', 'trading-engine': 'trading', astro: 'trading', 'time-price': 'trading', 'model-lab': 'desk', 'ammim': 'desk', 'research': 'desk', 'forecast': 'desk', 'market-dash': 'desk', 'opportunities': 'desk', 'asset': 'desk', 'model-center': 'desk', 'trade-center': 'desk', 'analysis-center': 'desk', 'long-view': 'iran', 'efi': 'iran' };
+    lbo: 'pe', 'pe-suite': 'pe', 'trading-engine': 'trading', astro: 'trading', 'time-price': 'trading', 'model-lab': 'desk', 'ammim': 'desk', 'research': 'desk', 'forecast': 'desk', 'market-dash': 'desk', 'my-invest': 'desk', 'opportunities': 'desk', 'asset': 'desk', 'model-center': 'desk', 'trade-center': 'desk', 'analysis-center': 'desk', 'long-view': 'iran', 'efi': 'iran' };
   var OLD = { audit: 'statements', finmgmt: 'financing', finance: 'financing', buyside: 'ib', sellside: 'ib', signals: 'trading' };
   // tools shown inside another page (the strategy engine or a suite): reachable, but not listed twice
   var STRAT_IN = { 'strategy-studio': 'studio', 'rm-strategy': 'rm', 'five-forces': 'ff', kernel: 'kn', 'blue-ocean': 'bo', 'playing-to-win': 'pw' };
@@ -91,7 +91,7 @@
     if (MOD && MAN()) sharedHere().concat(modOf('data-center') === MOD ? ['data-center'] : []).forEach(function (id) { var t = byId(id); if (t) nav.appendChild(link(id, id === 'data-center' ? 'مرکز به‌روزرسانی داده‌ها' : t.title, null, true)); });
     // module page: only this module (its own tools); the hub and the single-file build keep the system-wide links
     // the desktop application (single shell): the nine-item main menu of directive 36; every other tool stays reachable below it
-    if (root.HUB_APP) { var MAINM = [['market-dash', 'داشبورد بازار', []], ['forecast', 'مرکز پیش‌بینی', []], ['opportunities', 'فرصت‌های معاملاتی', [['trade-center', 'مرکز جامع قبلی (نمای تخصصی)']]],
+    if (root.HUB_APP) { var MAINM = [['market-dash', 'داشبورد بازار', []], ['forecast', 'مرکز پیش‌بینی', []], ['opportunities', 'فرصت‌های معاملاتی', [['trade-center', 'مرکز جامع قبلی (نمای تخصصی)']]], ['my-invest', 'سرمایه‌گذاری‌های من', []],
         ['asset', 'تحلیل دارایی', [['sig-stocks', 'سهام و صندوق‌ها'], ['sig-gold', 'طلا و سکه'], ['sig-fx', 'دلار و ارز'], ['long-view', 'بازارهای ایران: سه افق'], ['iran-macro', 'اقتصاد ایران'], ['time-price', 'سناریوهای زمان و قیمت'], ['sig-temporal', 'چرخه‌های زمانی'], ['astro', 'چرخه‌های سیاره‌ای (پژوهشی)'], ['trading-engine', 'تحلیل کامل موتور (سنگین؛ بار اول حدود یک دقیقه)']]],
         ['model-center', 'مرکز مدل‌ها', [['model-lab', 'آزمایشگاه مدل‌ها'], ['ammim', 'مدل اختصاصی هوشمند بازار (AMMIM)'], ['research', 'موتور تحقیق و انتخاب مدل']]],
         ['analysis-center', 'تحلیل و اعتبارسنجی', []], ['data-center', 'مدیریت داده', [['market-data', 'مرکز داده‌های بازار']]], ['data-sources', 'تنظیمات و کلیدها', []]];
