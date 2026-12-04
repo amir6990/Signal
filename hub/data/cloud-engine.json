@@ -1,8 +1,8 @@
 {
- "at": "2026-12-04T12:38:23.253Z",
+ "at": "2026-12-04T18:11:45.964Z",
  "update": {
   "why": "done",
-  "ms": 371154
+  "ms": 353156
  },
  "engine": {
   "ok": true,
@@ -10,7 +10,7 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1796387795376,
+  "at": 1796407810326,
   "n": 733,
   "r": "done"
  },
@@ -25,9 +25,10 @@
   "hub.modellab.v1",
   "hub.central.v1",
   "hub.scorecard.v1",
+  "hub.tradedesk.v1",
+  "hub.research.v1",
   "hub.ammim.v1",
   "hub.ammimnow.v1",
-  "hub.research.v1",
   "hub.sigstocks.v1"
  ],
  "stocks": {
