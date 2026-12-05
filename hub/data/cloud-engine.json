@@ -1,8 +1,8 @@
 {
- "at": "2026-12-05T14:30:51.589Z",
+ "at": "2026-12-05T22:49:41.652Z",
  "update": {
   "why": "done",
-  "ms": 189035
+  "ms": 287192
  },
  "engine": {
   "ok": true,
@@ -10,22 +10,22 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1796480978868,
-  "n": 733,
+  "at": 1796510910655,
+  "n": 734,
   "r": "done"
  },
  "pulled": [
+  "hub.news.v1",
   "hub.central.v1",
   "hub.scorecard.v1",
   "hub.tradedesk.v1",
   "hub.sigoptions.v1",
   "hub.sigtemporal.v1",
   "hub.longview.v1",
-  "hub.news.v1",
+  "hub.modellab.v1",
   "hub.sig-gold.v1",
   "hub.sig-fx.v1",
   "hub.sigglobal.v1",
-  "hub.modellab.v1",
   "hub.research.v1",
   "hub.ammim.v1",
   "hub.ammimnow.v1",
@@ -39,14 +39,15 @@
    "within5": 1087
   },
   "after": {
-   "n": 1661,
-   "max": 20261202,
-   "atMax": 1078,
-   "within5": 1094
+   "n": 1667,
+   "max": 20261205,
+   "atMax": 1090,
+   "within5": 1111
   },
   "tail": {
-   "published": false,
-   "why": "not-advanced"
+   "published": true,
+   "shards": 3,
+   "last": 20261205
   }
  },
  "files": [
