@@ -1,8 +1,8 @@
 {
- "at": "2026-12-06T22:58:29.296Z",
+ "at": "2026-12-07T17:18:45.232Z",
  "update": {
   "why": "done",
-  "ms": 485246
+  "ms": 462566
  },
  "engine": {
   "ok": true,
@@ -10,13 +10,12 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1796597838179,
+  "at": 1796663840495,
   "n": 735,
   "r": "done"
  },
  "pulled": [
   "hub.modellab.v1",
-  "hub.news.v1",
   "hub.central.v1",
   "hub.scorecard.v1",
   "hub.tradedesk.v1",
@@ -26,6 +25,7 @@
   "hub.sig-gold.v1",
   "hub.sig-fx.v1",
   "hub.sigglobal.v1",
+  "hub.news.v1",
   "hub.research.v1",
   "hub.ammim.v1",
   "hub.ammimnow.v1",
@@ -33,21 +33,21 @@
  ],
  "stocks": {
   "before": {
-   "n": 1667,
-   "max": 20261205,
-   "atMax": 1090,
-   "within5": 1111
-  },
-  "after": {
    "n": 1669,
    "max": 20261206,
    "atMax": 1093,
    "within5": 1119
   },
+  "after": {
+   "n": 1669,
+   "max": 20261207,
+   "atMax": 1087,
+   "within5": 1117
+  },
   "tail": {
    "published": true,
    "shards": 3,
-   "last": 20261206
+   "last": 20261207
   }
  },
  "files": [
