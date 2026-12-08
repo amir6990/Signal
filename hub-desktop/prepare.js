@@ -2,8 +2,8 @@
 const fs = require('fs'), path = require('path');
 const SRC = process.env.HUB_PUBLIC || '/home/claude/hub/mobile/public', DST = path.join(__dirname, 'public');
 fs.rmSync(DST, { recursive: true, force: true }); fs.cpSync(SRC, DST, { recursive: true, filter: s => { const r = path.relative(SRC, s); return !(r === 'data' || r.startsWith('data' + path.sep)); } });
-const { ALLOW } = require(process.env.HUB_SERVER || '/home/claude/hub/mobile/server.js');
-fs.writeFileSync(path.join(__dirname, 'allow.js'), '// generated from mobile/server.js — the same hosts the PC server forwards to\nmodule.exports = { ALLOW: new Set(' + JSON.stringify([...ALLOW]) + ') };\n');
+const { ALLOW, POST = [] } = require(process.env.HUB_SERVER || (fs.existsSync('/home/claude/hub/mobile/server.js') ? '/home/claude/hub/mobile/server.js' : path.join(__dirname, 'server.js')));
+fs.writeFileSync(path.join(__dirname, 'allow.js'), '// generated from mobile/server.js — the same hosts the PC server forwards to (POST: exact URLs only)\nmodule.exports = { ALLOW: new Set(' + JSON.stringify([...ALLOW]) + '), POST: ' + JSON.stringify(POST) + ' };\n');
 // the live-data collector (hub-live) runs inside the app, so live prices flow whenever the app is open — no separate program to start
 const LIVE = path.join(__dirname, 'live'), LSRC = process.env.HUB_LIVE_SRC || path.join(__dirname, '..', 'hub-live');
 fs.rmSync(LIVE, { recursive: true, force: true }); fs.mkdirSync(LIVE, { recursive: true });
