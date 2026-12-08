@@ -8,7 +8,8 @@
 const { app, BrowserWindow, protocol, net, ipcMain, shell, Menu, dialog, utilityProcess } = require('electron');
 const path = require('path'), fs = require('fs');
 const PUB = path.join(__dirname, 'public');
-const { ALLOW } = require('./allow.js');
+const { ALLOW, POST = [] } = require('./allow.js');   // POST: the exact URLs a JSON POST may go to (tse.ir time-series data)
+const postOK = (t) => { let u; try { u = new URL(t); } catch (e) { return false; } return u.protocol === 'https:' && !u.search && !u.hash && !u.username && POST.includes(u.origin + u.pathname); };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mjs': 'text/javascript; charset=utf-8' };
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'hub', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
@@ -17,20 +18,25 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 let win = null, bg = null, bgReadyAt = 0;
 const T0 = Date.now(), cache = new Map();
 const cors = { 'access-control-allow-origin': '*' };
-async function proxy(target) {
+async function proxy(target, body) {
   let u; try { u = new URL(target); } catch (e) { return new Response('bad url', { status: 400, headers: cors }); }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return new Response('bad scheme', { status: 400, headers: cors });
   if (!ALLOW.has(u.hostname)) return new Response('host not allowed: ' + u.hostname, { status: 403, headers: cors });
-  const hit = cache.get(u.href); if (hit && Date.now() - hit.t < 60e3) return new Response(hit.b, { status: 200, headers: Object.assign({ 'content-type': hit.ty, 'x-hub-cache': 'hit' }, cors) });
-  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25e3);
-  try { const r = await net.fetch(u.href, { headers: { 'user-agent': 'Mozilla/5.0 (FinanceHub)', accept: 'application/json, text/plain, */*' }, signal: ac.signal, bypassCustomProtocolHandlers: true });
+  if (body != null && !postOK(u.href)) return new Response('POST not allowed', { status: 403, headers: cors });
+  const ck = body != null ? 'POST ' + u.href + ' ' + body : u.href;
+  const hit = cache.get(ck); if (hit && Date.now() - hit.t < 60e3) return new Response(hit.b, { status: 200, headers: Object.assign({ 'content-type': hit.ty, 'x-hub-cache': 'hit' }, cors) });
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25e3), hd = { 'user-agent': 'Mozilla/5.0 (FinanceHub)', accept: 'application/json, text/plain, */*' };
+  if (body != null) hd['content-type'] = 'application/json;charset=UTF-8';
+  try { const r = await net.fetch(u.href, Object.assign({ headers: hd, signal: ac.signal, bypassCustomProtocolHandlers: true }, body != null ? { method: 'POST', body } : {}));
     const b = Buffer.from(await r.arrayBuffer()), ty = r.headers.get('content-type') || 'application/octet-stream';
-    if (r.status === 200) { cache.set(u.href, { t: Date.now(), b, ty }); if (cache.size > 2000) cache.clear(); }
+    if (r.status === 200) { cache.set(ck, { t: Date.now(), b, ty }); if (cache.size > 2000) cache.clear(); }
     return new Response(b, { status: r.status, headers: Object.assign({ 'content-type': ty }, cors) });
   } catch (e) { return new Response('upstream: ' + (e && e.message || e), { status: 502, headers: cors }); } finally { clearTimeout(tm); } }
 async function serve(req) {
   const u = new URL(req.url);
   if (u.pathname === '/proxy/health') return new Response(JSON.stringify({ ok: true, proxy: 'hub-desktop', version: app.getVersion() }), { headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, cors) });
+  if (u.pathname === '/proxy' && req.method === 'POST') { const t = u.searchParams.get('url') || ''; if (!postOK(t)) return new Response('POST not allowed', { status: 403, headers: cors });
+    const b = await req.text(); if (b.length > 4096) return new Response('body too large', { status: 413, headers: cors }); try { JSON.parse(b); } catch (e) { return new Response('body must be JSON', { status: 400, headers: cors }); } return proxy(t, b); }
   if (u.pathname === '/proxy') return proxy(u.searchParams.get('url') || '');
   const f = path.normalize(path.join(PUB, decodeURIComponent(u.pathname === '/' ? '/app.html' : u.pathname)));
   if (!f.startsWith(PUB)) return new Response('forbidden', { status: 403 });

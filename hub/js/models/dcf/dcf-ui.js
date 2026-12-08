@@ -450,7 +450,7 @@
     ] });
     var tE = G.table({ id: 'fcfe', corner: unitLabel(), cols: projCols(), rows: [
       pr('Net income', 'netIncome'), pr('Plus: D&A', 'da'), pr('Less: capex', 'capex', { neg: true }), pr('Less: increase in NWC', 'dNwc', { neg: true }),
-      pr('Plus: net borrowing / (repayment)', 'dDebt'),
+      pr('Plus: net borrowing / (repayment)', 'dDebt'), pr('Less: after-tax interest on retained FCFE', 'retainedInt', { neg: true }),
       pr('Free cash flow to equity', 'fcfe', { cls: 'total' }),
       { label: 'Discount factor at cost of equity', unit: '', cell: function (c) { return calc(function () { return 1 / Math.pow(1 + R.VE.wacc, R.P.period[c]); }, 'dec3'); } },
       { label: 'PV of FCFE', unit: '', cls: 'sub', cell: function (c) { return calc(function () { return R.P.fcfe[c] / Math.pow(1 + R.VE.wacc, R.P.period[c]); }); } }
@@ -461,7 +461,7 @@
         { label: 'Terminal-year metric', unit: '', cell: function (c) { return calc(function () { return c ? V().metricN : V().fcfN; }); } },
         { label: 'Assumption', unit: '', cell: function (c) { return calc(function () { return c ? U.fmtX(V().mult) + ' ' + V().exitLabel : U.fmtPct(V().g) + ' growth'; }); } },
         { label: 'Rate in the Gordon denominator', unit: '', cell: function (c) { return calc(function () { return c ? null : V().tvRate; }, 'pct'); } },
-        { label: 'Less: net debt at year N', unit: '', cell: function (c) { return calc(function () { return c && V().netDebtN != null && V().exit === 'evEbitda' ? -V().netDebtN : null; }); } },
+        { label: 'Less: debt at year N', unit: '', cell: function (c) { return calc(function () { return c && V().netDebtN != null && V().exit === 'evEbitda' ? -V().netDebtN : null; }); } },
         { label: 'Terminal value (undiscounted)', unit: '', cls: 'sub', cell: function (c) { return calc(function () { return c ? V().tvX : V().tvG; }); } },
         { label: 'Discount period', unit: 'yrs', cell: function (c) { return calc(function () { return c ? V().perX : V().perG; }, 'dec'); } },
         { label: 'PV of terminal value', unit: '', cell: function (c) { return calc(function () { return c ? V().pvTvX : V().pvTvG; }); } },
@@ -477,7 +477,7 @@
     return group([panel('Unlevered free cash flow · discounted at WACC · ' + SCEN_LABEL[S.settings.scenario], [t]),
       panel('Terminal value · FCFF', [tvF, h('p', { class: 'f-help', text: 'Gordon: UFCF(N) × (1 + g) / (WACC − g). Exit: final-year metric × enterprise multiple (EV/EBITDA, EV/EBIT or EV/Sales — choose on Methodology). With mid-year discounting the Gordon value is discounted at N − 0.5 and the exit value at N.' })]),
       panel('Free cash flow to equity (FCFE) · discounted at cost of equity', [tE]),
-      panel('Terminal value · FCFE', [tvE, h('p', { class: 'f-help', text: 'Gordon: FCFE(N) × (1 + g) / (Ke − g). Exit: P/E × net income, P/S × revenue, P/B × book equity, or EV/EBITDA × EBITDA − net debt, all at year N. Equity value adds opening cash and non-operating items; debt is not deducted because debt service is inside FCFE.' })])]);
+      panel('Terminal value · FCFE', [tvE, h('p', { class: 'f-help', text: 'Gordon: FCFE(N) × (1 + g) / (Ke − g). Exit: P/E × net income, P/S × revenue, P/B × book equity, or EV/EBITDA × EBITDA − debt, all at year N (FCFE counts as paid out, so retained cash and its interest are excluded). Equity value adds opening cash and non-operating items; debt is not deducted because debt service is inside FCFE.' })])]);
   }
 
   /* ---- Methodology: user picks, best practice marked with the reason ---- */
