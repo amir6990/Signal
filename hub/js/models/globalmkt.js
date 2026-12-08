@@ -22,17 +22,21 @@
     // world price of tether in dollars (stablecoin): separates a move of the world USDT price from the rial exchange rate (directive 26 · note on USDT)
     { id: 'usdt', name: 'تتر به دلار (بازار جهانی)', mk: 'crypto', unit: 'دلار', src: 'CoinGecko', cg: 'tether', fresh: 2, noCard: true },
     { id: 'brent', name: 'نفت برنت', mk: 'energy', unit: 'دلار/بشکه', src: 'Alpha Vantage', av: ['BRENT', { interval: 'daily' }], avDays: 1, fresh: 6 },
-    { id: 'wti', name: 'نفت WTI', mk: 'energy', unit: 'دلار/بشکه', src: 'Alpha Vantage', av: ['WTI', { interval: 'daily' }], avDays: 1, fresh: 6 },
-    { id: 'ng', name: 'گاز طبیعی (هنری هاب)', mk: 'energy', unit: 'دلار/میلیون BTU', src: 'Alpha Vantage', av: ['NATURAL_GAS', { interval: 'daily' }], avDays: 1, fresh: 6 },
+    { id: 'wti', name: 'نفت WTI', mk: 'energy', unit: 'دلار/بشکه', src: 'CNBC', cn: '@CL.1', av: ['WTI', { interval: 'daily' }], avDays: 1, fresh: 6 },
+    { id: 'ng', name: 'گاز طبیعی (هنری هاب)', mk: 'energy', unit: 'دلار/میلیون BTU', src: 'CNBC', cn: '@NG.1', av: ['NATURAL_GAS', { interval: 'daily' }], avDays: 1, fresh: 6 },
     { id: 'ust10', name: 'بازده اوراق ۱۰ سالهٔ آمریکا', mk: 'rates', unit: '٪', src: 'وزارت خزانه‌داری آمریکا', tr: '10 Yr', av: ['TREASURY_YIELD', { interval: 'daily', maturity: '10year' }], avDays: 3, fresh: 6 },
     { id: 'ffr', name: 'نرخ بهرهٔ فدرال', mk: 'rates', unit: '٪', src: 'فدرال رزرو نیویورک', nyfed: 1, av: ['FEDERAL_FUNDS_RATE', { interval: 'daily' }], avDays: 3, fresh: 6 },
+    /* WTI, natural gas and aluminium (2026-12-08): daily COMEX/NYMEX front-month bars from CNBC (@CL.1, @NG.1, @AL.1 — measured from a GitHub
+       runner; the series had stalled since 18 Nov because only Alpha Vantage with the PC's key fetched them). The stored history came from
+       Yahoo (CL=F, NG=F, ALI=F): same contracts (median gap on 417 common days 0.5 % / 0.7 % / 1.4 %), but the two vendors date and settle
+       differently, so the switch is ADD-ONLY: rows up to the last stored day stay as they were (srcCut), CNBC adds the days after it. */
     /* silver and copper as their own markets (2026-11-21): daily bars of the COMEX front-month futures from CNBC (the only daily source that
        answers from the user's network; Alpha Vantage gives copper monthly only). Futures, not spot: the roll between contracts shows as a
        small jump on the roll day. Copper is quoted in $/lb and kept in $/t (× 2,204.62); the monthly Alpha Vantage copper is no longer
        stored under this id because a daily and a monthly series cannot share one history. */
     { id: 'silver', name: 'نقره (اونس)', mk: 'metals', unit: 'دلار/اونس', src: 'CNBC', cn: '@SI.1', tg: 'silver', fresh: 5 },   // TGJU «silver» (world ounce, spot) when CNBC does not answer
     { id: 'copper', name: 'مس (آتی COMEX)', mk: 'metals', unit: 'دلار/تن', src: 'CNBC', cn: '@HG.1', cnMul: 2204.62262, fresh: 5 },
-    { id: 'alu', name: 'آلومینیوم', mk: 'metals', unit: 'دلار/تن', src: 'Alpha Vantage', av: ['ALUMINUM', { interval: 'monthly' }], avDays: 7, fresh: 45 },
+    { id: 'alu', name: 'آلومینیوم (آتی COMEX)', mk: 'metals', unit: 'دلار/تن', src: 'CNBC', cn: '@AL.1', fresh: 5 },   // daily; the monthly Alpha Vantage series is not mixed into a daily history (see copper)
     /* world equity indices (Hang Seng, S&P 500, Nikkei, ...) were removed on 1405/09/01 (directive 23 · 2): out of the official
        universe (js/core/universe.js). They are neither fetched nor stored. */
   ];
@@ -156,11 +160,19 @@
       var L = seriesSources(s, D, avDueS(s) ? k : null, S.data[s.id]); if (!L.length) { errs.push(s.name + ': منبع بدون کلید ندارد و کلید Alpha Vantage وارد نشده'); return one(); }
       return any(L, s.name).then(function (rows) { return s.ku && (!S.data[s.id] || S.data[s.id].length < 700) ? deepen(s, rows) : rows; }).then(function (rows) {
         // upsert by date into the stored history (Hub.ingest: revisions logged, a re-run adds nothing)
-        var old = S.data[s.id] || [], IG = Hub.ingest, src = rows._src;
+        var old = S.data[s.id] || [], IG = Hub.ingest, src = rows._src, HM = Hub.histMerge;
+        // a new vendor for a series that has history from another one: check units on the overlap, then add only the days after the stored ones
+        S.srcCut = S.srcCut || {}; var was = S.srcOf[s.id] || '';
+        if (s.cn && old.length && was && !/^CNBC/.test(was) && /^CNBC/.test(src || '') && !S.srcCut[s.id]) {
+          if (HM && HM.sameUnit && !HM.sameUnit(old, rows)) throw new Error(s.name + ': ' + (src || 'CNBC') + ' با تاریخچهٔ ذخیره‌شده (' + was + ') هم‌واحد نیست؛ افزوده نشد');
+          var lo = old.filter(function (r) { return !r.live; }); S.srcCut[s.id] = { date: lo.length ? lo[lo.length - 1].date : 0, was: was, at: now }; }
+        if (S.srcCut[s.id] && S.srcCut[s.id].date) { var cut = S.srcCut[s.id].date, kept = rows.filter(function (r) { return r.date > cut; }); if (rows._src) try { Object.defineProperty(kept, '_src', { value: rows._src, enumerable: false }); } catch (e) { /* ignore */ } rows = kept; if (!rows.length) return; }
         // a daily source replacing a monthly one (copper): the monthly rows are not mixed into the daily history
         if (s.cn && old.length > 5) { var gp = old.slice(-12).map(function (r, q, A) { return q ? (Date.UTC(Math.floor(r.date / 1e4), Math.floor(r.date / 100) % 100 - 1, r.date % 100) - Date.UTC(Math.floor(A[q - 1].date / 1e4), Math.floor(A[q - 1].date / 100) % 100 - 1, A[q - 1].date % 100)) / 864e5 : 1; }).sort(function (a, b) { return a - b; }); if (gp[Math.floor(gp.length / 2)] > 10) old = []; } if (IG) { var a = IG.apply('global', s.id, old, rows, null); rows = a.rows; IG.note({ rowsAdded: a.added, revised: a.revised.length }); } else if (Hub.histMerge && old.length) rows = Hub.histMerge.mergeSeries(old, rows);
         if (src) try { Object.defineProperty(rows, '_src', { value: src, enumerable: false }); } catch (e) { /* ignore */ }
-        S.data[s.id] = rows.slice(-3000); S.at[s.id] = now; S.srcOf[s.id] = rows._src || L[0].name; if (/Alpha Vantage/.test(rows._src || '')) { avUsed = true; S.avAtS[s.id] = now; } }, function (e) { var m = String(e.message || e); errs.push(m.indexOf(s.name + ':') === 0 ? m : s.name + ': ' + m); }).then(one); };
+        // OHLC repair (CNBC futures settle outside the day's traded range on some days): marked, the source's values kept (rawHL)
+        if (HM && HM.fixSeries) { var fx = HM.fixSeries(rows); if (fx.fixed) { rows = fx.rows; if (src) try { Object.defineProperty(rows, '_src', { value: src, enumerable: false }); } catch (e) { /* ignore */ } } }
+        S.data[s.id] = rows.slice(-(Hub.histMerge && Hub.histMerge.CAP || 8000)); S.at[s.id] = now; S.srcOf[s.id] = rows._src || L[0].name; if (/Alpha Vantage/.test(rows._src || '')) { avUsed = true; S.avAtS[s.id] = now; } }, function (e) { var m = String(e.message || e); errs.push(m.indexOf(s.name + ':') === 0 ? m : s.name + ': ' + m); }).then(one); };
     var snaps = [
       D.web('https://api.coingecko.com/api/v3/global', 'CoinGecko').then(function (j) { var d = j.data || {}; S.snap.cgGlobal = { mcap: d.total_market_cap && d.total_market_cap.usd, dom: d.market_cap_percentage && d.market_cap_percentage.btc, chg: d.market_cap_change_percentage_24h_usd, at: now }; }, function (e) { errs.push('CoinGecko (بازار کل): ' + e.message); }),
       any(irxSources(), 'رمزارز به ریال').then(function (o) { o.at = now; S.snap.nbx = o; }, function (e) { errs.push(e.message); }),
@@ -210,7 +222,7 @@
   }
   var HIER = [['دلار، یورو، درهم بازار آزاد ایران', 'TGJU', 'تتر TGJU و نوبیتکس (کنترل اختلاف)'], ['طلا و سکه داخلی', 'TGJU', 'سازگاری ۱۸ و ۲۴ عیار؛ ارزش ذاتی از اونس × دلار'], ['اونس جهانی طلا', 'TGJU', 'Alpha Vantage (GOLD_SILVER_SPOT)'],
     ['بورس (شاخص، نمادها، اختیار)', 'TSETMC', '—'], ['بیت‌کوین و اتریوم (دلاری)', 'CoinGecko', 'TGJU و نوبیتکس BTC-USDT'], ['رمزارز به ریال', 'نوبیتکس', 'والکس، بیت‌پین (اگر نوبیتکس جواب ندهد)'], ['مشتقات بیت‌کوین (Funding، OI)', 'OKX (عمومی)', 'Bitget، KuCoin، MEXC (OKX به IP ایران جواب نمی‌دهد)'],
-    ['نفت برنت', 'TGJU (هر بار)', 'Alpha Vantage با کلید شما (روزی یک بار)'], ['نفت WTI و گاز طبیعی (هنری هاب)', 'Alpha Vantage با کلید شما (روزی یک بار؛ دادهٔ EIA)', '—'], ['مس و آلومینیوم (ماهانه)', 'Alpha Vantage (هفته‌ای یک بار؛ دادهٔ ماهانه)', '—'], ['بازده اوراق ۱۰ سالهٔ آمریکا', 'وزارت خزانه‌داری آمریکا (رسمی، روزانه)', 'Alpha Vantage'], ['نرخ بهرهٔ فدرال', 'فدرال رزرو نیویورک (EFFR، رسمی)', 'Alpha Vantage'], ['شاخص‌های جهانی سهام (۱۴)', 'CNBC (سرویس نمودار، غیررسمی)', '— (Yahoo و FRED از شبکهٔ شما جواب نمی‌دهند)'], ['نرخ بدون ریسک ریالی', 'TSETMC (قیمت اخزا ← بازده)', '—']];
+    ['نفت برنت', 'TGJU (هر بار)', 'Alpha Vantage با کلید شما (روزی یک بار)'], ['نفت WTI و گاز طبیعی (هنری هاب)', 'CNBC (آتی ماه نزدیک، روزانه)', 'Alpha Vantage با کلید شما'], ['مس و آلومینیوم', 'CNBC (آتی COMEX، روزانه)', '—'], ['بازده اوراق ۱۰ سالهٔ آمریکا', 'وزارت خزانه‌داری آمریکا (رسمی، روزانه)', 'Alpha Vantage'], ['نرخ بهرهٔ فدرال', 'فدرال رزرو نیویورک (EFFR، رسمی)', 'Alpha Vantage'], ['شاخص‌های جهانی سهام (۱۴)', 'CNBC (سرویس نمودار، غیررسمی)', '— (Yahoo و FRED از شبکهٔ شما جواب نمی‌دهند)'], ['نرخ بدون ریسک ریالی', 'TSETMC (قیمت اخزا ← بازده)', '—']];
   // intermarket: 60- and 250-day correlations of daily returns on common dates (correlation is not causation)
   function corr(a, b, n) { var A = {}, out = []; a.forEach(function (r, i) { if (i) A[r.date] = Math.log(r.close / a[i - 1].close); }); b.forEach(function (r, i) { if (i && A[r.date] != null) out.push([A[r.date], Math.log(r.close / b[i - 1].close)]); }); out = out.slice(-n); if (out.length < Math.min(40, n * 0.6)) return NaN;
     var mx = 0, my = 0; out.forEach(function (p) { mx += p[0]; my += p[1]; }); mx /= out.length; my /= out.length; var sxy = 0, sx = 0, sy = 0; out.forEach(function (p) { sxy += (p[0] - mx) * (p[1] - my); sx += (p[0] - mx) * (p[0] - mx); sy += (p[1] - my) * (p[1] - my); }); return sx > 0 && sy > 0 ? sxy / Math.sqrt(sx * sy) : NaN; }
