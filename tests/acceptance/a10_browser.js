@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const L = require('./lib');
-const R = { a01: L.recorder('a01', 'Application stability and performance'), a08: L.recorder('a08', 'Portfolio monitoring and position recommendations'),
+const R = { a02: L.recorder('a02b', 'Data fetched when the app opens'), a01: L.recorder('a01', 'Application stability and performance'), a08: L.recorder('a08', 'Portfolio monitoring and position recommendations'),
   a09: L.recorder('a09b', 'In-app alerts (browser part)'), a10: L.recorder('a10', 'Data updates, backup and recovery'), a11: L.recorder('a11', 'Persistence after restart'),
   a12: L.recorder('a12', 'Local-first operation and AI independence'), a13: L.recorder('a13', 'UI consistency and usability') };
 
@@ -53,6 +53,12 @@ const PH = {};
     try { await page.waitForFunction(() => { const s = Hub.util.store.get('hub.central.v1', null); return s && s.by && Object.keys(s.by).length > 100; }, null, { timeout: 90000 }); synced = Date.now() - t0; } catch (e) { /* */ }
     await page.waitForTimeout(3000);
     const info = await page.evaluate(() => ({ n: Object.keys((Hub.util.store.get('hub.central.v1', {}) || {}).by || {}).length, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, last: Hub.util.store.get('hub.sync.v1.last', null) }));
+    await R.a02.check('A02.9', 'the app fetches the published data by itself when it is opened: a fresh browser holds the latest snapshot after opening, with no click', () => {
+      const last = info.last && info.last.snaps || {}, pubs = ['central', 'tgju', 'tse', 'news'].map(n => [n, (last[n] || {}).publishedAt, L.readJSON(n + '.json').publishedAt]);
+      const bad = pubs.filter(([, got, want]) => got !== want);
+      return { status: info.n > 100 && !bad.length ? 'PASS' : info.n > 100 ? 'PARTIAL' : 'FAIL', metric: pubs,
+        evidence: `${info.n} central verdicts after opening (nothing stored before); snapshot times pulled vs published: ${pubs.map(([n, g, w]) => `${n} ${g === w ? 'current' : g + ' ≠ ' + w}`).join(', ')}. Opening the app pulls the newest published snapshot; a live price refresh then runs on top of it.` };
+    });
     await R.a01.check('A01.3', 'phone (iPhone 13 profile) with the real published data: first view < 5 s, central verdicts loaded < 30 s, no page error', () => ({
       status: firstView != null && firstView < 5000 && synced != null && synced < 30000 && !errs.length ? 'PASS' : synced != null ? 'PARTIAL' : 'FAIL', metric: { firstView, synced, verdicts: info.n, heapMB: info.heap },
       evidence: `first view ${firstView} ms, ${info.n} central verdicts after ${synced} ms, heap ${info.heap} MB, page errors ${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}; external requests blocked: ${ext}` }));
