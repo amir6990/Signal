@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import { createRequire } from 'node:module';
 const D = createRequire(import.meta.url)('../../hub/js/core/intel/detect.js');
 const LV = JSON.parse(fs.readFileSync('hub/data/tse.json', 'utf8')).stores['hub.longview.v1'].data;
-const MAP = JSON.parse(fs.readFileSync('docs/intel/transmission-map.json', 'utf8'));
+const MAP = JSON.parse(fs.readFileSync('hub/data/intel/transmission-map.json', 'utf8'));
 const S = { TEDPIX: ['شاخص کل بورس', 'equity_ir'], EW: ['شاخص هم‌وزن بورس', 'equity_ir'], USD: ['دلار آزاد تهران', 'fx_ir'], USDT: ['تتر (USDT)', 'fx_ir'], EUR: ['یورو', 'fx_ir'], AED: ['درهم امارات', 'fx_ir'],
   COIN: ['سکه امامی', 'gold_ir'], GOLD18: ['طلای ۱۸ عیار', 'gold_ir'], OUNCE: ['انس جهانی طلا', 'gold_global'], BRENT: ['نفت برنت', 'oil'], BTC: ['بیت‌کوین (دلار)', 'crypto'] };
 const W = {}; for (const k in S) W[k] = LV[S[k][0]].w;
@@ -44,4 +44,5 @@ for (const c of cells) c.pass = c.n >= 30 && c.prec >= 1.5 * c.bp && c.holm < 0.
 const f = x => (x == null || !isFinite(x) ? '  -  ' : (x * 100).toFixed(0).padStart(4) + '%');
 console.log('det  cell                 n  prec  base2  ratio  holm-p   2008-19(n prec/b)   2020-26(n prec/b)  lead  PASS');
 for (const c of cells) console.log(c.det.padEnd(4), c.name.padEnd(17), String(c.n).padStart(4), f(c.prec), f(c.bp), (c.prec / c.bp).toFixed(2).padStart(6), c.holm.toFixed(3).padStart(7), c.per.map(x => `${String(x.n).padStart(4)} ${f(x.prec)}/${f(x.bp)}${x.ok ? '*' : ' '}`).join('  '), String(c.medLead).padStart(4), c.pass ? 'PASS' : '');
+fs.writeFileSync('hub/data/intel/backtest-summary.json', JSON.stringify({ at: new Date().toISOString(), prereg: 'v0.1', required: 1.5, best: +Math.max(...cells.filter(c => c.n >= 30).map(c => c.prec / c.bp)).toFixed(2), passed: cells.filter(c => c.pass).length, tested: cells.length, cells: cells.map(c => ({ det: c.det, name: c.name, n: c.n, prec: +c.prec.toFixed(3), base: +c.bp.toFixed(3), ratio: +(c.prec / c.bp).toFixed(2), holm: +c.holm.toFixed(3), pass: c.pass })) }));
 fs.writeFileSync('docs/intel/backtest-result.json', JSON.stringify({ at: new Date().toISOString(), prereg: 'v0.1', dataAsOf: Object.fromEntries(Object.entries(W).map(([k, v]) => [k, [v[0][0], v[v.length - 1][0], v.length]])), cells: cells.map(({ lead, ...c }) => c) }, null, 1));
