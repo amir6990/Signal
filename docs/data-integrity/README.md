@@ -25,7 +25,13 @@ acceptance checks A02.5, A02.7, A03.6, A03.12 (PR #6). Tests: `tests/data-integr
   20261121 are the base's provisional rows; the tail (official) wins in the merge, which is correct.
 - Fix (engine.mjs + stockbase.mjs): pointer read from the base files themselves (`publishedAt`, `shards`, `last` session), set rejected
   if a shard comes from another publish; tail length = every session since the base's last one + 5 (min 40, max 250, `baseStale` flag).
-- Not done (changes published data, Amir to decide): republishing a fresh base from the cloud.
+- Closer look (2026-12-08): the base on disk is MIXED. The 2026-12-01 PC publish committed shards 0–5 and stopped; shards 6–15 are still
+  from 2026-11-21. 1,661 symbols, no duplicates, but 8 symbols that are in the tail are in no base shard (آب، بامداد، تاج، ثنور، سودبان،
+  سیوان، فلات، ماه). The PC's data had not advanced either: both halves end at 2026-11-21.
+- Amir chose (2026-12-08) to have the cloud republish the base after a backup. Backup: branch `backup/stocks-base-2026-12-01`
+  (= default a083601; all 16 shard blobs verified identical). The cloud now republishes the base when it is a week old or mixed, only if
+  the new base keeps every symbol and at least as many rows per symbol as the old one (`baseSafe`); otherwise it keeps the old base and
+  logs why in cloud-engine.json (`stocks.tail.baseRepub`).
 
 ## 3. OHLC inconsistencies (A02.7)
 - Gold/FX: TGJU compares prices as text when a day crosses a power of ten (raw cells: mesghal 2026-11-21 low "1,000,010,000",
