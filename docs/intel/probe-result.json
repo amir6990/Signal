@@ -1,0 +1,222 @@
+{
+ "at": "2026-12-08T05:53:10.584Z",
+ "runner": "github-actions ubuntu-latest",
+ "results": {
+  "sci_amar": {
+   "url": "https://amar.org.ir/",
+   "ok": false,
+   "ms": 3501,
+   "err": "ECONNRESET"
+  },
+  "sci_www": {
+   "url": "https://www.amar.org.ir/",
+   "ok": false,
+   "ms": 3537,
+   "err": "ECONNRESET"
+  },
+  "sci_new": {
+   "url": "https://www.sci.org.ir/",
+   "ok": false,
+   "ms": 4165,
+   "err": "CERT_HAS_EXPIRED"
+  },
+  "cbi_home": {
+   "url": "https://www.cbi.ir/",
+   "ok": true,
+   "status": 200,
+   "ms": 6851,
+   "bytes": 81465,
+   "type": "text/html; charset=utf-8",
+   "head": " <!DOCTYPE html> <html> <head> <title> صفحه نخست</title> <"
+  },
+  "cbi_inflation": {
+   "url": "https://www.cbi.ir/Inflation/Inflation_FA.aspx",
+   "ok": true,
+   "status": 200,
+   "ms": 6794,
+   "bytes": 103587,
+   "type": "text/html; charset=utf-8",
+   "head": " <!DOCTYPE html> <html> <head> <title> نرخ تورم</title> <l"
+  },
+  "ofac_sdn_api": {
+   "url": "https://sanctionslist.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV",
+   "ok": false,
+   "ms": 10471,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "ofac_recent": {
+   "url": "https://ofac.treasury.gov/recent-actions",
+   "ok": false,
+   "ms": 10472,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "ecb_rss": {
+   "url": "https://www.ecb.europa.eu/rss/press.html",
+   "ok": false,
+   "ms": 10472,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "fed_rss": {
+   "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+   "ok": false,
+   "ms": 10474,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "opec_basket": {
+   "url": "https://www.opec.org/basket/basketDayArchives.xml",
+   "ok": false,
+   "ms": 10474,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "eia_api": {
+   "url": "https://api.eia.gov/v2/",
+   "ok": false,
+   "ms": 10475,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "bis_policy": {
+   "url": "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.US?lastNObservations=3&format=csv",
+   "ok": false,
+   "ms": 10476,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "ecb_data": {
+   "url": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=5&format=csvdata",
+   "ok": false,
+   "ms": 10477,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "worldbank": {
+   "url": "https://api.worldbank.org/v2/country/IRN/indicator/FP.CPI.TOTL.ZG?format=json",
+   "ok": false,
+   "ms": 10478,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "imf_datamapper": {
+   "url": "https://www.imf.org/external/datamapper/api/v1/PCPIPCH/IRN",
+   "ok": false,
+   "ms": 10478,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "fred_breakeven": {
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=T10YIE",
+   "ok": false,
+   "ms": 10479,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "fred_hy_spread": {
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2",
+   "ok": false,
+   "ms": 10480,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "fred_vix": {
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS",
+   "ok": false,
+   "ms": 10482,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "fred_brent": {
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU",
+   "ok": false,
+   "ms": 10482,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "fred_us10": {
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
+   "ok": false,
+   "ms": 10483,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "fred_dxy_broad": {
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS",
+   "ok": false,
+   "ms": 10484,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "irna_rss": {
+   "url": "https://www.irna.ir/rss/tp/20",
+   "ok": false,
+   "ms": 10485,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "majlis_research": {
+   "url": "https://rc.majlis.ir/",
+   "ok": false,
+   "ms": 10486,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "iccima_pmi": {
+   "url": "https://iccima.ir/",
+   "ok": false,
+   "ms": 10486,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "mefa": {
+   "url": "https://www.mefa.ir/",
+   "ok": false,
+   "ms": 10488,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "ifb": {
+   "url": "https://www.ifb.ir/",
+   "ok": false,
+   "ms": 10489,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "seo": {
+   "url": "https://www.seo.ir/",
+   "ok": false,
+   "ms": 10490,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "ime": {
+   "url": "https://www.ime.co.ir/",
+   "ok": false,
+   "ms": 10491,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "codal_search": {
+   "url": "https://search.codal.ir/api/search/v2/q?PageNumber=1",
+   "ok": false,
+   "ms": 10492,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "codal": {
+   "url": "https://www.codal.ir/",
+   "ok": false,
+   "ms": 10493,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "eu_sanctions": {
+   "url": "https://webgate.ec.europa.eu/fsd/fsf/public/files/csvFullSanctionsList_1_1/content",
+   "ok": false,
+   "ms": 10474,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "un_sc_list": {
+   "url": "https://scsanctions.un.org/resources/xml/en/consolidated.xml",
+   "ok": false,
+   "ms": 10474,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "anthropic_api": {
+   "url": "https://api.anthropic.com/v1/models",
+   "ok": false,
+   "ms": 10473,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "ofac_rss": {
+   "url": "https://ofac.treasury.gov/media/3231/download?inline",
+   "ok": false,
+   "ms": 10476,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  },
+  "cbi_tsd": {
+   "url": "https://tsd.cbi.ir/",
+   "ok": false,
+   "ms": 10500,
+   "err": "UND_ERR_CONNECT_TIMEOUT"
+  }
+ }
+}
