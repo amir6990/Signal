@@ -54,7 +54,8 @@ function G4(e, t) {
     if (!isF(r.dsr) || !isF(r.pbo)) return crit('G4', 'fail', null, 'DSR ≥ ' + t.dsrMin + ', PBO < ' + t.pboMax, 'DSR/PBO not computed');
     return crit('G4', r.dsr >= t.dsrMin && r.pbo < t.pboMax ? 'pass' : 'fail', { dsr: fmt(r.dsr, 3), pbo: fmt(r.pbo, 3) }, 'DSR ≥ ' + t.dsrMin + ', PBO < ' + t.pboMax);
   }
-  const s = r.skill || {}; if (!/holdout/.test(e.design.split)) return crit('G4', 'fail', null, 'untouched holdout', 'design has no holdout');
+  // a walk-forward with NO selection on the OOS period leaves all of it untouched; its two halves then play validation/holdout
+  const s = r.skill || {}; if (!/holdout/.test(e.design.split) && e.design.noOosSelection !== true) return crit('G4', 'fail', null, 'untouched holdout', 'design has no holdout (set design.noOosSelection=true if nothing was chosen on the OOS period)');
   if (!isF(s.hold)) return crit('G4', 'fail', null, 'holdout skill > 0', 'holdout skill not recorded');
   const keep = isF(s.val) && s.val > 0 ? s.hold / s.val : null, ok = s.hold > 0 && (keep == null || keep >= t.holdRetain);
   return crit('G4', ok ? 'pass' : 'fail', { val: fmt(s.val), hold: fmt(s.hold), retained: fmt(keep, 2) }, 'holdout skill > 0 and ≥ ' + t.holdRetain * 100 + '% of validation skill');
