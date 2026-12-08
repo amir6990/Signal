@@ -1,0 +1,35 @@
+# One-off backfill of TSETMC flow history (2008-11-26 onward) for every instrument in today's market watch
+# (scripts/archive/flows-backfill.mjs). Output is too large for git: it is published as a release asset
+# (tag flows-history-YYYYMMDD) with its manifest; nothing is committed. Re-run manually to refresh.
+name: flow-backfill
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/flow-backfill]
+    paths: ['scripts/archive/flows-backfill.mjs', '.github/workflows/flow-backfill.yml']
+permissions:
+  contents: write
+concurrency:
+  group: flow-backfill
+  cancel-in-progress: false
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: offline tests
+        run: node tests/archive/test_flows_backfill.mjs
+      - name: fetch the history of every instrument
+        run: node scripts/archive/flows-backfill.mjs /tmp/bf
+      - name: publish as a release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="flows-history-$(date -u +%Y%m%d)"
+          N=$(node -e "const m=require('/tmp/bf/backfill-manifest.json');console.log(m.instruments+' instruments, '+m.rows+' sessions, '+m.first+' to '+m.last+', '+m.failed+' failed')")
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" -y --cleanup-tag
+          gh release create "$TAG" /tmp/bf/flows-history.jsonl.gz /tmp/bf/backfill-manifest.json --target "$GITHUB_SHA" --prerelease \
+            --title "TSETMC flow history backfill $(date -u +%Y-%m-%d)" --notes "Data release, not an app release. $N. Format: see scripts/archive/flows-backfill.mjs and archive/flows/README.md."

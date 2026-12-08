@@ -1,19 +1,18 @@
-# Daily archive of TSETMC individual / institutional flows for every instrument (scripts/archive/flows.mjs → archive/flows/YYYYMM.jsonl).
-# Iran trades Saturday–Wednesday. A session is stored only once settled (date past, or after 16:00 Tehran = 12:30 UTC); runs at 16:20 and 21:00 Tehran. Two runs a day: the second only fills a missed first run,
-# because a session already stored is skipped. A push of the script or this file runs once with --probe (how far back TSETMC history goes).
+# Archive of TSETMC individual / institutional flows for every instrument (scripts/archive/flows.mjs → archive/flows/YYYYMM.jsonl).
+# A session is stored only once settled (its date is past, or after 16:00 Tehran on that date), and a stored session is skipped,
+# so any run from 16:00 Tehran until the next session opens captures it. GitHub delays or drops scheduled runs on this repo
+# (none of the two 2026-12-08 slots ran), so the job runs every 3 hours, every day: one successful run per session is enough.
+# Runs only on the default branch (schedule / manual dispatch); it never commits to feature branches.
 name: flow-archive
 on:
   schedule:
-    - cron: '50 12 * * 0-3,6'
-    - cron: '30 17 * * 0-3,6'
+    - cron: '20 */3 * * *'
   workflow_dispatch:
     inputs:
       probe:
         description: 'also measure TSETMC flow-history depth'
         type: boolean
         default: false
-  push:
-    paths: ['scripts/archive/flows.mjs', '.github/workflows/flow-archive.yml']
 permissions:
   contents: write
 concurrency:
@@ -21,6 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   archive:
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,7 +30,7 @@ jobs:
       - name: offline tests
         run: node tests/archive/test_flows.mjs
       - name: fetch and append today's session
-        run: node scripts/archive/flows.mjs ${{ (github.event_name == 'push' || inputs.probe) && '--probe' || '' }}
+        run: node scripts/archive/flows.mjs ${{ inputs.probe && '--probe' || '' }}
       - name: commit
         run: |
           git config user.name "hub-cloud-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
