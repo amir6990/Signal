@@ -32,3 +32,18 @@ Levels: Watch = 1 detector. Elevated = D7, or any detector with a Tier A source.
 - Also reported, not gated: recall, median lead in weeks, false alarms per year, direction agreement with the map's prior sign.
 - A detector that fails stays visible as "unvalidated" with its numbers, or is switched off. It never produces an Alert on its own.
 - Multiple testing: 7 detectors x ~12 series. Results are reported with a Holm correction across all cells.
+
+## Run 1 results (2026-12-08, data to 2026-12-07)
+Script: `node scripts/intel/backtest.mjs` → `docs/intel/backtest-result.json`. 47 detector-series cells.
+
+**No detector passed.** No cell reached 1.5× the volatility-clustering baseline with a Holm-adjusted p below 0.05 in both periods.
+Best ratios to baseline: D7 confluence on TEDPIX 1.28 (38 signals, 82% vs 64%), D3 coin/(ounce×USD) 1.28 (37 signals), D1 gold ounce 1.22 (61 signals).
+D2 trend flips are worse than the baseline (ratios 0.0–0.56): a flip usually comes after the big move, not before it.
+
+Deviations from the pre-registration, stated openly:
+- D2 uses a weekly approximation of the medium trend rule (close vs 10- and 40-week averages), not the central engine's daily rule. The engine's rule needs daily bars that are not in the published history.
+- D4 is identical to baseline 2 by construction (both are "4-week volatility in its top decile"), so it cannot pass. It stays as a volatility-regime flag, not an early-warning signal.
+
+Exploratory, not pre-registered and not evidence: after up-shocks (D1), TEDPIX rose over the next 13 weeks 78% of the time and coin 73%. But the unconditional 13-week up-rates are 66% and 71%, and most shocks are upward (34 of 40, 33 of 41), so this is close to inflation drift.
+
+Consequence for the product: detectors D1–D4 and D7 ship as "unvalidated" context flags. None can raise an Alert on its own. D5 (macro surprise) and D6 (news intensity) are untested until their data exists.
