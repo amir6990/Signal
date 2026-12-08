@@ -199,7 +199,7 @@ const PH = {};
       res.push(await p.evaluate((f) => { const de = document.documentElement, over = de.scrollWidth - de.clientWidth;
         const btn = Array.from(document.querySelectorAll('button')).filter(b => b.offsetParent && !(b.textContent.trim() || b.getAttribute('aria-label') || b.title)).length;
         const txt = document.querySelector('#view') ? document.querySelector('#view').innerText : ''; const lat = (txt.match(/[A-Za-z]{3,}/g) || []).length, fa = (txt.match(/[؀-ۿ]{3,}/g) || []).length;
-        return { f, dir: de.dir || getComputedStyle(document.body).direction, lang: de.lang, over, unlabeled: btn, latinShare: lat + fa ? +(lat / (lat + fa)).toFixed(2) : null }; }, m.file));
+        return { f, dir: de.dir || getComputedStyle(document.body).direction, lang: de.lang, over, unlabeled: btn, latinShare: lat + fa ? +(lat / (lat + fa)).toFixed(2) : null, areas: document.querySelectorAll('.nav-area').length, gear: !!document.querySelector('.gear-btn') }; }, m.file));
       await p.close();
     }
     await R.a13.check('A13.1', 'phone width (390 px): no page scrolls sideways', () => { const bad = res.filter(r => r.over > 4); return { status: bad.length ? 'FAIL' : 'PASS', metric: res.map(r => [r.f, r.over]), evidence: bad.length ? 'overflow: ' + bad.map(r => `${r.f} +${r.over}px`).join(', ') : 'none' }; });
@@ -210,7 +210,8 @@ const PH = {};
     });
     await ctx.close();
     const menus = M.modules.length, tools = Object.keys(M.tools).length;
-    await R.a13.check('A13.4', 'decision-first navigation (6 areas) replaces the tool-per-menu structure', () => ({ status: 'NOTBUILT', metric: { modules: menus, tools }, evidence: `today: ${menus} module pages and ${tools} tool entries; the approved 6-area navigation is not built yet (navigation thread, gated on PR #1)` }));
+    await R.a13.check('A13.4', 'decision-first navigation (6 areas) replaces the tool-per-menu structure', () => { const bad = res.filter(r => r.areas !== 8 || !r.gear);
+      return { status: bad.length ? 'FAIL' : 'PASS', metric: { modules: menus, tools, pages: res.map(r => [r.f, r.areas, r.gear]) }, evidence: bad.length ? 'menu missing on: ' + bad.map(r => `${r.f} (${r.areas} entries${r.gear ? '' : ', no gear'})`).join(', ') : `every module page shows the 6 decision areas, the Workbench and the System gear (${res.length} pages); ${tools} tools keep their addresses` }; });
   }
 
   await browser.close();
