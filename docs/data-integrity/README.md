@@ -37,8 +37,9 @@ acceptance checks A02.5, A02.7, A03.6, A03.12 (PR #6). Tests: `tests/data-integr
 - Gold/FX: TGJU compares prices as text when a day crosses a power of ten (raw cells: mesghal 2026-11-21 low "1,000,010,000",
   high "999,990,000"). Repair: high = max(o,h,l,c), low = min(o,h,l,c), source values kept in `rawHL`, row marked `ohlcFix: 1`,
   reversible with `unfixOHLC`. Applied to new TGJU rows and once to stored gold/FX rows (84 on the published file).
-- Not covered (other causes): TSETMC index rows (high rounded, close 4 units above it — 69 rows), CNBC copper/silver settlement outside
-  the day's range (22 rows), TGJU-sourced Iran-economy rows already stored (packed format). New TGJU rows there are repaired.
+- Also repaired (same rule): TSETMC index rows whose high is rounded below the close, CNBC copper/silver settlements outside the day's
+  range (raw kept in `rawHL`), and Iran-economy (longview) rows, whose packed format keeps the source values beside the series in
+  `fx: [[date, rawHigh, rawLow]]`. Simulated on the published files: 0 of 9,500 rows checked by A02.7 break OHLC order.
 
 ## 4. WTI, natural gas, aluminium stalled since 2026-11-18 (A02.5)
 - Cause: only Alpha Vantage with the PC's key fetched them (Yahoo was removed 2026-11-21); the cloud has no key and the PC stopped.
