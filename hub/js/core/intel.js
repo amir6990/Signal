@@ -10,11 +10,12 @@
 (function (root) {
   'use strict';
   var Hub = (root.Hub = root.Hub || {});
-  if (!Hub.util || !Hub.intel || !Hub.intel.brief || !Hub.intel.detect) return;
+  if (!Hub.util || !Hub.intel || !Hub.intel.brief || !Hub.intel.detect || !Hub.intel.ledger) return;
   var U = Hub.util,
     h = U.h,
     B = Hub.intel.brief,
     D = Hub.intel.detect,
+    L = Hub.intel.ledger,
     SITE = 'https://amir6990.github.io/Signal/hub/',
     CACHE = {},
     TTL = 10 * 60 * 1000;
@@ -172,7 +173,11 @@
   var SKEY = 'hub.intel.v1';
   function saved() {
     var S = U.store.get(SKEY, null);
-    return S && Array.isArray(S.answers) ? S : { version: 1, answers: [] };
+    if (S && Array.isArray(S.answers)) {
+      if (!Array.isArray(S.ledger)) S.ledger = [];
+      return S;
+    }
+    return { version: 1, answers: [], ledger: [] };
   }
   function drawAI(el, b, a) {
     el.appendChild(
@@ -219,6 +224,81 @@
         }),
       );
   }
+  /* ---------- the forecast ledger: every forecast is registered when saved; you grade it when its horizon has passed ---------- */
+  function drawLedger(el, redraw) {
+    var S = saved(),
+      sc = L.score(S.ledger),
+      now = Date.now();
+    if (!S.ledger.length) return;
+    el.appendChild(h('h3', { 'data-notr': '1', text: lang() === 'fa' ? 'دفتر پیش‌بینی‌ها' : 'Forecast ledger' }));
+    el.appendChild(
+      h('p', {
+        class: 'muted',
+        'data-notr': '1',
+        text:
+          sc.total +
+          ' registered · ' +
+          sc.open +
+          ' open · ' +
+          sc.graded +
+          ' graded' +
+          (sc.rate === null
+            ? ''
+            : ' · hit rate ' + Math.round(sc.rate * 100) + '% (95% interval ' + Math.round(sc.ci[0] * 100) + '–' + Math.round(sc.ci[1] * 100) + '%)') +
+          (sc.brier === null ? '' : ' · Brier ' + sc.brier.toFixed(2) + ' (n=' + sc.brierN + ')') +
+          (sc.note ? ' · ' + sc.note : '') +
+          ' You grade each forecast yourself against its own confirm / invalidate evidence.',
+      }),
+    );
+    S.ledger
+      .slice()
+      .sort(function (a, b) {
+        return (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || (a.due || 9e15) - (b.due || 9e15);
+      })
+      .forEach(function (e) {
+        var due = e.status === 'open' && e.due && e.due <= now,
+          row = h('div', { style: 'margin:.4rem 0;padding:.4rem .6rem;border-inline-start:3px solid ' + (due ? 'var(--warn,#cb4)' : 'var(--muted,#888)') }, [
+            h('div', { 'data-notr': '1' }, [
+              h('b', { text: '[' + e.status + (due ? ' · due, please grade' : '') + '] ' }),
+              document.createTextNode(tx(e.text)),
+            ]),
+            h('div', { class: 'muted', 'data-notr': '1', style: 'font-size:.9em' }, [
+              'Registered ' + dstr(e.at) + ' · horizon ' + e.horizon + (e.due ? ' (due ' + dstr(e.due) + ')' : ' (no date could be read: grade when you judge it is due)') +
+                ' · confirms: ' + e.confirm.join('; ') + ' · invalidates: ' + e.invalidate.join('; '),
+            ]),
+          ]);
+        if (e.status === 'open') {
+          var bar = h('div', { class: 'row-ctl' });
+          [
+            ['confirmed', 'Confirmed'],
+            ['invalidated', 'Invalidated'],
+            ['expired', 'Expired, undecided'],
+          ].forEach(function (b) {
+            bar.appendChild(
+              h('button', {
+                type: 'button',
+                class: 'btn',
+                'data-notr': '1',
+                text: b[1],
+                onclick: function () {
+                  var S2 = saved(),
+                    g = L.grade(S2.ledger, e.id, b[0], Date.now());
+                  if (!g) return;
+                  S2.ledger = g;
+                  if (U.store.set(SKEY, S2) === false) {
+                    log('ledger grade', 'store.set refused');
+                    return redraw('The grade could not be saved on this device.');
+                  }
+                  redraw();
+                },
+              }),
+            );
+          });
+          row.appendChild(bar);
+        }
+        el.appendChild(row);
+      });
+  }
   function ask(b, done) {
     if (!Hub.ai || !Hub.ai.bridge) return done(new Error('The AI bridge is not available on this page.'));
     Hub.ai
@@ -240,6 +320,7 @@
         if (!v.lines.length)
           return done(new Error('No line passed the checker. ' + (rec.rejected[0] ? rec.rejected[0].why : 'The answer had no developments.')));
         S.answers = S.answers.concat([rec]).slice(-20);
+        S.ledger = L.add(S.ledger, L.fromAnswer(rec));
         if (U.store.set(SKEY, S) === false) return done(new Error('The analysis could not be saved on this device.'));
         done(null, rec);
       })
@@ -272,6 +353,7 @@
             var S = saved(),
               last = S.answers[S.answers.length - 1];
             drawBrief(el, b, msg || note, last);
+            drawLedger(el, draw);
             var bar = h('div', { class: 'row-ctl', style: 'margin:.8rem 0' }, [
               h('button', {
                 type: 'button',
@@ -410,17 +492,33 @@
   }
 
   /* ---------- flags for «What matters now» ---------- */
-  var GROUP = { USD: 'fx', USDT: 'fx', COIN: 'gold', GOLD18: 'gold', OUNCE: 'gold', BRENT: 'oil', TEDPIX: 'equity' },
-    NEAR = { 'fx|gold': 1, 'fx|equity': 1, 'gold|oil': 1, 'oil|fx': 1 };
-  function linked(a, b) {
-    var x = GROUP[a],
-      y = GROUP[b];
-    return x === y || NEAR[x + '|' + y] || NEAR[y + '|' + x];
+  var linked = B.linked;
+  function dueItems() {
+    var due = L.dueNow(saved().ledger, Date.now());
+    if (!due.length) return [];
+    return [
+      {
+        type: 'intel-grade',
+        severity: 2,
+        text: {
+          en: due.length + ' forecast(s) have reached their horizon: grade them as confirmed or invalidated.',
+          fa: due.length + ' پیش‌بینی به سررسید رسیده است: تأییدشده یا ابطال‌شده را مشخص کنید.',
+        },
+        asOf: Math.max.apply(
+          null,
+          due.map(function (e) {
+            return e.due;
+          }),
+        ),
+        staleAfter: 30 * 864e5,
+        link: '#area-economy',
+      },
+    ];
   }
   function attention() {
     var S = series(),
       ev = B.events(S, 2);
-    if (!ev.length) return [];
+    if (!ev.length) return dueItems();
     var sig = ev.map(function (e) {
         return { det: e.det, w: e.w, d: e.d, series: e.series };
       }),
@@ -460,11 +558,14 @@
         link: '#area-economy',
       });
     }
-    return out;
+    return dueItems().concat(out);
   }
 
   Hub.intel.archive = { range: range, get: get };
   Hub.intel.attention = attention;
+  Hub.intel.feed = function () {
+    return B.feedFromSeries(series(), Date.now());
+  };
   Hub.intel.area = [
     {
       area: 'economy',

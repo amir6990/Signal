@@ -35,11 +35,24 @@ async function test(name, fn) { try { await fn(); results.push(['PASS', name]); 
     await page.evaluate(() => Hub.intel.area[0].render(document.createElement('div'))); await page.waitForTimeout(1500);
     assert.strictEqual(await page.inputValue('#zz-test'), 'abc'); assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'zz-test');
   });
+  await test('forecast ledger: a due forecast is flagged, graded by the person, saved, and counted', async () => {
+    await page.evaluate(() => { document.activeElement && document.activeElement.blur(); const at = Date.now() - 20 * 864e5; Hub.util.store.set('hub.intel.v1', { version: 1, answers: [], ledger: [{ id: 'ft1', at, dev: 'D', text: { en: 'Test forecast X', fa: 'x' }, horizon: '1 week', due: at + 7 * 864e5, basis: 'judgment', confirm: ['c1'], invalidate: ['i1'], evidence: [], ai: true, status: 'open' }] }); Hub.intel.area[0].render(document.querySelector('[data-provider="intel-brief"]')); });
+    await page.waitForFunction(() => /Forecast ledger/.test(document.querySelector('[data-provider="intel-brief"]').innerText), null, { timeout: 15000 });
+    const items = await page.evaluate(() => Hub.intel.attention().filter(i => i.type === 'intel-grade')); assert.strictEqual(items.length, 1); assert.strictEqual(items[0].severity, 2);
+    assert.ok(/due, please grade/.test(await page.innerText('[data-provider="intel-brief"]')));
+    await page.click('[data-provider="intel-brief"] button:has-text("Confirmed")'); await page.waitForFunction(() => /\[confirmed\]/.test(document.querySelector('[data-provider="intel-brief"]').innerText), null, { timeout: 15000 });
+    const st = await page.evaluate(() => Hub.util.store.get('hub.intel.v1', null)); assert.strictEqual(st.ledger[0].status, 'confirmed'); assert.ok(st.ledger[0].gradedAt);
+    assert.strictEqual((await page.evaluate(() => Hub.intel.attention().filter(i => i.type === 'intel-grade'))).length, 0); assert.ok(/1 graded/.test(await page.innerText('[data-provider="intel-brief"]')));
+  });
   await page.goto('file://' + HUB + '/desk.html#area-overview', { waitUntil: 'load' }); await page.waitForTimeout(2500);
   await test('the Overview gets intelligence flags from Hub.area.attention without throwing', async () => {
     const a = await page.evaluate(() => { const r = Hub.area.attention(20); return { total: r.total, intel: r.items.filter(x => /^intel-/.test(x.type)).length, bad: r.items.filter(x => x.type === 'provider-error').length }; });
     assert.strictEqual(a.bad, 0); assert.ok(a.total >= 0);
     const items = await page.evaluate(() => Hub.intel.attention()); items.forEach(i => { assert.ok(i.text.en && i.text.fa && i.asOf > 0 && i.staleAfter > 0 && /^#/.test(i.link) && i.severity >= 2, 'bad item'); });
+  });
+  await test('Hub.intel.feed returns well-formed, unvalidated-only items for the portfolio alerts', async () => {
+    const f = await page.evaluate(() => Hub.intel.feed()); assert.ok(Array.isArray(f)); f.forEach(x => { assert.ok(x.id && ['watch', 'elevated'].includes(x.severity) && x.tier === 'C' && Array.isArray(x.classes) && x.text.fa && x.asOf > 0); });
+    assert.strictEqual(await page.evaluate(() => typeof Hub.palerts.macroEvents), 'function');
   });
   await test('no page errors', async () => assert.deepStrictEqual(errors, []));
   results.forEach(r => console.log(r.join(' | ').slice(0, 300))); await browser.close();
