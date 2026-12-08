@@ -87,8 +87,50 @@
     return { key: r.key || null, aid: r.aid || aidOf(r.key), sym: r.sym, cls: r.cls, st: r.st, stFa: r.stFa, act: r.act, actFa: r.actFa, tier: r.tier || null, tierFa: r.tierFa || null,
       rank: isF(r.rank) ? r.rank : null, rankCls: isF(r.rankCls) ? r.rankCls : null, pri: r.pri && isF(r.pri.s) ? r.pri.s : isF(r.pri) ? r.pri : null, conf: isF(r.conf) ? r.conf : null, strength: r.strength || null,
       px: isF(r.px) ? r.px : null, date: r.date || null, hz: r.hz || null, buy: buy && isF(buy[0]) ? [Math.min(buy[0], buy[1]), Math.max(buy[0], buy[1])] : null, stop: isF(stop) ? stop : null,
-      tp: (tp || []).filter(isF).slice(0, 3), up: isF(up) ? up : null, dn: isF(dn) ? dn : null, inv: isF(inv) ? inv : null, rr: isF(r.rr) ? r.rr : lv && isF(lv.rr) ? lv.rr : null,
+      tp: (tp || []).filter(isF).slice(0, 3), up: isF(up) ? up : null, dn: isF(dn) ? dn : null, inv: isF(inv) ? inv : null, rr: isF(r.rr) ? r.rr : lv && isF(lv.rr) ? lv.rr : null, rrNow: isF(r.rrNow) ? r.rrNow : lv && isF(lv.rrNow) ? lv.rrNow : null, rrBad: r.rrBad || lv.rrBad || null, cx: (L && L.cx) || lv.cx || null,
       ver: r.ver || null, sigId: r.sigId || null, created: r.created || null, updAt: r.updAt || null, validUntil: r.validUntil || null, dataState: r.dataState || null, why: r.why || '', mv: r.mv || null, exec: r.exec || r.ex || null, xo: r.xo && !r.xo.na ? (r.xo.ty ? r.xo : { ty: r.xo.type, ord: r.xo.order, w: r.xo.worst, fp: r.xo.fillP, rw: r.xo.rrWorst, ok: r.xo.ok, ref: r.xo.ref, rd: r.xo.refDate, at: r.xo.calcAt, txt: r.xo.txt }) : null }; }
+  /* ---------- plan check (2026-12-08, acceptance A07.3 / A07.4 / A07.8): THE rule for the reward-to-risk and the validity of a plan ----------
+     R:R is the plan's own: reward and risk are measured from the worst fill inside the entry zone (top of the zone for a long, bottom for a
+     short), never from the last price — a price sitting just above the stop gave ratios such as 1,072. The ratio from the last price is kept
+     apart as rrNow («if bought at this price»; diagnostic only). A plan ratio above RRMAX means the stop sits in the noise next to a far
+     target: the number is withheld with the reason, never shown. A long plan whose price is at/below its stop (short: at/above) is cancelled:
+     its levels leave the live record (kept under L.cx for the record), so no page shows a stop or targets the market has already passed. */
+  var RRMAX = 20;
+  function planRR(L, px) {
+    var z = L && L.buy, s = L && L.stop, tp = ((L && L.tp) || []).filter(isF); if (!z || !isF(z[0]) || !isF(z[1]) || !isF(s) || tp.length < 2) return null;
+    var lo = Math.min(z[0], z[1]), hi = Math.max(z[0], z[1]), long = s < lo; if (!long && !(s > hi)) return null;   // stop inside the zone: geometry guard's job
+    var ref = long ? hi : lo, risk = long ? ref - s : s - ref, rew = long ? tp[1] - ref : ref - tp[1];
+    var o = { side: long ? 'long' : 'short', ref: ref, risk: risk, rew: rew, rr: risk > 0 ? rew / risk : NaN, rrNow: NaN, cancel: false, bad: null };
+    if (isF(px) && px > 0) { var rk = long ? px - s : s - px; o.rrNow = rk > 0 ? (long ? tp[1] - px : px - tp[1]) / rk : NaN; o.cancel = long ? px <= s : px >= s; }
+    if (!(risk > 0) || !(rew > 0)) o.bad = 'geo'; else if (o.rr > RRMAX) o.bad = 'tight';
+    return o; }
+  /* planFix(by, opt): applied once per engine run to every record, before ranking and the final decision (tradeengine.centralBuild).
+     opt: { minRR, TIERFA, ST6, ACT8, RCFA } — the engine's labels, so the record reads the same words as everywhere else. */
+  function planFix(by, opt) {
+    opt = opt || {}; var minRR = Number(opt.minRR) || 1.5, n = { plans: 0, cancelled: 0, withheld: 0, demoted: 0 };
+    var f = function (x) { return Hub.util && Hub.util.fmtNum ? Hub.util.fmtNum(x) : String(Math.round(x)); }, pc = function (x) { return (100 * x).toFixed(1) + '٪'; };
+    var lab = function (T, k, d) { return T && T[k] ? T[k] : d; };
+    Object.keys(by).forEach(function (k) {
+      var r = by[k], L = r.L; if (!L) return; var q = planRR(L, r.px); if (!q) return; n.plans++;
+      r.rr = q.rr; r.rrNow = isF(q.rrNow) ? q.rrNow : null; r.rrRef = q.ref; r.rrBad = null;
+      if (q.cancel && !r.held) {
+        L.cx = { buy: L.buy, stop: L.stop, tp: (L.tp || []).slice(0, 3), px: r.px, side: q.side }; L.buy = null; L.stop = null; L.tp = [];
+        r.lo = r.hi = r.stop = r.rr = NaN; r.tp = []; r.rrNow = null; r.planCx = 1; n.cancelled++;
+        r.why = 'طرح لغو شد: قیمت ' + f(r.px) + (q.side === 'long' ? ' به حد ضرر ' : ' به سطح ابطال ') + f(L.cx.stop) + ' رسیده یا از آن گذشته؛ سطوح این طرح دیگر معتبر نیست. ' + (r.why || '');
+        if (r.tier === 'ok' || r.tier === 'wait') { r.tier = 'none'; r.tierFa = lab(opt.TIERFA, 'none', r.tierFa); }
+        if (r.st === 'ok' || r.st === 'cond') { r.st = 'exp'; r.stFa = lab(opt.ST6, 'exp', 'منقضی‌شده'); }
+        if (r.act === 'buy' || r.act === 'scale' || r.act === 'wait') { r.act = 'none'; r.actFa = lab(opt.ACT8, 'none', 'عدم اقدام'); }
+        if (!r.rc || r.rc === 'rr') { r.rc = 'expired'; r.rcFa = lab(opt.RCFA, 'expired', r.rcFa); }
+        return; }
+      if (q.bad) { r.rrBad = { k: q.bad, rr: isF(q.rr) ? +q.rr.toFixed(1) : null, why: q.bad === 'tight'
+          ? 'نسبت بازده به ریسک ' + Math.round(q.rr) + ' قابل اتکا نیست: حد ضرر فقط ' + pc(q.risk / q.ref) + ' زیر سقف محدودهٔ ورود است و هدف ۲ ' + pc(q.rew / q.ref) + ' بالاتر — حد ضرر در دامنهٔ نوسان عادی است.'
+          : 'هدف ۲ یا حد ضرر نسبت به محدودهٔ ورود ناسازگار است؛ نسبت بازده به ریسک محاسبه نمی‌شود.' }; r.rr = NaN; n.withheld++; }
+      // an actionable buy must pay the minimum R:R at the worst price the plan tells you to pay
+      if (r.tier === 'ok' && !r.held && !(r.rr >= minRR)) { r.tier = 'wait'; r.tierFa = lab(opt.TIERFA, 'wait', r.tierFa); if (r.st === 'ok') { r.st = 'cond'; r.stFa = lab(opt.ST6, 'cond', 'مشروط'); }
+        if (r.act === 'buy' || r.act === 'scale') { r.act = 'wait'; r.actFa = lab(opt.ACT8, 'wait', 'انتظار برای تأیید'); }
+        r.why = 'نسبت بازده به ریسک از سقف محدودهٔ ورود ' + (isF(r.rr) ? r.rr.toFixed(1) : (r.rrBad ? 'نامعتبر' : '—')) + ' کمتر از حداقل ' + minRR + ' است؛ ورود فقط پایین‌تر در محدوده. ' + (r.why || ''); n.demoted++; }
+    });
+    return n; }
   var TIERORD = { ok: 0, pos: 1, wait: 2, floor: 3, none: 4 };
   // the one ordering of opportunities: the cross-market rank; then the market rank (options); then tier; then symbol
   function cmp(a, b) { var ra = isF(a.rank) ? a.rank : 1e9, rb = isF(b.rank) ? b.rank : 1e9; if (ra !== rb) return ra - rb; var ca = isF(a.rankCls) ? a.rankCls : 1e9, cb = isF(b.rankCls) ? b.rankCls : 1e9; if (ca !== cb) return ca - cb;
@@ -297,7 +339,7 @@
   function mranks(recs) { var cnt = {}; recs.filter(function (r) { return r.life && ACTIVE[r.life.k]; }).sort(byStage).forEach(function (r) { var m = mkOf(r); cnt[m] = (cnt[m] || 0) + 1; r.mrank = cnt[m]; }); return recs; }
   /* every record of the central set with its decision attached (r.dec, r.life), per-market ranks set; each call reads the current store */
   // the published / stored record has the slim shape: rebuild the parts every page reads (levels as L, R:R, priority score)
-  function norm(r) { if (typeof r.pri === 'number') r.pri = { s: r.pri, base: r.pri, pen: [] }; if (!isF(r.rr) && r.lv && isF(r.lv.rr)) r.rr = r.lv.rr; if (!r.L && r.lv) r.L = { buy: r.lv.buy, stop: r.lv.stop, tp: r.lv.tp || [], upConf: r.lv.up, dnConf: r.lv.dn, floor: r.lv.floor, ceil: r.lv.ceil, tzConf: r.lv.tzConf, inv: r.lv.inv, tzInv: r.lv.tzInv, tzStop: r.lv.tzStop, tzT: r.lv.tzT || [], dnTp: r.lv.dnTp || [], win: r.lv.win || null, far: !!r.lv.far }; if (r.grpFa == null) r.grpFa = ''; if (r.execFa == null) r.execFa = (r.ex && r.ex.fa) || ''; return r; }
+  function norm(r) { if (typeof r.pri === 'number') r.pri = { s: r.pri, base: r.pri, pen: [] }; if (!isF(r.rr) && r.lv && isF(r.lv.rr)) r.rr = r.lv.rr; if (!r.L && r.lv) r.L = { buy: r.lv.buy, stop: r.lv.stop, tp: r.lv.tp || [], upConf: r.lv.up, dnConf: r.lv.dn, floor: r.lv.floor, ceil: r.lv.ceil, tzConf: r.lv.tzConf, inv: r.lv.inv, tzInv: r.lv.tzInv, tzStop: r.lv.tzStop, tzT: r.lv.tzT || [], dnTp: r.lv.dnTp || [], win: r.lv.win || null, far: !!r.lv.far, cx: r.lv.cx || null }; if (!isF(r.rrNow) && r.lv && isF(r.lv.rrNow)) r.rrNow = r.lv.rrNow; if (!r.rrBad && r.lv && r.lv.rrBad) r.rrBad = r.lv.rrBad; if (r.grpFa == null) r.grpFa = ''; if (r.execFa == null) r.execFa = (r.ex && r.ex.fa) || ''; return r; }
   function decided(opt) { var C0 = (opt && opt.C) || get(); if (!C0 || !C0.by) return []; var recs = Object.keys(C0.by).map(function (k) { var r = norm(Object.assign({ key: k }, C0.by[k])), d = decision(r, { C: C0, now: opt && opt.now });
       r.dec = d; r.life = d.life; return r; }); return mranks(recs); }
 
@@ -377,5 +419,5 @@
       return { side: 'sell', zone: L.ceil || null, zoneFa: 'محدودهٔ خروج / ذخیرهٔ سود', stop: isF(L.inv) ? L.inv : L.ceil ? Math.max(L.ceil[0], L.ceil[1]) : null, stopFa: 'ابطال دید نزولی (بسته‌شدن بالای)', tp: dn.slice(0, 3) }; }
     return { side: 'buy', zone: L.buy || null, zoneFa: 'محدودهٔ ورود', stop: isF(L.stop) ? L.stop : null, stopFa: 'حد ضرر', tp: (L.tp || []).filter(isF).slice(0, 3) }; }
   var flt = { trendOf: trendOf, strengthOf: strengthOf, pxNow: pxNow, distOf: distOf, hzOf: hzOf, o0: o0, OF: OF, passO: passO, sortO: sortO };
-  Hub.central = { planOf: planOf, norm: norm, flt: flt, settle: settle, refresh: refresh, onChange: onChange, announce: announce, tell: tell, A9: A9, A9EN: A9EN, A9O: A9O, SIGFA: SIGFA, HZFA: HZFA, finalOf: finalOf, decision: decision, decisionOf: decisionOf, decided: decided, mranks: mranks, DECVER: DECVER, MKO: MKO, MKFA: MKFA, mkOf: mkOf, ACTIVE: ACTIVE, byStage: byStage, life: life, LIFE: LIFE, LIFEO: LIFEO, pmOf: pmOf, entryNow: entryNow, livePx: livePx, LPX: LPX, trend: trend, trendFa: trendFa, TFA: TFA, CKEY: CKEY, LKEY: LKEY, AKEY: AKEY, CLSFA: CLSFA, aidOf: aidOf, buildMaster: buildMaster, master: master, stamp: stamp, ledger: ledger, asOf: asOf, get: get, rec: rec, present: present, cmp: cmp, list: list, whyNot: whyNot, status: status, statusFa: statusFa, verdictFa: verdictFa, content: content, hashOf: hashOf };
+  Hub.central = { planRR: planRR, planFix: planFix, RRMAX: RRMAX, planOf: planOf, norm: norm, flt: flt, settle: settle, refresh: refresh, onChange: onChange, announce: announce, tell: tell, A9: A9, A9EN: A9EN, A9O: A9O, SIGFA: SIGFA, HZFA: HZFA, finalOf: finalOf, decision: decision, decisionOf: decisionOf, decided: decided, mranks: mranks, DECVER: DECVER, MKO: MKO, MKFA: MKFA, mkOf: mkOf, ACTIVE: ACTIVE, byStage: byStage, life: life, LIFE: LIFE, LIFEO: LIFEO, pmOf: pmOf, entryNow: entryNow, livePx: livePx, LPX: LPX, trend: trend, trendFa: trendFa, TFA: TFA, CKEY: CKEY, LKEY: LKEY, AKEY: AKEY, CLSFA: CLSFA, aidOf: aidOf, buildMaster: buildMaster, master: master, stamp: stamp, ledger: ledger, asOf: asOf, get: get, rec: rec, present: present, cmp: cmp, list: list, whyNot: whyNot, status: status, statusFa: statusFa, verdictFa: verdictFa, content: content, hashOf: hashOf };
 })(typeof window !== 'undefined' ? window : globalThis);
