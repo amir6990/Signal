@@ -8,13 +8,13 @@ const fs = require('fs');
 const path = require('path');
 const L = require('./lib');
 
-const steps = ['a02_freshness.js', 'a03_history.js', 'a05_a06_models.js', 'a07_levels.js', 'a04_a09_ops.js', 'a14_maint.js', 'a10_browser.js'];
+const steps = ['a02_freshness.js', 'a03_history.js', 'a05_a06_models.js', 'a07_levels.js', 'a04_a09_ops.js', 'a14_maint.js', 'a08_portfolio.js', 'a10_browser.js'];
 const log = [];
 for (const s of steps) { const t0 = Date.now(); const r = spawnSync(process.execPath, [path.join(__dirname, s)], { env: process.env, stdio: 'inherit', timeout: 20 * 60e3 }); log.push({ s, code: r.status, sec: Math.round((Date.now() - t0) / 1000) }); }
 
 // the existing e2e tests of the tree under test
 const e2e = [];
-if (process.env.ACC_SKIP_E2E !== '1') for (const [id, f] of [['E2E.entry', 'e2e/test_entry_persistence.js'], ['E2E.reliability', 'e2e/test_reliability.js'], ['E2E.backfill', 'e2e/test_history_backfill.js'], ['E2E.integrity', 'data-integrity/test_history_integrity.mjs'], ['E2E.flows', 'archive/test_flows.mjs'], ['E2E.smoke', 'e2e/test_smoke_all_tools.js']]) {
+if (process.env.ACC_SKIP_E2E !== '1') for (const [id, f] of [['E2E.entry', 'e2e/test_entry_persistence.js'], ['E2E.reliability', 'e2e/test_reliability.js'], ['E2E.backfill', 'e2e/test_history_backfill.js'], ['E2E.integrity', 'data-integrity/test_history_integrity.mjs'], ['E2E.flows', 'archive/test_flows.mjs'], ['E2E.nav', 'e2e/test_area_nav.js'], ['E2E.intelscreens', 'e2e/test_intel_screens.js'], ['E2E.portfolioui', 'e2e/test_portfolio.js'], ['E2E.intel', 'intel/test_intel.js'], ['E2E.portfolio', 'portfolio/test_portfolio_logic.js'], ['E2E.smoke', 'e2e/test_smoke_all_tools.js']]) {
   const p = path.join(L.REPO, 'tests', f);
   if (!fs.existsSync(p)) { e2e.push({ id, status: 'SKIP', criterion: f, evidence: 'not in this tree (PR #1 not merged?)' }); continue; }
   const r = spawnSync(process.execPath, [p], { cwd: L.REPO, encoding: 'utf8', timeout: 20 * 60e3 }); const out = (r.stdout || '') + (r.stderr || '');
