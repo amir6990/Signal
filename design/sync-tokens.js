@@ -1,7 +1,7 @@
 'use strict';
 /* tokens.json -> the token block of css/hub.css (between /* tokens:begin *\/ and /* tokens:end *\/). Usage: node design/sync-tokens.js [path/to/hub.css] [--check] */
 const fs = require('fs'), path = require('path');
-const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'tokens.json'), 'utf8')), file = process.argv.find(a => /\.css$/.test(a)) || '/home/claude/hub/css/hub.css', check = process.argv.includes('--check');
+const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'tokens.json'), 'utf8')), file = process.argv.find(a => /\.css$/.test(a)) || path.join(__dirname, '..', 'hub', 'css', 'hub.css'), check = process.argv.includes('--check');
 const mode = m => Object.keys(T.color).map(k => `  --${k}: ${T.color[k][m]};`).join('\n');
 const constants = Object.keys(T.const).map(k => `  --${k}: ${T.const[k]};`).join('\n');
 const radius = Object.keys(T.radius).map(k => `  --radius-${k}: ${T.radius[k]};`).join('\n'), space = Object.keys(T.space).map(k => `  --space-${k}: ${T.space[k]};`).join('\n');
