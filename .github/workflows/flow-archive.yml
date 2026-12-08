@@ -1,0 +1,41 @@
+# Daily archive of TSETMC individual / institutional flows for every instrument (scripts/archive/flows.mjs → archive/flows/YYYYMM.jsonl).
+# Iran trades Saturday–Wednesday; the market closes 12:30 Tehran (09:00 UTC). Two runs a day: the second only fills a missed first run,
+# because a session already stored is skipped. A push of the script or this file runs once with --probe (how far back TSETMC history goes).
+name: flow-archive
+on:
+  schedule:
+    - cron: '20 10 * * 0-3,6'
+    - cron: '40 16 * * 0-3,6'
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: 'also measure TSETMC flow-history depth'
+        type: boolean
+        default: false
+  push:
+    paths: ['scripts/archive/flows.mjs', '.github/workflows/flow-archive.yml']
+permissions:
+  contents: write
+concurrency:
+  group: flow-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: offline tests
+        run: node tests/archive/test_flows.mjs
+      - name: fetch and append today's session
+        run: node scripts/archive/flows.mjs ${{ (github.event_name == 'push' || inputs.probe) && '--probe' || '' }}
+      - name: commit
+        run: |
+          git config user.name "hub-cloud-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add archive/flows
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -q -m "data: flow archive $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep $((i * 10)); done
+          echo "push failed after 3 attempts"; exit 1
