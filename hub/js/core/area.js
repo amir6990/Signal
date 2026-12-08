@@ -20,7 +20,7 @@
 
   // the six decision areas. host = the module page that loads the area's content; primary = the tool shown on the landing page.
   var AREAS = [
-    { id: 'overview', n: 1, en: 'Overview', fa: 'نمای کلی', q: 'What should I know and do today?', qfa: 'امروز چه باید بدانم و چه کنم؟', host: 'desk', primary: 'market-dash',
+    { id: 'overview', n: 1, en: 'Overview', fa: 'نمای کلی', q: 'What should I know and do today?', qfa: 'امروز چه باید بدانم و چه کنم؟', host: 'desk', primary: 'market-dash', noMount: true,
       tools: ['market-dash'] },
     { id: 'economy', n: 2, en: 'Economy', fa: 'اقتصاد', q: 'What is changing in the economy and the world, and what could happen next?', qfa: 'در اقتصاد و جهان چه تغییری رخ می‌دهد و بعد چه ممکن است شود؟', host: 'iran', primary: 'iran-macro',
       tools: ['iran-macro', 'long-view', 'sig-temporal', 'efi'] },

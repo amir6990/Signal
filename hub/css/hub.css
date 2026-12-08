@@ -725,7 +725,25 @@ th[aria-sort="ascending"]::after { content:" ▲"; font-size:.7em; } th[aria-sor
 .attn.stale a { opacity: 0.7; }
 .attn .chip { margin-inline-start: 6px; }
 .gear-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1rem; line-height: 1; }
+/* Executive Overview (js/core/overview.js) */
+.ov-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.ov-block { margin: 0; }
+.ov-block h2 { margin: 0 0 8px; font-size: 1rem; }
+.ov-state { margin: 0 0 8px; font-size: 0.85rem; }
+.ov-markets, .ov-opps, .ov-pos, .ov-risks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ov-mkt, .ov-p, .ov-opp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ov-mkt-n { flex: 1 1 8em; font-weight: 600; }
+.ov-mkt-d, .ov-p-r { font-weight: 600; min-width: 4.5em; }
+.ov-opp-n { font-weight: 700; }
+.ov-opp-l { flex-basis: 100%; }
+.ov-more { display: inline-block; margin-top: 8px; font-size: 0.85rem; }
+.ov-more.inline { margin-top: 0; }
+.ov-record { margin: 12px 0 0; }
+.ov-none { margin: 0 0 6px; }
+.ov-risks li.sev-1 { color: var(--crit); }
+.ov-risks li.sev-2 { color: var(--warn); }
 @media (pointer: coarse) {
+  .ov-more { min-height: 44px; display: inline-flex; align-items: center; }
   .btn, .seg-btn, .f-text, .f-sel, .f-in, .tab, .lang-switch button { min-height: 44px; }
   .btn, .seg-btn, .f-text, .f-sel, .f-in { height: auto; }
   .icon-btn { width: 44px; height: 44px; }
