@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "مرکز مدل‌ها و راه‌حل‌های مالی",
-  "short_name": "مرکز مدل‌ها",
+  "name": "Finance Hub — مرکز تصمیم‌های سرمایه‌گذاری",
+  "short_name": "Finance Hub",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "./",
@@ -26,6 +26,61 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "description": "One app: overview, economy, opportunities, portfolio, markets, research and the corporate-finance workbench.",
+  "shortcuts": [
+    {
+      "name": "نمای کلی",
+      "short_name": "نمای کلی",
+      "description": "Overview",
+      "url": "desk.html#area-overview",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "اقتصاد",
+      "short_name": "اقتصاد",
+      "description": "Economy",
+      "url": "iran.html#area-economy",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "فرصت‌ها",
+      "short_name": "فرصت‌ها",
+      "description": "Opportunities",
+      "url": "desk.html#area-opportunities",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "سبد دارایی",
+      "short_name": "سبد دارایی",
+      "description": "Portfolio",
+      "url": "desk.html#area-portfolio",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
