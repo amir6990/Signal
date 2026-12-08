@@ -64,6 +64,7 @@ function G4(e, t) {
 function G5(e, t) {
   if (!tradesMoney(e)) return crit('G5', 'na', null, null, 'model used as ' + (e.model.use || 'info') + '; does not trade by itself');
   const S = K.settings(), base = S.costMode, n = e.results.net || {};
+  if (base === 'none') return crit('G5', 'na', isF(n.none) ? { none: fmt(n.none, 5) } : null, null, 'costs excluded by owner decision' + (S.decidedBy ? ' (' + S.decidedBy + ')' : '') + '; results judged gross');
   if (e.costs.mode === 'none' && !isF(n[base])) return crit('G5', 'fail', null, 'net of ' + base + ' > 0', 'gross results only (cost mode "none" cannot promote)');
   if (!isF(n[base]) || !isF(n[S.stressMode])) return crit('G5', 'fail', n, 'net ' + base + ' > 0 and net ' + S.stressMode + ' ≥ 0', 'net results under both cost modes are required');
   return crit('G5', n[base] > 0 && n[S.stressMode] >= 0 ? 'pass' : 'fail', { [base]: fmt(n[base], 5), [S.stressMode]: fmt(n[S.stressMode], 5) }, 'net ' + base + ' > 0 and net ' + S.stressMode + ' ≥ 0');
