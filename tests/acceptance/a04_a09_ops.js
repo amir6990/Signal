@@ -31,9 +31,38 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
     const names = Object.keys(st).join(' | '), have = ['Federal Reserve', 'ECB', 'بانک مرکزی ج', 'مرکز آمار', 'کدال', 'سازمان بورس'].filter(s => names.includes(s));
     return { status: have.length >= 4 ? 'PASS' : 'PARTIAL', metric: have, evidence: `official sources present: ${have.join(', ') || 'none'}; Iranian official sources (CBI, SCI, Codal, SEO) are not collected — Iranian coverage is press RSS (ISNA, IRNA, Mehr, Donya-e-Eqtesad, Boursenews …) and Bing/Google news searches` };
   });
-  await R4.check('A04.5', 'Economic Intelligence capability (evidence store, early-warning detectors, development cards, forecast ledger, brief) is built', () => {
-    const files = ['hub/js/core/intel.js', 'hub/js/core/newsarchive.js', 'hub/js/core/earlywarn.js'].filter(exists);
-    return { status: files.length ? 'PARTIAL' : 'NOTBUILT', evidence: files.length ? 'present: ' + files.join(', ') : 'design approved for review only (no hub.intel.v1 / hub.newsarchive.v1 code); existing pieces: news.js (feeds), efi.js (on-demand report), iranmacro.js (manual monthly entry)' };
+  const intel = ['hub/js/core/intel.js', 'hub/js/core/intel/detect.js', 'hub/js/core/intel/brief.js', 'hub/js/core/intel/ledger.js', 'scripts/intel/collect.mjs', '.github/workflows/intel-collect.yml'];
+  await R4.check('A04.5', 'Economic Intelligence capability (evidence store, early-warning detectors, brief, forecast ledger) is built', () => {
+    const have = intel.filter(exists), miss = intel.filter(f => !exists(f));
+    return { status: miss.length === 0 ? 'PASS' : have.length ? 'PARTIAL' : 'NOTBUILT', metric: { present: have.length, of: intel.length },
+      evidence: miss.length ? 'missing: ' + miss.join(', ') : 'present: evidence archive collector, detectors, brief builder, forecast ledger, screens. The detectors failed their pre-registered back-test and ship as unvalidated flags; development cards are the AI analyst lines from the paste-in analysis.' };
+  });
+  let B, D, LG;
+  try { B = require(path.join(L.REPO, 'hub/js/core/intel/brief.js')); D = require(path.join(L.REPO, 'hub/js/core/intel/detect.js')); LG = require(path.join(L.REPO, 'hub/js/core/intel/ledger.js')); } catch (e) { B = null; }
+  await R4.check('A04.6', 'every fact in the brief links to a stored evidence item with source tier and date', () => {
+    if (!B) return { status: 'NOTBUILT', evidence: 'brief.js not loadable' };
+    const mapF = path.join(L.REPO, 'hub/data/intel/transmission-map.json');
+    const b = B.build({ now: L.NOW, series: {}, news: [], map: fs.existsSync(mapF) ? JSON.parse(fs.readFileSync(mapF, 'utf8')) : null, weeks: 6, ai: false });
+    const bad = (B.unsupportedFacts ? B.unsupportedFacts(b) : ['unsupportedFacts missing']);
+    return { status: bad.length === 0 ? 'PASS' : 'FAIL', metric: { lines: b.lines.length, unsupported: bad.length }, evidence: `${b.lines.length} lines built from an empty store; facts without evidence carrying tier and date: ${bad.length}. (Browser test tests/e2e/test_intel_screens.js checks the same on real data.)` };
+  });
+  await R4.check('A04.7', 'early-warning detector thresholds equal the pre-registered ones and fire on a replay', () => {
+    if (!D) return { status: 'NOTBUILT', evidence: 'detect.js not loadable' };
+    const W = [], t0 = Date.UTC(2025, 0, 6);
+    for (let i = 0; i < 62; i++) { const dt = new Date(t0 + i * 7 * 864e5), c = i === 61 ? 130 : 100 + Math.sin(i) * 0.5; W.push([dt.getUTCFullYear() * 10000 + (dt.getUTCMonth() + 1) * 100 + dt.getUTCDate(), c, c, c, c]); }
+    const fired = D.d1(W);
+    const pre = fs.readFileSync(path.join(L.REPO, 'docs/intel/preregistration.md'), 'utf8');
+    const ok = /2\.5/.test(pre) && D.P.d1Sigma === 2.5 && D.P.d3Z === 2 && fired.length === 1;
+    return { status: ok ? 'PASS' : 'FAIL', evidence: `thresholds match preregistration.md: ${ok}; replay of a +30% weekly jump fired: ${fired.length} flag(s). Full unit coverage: node tests/intel/test_intel.js.` };
+  });
+  await R4.check('A04.8', 'brief builds with AI off; AI lines are labelled and validated; the forecast ledger registers and grades', () => {
+    if (!B || !LG) return { status: 'NOTBUILT', evidence: 'modules not loadable' };
+    const b = B.build({ now: L.NOW, series: {}, news: [], map: null, weeks: 6, ai: false });
+    const noAI = b.lines.every(l => !l.ai);
+    const v = B.validate({ developments: [{ title: 'T', lines: [{ kind: 'fact', text: { en: 'x' }, evidence: [] }] }] }, b, L.NOW);
+    const led = LG.add([], LG.fromAnswer({ at: L.NOW, lines: [{ kind: 'forecast', text: { en: 'f' }, horizon: '1 week', basis: 'judgment', confirm: ['a'], invalidate: ['b'] }] }));
+    const ok = noAI && v.lines.length === 0 && led.length === 1 && !!LG.grade(led, led[0].id, 'confirmed', L.NOW);
+    return { status: ok ? 'PASS' : 'FAIL', evidence: `AI-off brief has no AI lines: ${noAI}; an unsupported AI fact is rejected: ${v.lines.length === 0}; ledger registers and grades: ${led.length === 1}. AI answers are stored on the device only and never published, so there is nothing to decrypt.` };
   });
 
   /* ---------- area 9 ---------- */

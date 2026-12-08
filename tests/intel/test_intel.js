@@ -95,4 +95,25 @@ t('news intensity is not computed without 63 days of archive and says so', () =>
 t('the transmission map file is well formed', () => {
   assert.ok(map.events.length >= 25); map.events.forEach(e => { assert.ok(e.id && e.name.en && e.name.fa && e.effects.length && e.confirm.length, e.id); });
 });
+const L = require('../../hub/js/core/intel/ledger.js');
+t('ledger: horizons parse, unparseable horizon has no due date', () => {
+  const at = Date.UTC(2026, 11, 8);
+  assert.strictEqual(L.parseHorizon('2 weeks', at), at + 14 * 864e5); assert.strictEqual(L.parseHorizon('by 2027-03-01', at), Date.UTC(2027, 2, 1));
+  assert.strictEqual(L.parseHorizon('3 months', at), at + 90 * 864e5); assert.strictEqual(L.parseHorizon('soon', at), null); assert.strictEqual(L.parseHorizon('2020-01-01', at), null);
+});
+t('ledger: only forecasts register, ids stable, no duplicates, grading is by status only', () => {
+  const rec = { at: NOW, lines: [{ kind: 'fact', text: { en: 'a' } }, { kind: 'forecast', dev: 'D', text: { en: 'f', fa: 'f' }, horizon: '1 week', basis: 'judgment', confirm: ['c'], invalidate: ['i'], evidence: [], ai: true }] };
+  let led = L.add([], L.fromAnswer(rec)); assert.strictEqual(led.length, 1); assert.strictEqual(led[0].status, 'open'); assert.ok(led[0].due > NOW);
+  assert.strictEqual(L.add(led, L.fromAnswer(rec)).length, 1);
+  assert.strictEqual(L.dueNow(led, NOW).length, 0); assert.strictEqual(L.dueNow(led, NOW + 8 * 864e5).length, 1);
+  assert.strictEqual(L.grade(led, led[0].id, 'maybe', NOW), null); assert.strictEqual(L.grade(led, 'nope', 'confirmed', NOW), null);
+  led = L.grade(led, led[0].id, 'confirmed', NOW + 1, 'ok'); assert.strictEqual(led[0].status, 'confirmed'); assert.strictEqual(L.dueNow(led, NOW + 9e9).length, 0);
+});
+t('ledger: score, Wilson interval, Brier only with probabilities, small-sample note', () => {
+  const mk = (st, p) => ({ status: st, basis: 'frequency', probability: p });
+  const s = L.score([mk('confirmed', 0.8), mk('invalidated', 0.8), mk('confirmed'), mk('open'), mk('expired')]);
+  assert.strictEqual(s.graded, 3); assert.strictEqual(s.confirmed, 2); assert.strictEqual(s.open, 1); assert.strictEqual(s.expired, 1);
+  assert.ok(s.ci[0] < 2 / 3 && s.ci[1] > 2 / 3); assert.strictEqual(s.brierN, 2); assert.ok(Math.abs(s.brier - 0.34) < 1e-9); assert.ok(s.note);
+  assert.strictEqual(L.score([]).rate, null);
+});
 results.forEach(r => console.log(r.join(' | ').slice(0, 300))); const bad = results.filter(r => r[0] !== 'PASS'); console.log(`\n${results.length - bad.length}/${results.length} passed`); process.exit(bad.length ? 1 : 0);
