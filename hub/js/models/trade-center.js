@@ -555,7 +555,7 @@
   /* ---------- directive 27: the closed learning loop — status, KPIs, versions, missed-opportunity register, causes ---------- */
   function learnPanels(ctx) {
     var LR = Hub.learnRun, LN = Hub.learn; if (!LR || !LN) return [];
-    learnPanels.ctx = ctx; if (!learnPanels.on) { learnPanels.on = 1; document.addEventListener('hub:learn', function () { var c = learnPanels.ctx; if (c && c.rerender) try { c.rerender(); } catch (e) { /* tab closed */ } }); }
+    learnPanels.ctx = ctx; if (!learnPanels.on) { learnPanels.on = 1; document.addEventListener('hub:learn', function () { var c = learnPanels.ctx; if (c && c.rerender && c.mounted !== false) U.whenIdle('learn', function () { try { if (c.mounted !== false) c.rerender(); } catch (e) { /* tab closed */ } }); }); }
     var S = LR.load(), M = LR.loadM(), v = LR.active(S), last = S.versions[S.versions.length - 1], cyc = S.cycles[S.cycles.length - 1], st = LR.state(), lite = U.lite && U.lite();
     var pc = function (x) { return isF(x) ? fa(100 * x, 1) + '٪' : '—'; }, pd = function (x) { return isF(x) ? (x > 0 ? '+' : '') + fa(100 * x, 1) + ' واحد' : '—'; }, f1 = function (x) { return isF(x) ? fa(x, 1) : '—'; }, dd = function (d) { return d ? String(d).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3') : '—'; };
     var VST = { candidate: 'نامزد', passed: 'آزمون را گذراند — منتظر تأیید انتشار', rejected: 'پذیرفته نشد', active: 'فعال', retired: 'بازنشسته', rolledback: 'بازگشت‌داده‌شده' };

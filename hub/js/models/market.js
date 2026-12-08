@@ -275,9 +275,12 @@
 
   /* the pages follow the data: when a snapshot arrives (sync, update, refresh) the visible page re-renders once, debounced */
   var LAST = null, RT = null, LSIG = null;
-  try { setInterval(function () { try { if (LAST && document.body.contains(LAST.el || document.body) && !document.hidden) { var g = UN.sig(); if (LSIG !== null && g !== LSIG) { LSIG = g; LAST.rerender(); } } } catch (e) { /* ignore */ } }, 2500); } catch (e) { /* ignore */ }
+  /* background redraws (live tick, new central decision, a store write from another page) go through U.whenIdle: they never replace the page
+     while the person is typing (2026-12-08 — the cause of the «entry resets before I finish» bug), and never redraw a tool that is closed */
+  function bgRedraw() { var c = LAST; if (!c || c.mounted === false) return; U.whenIdle('market', function () { if (LAST === c && c.mounted !== false) c.rerender(); }); }
+  try { setInterval(function () { try { if (LAST && LAST.mounted !== false && !document.hidden) { var g = UN.sig(); if (LSIG !== null && g !== LSIG) { LSIG = g; bgRedraw(); } } } catch (e) { /* ignore */ } }, 2500); } catch (e) { /* ignore */ }
   try { document.addEventListener('hub:store', function (ev) { var k = ev && ev.detail && ev.detail.k; if (!LAST || !k || !/^hub\.(central|ammimnow|ammim|modellab|research|livepx)\./.test(k)) return;
-    clearTimeout(RT); RT = setTimeout(function () { try { if (LAST && document.body.contains(LAST.el || document.body)) LAST.rerender(); } catch (e) { /* ignore */ } }, 1500); }); } catch (e) { /* ignore */ }
+    clearTimeout(RT); RT = setTimeout(function () { try { bgRedraw(); } catch (e) { /* ignore */ } }, 1500); }); } catch (e) { /* ignore */ }
 
   /* ================= 5 · live data monitor (D43) ================= */
   var MON = { d: null, at: 0, err: null, busy: false };
@@ -304,9 +307,9 @@
     return box;
   }
   /* ---------- directive 46: «سرمایه‌گذاری‌های من» — one list of positions (the trading engine's E.positions), judged by the SAME central decision ---------- */
-  var MYK = 'hub.myinvest.v1', ESK = 'hub.tradingEngine.v1';
+  var MYK = 'hub.myinvest.v1', ESK = 'hub.tradingEngine.v1'; var MIDRAFT = {};   /* the entry form's typed, not yet saved values */
   function esGet() { var S = U.store.get(ESK, null) || {}; S.e = S.e || {}; if (!Array.isArray(S.e.positions)) S.e.positions = []; return S; }
-  function esSave(S) { try { U.store.set(ESK, S); } catch (e) { /* storage full */ } }
+  function esSave(S) { try { return U.store.set(ESK, S) !== false; } catch (e) { console.error(e); return false; } }
   function myGet() { var m = U.store.get(MYK, null) || {}; m.log = m.log || []; m.last = m.last || {}; return m; }
   function jnow() { var J = Hub.jalali; try { return J && J.jstr ? J.jstr(Math.floor(Date.now() / 864e5) + 2440588) : ''; } catch (e) { return ''; } }
   var REC = { HOLD: 'نگهداری (HOLD)', SELL: 'فروش (SELL)', REDUCE: 'کاهش (REDUCE)', ADD: 'افزودن (ADD)', NA: 'عدم اقدام (NO ACTION)' };
@@ -315,16 +318,25 @@
   /* every change of recommendation is written once to a permanent log (for later comparison with outcomes) */
   function logChanges(rows) { var M = myGet(), ch = false; rows.forEach(function (o) { if (!o.key) return; var id = o.key + '|' + (o.p.date || '') + '|' + (o.p.entry || ''), was = M.last[id]; if (was !== o.rec) { M.log.push({ at: Date.now(), id: id, key: o.key, sym: o.v && o.v.sym, from: was || null, to: o.rec, why: String(o.why || '').slice(0, 240), px: o.px }); M.last[id] = o.rec; ch = true; } }); if (ch) { M.log = M.log.slice(-1000); try { U.store.set(MYK, M); } catch (e) { /* full */ } } return M; }
   function addPos(v, price, qty, fees, date, stop, tp1) { var S = esGet(), r = C.get() && C.get().by ? C.get().by[v.key] : null, L = r && r.lv || {};
-    S.e.positions.push({ asset: v.sym, key: v.key, date: date || jnow(), entry: price, qty: qty || null, fees: fees || 0, stop: isF(stop) ? stop : (isF(L.stop) ? Math.round(L.stop) : null), tp1: isF(tp1) ? tp1 : (L.tp && isF(L.tp[0]) ? Math.round(L.tp[0]) : null), partial: false }); esSave(S); }
+    S.e.positions.push({ asset: v.sym, key: v.key, date: date || jnow(), entry: price, qty: qty || null, fees: fees || 0, stop: isF(stop) ? stop : (isF(L.stop) ? Math.round(L.stop) : null), tp1: isF(tp1) ? tp1 : (L.tp && isF(L.tp[0]) ? Math.round(L.tp[0]) : null), partial: false }); return esSave(S); }
   Hub.myinvest = { addFromOpp: function (v) { var o = v.opp, b = o && o.buy ? (o.buy[0] + o.buy[1]) / 2 : (o && o.px); addPos(v, Math.round(b), null, 0, jnow(), o && isF(o.stop) ? Math.round(o.stop) : null, o && o.tp && isF(o.tp[0]) ? Math.round(o.tp[0]) : null); }, rows: posRows, REC: REC };
   function myInvestTab(ctx) {
     var box = h('div', { class: 'stack' });
-    function num(id) { return Number(String(document.getElementById(id).value).replace(/[,٬\s]/g, '').replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); })); }
+    /* the typed values live in MIDRAFT (module memory), not only in the DOM: any redraw of this page — the person's own (after a delete) or a
+       background one — gives them back, and only a successful «ثبت موقعیت» clears them (2026-12-08). Persian/Arabic digits and separators via U.parseNum. */
+    function num(id) { var v = U.parseNum(MIDRAFT[id] != null ? MIDRAFT[id] : (document.getElementById(id) || {}).value); return isFinite(v) ? v : NaN; }
     function form() { var all = UN.all().filter(function (x) { return x.tradable; }), dl = h('datalist', { id: 'mi-dl' }, all.slice(0, 3000).map(function (x) { return h('option', { value: x.sym, label: x.name }); }));
-      var f = function (id, ph, w) { return h('input', { id: id, class: 'fld', placeholder: ph, style: 'width:' + (w || 130) + 'px', autocomplete: 'off' }); };
-      return h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;align-items:center' }, [dl, h('input', { id: 'mi-s', class: 'fld', list: 'mi-dl', placeholder: 'نماد', style: 'width:140px' }), f('mi-d', 'تاریخ خرید ' + jnow()), f('mi-p', 'قیمت خرید'), f('mi-q', 'تعداد'), f('mi-f', 'هزینه‌ها (ریال)'),
-        h('button', { class: 'btn', type: 'button', text: 'ثبت موقعیت', onclick: function () { var s = document.getElementById('mi-s').value.trim(), v = UN.all().filter(function (x) { return x.sym === s || x.name === s; })[0], pr = num('mi-p');
-          if (!v) { alert('نماد در سامانه پیدا نشد'); return; } if (!(pr > 0)) { alert('قیمت خرید لازم است'); return; } addPos(v, pr, num('mi-q') || null, num('mi-f') || 0, document.getElementById('mi-d').value.trim() || jnow()); draw(); } })]); }
+      var keep = function (el) { el.value = MIDRAFT[el.id] || ''; el.addEventListener('input', function () { MIDRAFT[el.id] = el.value; }); return el; };
+      var f = function (id, ph, w) { return keep(h('input', { id: id, class: 'fld', placeholder: ph, style: 'width:' + (w || 130) + 'px', autocomplete: 'off', inputmode: id === 'mi-d' ? 'text' : 'decimal' })); };
+      var msg = h('span', { class: 'small', role: 'status', 'aria-live': 'polite' });
+      var say = function (t, bad) { msg.textContent = t; msg.className = 'small ' + (bad ? 'crit-t' : 'good-t'); };
+      return h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;align-items:center' }, [dl, keep(h('input', { id: 'mi-s', class: 'fld', list: 'mi-dl', placeholder: 'نماد', style: 'width:140px', autocomplete: 'off' })), f('mi-d', 'تاریخ خرید ' + jnow()), f('mi-p', 'قیمت خرید'), f('mi-q', 'تعداد'), f('mi-f', 'هزینه‌ها (ریال)'),
+        h('button', { class: 'btn', type: 'button', text: 'ثبت موقعیت', onclick: function () { var s = String(MIDRAFT['mi-s'] || '').trim(), v = UN.all().filter(function (x) { return x.sym === s || x.name === s; })[0], pr = num('mi-p'), q = num('mi-q'), fe = num('mi-f');
+          if (!s) { say('نماد را وارد کنید.', 1); return; } if (!v) { say('نماد «' + s + '» در سامانه پیدا نشد؛ مقادیر واردشده حفظ شد.', 1); return; } if (!(pr > 0)) { say('قیمت خرید باید عددی بزرگ‌تر از صفر باشد.', 1); return; }
+          if (MIDRAFT['mi-q'] && !(q > 0)) { say('تعداد معتبر نیست.', 1); return; } if (MIDRAFT['mi-f'] && !(fe >= 0)) { say('هزینه‌ها معتبر نیست.', 1); return; }
+          var ok = addPos(v, pr, q > 0 ? q : null, fe > 0 ? fe : 0, String(MIDRAFT['mi-d'] || '').trim() || jnow());
+          if (!ok) { say('ذخیره نشد (فضای ذخیره‌سازی مرورگر پر یا در دسترس نیست). مقادیر حفظ شد؛ از پشتیبان‌گیری استفاده کنید.', 1); return; }
+          MIDRAFT = {}; draw(); U.toast('موقعیت ' + v.sym + ' ثبت شد.', 'good'); } }), msg]); }
     function draw() { var rows = posRows(), M = logChanges(rows), S = esGet();
       var tr = rows.map(function (o, i) { var p = o.p, en = +p.entry, q = +p.qty || 0, fees = +p.fees || 0, pl = isF(o.px) && en > 0 ? o.px / en - 1 : NaN, plA = q && isF(o.px) ? q * (o.px - en) - fees : NaN, warn = [];
         if (isF(o.px) && isF(o.stop) && o.px > 0 && (o.px - o.stop) / o.px < 0.03) warn.push('نزدیک حد ضرر'); if (isF(o.px) && o.tp && isF(o.tp[0]) && (o.tp[0] - o.px) / o.px < 0.03 && o.tp[0] >= o.px) warn.push('نزدیک هدف ۱');
@@ -347,6 +359,34 @@
       ctx.panel('خط پایه: خرید بی‌قاعدهٔ همهٔ دارایی‌ها در همان افق (پس از هزینه)', [table(['افق', 'تعداد', 'نرخ برد', 'بازده خالص میانگین'], ['s', 'm', 'l'].map(function (k) { var b = S.base[k]; return [SC.HFA[k], fa(b.n, 0), b.n ? pc(b.hit, 1) : '—', b.n ? pc(b.avgNet, 2) : '—']; })), P('دید «صعودی» فقط وقتی ارزش دارد که از این خط پایه بهتر باشد؛ در بازار صعودی نرخ برد بالا به‌تنهایی دلیل مهارت نیست.')]),
       ctx.panel('نتیجهٔ واقعی تصمیم‌ها', [S.scored ? table(['گروه', 'تعداد', 'نرخ برد پس از هزینه', 'بازهٔ اطمینان ۹۵٪', 'بازده ناخالص میانگین', 'بازده خالص', 'خالص با هزینهٔ دوبرابر', 'هشدار'], S.groups.map(cell)) : emptyState('هنوز هیچ افقی کامل نشده است. اولین نتایج کوتاه‌مدت پس از ' + fa(SC.HD.s, 0) + ' جلسهٔ معاملاتی از اولین ثبت می‌رسد؛ تا آن زمان عددی برای ادعا وجود ندارد.')]));
     return box; }
+  function dossierTab(ctx) {
+    var D = Hub.dossier, C = Hub.central, box = h('div', { class: 'stack' }); if (!D || !C) return ctx.panel('پروندهٔ سناریو', [emptyState('ماژول بارگذاری نشده است.')]);
+    var rows = C.list().filter(function (r) { var x = C.rec(r.key); return x && x.hzv; }).slice(0, 400), sel = document.createElement('select'), out = h('div', { class: 'stack' });
+    rows.forEach(function (r) { var o = document.createElement('option'); o.value = r.key; o.textContent = (r.sym || r.key) + ' · ' + (r.stFa || ''); sel.appendChild(o); }); sel.className = 'input';
+    var lv = function (a) { return a.levels.length ? a.levels.map(function (v, i) { return fa(v, 0) + (a.movePct[i] != null ? ' (' + pc(a.movePct[i], 0) + ')' : ''); }).join(' ، ') : '—'; };
+    function draw() { var r = C.rec(sel.value); if (!r) { out.replaceChildren(emptyState('دارایی انتخاب نشده.')); return; } r = Object.assign({ key: sel.value }, r);
+      var d = D.of(r, null), S = d.scen;
+      out.replaceChildren(
+        ctx.panel('جهت به تفکیک افق', [table(['افق', 'دید', 'قابل اقدام؟', 'وضعیت دروازه'], d.dir.map(function (x) { return [x.hFa, x.viewFa, x.actionable ? 'بله' : 'خیر', x.code || '—']; })), P(d.prob)]),
+        ctx.panel('سناریوها (سطوح خود موتور)', [table(['سناریو', 'سطوح (تغییر نسبت به قیمت)', 'توضیح'], [S.base, S.bull, S.bear, S.tail].map(function (a) { return [a.name, lv(a), a.note]; }))]),
+        ctx.panel('پنجرهٔ زمانی، تأیید و ابطال', [d.timing ? P('پنجره: ' + d.timing.from + ' تا ' + d.timing.to + ' — ' + d.timing.note) : P('پنجرهٔ زمانی ندارد.'),
+          P('تأیید: ' + (d.confirm.join(' ؛ ') || '—')), P('ابطال: ' + (d.invalid.join(' ؛ ') || '—') + (d.invalidBear ? ' ؛ ' + d.invalidBear : ''))]),
+        ctx.panel('شواهد و عدم‌قطعیت', [P('وضعیت اعتبار: ' + (d.status || '—') + ' — ' + (d.why || '')), P((d.caveats.concat(d.uncertainty)).join(' ؛ ') || '—')])); }
+    sel.addEventListener('change', draw); draw(); box.replaceChildren(ctx.panel('انتخاب دارایی', [sel]), out); return box; }
+  function engineTab(ctx) {
+    var DC = Hub.decide; if (!DC || !UN) return ctx.panel('موتور تصمیم', [emptyState('ماژول بارگذاری نشده است.')]);
+    var cov = DC.coverage(), sp = DC.split(), opps = sp.actionable.map(function (x) { return x.v; }), near = UN.near(), f0 = freshness();
+    var head = [ctx.panel('۱ · چه چیزی توجه می‌خواهد؟', opps.length ? [P(fa(opps.length, 0) + ' فرصت قابل اقدام (مدل تأییدشده، سمت خرید، برنامهٔ کامل ورود/هدف/حد ضرر). ترتیب = رتبهٔ کیفیت مرکزی، نه افق یا بازده مورد انتظار.')] : [P('اکنون هیچ فرصتی همهٔ شرایط را ندارد. فهرست «نزدیک» و «آزمایشی» پایین فقط برای پایش است و توصیه نیست.', 'h5'), P(f0.tone === 'sev-warn' ? 'علت اصلی: ' + f0.cause : 'علت: هیچ دارایی همزمان مدل تأییدشدهٔ مستقل، داده تازه و بازده مثبت پس از هزینه ندارد.')])];
+    var cards = opps.slice(0, 20).map(function (v, i) { var c = DC.card(v); if (!c) return null; var lv = function (a) { return a && a.length ? a.map(function (x) { return fa(x, 0); }).join(' – ') : '—'; };
+      return ctx.panel((i + 1) + ' · ' + c.name + ' (' + c.sym + ')', [table(['فیلد', 'مقدار'], [
+        ['قیمت فعلی', fa(c.px.v, 0) + (c.px.kind ? ' · ' + c.px.kind : '') + (c.px.at ? ' · ' + c.px.at : '')], ['محدودهٔ ورود', lv(c.entry)], ['هدف‌ها', lv(c.targets)], ['حد ضرر / ابطال', (c.stop != null ? fa(c.stop, 0) : '—') + ' / ' + (c.invalidation != null ? fa(c.invalidation, 0) : '—')],
+        ['افق نگهداری', String(c.hold || '—')], ['سود به ریسک', c.rr != null ? fa(c.rr, 2) : '—'], ['شواهد', (c.evidence.model || '—') + ' — ' + (c.evidence.why || '')], ['شرایط تأیید', (c.confirm || []).join(' ؛ ') || '—'],
+        ['اطمینان و اعتبار', (c.conf != null ? fa(c.conf, 0) : '—') + ' · ' + (c.validation.tier || c.validation.state || '—')], ['سناریوهای کلان/بازار', (c.drivers ? 'عوامل پایش: ' + c.drivers + ' — ' : '') + (c.scenarios ? 'پایه ' + (c.scenarios.base.levels.map(function (x) { return fa(x, 0); }).join('–') || '—') + '، صعودی ' + (c.scenarios.bull.levels.map(function (x) { return fa(x, 0); }).join('–') || '—') + '، نزولی ' + (c.scenarios.bear.levels.map(function (x) { return fa(x, 0); }).join('–') || '—') : '')],
+        ['تازگی داده و محدودیت‌ها', (c.freshness.cov || c.freshness.state || '—') + ' ؛ ' + (c.limits.join(' ؛ ') || '—')]])]); }).filter(Boolean);
+    var covP = ctx.panel('۲ · پوشش دارایی‌ها (صادقانه)', [table(['دسته', 'دارایی در موتور', 'پیش‌بینی جاری', 'مدل تأییدشده', 'فرصت معتبر', 'نزدیک به فرصت', 'شکاف'], cov.map(function (c) { return [c.fa, fa(c.n, 0), fa(c.current, 0), fa(c.approved, 0), fa(c.actionable, 0), fa(c.near, 0), c.gap || '—']; })), P('فرصت معتبر یعنی همهٔ دروازه‌های اعتبار، تازگی داده و بازده پس از هزینه را گذرانده باشد. «آزمایشی» هرگز با آن‌ها یک‌جا رتبه نمی‌گیرد.', 'small muted')]);
+    var exr = sp.experimental.map(function (x) { return [aLink(x.v, ctx), UN.MKFA[x.v.market] || x.v.market, 'فعال در موتور مرکزی، ردشده در دروازهٔ سخت', x.why.join(' ؛ ')]; }).concat(near.map(function (x) { return [aLink(x.v, ctx), UN.MKFA[x.v.market] || x.v.market, x.v.opp ? x.v.opp.statusFa : '—', x.why]; }));
+    var exp = ctx.panel('۳ · آزمایشی / در انتظار (توصیه نیست)', exr.length ? [table(['دارایی', 'بازار', 'وضعیت', 'دلیل'], exr.slice(0, 25))] : [P('موردی نیست.')]);
+    return ctx.group(head.concat(cards, [covP, exp])); }
   /* ---------- registration ---------- */
   function mk(id, title, heading, summary, tabs, kp) {
     Hub.toolkit.define({ id: id, title: title, sections: ['desk'], priority: 0, version: 1, storeKey: 'hub.' + id.replace(/-/g, '') + 'UI.v1', noFile: true, summary: summary,
@@ -356,8 +396,8 @@
   }
   function kp(ctx) { var o = UN.opps(), f = freshness(); return [['Valid opportunities', function () { return fa(o.length, 0); }, function () { return 'فقط معتبرها'; }], ['Data state', function () { return f.fa; }, function () { return 'آخرین پردازش ' + when(f.at); }]]; }
   mk('market-dash', 'Market Intelligence & Trading Dashboard', 'داشبورد هوش بازار و فرصت‌های معاملاتی', 'The first page: market overview, valid trading opportunities, forecasts, assets near an opportunity, model status and alerts — from one decision layer.', [['dash', 'داشبورد', dash]]);
-  mk('opportunities', 'Unified Trading Opportunities', 'فرصت‌های معاملاتی یکپارچه', 'Every opportunity of every market in one standard row with filters; click a row for the asset page.', [['opps', 'فرصت‌ها', oppsTab]], kp);
-  mk('my-invest', 'My Investments', 'سرمایه‌گذاری‌های من', 'Your positions judged by the same central decision: HOLD / SELL / REDUCE / ADD with stop, targets, reason and a log of every change.', [['mine', 'موقعیت‌ها', myInvestTab], ['score', 'کارنامه: پیش‌بینی در برابر واقعیت', scoreTab]]);
+  mk('opportunities', 'Unified Trading Opportunities', 'فرصت‌های معاملاتی یکپارچه', 'Every opportunity of every market in one standard row with filters; click a row for the asset page.', [['opps', 'فرصت‌ها', oppsTab], ['engine', 'موتور تصمیم', engineTab]], kp);
+  mk('my-invest', 'My Investments', 'سرمایه‌گذاری‌های من', 'Your positions judged by the same central decision: HOLD / SELL / REDUCE / ADD with stop, targets, reason and a log of every change.', [['mine', 'موقعیت‌ها', myInvestTab], ['score', 'کارنامه: پیش‌بینی در برابر واقعیت', scoreTab], ['dossier', 'پروندهٔ سناریو', dossierTab]]);
   mk('asset', 'Asset analysis', 'تحلیل دارایی', 'One page per asset: current status, forecast, trading opportunity, reason, model validity, chart and decision history.', [['asset', 'دارایی', assetTab]]);
   mk('live-monitor', 'Live Data Monitoring Center', 'مرکز پایش داده زنده', 'Sources, delay, completeness, assets without live data, backup sources, source disagreements and data alerts of the local live-data collector.', [['live', 'پایش داده', liveTab]], kp);
   mk('model-center', 'Model Intelligence Center', 'مرکز مدل‌ها', 'Three levels: the final result, the comparison, and the specialist lab (walk-forward, parameters, new models, validation).', [['l1', 'نتیجهٔ نهایی', modelTab1], ['l2', 'مقایسه', modelTab2], ['l3', 'آزمایشگاه تخصصی', modelTab3]]);
