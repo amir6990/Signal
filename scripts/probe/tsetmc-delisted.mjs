@@ -17,18 +17,17 @@ const arr = [...seen.values()];
 const eq = arr.filter(x => (x.flow === 1 || x.flow === 2 || x.flow === 4) && !/^(ح|اختيار|آتي|مرابحه|اجاره|صندوق|گواهي|سلف|وام|اسناد|صکوک|منفعت|مشاركت|قرض)/.test(String(x.lVal30).trim()) && x.cgrValCotTitle !== 'بازار صندوق های قابل معامله');
 log('sweep', { queries: qs.length, fails, capHits: cap, distinct: arr.length, inLive: arr.filter(x => live.has(String(x.insCode))).length, notLive: arr.filter(x => !live.has(String(x.insCode))).length, lastDate0: arr.filter(x => x.lastDate === 0).length, equityLike: eq.length, equityNotLive: eq.filter(x => !live.has(String(x.insCode))).length });
 const notLiveEq = eq.filter(x => !live.has(String(x.insCode)));
-log('notLiveEqSample', notLiveEq.slice(0, 15).map(x => [x.insCode, x.lVal18AFC, x.lVal30, x.flow, x.lastDate, x.cgrValCotTitle]));
-// history for not-live equity-like codes: closing price rows and flow rows, first and last date
-const test = notLiveEq.slice(0, 12);
-for (const x of test) {
-  const c = await get('ClosingPrice/GetClosingPriceDailyList/' + x.insCode + '/0'), f = await get('ClientType/GetClientTypeHistory/' + x.insCode), s = await get('Instrument/GetInstrumentShareChange/' + x.insCode);
-  const cr = (c.j && c.j.closingPriceDaily) || [], fr = (f.j && f.j.clientType) || [];
-  const cd = cr.map(r => r.dEven).filter(Boolean).sort(), fd = fr.map(r => r.recDate || r.dEven).filter(Boolean).sort();
-  log('hist ' + x.lVal18AFC, { code: x.insCode, close: [cr.length, cd[0], cd[cd.length - 1]], flow: [fr.length, fd[0], fd[fd.length - 1]], shareChangeRows: ((s.j && s.j.instrumentShareChange) || []).length });
-}
-// fundamentals fields: what does instrument info / market watch carry for one live share, and does market watch cover eps / pe for all?
+// last close date for every not-live equity-like instrument (600-ish requests, 6 at a time): are any of them actually stopped?
+const lastOf = new Map(); let k = 0;
+await Promise.all(Array.from({ length: 6 }, async () => { while (k < notLiveEq.length) { const x = notLiveEq[k++]; const c = await get('ClosingPrice/GetClosingPriceDailyList/' + x.insCode + '/0', 25000, 2); const d = ((c.j && c.j.closingPriceDaily) || []).map(r => r.dEven).filter(Boolean).sort(); lastOf.set(x.insCode, { n: d.length, first: d[0] || null, last: d[d.length - 1] || null }); } }));
+const stale = notLiveEq.filter(x => { const o = lastOf.get(x.insCode); return o && o.last && o.last < 20261120; });
+const none = notLiveEq.filter(x => { const o = lastOf.get(x.insCode); return !o || !o.last; });
+log('lastClose', { tested: notLiveEq.length, stale: stale.length, noRows: none.length, staleSample: stale.slice(0, 12).map(x => [x.insCode, x.lVal18AFC, x.lVal30, lastOf.get(x.insCode)]) });
+// known merged / delisted names: does search find them, and does their history load?
+const names = ['انصار', 'حكمت ايرانيان', 'قوامين', 'مهر اقتصاد', 'كوثر', 'بانك سرمايه', 'بانك دي', 'گروه صنعتي ملي', 'ايران ترانسفو', 'ملي صنايع مس', 'سايپا شيشه', 'نفت ايرانول'];
+for (const nm of names) { const r = await get('Instrument/GetInstrumentSearch/' + encodeURIComponent(nm)); const l = ((r.j && r.j.instrumentSearch) || []).filter(x => x.flow === 1 || x.flow === 2).slice(0, 4);
+  const out = []; for (const x of l) { const c = await get('ClosingPrice/GetClosingPriceDailyList/' + x.insCode + '/0'); const d = ((c.j && c.j.closingPriceDaily) || []).map(r => r.dEven).filter(Boolean).sort(); out.push([x.insCode, x.lVal18AFC, x.lVal30, d.length, d[0], d[d.length - 1]]); }
+  log('named ' + nm, { found: l.length, out }); }
 const mw = await get('ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&showTraded=false&withBestLimits=false', 60000);
 const rows = (mw.j && mw.j.marketwatch) || [];
-log('marketwatch', { n: rows.length, withEps: rows.filter(r => r.eps).length, withPe: rows.filter(r => r.pe).length, keys: rows[0] && Object.keys(rows[0]).filter(k => k !== 'blDs'), sample: rows.filter(r => r.eps).slice(0, 2).map(r => ({ lva: r.lva, eps: r.eps, pe: r.pe, bv: r.bv, pc: r.pc })) });
-const inf = await get('Instrument/GetInstrumentInfo/46348559193224090');
-log('info', inf.j && inf.j.instrumentInfo);
+log('marketwatch', { n: rows.length, withEps: rows.filter(r => r.eps).length, withPe: rows.filter(r => r.pe).length });
