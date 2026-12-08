@@ -1,0 +1,11 @@
+{
+ "at": "2026-12-08T05:58:01.240Z",
+ "endpoint": "https://cdn.tsetmc.com/api/ClientType/GetClientTypeHistory/{insCode}",
+ "instruments": {
+  "46348559193224090": {
+   "rows": 3900,
+   "first": 20081126,
+   "last": 20261207
+  }
+ }
+}
