@@ -447,6 +447,10 @@
         return date && nums.length ? { date: date, open: nums[0], low: nums[1] || nums[0], high: nums[2] || nums[0], close: nums.length > 3 ? nums[3] : nums[0] } : null;
       }).filter(Boolean);
       rows.sort(function (a, b) { return a.date - b.date; });
+      // low > high etc. comes from TGJU itself (text comparison of prices across a power of ten): repaired and marked, raw values kept
+      if (Hub.histMerge && Hub.histMerge.fixOHLC) rows = rows.map(Hub.histMerge.fixOHLC);
+      // how many rows TGJU holds for this series (DataTables recordsTotal): tells the deep fetch whether more history exists
+      var tot = j && +j.recordsTotal; if (tot > 0) try { Object.defineProperty(rows, 'total', { value: tot, enumerable: false }); } catch (e) { /* ignore */ }
       return rows;
     });
   }

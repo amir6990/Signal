@@ -2,6 +2,7 @@
 // data sets (central, tse, tgju, news, modellab, ammim, research) into hub/data — same layout the PC's datasync.publish produces.
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { readBase, tailLength } from './stockbase.mjs';
 const ROOT = path.resolve(process.argv[2] || 'hub'), OUT = path.join(ROOT, 'data'), PAGE = process.env.ENGINE_PAGE || 'trading.html';
 const MAXMIN = +(process.env.ENGINE_MAX_MIN || 25), DRY = process.env.ENGINE_DRY === '1';
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -54,10 +55,16 @@ if (!DRY) for (const f of files) {
 // 4 · stock history tail (last 40 sessions) — published ONLY when this run advanced the last session date, so a failed fetch can never overwrite good data with old data
 let stockPub = { published: false, why: 'not-advanced' };
 if (stkAfter.max > stkBefore.max && stkAfter.atMax >= 0.5 * stkAfter.n && !DRY) {
-  let baseInfo = null; try { baseInfo = JSON.parse(fs.readFileSync(path.join(OUT, 'stocks.json'), 'utf8')).base || null; } catch (e) { /* no manifest yet */ }
-  const sf = await pg.evaluate(bi => Hub.dataSync._buildStocks(40, bi), baseInfo);
-  if (sf && sf.length && baseInfo) { sf.forEach(f => fs.writeFileSync(path.join(OUT, f.name + '.json'), f.content.replace('"by":"pc"', '"by":"cloud"'))); stockPub = { published: true, shards: sf.length, last: stkAfter.max }; }
-  else stockPub = { published: false, why: !baseInfo ? 'no-base-manifest' : 'empty' };
+  // the base pointer comes from the base files on disk (scripts/cloud/stockbase.mjs), not from the previous stocks.json (it went stale on 2026-12-01)
+  const bi = readBase(OUT), baseInfo = bi ? { publishedAt: bi.publishedAt, shards: bi.shards, last: bi.last } : null;
+  // tail length: every session after the base's last one, so base + tail never leaves a gap on a new device
+  const dates = baseInfo ? await pg.evaluate(() => { const D = (Hub.util.store.get('hub.sigstocks.v1', null) || {}).data || {}, s = {};
+    Object.keys(D).forEach(k => { const px = D[k] && D[k].px; if (k[0] === '_' || !px) return; const i = px.__p === 1 ? px.k.indexOf('date') : -1, R = px.__p === 1 ? px.r : px;
+      for (let j = Math.max(0, R.length - 300); j < R.length; j++) { const r = R[j], d = i >= 0 ? r[i] : r && (r.date || r[0]); if (typeof d === 'number') s[d] = 1; } }); return Object.keys(s).map(Number); }) : [];
+  const tl = baseInfo ? tailLength(dates, baseInfo.last) : { tail: 40 };
+  const sf = baseInfo ? await pg.evaluate(a => Hub.dataSync._buildStocks(a[0], a[1]), [tl.tail, baseInfo]) : null;
+  if (sf && sf.length && baseInfo) { sf.forEach(f => fs.writeFileSync(path.join(OUT, f.name + '.json'), f.content.replace('"by":"pc"', '"by":"cloud"'))); stockPub = { published: true, shards: sf.length, last: stkAfter.max, tail: tl.tail, sinceBase: tl.after, base: baseInfo, baseStale: !!tl.stale }; }
+  else stockPub = { published: false, why: !baseInfo ? 'no-consistent-base' : 'empty' };
 }
 log('stocks tail', JSON.stringify(stockPub));
 if (!DRY) fs.writeFileSync(path.join(OUT, 'cloud-engine.json'), JSON.stringify({ at: new Date().toISOString(), update: done, engine: eng, ammim: am, pulled: pulled.updated || null, stocks: { before: stkBefore, after: stkAfter, tail: stockPub }, files: files.map(f => f.name) }, null, 1));

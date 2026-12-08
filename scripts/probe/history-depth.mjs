@@ -36,4 +36,14 @@ for (const s of ['@CL.1', '@NG.1', '@AL.1']) {
     out.cnbc[s + ' ' + rng] = o; console.log('cnbc', s, rng, JSON.stringify(o).slice(0, 240));
   }
 }
+// tse.ir chart page (named by Amir 2026-12-08 as an extra source): what does it serve, and which data URLs does its page call?
+out.tse = {};
+for (const u of ['https://www.tse.ir/tsedb/chart', 'https://tse.ir/tsedb/chart', 'https://www.tse.ir/robots.txt']) {
+  const r = await get(u); const urls = [...new Set((r.text.match(/(?:src|href)=["'][^"']+["']|https?:\/\/[^"'\s<>]+|\/[a-zA-Z0-9_\-\/\.]*(?:api|json|chart|data|Handler|ashx|svc)[a-zA-Z0-9_\-\/\.?=&]*/g) || []))].slice(0, 120);
+  out.tse[u] = { status: r.status, bytes: r.text.length, head: r.text.slice(0, 1500), urls };
+  // follow the page's own scripts once, looking for data endpoints
+  if (r.status === 200 && /chart/.test(u)) { const js = urls.map(x => x.replace(/^(?:src|href)=["']/, '').replace(/["']$/, '')).filter(x => /\.js(\?|$)/.test(x)).slice(0, 12);
+    out.tse[u].scripts = {}; for (const j of js) { const full = /^https?:/.test(j) ? j : new URL(j, u).href, s = await get(full); out.tse[u].scripts[full] = { status: s.status, bytes: s.text.length, endpoints: [...new Set(s.text.match(/["'`][^"'`]*(?:api|Api|API|json|ashx|svc|tsedb|chart|Chart|history|History)[^"'`]{0,120}["'`]/g) || [])].slice(0, 60) }; } }
+  console.log('tse', u, r.status, r.text.length);
+}
 fs.mkdirSync('docs/data-integrity', { recursive: true }); fs.writeFileSync('docs/data-integrity/probe-result.json', JSON.stringify(out, null, 1));
