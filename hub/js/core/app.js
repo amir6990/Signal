@@ -158,7 +158,7 @@
     AR.AREAS.forEach(function (a) {
       var l = h('a', { href: areaHref(a), class: 'nav-link top nav-area', dataset: { area: a.id } }, [h('span', { class: 'nav-num', text: String(a.n), 'data-notr': '1' }), h('span', { text: AR.label(a) })]);
       main.appendChild(l);
-      a.tools.forEach(function (id) { if (!toolKnown(id) || id === a.primary) return; var b = tlink(id, 'nav-sub'); b.dataset.inArea = a.id; if (AR.ARCHIVED[id]) b.dataset.ref = '1'; if (!cur || cur.id !== a.id || b.dataset.ref) b.hidden = true; main.appendChild(b); subs.push(b); }); });
+      a.tools.forEach(function (id) { if (!toolKnown(id) || (id === a.primary && !a.noMount)) return; var b = tlink(id, 'nav-sub'); b.dataset.inArea = a.id; if (AR.ARCHIVED[id]) b.dataset.ref = '1'; if (!cur || cur.id !== a.id || b.dataset.ref) b.hidden = true; main.appendChild(b); subs.push(b); }); });
     nav.appendChild(main);
     // the Workbench: four groups of the corporate-finance module pages, collapsed unless one of their tools is open
     var W = AR.WORKBENCH, open = {}; try { open = JSON.parse(localStorage.getItem('hub.nav.open') || '{}') || {}; } catch (e) { open = {}; }
@@ -191,23 +191,16 @@
   function renderArea(el, a) {
     var AR = A(), disp = [], ctx = { lang: Hub.i18n && Hub.i18n.lang ? Hub.i18n.lang() : 'en', go: function (hs) { location.hash = hs; } };
     el.appendChild(h('div', { class: 'area-head' }, [h('p', { class: 'eyebrow' }, [a.n ? h('span', { 'data-notr': '1', text: a.n + ' · ' }) : null, h('span', { text: AR.label(a) })]), h('p', { class: 'area-q', text: AR.question(a) })]));
-    if (a.id === 'overview') el.appendChild(attentionPanel());
     AR.providers(a.id).forEach(function (p) { if (typeof p.render !== 'function') return; var box = h('section', { class: 'panel area-sec', dataset: { provider: p.id } }, p.title ? [h('h2', { 'data-notr': '1', text: AR.tx(p.title) })] : []), body = h('div'); box.appendChild(body); el.appendChild(box);
       try { var d = p.render(body, ctx); if (typeof d === 'function') disp.push(d); } catch (e) { body.appendChild(h('p', { class: 'callout warn', text: 'This section failed to draw: ' + (e && e.message || e) })); } });
-    var t = a.primary && byId(a.primary), host = h('div', { class: 'area-main' });
+    var t = a.primary && !a.noMount && byId(a.primary), host = h('div', { class: 'area-main' });
     if (t && t.status === 'ready') { el.appendChild(host); t.mount(host); }
     if (a.id === 'workbench') el.appendChild(workbenchCards());
-    var more = a.tools.filter(function (id) { return id !== a.primary && toolKnown(id); });
+    var more = a.tools.filter(function (id) { return (id !== a.primary || a.noMount) && toolKnown(id); });
     if (more.length) el.appendChild(h('section', { class: 'panel area-more' }, [h('h2', { text: 'Also in this area' }), h('ul', { class: 'sec-tools' }, more.map(function (id) {
       return h('li', null, [h('a', { href: toolHref(id), text: shortTitle(id) }), AR.ARCHIVED[id] ? h('span', { class: 'chip', text: 'Archived' }) : null, h('span', { class: 'muted', text: AR.ARCHIVED[id] || toolSummary(id) })]); }))]));
     return { id: a.primary || ('area-' + a.id), unmount: function () { if (t && t.unmount) { try { t.unmount(); } catch (e) { /* ignore */ } } disp.forEach(function (d) { try { d(); } catch (e) { /* ignore */ } }); } };
   }
-  function attentionPanel() {
-    var AR = A(), r = AR.attention(5), box = h('section', { class: 'panel attention', 'aria-label': 'What matters now' }, [h('h2', { text: 'What matters now' })]);
-    if (!r.items.length) { box.appendChild(h('p', { class: 'muted', text: 'Nothing needs your attention now.' })); return box; }
-    var ul = h('ol', { class: 'attn-list' });
-    r.items.forEach(function (it) { ul.appendChild(h('li', { class: 'attn sev-' + it.sev + (it.stale ? ' stale' : '') }, [h('a', { href: it.link ? toolHref(String(it.link).replace(/^#/, '')) : '#', 'data-notr': '1', text: AR.tx(it.text) }), it.stale ? h('span', { class: 'chip', text: 'stale' }) : null])); });
-    box.appendChild(ul); if (r.total > r.items.length) box.appendChild(h('p', { class: 'small muted', 'data-notr': '1', text: '+' + (r.total - r.items.length) })); return box; }
   function workbenchCards() { var AR = A(), grid = h('section', { class: 'sec-grid', 'aria-label': 'Workbench' });
     AR.WORKBENCH.groups.forEach(function (g) { var ids = wbTools(g); if (!ids.length) return; grid.appendChild(h('div', { class: 'sec-card', id: 'sec-' + g.id }, [h('h2', { text: g.en }),
       h('ul', { class: 'sec-tools' }, ids.map(function (id) { return h('li', null, [h('a', { href: toolHref(id), text: toolTitle(id) }), toolSummary(id) ? h('span', { class: 'muted', text: toolSummary(id) }) : null]); }))])); });
@@ -532,7 +525,7 @@
      that only links to the centre does not load the trading engine */
   Hub.goDataCenter = function () { location.hash = '#data-center'; };
   Hub.dataCenterLink = function (why) { return h('div', { class: 'row-ctl' }, [h('button', { class: 'btn', type: 'button', text: 'به‌روزرسانی از «مرکز مدیریت داده‌ها»', onclick: function () { Hub.goDataCenter(); } }), h('span', { class: 'small muted', text: why || 'همهٔ داده‌ها فقط از یک مرکز به‌روز می‌شوند و همهٔ بخش‌ها از همان دادهٔ مشترک می‌خوانند.' })]); };
-  Hub.app = { home: home, parentOf: parentOf, tools: function () { return tools.slice(); }, SECTIONS: SECTIONS, PLACE: PLACE, module: function () { return MOD; }, urlOf: urlOf, go: go };
+  Hub.app = { home: home, parentOf: parentOf, tools: function () { return tools.slice(); }, SECTIONS: SECTIONS, PLACE: PLACE, module: function () { return MOD; }, urlOf: urlOf, go: go, toolHref: toolHref };
   Hub.SECTIONS = SECTIONS;
   // back button: previous page in this session, or the overview when there is none
   (function () { var b = root.document && document.getElementById('back-btn'); if (!b) return; var depth = 0;

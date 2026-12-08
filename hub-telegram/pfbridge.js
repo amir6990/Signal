@@ -22,11 +22,12 @@ async function acceptSealed(st, blob, chat) {
 }
 
 /* rows of the bundle against the Hub snapshot H (Hub.unified) and the overlay prices of this cycle (S.assets) */
+const CLSMAP = { bourse: 'equity_ir', fund: 'equity_ir', gold: 'gold_ir', fx: 'fx_ir', world: 'global', cmdty: 'oil_energy', crypto: 'crypto' };   // same map as Hub.portfolio holdings()
 function rowsOf(H, S, B) {
   const all = H.unified.all(), px = {}; (S.assets || []).forEach(a => { px[a.key] = a; });
   const rows = B.positions.map(p => {
     const v = (p.key ? all.find(x => x.key === p.key) : null) || all.find(x => x.sym === p.sym || x.name === p.sym) || null, o = v ? px[v.key] : null, price = o && isF(o.px) ? o.px : (v && v.live && isF(v.live.px) ? v.live.px : (v && isF(v.px) ? v.px : null)), st = v && v.status;
-    return { sym: p.sym, key: v ? v.key : p.key, plan: p.plan || {}, qty: isF(p.qty) ? p.qty : null, avg: p.avg, unknown: !isF(p.qty), px: price, stale: !v || price == null || !!(st && (st.code === 'stale' || st.code === 'nodata')) || !!(o && o.liveBlock), staleWhy: !v ? 'نماد در سامانه نیست' : (st && (st.cause || st.fa)) || '' };
+    return { sym: p.sym, key: v ? v.key : p.key, cls: CLSMAP[v && v.market] || 'other', sector: v && (v.sector || v.group) || null, plan: p.plan || {}, qty: isF(p.qty) ? p.qty : null, avg: p.avg, unknown: !isF(p.qty), px: price, stale: !v || price == null || !!(st && (st.code === 'stale' || st.code === 'nodata')) || !!(o && o.liveBlock), staleWhy: !v ? 'نماد در سامانه نیست' : (st && (st.cause || st.fa)) || '' };
   });
   const val = rows.reduce((s, r) => s + (!r.unknown && r.px != null ? r.qty * r.px : 0), 0), cash = isF(B.cash) ? B.cash : 0, tot = val + cash;
   rows.forEach(r => { r.value = !r.unknown && r.px != null ? r.qty * r.px : null; r.weight = r.value != null && tot > 0 ? r.value / tot : null; r.unrealPct = r.px != null && r.avg > 0 ? r.px / r.avg - 1 : null; });
@@ -45,6 +46,9 @@ async function cycleEvents(H, S, st, now) {
     st.pfRev[h.sym] = { rec: nx.rec, grade: nx.grade, cand: nx.cand, n: nx.n, sig: nx.sig, why: (d.why || [])[0] || '' }; h.rec = nx.rec; h.grade = nx.grade; h.why = st.pfRev[h.sym].why;
     evs = evs.concat(PA.reviewEvents({ sym: h.sym, key: h.key, prevRec: prev && prev.rec, next: nx, d: d, i: i })); });
   Object.keys(st.pfRev).forEach(k => { if (!rows.some(r => r.sym === k)) delete st.pfRev[k]; });
+  // Economic Intelligence items that touch the holdings. Detectors are unvalidated (feed severity is watch/elevated, tier C), so the router can only put them in the digest, never push them now. Each id is judged once.
+  st.pa.seen = st.pa.seen || {}; if (PA.macroEvents) PA.macroEvents({ rows }).forEach(e => { if (st.pa.seen[e.id]) return; st.pa.seen[e.id] = now; evs.push(e); });
+  Object.keys(st.pa.seen).sort((a, b) => st.pa.seen[a] - st.pa.seen[b]).slice(0, Math.max(0, Object.keys(st.pa.seen).length - 300)).forEach(k => { delete st.pa.seen[k]; });
   const r = PA.route(evs, st.pa, now); st.pa = r.S;
   r.deliver.forEach(e => out.push({ id: 'pf:' + e.id + ':' + Math.floor(now / 864e5), type: 'pf', sym: e.sym, px: e.px, text: PA.text(e, 'fa') }));
   const dg = PA.digest(st.pa, now, null);

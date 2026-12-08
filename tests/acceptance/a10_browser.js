@@ -156,12 +156,13 @@ const PH = {};
     let txt = '';
     if (sym) { await p.fill('#mi-s', sym); await p.fill('#mi-p', '1000'); await p.fill('#mi-q', '10'); await p.click('button:text-is("ثبت موقعیت")'); await p.waitForTimeout(2500); txt = await p.evaluate(() => document.querySelector('#view').innerText); }
     const verdict = (txt.match(/\b(HOLD|SELL|REDUCE|ADD)\b|نگه‌داری|فروش|کاهش|افزایش/g) || []);
-    const ph = PH.a08 || {}, rec = (ph.row.match(/\b(HOLD|SELL|REDUCE|ADD|NO ACTION)\b/) || [])[0];
+    const ph = PH.a08 || {}, rec = (ph.row.match(/\b(HOLD|SELL|REDUCE|ADD|MONITOR|NO ACTION)\b/) || [])[0];
     await R.a08.check('A08.1', 'a recorded position (real published data) gets a recommendation with the central stop and targets', () => ({
-      status: ph.pick && rec && rec !== 'NO ACTION' && /\d/.test(ph.row) ? 'PASS' : ph.pick && rec ? 'PARTIAL' : 'FAIL', metric: { pick: ph.pick, rec },
+      status: ph.pick && rec && rec !== 'NO ACTION' && /[\d۰-۹]/.test(ph.row) ? 'PASS' : ph.pick && rec ? 'PARTIAL' : 'FAIL', metric: { pick: ph.pick, rec },
       evidence: ph.pick ? `position ${ph.pick.sym} @${Math.round(ph.pick.px)} ×10 (central stop ${ph.pick.stop}) → row: ${ph.row.replace(/\s+/g, ' ').slice(0, 300)}` : 'no stock with a central verdict found after sync' }));
-    await R.a08.check('A08.1b', 'from disk (no published data) a position says plainly that no central verdict exists, instead of a silent blank', () => ({
-      status: sym && /رکورد مرکزی/.test(txt) ? 'PASS' : 'FAIL', evidence: sym ? `bundled-data position ${sym}: ${/رکورد مرکزی/.test(txt) ? '«رکورد مرکزی این دارایی نیست» shown' : 'no explanation'}` : 'no tradable symbol' }));
+    await R.a08.check('A08.1b', 'from disk (no published data) a position without a central verdict or price says plainly why (never a silent blank) and does not issue a model-based action', () => {
+      const why = /رکورد مرکزی|کهنه|ناموجود|قیمت ندارد/.test(txt), safe = /(MONITOR|NO ACTION)/.test(txt);
+      return { status: sym && why && safe ? 'PASS' : sym && (why || safe) ? 'PARTIAL' : 'FAIL', evidence: sym ? `bundled-data position ${sym}: explanation shown ${why}, action limited to MONITOR / NO ACTION ${safe}` : 'no tradable symbol' }; });
     await R.a08.check('A08.2', 'portfolio-level risk on holdings (concentration, correlation, drawdown, VaR on what is actually held) is shown', () => ({ status: /VaR|ارزش در معرض|تمرکز|همبستگی/.test(txt) ? 'PARTIAL' : 'NOTBUILT',
       evidence: 'my-invest judges each position on its own; portfolio risk exists only inside the trading engine for its own simulated book (VaR / stress tests), not for the holdings entered here — portfolio thread is scoping' }));
     await R.a08.check('A08.3', 'position recommendations are graded against what happened afterwards (track record of HOLD/SELL calls)', () => ({ status: /پیش‌بینی در برابر واقعیت/.test(txt) ? 'PARTIAL' : 'NOTBUILT', evidence: 'a «کارنامه: پیش‌بینی در برابر واقعیت» tab and a change log exist; no graded outcomes yet (see A05.4)' }));

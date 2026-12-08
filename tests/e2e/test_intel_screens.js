@@ -50,6 +50,10 @@ async function test(name, fn) { try { await fn(); results.push(['PASS', name]); 
     assert.strictEqual(a.bad, 0); assert.ok(a.total >= 0);
     const items = await page.evaluate(() => Hub.intel.attention()); items.forEach(i => { assert.ok(i.text.en && i.text.fa && i.asOf > 0 && i.staleAfter > 0 && /^#/.test(i.link) && i.severity >= 2, 'bad item'); });
   });
+  await test('Hub.intel.feed returns well-formed, unvalidated-only items for the portfolio alerts', async () => {
+    const f = await page.evaluate(() => Hub.intel.feed()); assert.ok(Array.isArray(f)); f.forEach(x => { assert.ok(x.id && ['watch', 'elevated'].includes(x.severity) && x.tier === 'C' && Array.isArray(x.classes) && x.text.fa && x.asOf > 0); });
+    assert.strictEqual(await page.evaluate(() => typeof Hub.palerts.macroEvents), 'function');
+  });
   await test('no page errors', async () => assert.deepStrictEqual(errors, []));
   results.forEach(r => console.log(r.join(' | ').slice(0, 300))); await browser.close();
   const bad = results.filter(r => r[0] !== 'PASS'); console.log(`\n${results.length - bad.length}/${results.length} passed`); process.exit(bad.length ? 1 : 0);

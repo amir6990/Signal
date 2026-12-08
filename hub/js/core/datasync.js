@@ -72,7 +72,7 @@
         var L = get(SKEY, null); out.snaps.stocks = { publishedAt: s0.publishedAt, by: s0.by, shards: n, base: s0.base || null, baseUsed: !!B };
         if (!live(S)) return; if (!force && !B && live(L) && ts(L) >= ts(S)) { out.same.push(SKEY); return; }
         var N = Object.assign({}, S, { data: D }); if (L) KEEP.forEach(function (x) { if (L[x] !== undefined) N[x] = L[x]; });
-        if (live(L) && L.data && Hub.histMerge) { try { N.data = Hub.histMerge.mergeStore(SKEY, L.data, D, []); } catch (e) { /* keep the snapshot */ } }
+        if (live(L) && L.data && Hub.histMerge) { try { N.data = Hub.histMerge.mergeStore(SKEY, L.data, D, []); } catch (e) { /* keep the snapshot — but say so: the stored history was not merged in */ Hub.util && Hub.util.errors && Hub.util.errors.log('datasync: history merge failed, snapshot kept', e); } }
         put(SKEY, N); out.updated.push(SKEY); }); }).catch(function (e) { out.errors.push('stocks: ' + e.message); });
     return Promise.all([stocks].concat(Object.keys(FILES).map(function (name) {
       return fetchSnap(name).then(function (snap) {
@@ -83,7 +83,7 @@
           if (!force && live(L) && ts(L) >= ts(S)) { out.same.push(k); return; }
           var N = Object.assign({}, S); if (L) KEEP.forEach(function (x) { if (L[x] !== undefined) N[x] = L[x]; });
           // the snapshot adds to the history already on this device; it never shortens a series kept here (history guard)
-          if (live(L) && L.data && Hub.histMerge) { try { N.data = Hub.histMerge.mergeStore(k, L.data, S.data, []); } catch (e) { /* keep the snapshot as is */ } }
+          if (live(L) && L.data && Hub.histMerge) { try { N.data = Hub.histMerge.mergeStore(k, L.data, S.data, []); } catch (e) { /* keep the snapshot as is — but say so */ Hub.util && Hub.util.errors && Hub.util.errors.log('datasync: history merge failed for ' + k + '', e); } }
           put(k, N); out.updated.push(k);
         });
       }).catch(function (e) { out.errors.push(name + ': ' + e.message); });

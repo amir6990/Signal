@@ -116,4 +116,12 @@ t('ledger: score, Wilson interval, Brier only with probabilities, small-sample n
   assert.ok(s.ci[0] < 2 / 3 && s.ci[1] > 2 / 3); assert.strictEqual(s.brierN, 2); assert.ok(Math.abs(s.brier - 0.34) < 1e-9); assert.ok(s.note);
   assert.strictEqual(L.score([]).rate, null);
 });
+t('feed for the portfolio alerts: tags, never alert severity, never tier A/B, stale items dropped', () => {
+  const ev = [{ det: 'D1', series: 'USD', d: 20261201, w: 1 }, { det: 'D3', series: 'COIN', ratio: 'COIN/(OUNCE×USD)', d: 20261203, w: 1 }, { det: 'D1', series: 'USD', d: 20260101, w: 0 }];
+  const conf = [{ det: 'D7', series: 'COIN', d: 20261203, with: ['D1:USD', 'D3:COIN'] }];
+  const f = B.feed(ev, conf, Date.UTC(2026, 11, 8));
+  assert.strictEqual(f.length, 2, 'old flag dropped; the flag inside a confluence is not repeated'); f.forEach(x => { assert.ok(['watch', 'elevated'].includes(x.severity)); assert.strictEqual(x.tier, 'C'); assert.ok(x.id && x.text.en && x.text.fa && x.asOf > 0 && /^#/.test(x.link)); assert.ok(Array.isArray(x.assets) && Array.isArray(x.classes) && Array.isArray(x.sectors)); });
+  const c = f.find(x => x.severity === 'elevated'); assert.deepStrictEqual(c.classes.sort(), ['fx_ir', 'gold_ir']); assert.ok(c.assets.includes(B.SERIES.USD) && c.assets.includes(B.SERIES.COIN));
+  assert.deepStrictEqual(B.feed([], [], NOW), []);
+});
 results.forEach(r => console.log(r.join(' | ').slice(0, 300))); const bad = results.filter(r => r[0] !== 'PASS'); console.log(`\n${results.length - bad.length}/${results.length} passed`); process.exit(bad.length ? 1 : 0);

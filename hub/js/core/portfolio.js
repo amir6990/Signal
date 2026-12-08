@@ -206,6 +206,6 @@
   // keep the engine's list a faithful derived view whenever the ledger or the engine's own record changes (another page may have saved a stale copy)
   try { if (BROWSER && root.document.addEventListener) root.document.addEventListener('hub:store', function (e) { var k = e && e.detail && e.detail.k; if (READY && (k === KEY || k === ESK)) { try { sync(); } catch (x) { /* ignore */ } } }); } catch (e) { /* no DOM */ }
   function go() { READY = true; try { state(); sync(); document.dispatchEvent(new CustomEvent('hub:portfolio-ready')); } catch (e) { try { U().errors.log('portfolio', e); } catch (x) { /* ignore */ } } }
-  try { if (BROWSER) { var st = U() && U().store, L = st && st.loaded ? st.loaded() : null; if (L && L.then) L.then(go, go); else setTimeout(go, 3000); } } catch (e) { /* ignore */ }
+  try { if (BROWSER) { var st = U() && U().store, L = st && st.loaded ? st.loaded() : null; if (L && L.then) L.then(go, go); else setTimeout(go, 3000); } } catch (e) { try { U().errors.log('portfolio start', e); } catch (x) { /* log unavailable */ } }
   Hub.portfolio.isReady = function () { return READY; };
 })(typeof window !== 'undefined' ? window : globalThis);

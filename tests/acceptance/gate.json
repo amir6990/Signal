@@ -105,12 +105,11 @@
       "must_pass": [
         "A08.1",
         "A08.1b",
-        "A08.2",
         "A08.3",
-        "E2E.entry"
-      ],
-      "added_by": [
-        "A08.4 portfolio alerts (stop/target/concentration) fire for held positions in a replay"
+        "E2E.entry",
+        "A08.2b",
+        "A08.2c",
+        "A08.4"
       ],
       "owner": "portfolio thread"
     },

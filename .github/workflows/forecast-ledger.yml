@@ -1,0 +1,29 @@
+# Forecast ledger (directive 50): once a day, after the last cloud-engine run, record calibrated range forecasts (gold, FX, TEDPIX; 5 and 20 sessions)
+# from the published data and grade the ones that came due. Append-only files: hub/data/fcledger/YYYY-MM.json and hub/data/fc-latest.json. Pure Node, no browser.
+name: forecast-ledger
+on:
+  schedule:
+    - cron: '50 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: forecast-ledger
+  cancel-in-progress: false
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node tests/forecast/test_scenario.js
+      - run: node scripts/forecast/ledger.mjs
+      - name: commit ledger
+        run: |
+          git config user.name "hub-forecast-ledger"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data/fcledger hub/data/fc-latest.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "forecast ledger $(date -u +%FT%TZ) [skip ci]"
+          for i in 1 2 3; do git pull --rebase -X theirs origin "$GITHUB_REF_NAME" && git push && break || sleep 5; done

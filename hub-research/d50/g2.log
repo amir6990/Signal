@@ -1,0 +1,50 @@
+{
+  barrier: {
+    brier: 0.1323,
+    auc: 0.771,
+    bssModelVsBarrier: -0.0352,
+    ci: [ -0.2292, 0.1045 ],
+    p: 0.66,
+    bssBarrierVsTable: 0.1307
+  },
+  events: 23266,
+  oos: 18418,
+  from: 20240101,
+  base: 0.178,
+  bssVsTable: 0.1001,
+  ci: [ 0.0096, 0.1678 ],
+  p: 0.028,
+  bssH1: 0.1301,
+  bssH2: 0.0595,
+  aucModel: 0.7552,
+  aucTable: 0.5837,
+  brierModel: 0.137,
+  brierTable: 0.1522,
+  brierClimat: 0.1466,
+  byYear: [
+    {
+      y: 2024,
+      n: 7542,
+      bssTable: 0.125,
+      bssBarrier: 0.021,
+      base: 0.24
+    },
+    {
+      y: 2025,
+      n: 7561,
+      bssTable: 0.099,
+      bssBarrier: -0.078,
+      base: 0.172
+    },
+    {
+      y: 2026,
+      n: 3315,
+      bssTable: -0.046,
+      bssBarrier: -0.154,
+      base: 0.053
+    }
+  ],
+  features: 'all10',
+  months: 33,
+  promote: true
+}
