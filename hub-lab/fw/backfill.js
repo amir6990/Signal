@@ -84,8 +84,19 @@ function ammim() {
     if (rec) n++; if (y.st === 'approved') champs.push(id); })));
   return { n, champs };
 }
+/* (5) HECM: gold error-correction model (domestic gold vs ounce × USD), h 60; frozen 2026-12-01, read by central.js as am.hecm */
+function hecm() {
+  const A = rd('hub/data/ammim.json').stores['hub.ammim.v1'], Hm = A.hecm; if (!Hm || !Hm.hist || !Hm.hist.primary) return { n: 0, champs: [] };
+  const pr = Hm.hist.primary, id = 'HECM-gold-60', hy = hyp('hecm', 'Domestic gold priced above ounce × USD parity predicts weak 60-session growth (error correction)', 'H-ECM (directive 47 follow-up)', 'gold', 60, { ref: 'hub/js/core/ammimlab.js' });
+  const rec = put({ id, hypothesisId: hy.id, model: { name: 'HECM', version: 'frozen-' + Hm.frozenAt, task: 'direction', use: 'brake' }, scope: { assetClass: 'gold', horizon: 60, target: 'hecm' },
+    design: { split: 'val-holdout', note: 'frozenAt ' + Hm.frozenAt }, costs: { mode: 'none' }, benchmark: { id: 'B0', description: 'base rate' }, accept: { rule: 'skill > 0, p < 0.05, stable in thirds, ≥60 independent' }, preregDoc: null },
+    { p: pr.all.p, skill: { val: pr.pre.skill, hold: pr.post.skill }, vsBenchmark: { metric: 'skill vs base rate', value: pr.all.skill, p: pr.all.p }, perFold: pr.thirds.map(t => ({ value: t.skill })), sample: { nIndependent: pr.all.indep }, legacyVerdict: Hm.st,
+      note: 'holdout (post) has ' + pr.post.indep + ' independent outcomes, p ' + pr.post.p },
+    { code: ['hub/js/core/ammimlab.js', 'hub/js/core/ammim.js'], data: { files: ['hub/data/ammim.json'] }, cmd: 'GitHub Actions ammim-refit.yml' }, iso(A.at));
+  return { n: rec ? 1 : 0, champs: Hm.st === 'approved' ? [id] : [] };
+}
 function run() {
-  const a = lab(), ml = modelLab(), am = ammim();
+  const a = lab(), ml = modelLab(), am = ammim(), hc = hecm(); am.champs = am.champs.concat(hc.champs); am.n += hc.n;
   const st = R.state(), seeded = [];
   ml.champs.concat(am.champs).forEach(id => { const e = X.get(id), mid = X.modelId(e); if (!st.models[mid]) { R.legacyProduction(id, 'approved by its own module; read by hub/js/core/central.js today'); seeded.push(mid); } });
   // grade everything: legacy champions get a report without changing state; every other record is submitted as a challenger
@@ -95,4 +106,4 @@ function run() {
     R.submit(e.id); graded++; });
   return { labImported: a, modelLabImported: ml.n, ammimImported: am.n, legacyChampions: seeded.length, graded };
 }
-module.exports = { run, lab, modelLab, ammim };
+module.exports = { run, lab, modelLab, ammim, hecm };

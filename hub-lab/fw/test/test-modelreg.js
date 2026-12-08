@@ -8,6 +8,7 @@ const doc = require(path.join(__dirname, '..', '..', '..', 'hub', 'data', 'model
 ok('adopts the published registry', R.adopt(doc) && R.ready());
 ok('approved AMMIM brake allowed (stock h5 T1)', R.allowsAmmim('stock', 5, 'T1'));
 ok('suspended AMMIM brake refused (stock h20 T5)', !R.allowsAmmim('stock', 20, 'T5'));
+ok('suspended gold error-correction (HECM) brake refused', !R.allowsAmmim('gold', 60, 'hecm'));
 ok('suspended Model Lab brake refused (شبریز h5)', !R.allowsModelLab('s:شبریز', 5));
 ok('registry copy kept in hub.modelreg.v1', mem['hub.modelreg.v1'] && mem['hub.modelreg.v1'].actionableCells.length === doc.actionableCells.length);
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
