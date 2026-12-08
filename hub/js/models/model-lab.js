@@ -54,7 +54,7 @@
     A = A.map(function (a) { return a.rows ? a : Object.assign({}, a, { rows: rowsOf(a) }); });
     JOB = { done: false, n: 0, of: A.length, t0: Date.now(), stop: false };
     ML.runAsync(A, { force: force, slice: 35, stop: function () { return JOB.stop; }, progress: function (d, of) { JOB.n = d; JOB.of = of; var el = document.getElementById('ml-prog'); if (el) el.textContent = 'در حال آزمون: ' + fa(d, 0) + ' از ' + fa(of, 0) + ' دارایی · ' + fa((Date.now() - JOB.t0) / 60000, 1) + ' دقیقه'; } })
-      .then(function (r) { JOB.done = true; JOB.r = r; if (Hub.central && Hub.central.refresh) try { Hub.central.refresh({ quiet: false }); } catch (e) { /* ignore */ } ctx.rerender(); }); ctx.rerender(); }
+      .then(function (r) { JOB.done = true; JOB.r = r; if (Hub.central && Hub.central.refresh) try { Hub.central.refresh({ quiet: false }); } catch (e) { Hub.util && Hub.util.errors && Hub.util.errors.log('central refresh after model lab run', e); } ctx.rerender(); }); ctx.rerender(); }
   function jobBar(ctx) { var lite = !!(U.lite && U.lite()), L = ML.load();
     var btn = h('button', { class: 'btn', type: 'button', text: JOB && !JOB.done ? 'توقف آزمون' : 'آزمون دوباره (دارایی‌های قدیمی‌تر از ۱۴ روز)', onclick: function () { if (JOB && !JOB.done) { JOB.stop = true; return; } if (lite && !root.confirm('آزمون کامل روی گوشی کند و پرمصرف است (ده‌ها دقیقه). نتیجهٔ رایانه با همگام‌سازی می‌رسد. ادامه می‌دهید؟')) return; startJob(ctx, false); } });
     var all = h('button', { class: 'btn ghost', type: 'button', text: 'آزمون کامل همهٔ دارایی‌ها', disabled: !!(JOB && !JOB.done), onclick: function () { if (!root.confirm('همهٔ دارایی‌ها از نو آزموده می‌شوند (حدود ۲۵ ثانیه برای هر دارایی روی رایانه). ادامه؟')) return; startJob(ctx, true); } });
