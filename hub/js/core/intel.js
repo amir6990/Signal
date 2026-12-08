@@ -492,13 +492,7 @@
   }
 
   /* ---------- flags for «What matters now» ---------- */
-  var GROUP = { USD: 'fx', USDT: 'fx', COIN: 'gold', GOLD18: 'gold', OUNCE: 'gold', BRENT: 'oil', TEDPIX: 'equity' },
-    NEAR = { 'fx|gold': 1, 'fx|equity': 1, 'gold|oil': 1, 'oil|fx': 1 };
-  function linked(a, b) {
-    var x = GROUP[a],
-      y = GROUP[b];
-    return x === y || NEAR[x + '|' + y] || NEAR[y + '|' + x];
-  }
+  var linked = B.linked;
   function dueItems() {
     var due = L.dueNow(saved().ledger, Date.now());
     if (!due.length) return [];
@@ -569,6 +563,9 @@
 
   Hub.intel.archive = { range: range, get: get };
   Hub.intel.attention = attention;
+  Hub.intel.feed = function () {
+    return B.feedFromSeries(series(), Date.now());
+  };
   Hub.intel.area = [
     {
       area: 'economy',

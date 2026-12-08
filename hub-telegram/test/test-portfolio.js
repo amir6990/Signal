@@ -38,6 +38,13 @@ const bundle = (o) => Object.assign({ v: 1, at: Date.now(), cash: 1000, cap: nul
   // --- stale data on a holding: P1 data alert, no model action
   H.unified.all = () => [{ key: 's:AAA', sym: 'AAA', name: 'AAA', px: 92, live: { px: 92 }, status: { code: 'stale', cause: 'old' } }, { key: 's:BBB', sym: 'BBB', name: 'BBB', px: 200, live: { px: 200 }, status: { code: 'ok' } }];
   r = await PF.cycleEvents(H, S0(T(9, 10)), st, T(9, 10)); ok('stale holding -> P1 data alert', r.ev.some(e => /کهنه/.test(e.text) && /AAA/.test(e.text)), JSON.stringify(r.ev.map(e => e.text.slice(0, 60))));
+  // --- Economic Intelligence feed: unvalidated detectors can reach the digest, never an immediate message
+  H.unified.all = () => [{ key: 's:AAA', sym: 'AAA', name: 'AAA', market: 'gold', px: 92, live: { px: 92 }, status: { code: 'ok' } }, { key: 's:BBB', sym: 'BBB', name: 'BBB', market: 'bourse', px: 200, live: { px: 200 }, status: { code: 'ok' } }];
+  const item = (id, severity, classes, tier) => ({ id, severity, tier: tier || 'C', assets: [], classes, sectors: [], text: { en: 'x ' + id, fa: 'نمونه ' + id }, asOf: T(9, 0), link: '#area-economy' });
+  globalThis.ST['hub.intelfeed.v1'] = [item('intel:conf:A', 'elevated', ['gold_ir']), item('intel:alert:B', 'alert', ['gold_ir']), item('intel:watch:C', 'watch', ['gold_ir']), item('intel:conf:D', 'elevated', ['crypto'])];
+  r = await PF.cycleEvents(H, S0(T(9, 40)), st, T(9, 40)); ok('intelligence items are never sent immediately (tier C is capped at the digest)', !r.ev.some(e => /نمونه/.test(e.text)), JSON.stringify(r.ev.map(e => e.text.slice(0, 50))));
+  const q = (st.pa.digestQ || []).map(e => e.id); ok('exposed elevated and exposed alert(tier C) wait in the digest; watch and unexposed do not', q.includes('macro:intel:conf:A') && q.includes('macro:intel:alert:B') && !q.some(i => /watch:C|conf:D/.test(i)), JSON.stringify(q));
+  ok('the same item is not queued twice', (await PF.cycleEvents(H, S0(T(9, 50)), st, T(9, 50)), (st.pa.digestQ || []).filter(e => e.id === 'macro:intel:conf:A').length === 1));
   // --- daily digest after 13:30 Tehran (10:00 UTC), once
   H.unified.all = () => [{ key: 's:AAA', sym: 'AAA', name: 'AAA', px: 92, live: { px: 92 }, status: { code: 'ok' } }, { key: 's:BBB', sym: 'BBB', name: 'BBB', px: 200, live: { px: 200 }, status: { code: 'ok' } }];
   r = await PF.cycleEvents(H, S0(T(10, 5)), st, T(10, 5)); const dg = r.ev.filter(e => /خلاصهٔ روزانه/.test(e.text)); ok('daily digest after 13:30 Tehran lists every holding with grade', dg.length === 1 && /AAA/.test(dg[0].text) && /BBB/.test(dg[0].text) && /درجه/.test(dg[0].text), r.ev.length);
