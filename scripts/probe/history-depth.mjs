@@ -29,10 +29,10 @@ for (const k of ['mesghal', 'ons', 'price_dollar_rl']) {
   } catch (e) { o.err = r.text.slice(0, 200); }
   out.tgjuFull[k] = o; console.log('full', k, JSON.stringify(o).slice(0, 300));
 }
-for (const s of ['@CL.1', '@NG.1', '@ALI.1', '@AL.1', 'ALI.1', '@LBS.1']) {
+for (const s of ['@CL.1', '@NG.1', '@AL.1']) {
   for (const rng of ['1Y', '5Y']) {
     const r = await get('https://ts-api.cnbc.com/harmony/app/charts/' + rng + '.json?symbol=' + encodeURIComponent(s)); const o = { status: r.status };
-    try { const j = JSON.parse(r.text), b = (j.barData && j.barData.priceBars) || []; o.bars = b.length; o.first = b[0] && b[0].tradeTime; o.last = b.length ? b[b.length - 1].tradeTime : null; o.lastBar = b[b.length - 1] || null; o.tail = b.slice(-12).map(x => [String(x.tradeTime).slice(0, 8), +x.close]); } catch (e) { o.err = r.text.slice(0, 160); }
+    try { const j = JSON.parse(r.text), b = (j.barData && j.barData.priceBars) || []; o.bars = b.length; o.first = b[0] && b[0].tradeTime; o.last = b.length ? b[b.length - 1].tradeTime : null; o.lastBar = b[b.length - 1] || null; o.tail = (rng === '1Y' && b.length > 50 ? b : b.slice(-12)).map(x => [String(x.tradeTime).slice(0, 8), +x.close]); } catch (e) { o.err = r.text.slice(0, 160); }
     out.cnbc[s + ' ' + rng] = o; console.log('cnbc', s, rng, JSON.stringify(o).slice(0, 240));
   }
 }
