@@ -411,18 +411,31 @@
     return { rows: rows, P: P, checks: S.meta.source && /synthetic/i.test(S.meta.source) ? [{ level: 'info', msg: 'Showing illustrative synthetic data. Press Fetch to load TGJU.' }] : [] };
   }
   function keysOf(S, always) { return S.ins.filter(function (x) { return x.active !== false && x.key; }).map(function (x) { return x.key; }).concat(always).filter(function (k, i, a) { return a.indexOf(k) === i; }); }
-  var DEEP = 3000;   // rows of TGJU history kept for the time-cycle engine
+  var DEEP = 8000;   // rows of TGJU history asked for once per series (= Hub.histMerge.CAP); was 3,000 until 2026-12-08
   function tgjuFetch(S, list, progress) {
     var P = setObj(S.set), data = {}, errs = [];
     if (S.meta && !/synthetic|Illustrative/i.test(S.meta.source || '')) Object.keys(S.data || {}).forEach(function (k) { data[k] = S.data[k]; });   // a key that fails keeps its stored history
     var step = function (i) { if (i >= list.length) return Promise.resolve(); var k = list[i]; progress && progress(i + 1, list.length, k);
       // incremental (directive 19 · 3): with a stored history only the newest 40 rows are requested (new days + revision window)
-      var old0 = data[k], len = old0 && old0.length >= 200 ? 40 : 0, IG = Hub.ingest;
-      // one-time deep history for the time-cycle engine (directive 21 fix): the 1250-row cap left too few turning points to test cycles.
-      // TGJU's own depth decides; a source that returns less is remembered for a week and not asked again
-      S.meta = S.meta || {}; var DG = S.meta.deep = S.meta.deep || {}, dg = DG[k], deep = len && old0.length < DEEP * 0.9 && !(dg && Date.now() - dg.at < 7 * 864e5 && old0.length >= dg.n * 0.98);
-      if (deep) len = DEEP;
-      return Hub.data.tgju(k, len).then(function (r) { var old = data[k]; if (IG && len) { var a = IG.apply('tgju', k, old || [], r, null); data[k] = a.rows; IG.note({ rowsAdded: a.added, revised: a.revised.length }); if (deep) DG[k] = { at: Date.now(), n: data[k].length, got: r.length }; } else { data[k] = old && old.length && Hub.histMerge ? Hub.histMerge.mergeSeries(old, r) : r; if (IG) IG.mark('tgju', k, { n: data[k].length, first: data[k][0] && data[k][0].date, last: data[k][data[k].length - 1] && data[k][data[k].length - 1].date, at: Date.now(), need: 'initial' }); } data[k] = data[k].slice(-Math.max(old ? old.length : 0, Math.round(P.HistoryDays) || 0, DEEP, Hub.tradeEngine && Hub.tradeEngine.HIST ? Hub.tradeEngine.HIST.max : 1250)); }).catch(function (e) { errs.push(k + ': ' + e.message); }).then(function () { return step(i + 1); }); };
+      var old0 = data[k], len = old0 && old0.length >= 200 ? 40 : 0, IG = Hub.ingest, HM = Hub.histMerge;
+      /* one-time deep history (directive 21; add-only since 2026-12-08). The newest 40 rows go through the usual path (new days and the
+         revision window); everything older than the stored first row is ADDED by Hub.histMerge.backfill, which never changes a stored row,
+         checks units on the overlap, stamps each added row bf: <run id> (reversible with unbackfill) and logs the run in meta.backfill.
+         TGJU's own depth decides (recordsTotal): a series that already holds all of it is not asked again; otherwise once a month. */
+      S.meta = S.meta || {}; var DG = S.meta.deep = S.meta.deep || {}, dg = DG[k], cap = HM && HM.CAP || DEEP;
+      var full = dg && dg.total > 0 && old0 && old0.length >= Math.min(dg.total, cap) * 0.98, recent = dg && Date.now() - dg.at < (dg.total ? 30 : 7) * 864e5;
+      var deep = len && HM && HM.backfill && old0.length < cap * 0.9 && !full && !recent;
+      return Hub.data.tgju(k, deep ? DEEP : len).then(function (r) { var old = data[k], fresh = deep ? r.slice(-len) : r;
+        if (IG && len) { var a = IG.apply('tgju', k, old || [], fresh, null); data[k] = a.rows; IG.note({ rowsAdded: a.added, revised: a.revised.length }); }
+        else { data[k] = old && old.length && HM ? HM.mergeSeries(old, r) : r; if (IG) IG.mark('tgju', k, { n: data[k].length, first: data[k][0] && data[k][0].date, last: data[k][data[k].length - 1] && data[k][data[k].length - 1].date, at: Date.now(), need: 'initial' }); }
+        if (deep) { var id = 'tgju-' + new Date().toISOString().slice(0, 10), b = HM.backfill(data[k], r, { id: id }); data[k] = b.rows;
+          var BL = S.meta.backfill = S.meta.backfill || {}; if (b.added || b.refused) BL[k] = { id: id, src: 'TGJU', at: new Date().toISOString(), added: b.added, from: b.from, to: b.to, trimmed: b.trimmed, refused: b.refused, total: r.total || null };
+          if (b.refused) errs.push(k + ': ' + (isFa() ? 'تاریخچهٔ قدیمی‌تر افزوده نشد (' + b.refused + ')' : 'older history not added (' + b.refused + ')'));
+          DG[k] = { at: Date.now(), n: data[k].length, got: r.length, total: r.total || null }; }
+        // stored rows from before the TGJU OHLC repair: same repair, marked and with the source's values kept (once; a fixed row is skipped)
+        if (HM && HM.fixSeries) { var fx = HM.fixSeries(data[k]); if (fx.fixed) { data[k] = fx.rows; var FL = S.meta.ohlcFix = S.meta.ohlcFix || {}; FL[k] = { at: new Date().toISOString(), n: (FL[k] && FL[k].n || 0) + fx.fixed }; } }
+        /* no cut here: the history guard (Hub.histMerge, CAP 8,000) is the only place a series is ever shortened */
+      }).catch(function (e) { errs.push(k + ': ' + e.message); if (Hub.util && Hub.util.errors && Hub.util.errors.log) try { Hub.util.errors.log('tgju ' + k, e); } catch (e2) { /* ignore */ } }).then(function () { return step(i + 1); }); };
     // today's price: the daily history ends at the last closed day, the current price is added as a provisional row (replaced once TGJU publishes the day)
     var nowP = Hub.data.tgjuNow ? Hub.data.tgjuNow().catch(function (e) { errs.push((isFa() ? 'قیمت لحظه‌ای TGJU: ' : 'TGJU current prices: ') + e.message); return null; }) : Promise.resolve(null);
     if (Hub.ingest) Hub.ingest.begin('TGJU: ' + list.length + ' سری');

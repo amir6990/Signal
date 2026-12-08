@@ -1,0 +1,26 @@
+{
+ "at": "2026-12-08T06:20:27.788Z",
+ "endpoint": "https://cdn.tsetmc.com/api/ClientType/GetClientTypeHistory/{insCode}",
+ "instruments": {
+  "46348559193224090": {
+   "rows": 3900,
+   "first": 20081126,
+   "last": 20261207
+  },
+  "44891482026867833": {
+   "rows": 3785,
+   "first": 20081126,
+   "last": 20261207
+  },
+  "63917421733088077": {
+   "rows": 3594,
+   "first": 20090518,
+   "last": 20261207
+  },
+  "58931793851445922": {
+   "rows": 3780,
+   "first": 20081126,
+   "last": 20261207
+  }
+ }
+}
