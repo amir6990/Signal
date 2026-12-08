@@ -31,6 +31,7 @@ switch (cmd) {
   case 'state': out(R.state().cells); break;
   case 'hypotheses': out(require('./hypotheses').list().filter(h => h.source.type !== 'legacy')); break;
   case 'gaps': out(require('./gaps').list()); break;
+  case 'live': { const L = require('./live'); const h = flag('git') ? L.harvestGit(flag('git')) : null; let n = 0; try { n = L.harvest(JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', '..', 'hub', 'data', 'ammim.json'), 'utf8')), 'hub/data'); } catch (e) { console.error('harvest: ' + e.message); } const r = L.run(); R.exportPublic(DEF_EXPORT); out({ gitHarvest: h, harvested: n, cells: r.map(x => ({ cell: x.cell, status: x.status, n: x.n, liveMean: x.liveMean, why: x.why })) }); break; }
   case 'seed-gaps': out(require('./seedgaps').run()); break;
   default: out(require('fs').readFileSync(__filename, 'utf8').split('\n').slice(2, 14).join('\n'));
 }
