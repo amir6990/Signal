@@ -7,7 +7,10 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 
 const API = 'https://cdn.tsetmc.com/api/';
-export const MIN_ROWS = 300;            // a full session has well over 1,000 instruments; fewer than this means a broken response
+export const MIN_ROWS = 300;
+export const SETTLED_HHMM = 1600;        // Tehran time after which a session's totals are final (equities close 12:30; margin for late-closing boards)
+// Tehran has been UTC+3:30 all year since daylight saving ended in 2022
+export function tehran(iso) { const d = new Date(Date.parse(iso) + 210 * 60000); return { ymd: d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), hhmm: d.getUTCHours() * 100 + d.getUTCMinutes() }; }            // a full session has well over 1,000 instruments; fewer than this means a broken response
 
 async function get(p, ms = 40000) {
   const r = await fetch(API + p, { signal: AbortSignal.timeout(ms), headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json' } });
@@ -20,9 +23,11 @@ async function retry(fn, tries = 3) { let e; for (let i = 0; i < tries; i++) { t
 export function buildRecord(overview, all, at = new Date().toISOString()) {
   const o = (overview && overview.marketOverview) || {}, date = Number(o.marketActivityDEven);
   if (!(date > 20000000 && date < 30000000)) throw new Error('session date missing in the market overview');
-  // during trading hours the feed holds running intraday totals; storing them would freeze a partial session (later runs skip a stored date)
-  const state = String(o.marketState || '');
-  if (state === 'F') throw new Error(`market is open (state ${state}); the session is stored only after the close`);
+  // during trading hours the feed holds running intraday totals; storing them would freeze a partial session (later runs skip a stored date).
+  // The feed's state code is not reliable (2026-12-08: state 'S' at 09:29 Tehran, mid-session), so the Tehran clock decides:
+  // a session is final once its date is past, or after SETTLED_HHMM Tehran time on that date.
+  const state = String(o.marketState || ''), t = tehran(at);
+  if (!(date < t.ymd || (date === t.ymd && t.hhmm >= SETTLED_HHMM))) throw new Error(`market is open or not settled (Tehran ${t.ymd} ${t.hhmm}); the session is stored after ${SETTLED_HHMM}`);
   const list = ((all && all.clientTypeAllDto) || []).filter(c => c && c.insCode != null);
   if (list.length < MIN_ROWS) throw new Error(`only ${list.length} instruments in GetClientTypeAll (minimum ${MIN_ROWS})`);
   // columns: insCode first, then every other field the feed sends, sorted, so a new field is kept rather than dropped
@@ -58,7 +63,7 @@ async function main() {
   const [ov, all] = await Promise.all([retry(() => get('MarketData/GetMarketOverview/1', 20000)), retry(() => get('ClientType/GetClientTypeAll'))]);
   let rec = null;
   try { rec = buildRecord(ov, all); }
-  catch (e) { if (!/market is open/.test(e.message)) throw e; console.log('skipped:', e.message); }   // open market = nothing to store yet, not a failure
+  catch (e) { if (!/market is open or not settled/.test(e.message)) throw e; console.log('skipped:', e.message); }   // open market = nothing to store yet, not a failure
   if (rec) { const wrote = appendIfNew(dir, rec); console.log(JSON.stringify({ session: rec.date, instruments: rec.n, columns: rec.cols, written: wrote, file: path.relative(process.cwd(), fileFor(dir, rec.date)) })); }
   if (probe) {
     // Foolad plus the three largest instruments by individual buy volume in the current feed
