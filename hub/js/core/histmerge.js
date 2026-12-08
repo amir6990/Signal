@@ -71,5 +71,41 @@
       return { key: g[0], fa: g[1], live: !!live, n: v.length, min: v[0] || 0, med: v.length ? v[Math.floor(v.length / 2)] : 0, max: v[v.length - 1] || 0, short: short, noLong: noLong, full: v.filter(function (x) { return x >= NEED.full; }).length,
         log: S && S.meta && S.meta.histLog || null }; });
   }
-  Hub.histMerge = { merge: merge, mergeStore: mergeStore, mergeSeries: mergeSeries, audit: audit, NEED: NEED, CAP: CAP, depth: depth };
+  /* BACKFILL (2026-12-08) — add history OLDER than the stored first row, never touch a stored row.
+     backfill(old, fresh, tag) → { rows, added, from, to, trimmed, refused }
+       · only object rows ({date, …}) are handled; only official rows (not «live») dated before old[0] are added
+       · every added row is a copy stamped bf: tag.id, so unbackfill(rows, tag.id) removes exactly what this run added
+       · units are checked first on the overlapping dates (≥ 3 required, median gap ≤ 5 %): a fallback source in another unit is refused
+       · the result stays within CAP; only added rows are dropped to fit (the oldest first), and that is reported
+     The run's source and time are kept by the caller beside the series (meta.backfill[key]), not on each row. */
+  function backfill(old, fresh, tag, rep, path) {
+    var id = tag && tag.id || 'bf', res = { rows: old || [], added: 0, from: null, to: null, trimmed: 0, refused: null };
+    if (!isRows(old) || !isRows(fresh)) { res.refused = 'shape'; return res; }
+    var n = tidy(fresh), f0 = dk(old[0]), om = {}; old.forEach(function (r) { if (!r.live) om[dk(r)] = cl(r); });
+    var ov = n.filter(function (r) { return !r.live && om[dk(r)] > 0 && cl(r) > 0; });
+    if (ov.length < 3) { res.refused = 'no-overlap'; if (rep) rep.push({ path: path, kind: 'backfill-refused', why: res.refused }); return res; }
+    if (!sameUnit(old, ov)) { res.refused = 'unit'; if (rep) rep.push({ path: path, kind: 'backfill-refused', why: res.refused }); return res; }
+    var add = n.filter(function (r) { return !r.live && dk(r) < f0; }).map(function (r) { var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; }); c.bf = id; return c; });
+    var room = Math.max(0, CAP - old.length); if (add.length > room) { res.trimmed = add.length - room; add = add.slice(add.length - room); if (rep) rep.push({ path: path, kind: 'trimmed', dropped: res.trimmed, from: add.length ? dk(add[0]) : f0 }); }
+    if (!add.length) return res;
+    res.rows = add.concat(old); res.added = add.length; res.from = dk(add[0]); res.to = dk(add[add.length - 1]);
+    if (rep) rep.push({ path: path, kind: 'backfill', added: res.added, from: res.from, to: res.to });
+    return res;
+  }
+  function unbackfill(rows, id) { return Array.isArray(rows) ? rows.filter(function (r) { return !(r && r.bf === id); }) : rows; }
+  /* OHLC repair. TGJU compares prices as TEXT when a day crosses a power of ten: on 2026-09-07 mesghal came back as low 1,000,010,000 and
+     high 999,990,000 (raw cells, measured from a GitHub runner 2026-12-08). Both are real trades, so the true range includes all four
+     prices: high = max(o, h, l, c), low = min(o, h, l, c). The source's values are kept on the row (rawHL: [low, high]) and the row is
+     marked (ohlcFix: 1), so the repair is visible and reversible. Rows already consistent are returned unchanged (same object). */
+  function fixOHLC(r) {
+    if (!r || Array.isArray(r) || r.rawHL) return r; var o = r.open, h = r.high, l = r.low, c = r.close, ok = function (x) { return typeof x === 'number' && x > 0 && isFinite(x); };
+    if (!ok(h) || !ok(l) || !ok(c)) return r;
+    var tol = 1e-7, bad = h < l || c > h * (1 + tol) || c < l * (1 - tol) || (ok(o) && (o > h * (1 + tol) || o < l * (1 - tol)));
+    if (!bad) return r; var v = [h, l, c].concat(ok(o) ? [o] : []), x = {}; Object.keys(r).forEach(function (k) { x[k] = r[k]; });
+    x.high = Math.max.apply(null, v); x.low = Math.min.apply(null, v); x.rawHL = [l, h]; x.ohlcFix = 1; return x;
+  }
+  function fixSeries(rows) { var n = 0; if (!isRows(rows)) return { rows: rows, fixed: 0 }; var out = rows.map(function (r) { var x = fixOHLC(r); if (x !== r) n++; return x; }); return { rows: n ? out : rows, fixed: n }; }
+  function unfixOHLC(r) { if (!r || !r.rawHL) return r; var x = {}; Object.keys(r).forEach(function (k) { if (k !== 'rawHL' && k !== 'ohlcFix') x[k] = r[k]; }); x.low = r.rawHL[0]; x.high = r.rawHL[1]; return x; }
+  Hub.histMerge = { merge: merge, mergeStore: mergeStore, mergeSeries: mergeSeries, audit: audit, NEED: NEED, CAP: CAP, depth: depth,
+    sameUnit: sameUnit, backfill: backfill, unbackfill: unbackfill, fixOHLC: fixOHLC, fixSeries: fixSeries, unfixOHLC: unfixOHLC };
 })(typeof window !== 'undefined' ? window : globalThis);
