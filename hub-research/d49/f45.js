@@ -11,6 +11,7 @@ function oos(rows, h, burn, step) { const out = []; let w = null;
 function score(o, h) { const r2 = q => 1 - q.reduce((s, z) => s + (z.y - z.f) ** 2, 0) / q.reduce((s, z) => s + (z.y - z.b) ** 2, 0);
   const cw = o.map(z => (z.y - z.b) ** 2 - ((z.y - z.f) ** 2 - (z.b - z.f) ** 2)), m = D.mean(cw); let lr = D.mean(cw.map(x => (x - m) ** 2)); for (let l = 1; l <= h; l++) { let g = 0; for (let i = l; i < cw.length; i++) g += (cw[i] - m) * (cw[i - l] - m); lr += 2 * (1 - l / (h + 1)) * g / cw.length; }
   const med = o[o.length >> 1].d; return { n: o.length, from: o[0].d, to: o[o.length - 1].d, r2: +r2(o).toFixed(4), cwT: +(m / Math.sqrt(Math.max(lr, 1e-30) / cw.length)).toFixed(2), r2H1: +r2(o.filter(z => z.d < med)).toFixed(4), r2H2: +r2(o.filter(z => z.d >= med)).toFixed(4),
+    perFold: [0, 1, 2].map(k => { const q = o.slice(Math.floor(k * o.length / 3), Math.floor((k + 1) * o.length / 3)); return { from: q[0].d, to: q[q.length - 1].d, value: +r2(q).toFixed(4) }; }),
     r2vsZero: +(1 - o.reduce((s, z) => s + (z.y - z.f) ** 2, 0) / o.reduce((s, z) => s + z.y ** 2, 0)).toFixed(4) }; }
 const res = { F4: [], F5: [] };
 // ---- F4
