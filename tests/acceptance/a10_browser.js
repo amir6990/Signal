@@ -117,9 +117,21 @@ const PH = {};
     await R.a10.check('A10.4', 'a failed save (storage full / IndexedDB error) is reported to the caller (set() → false) and shown on screen', () => ({
       status: fail.ret === false && fail.shown.length ? 'PASS' : fail.shown.length || fail.ret === false ? 'PARTIAL' : 'FAIL', metric: fail,
       evidence: `set() returned ${JSON.stringify(fail.ret)}; message shown: ${fail.shown.join(' | ') || 'none'}` }));
+    // automatic versioned snapshots (PR #1: Hub.backup.snapshotNow / listSnaps / restoreSnap)
+    const snap = await b.evaluate(async () => { const B = Hub.backup; if (!B.snapshotNow || !B.listSnaps || !B.restoreSnap) return null; const S = Hub.util.store;
+      S.set('hub.acctest.pos.v1', { positions: [{ asset: 'نسخه-۱' }] }); await S.flush(); await B.snapshotNow('acceptance');
+      const list = await B.listSnaps(); S.set('hub.acctest.pos.v1', { positions: [{ asset: 'خراب' }] }); await S.flush();
+      const last = list.slice().sort((x, y) => y.at - x.at)[0]; let ok = null, err = null; try { await B.restoreSnap(last.id); ok = (S.get('hub.acctest.pos.v1', {}).positions || [])[0]; } catch (e) { err = e.message; }
+      const after = await B.listSnaps(); return { n: list.length, after: after.length, restored: ok && ok.asset, err, keepMax: null }; });
+    // the automatic snapshot: a fresh browser that only opens the hub must get one without any click (PR #1: first tick after 15 s)
+    let daily = false; if (snap) { const ctxC = await browser.newContext(); const c = await ctxC.newPage(); await c.goto(url('desk.html', 'my-invest')); await ready(c);
+      await c.evaluate(async () => { Hub.util.store.set('hub.acctest.pos.v1', { positions: [{ asset: 'خودکار' }] }); await Hub.util.store.flush(); });
+      await c.waitForTimeout(20000); daily = await c.evaluate(async () => (await Hub.backup.listSnaps()).some(x => x.why === 'auto')); await ctxC.close(); }
+    await R.a10.check('A10.5', 'backups happen automatically on a schedule, with versions kept, and a version restores', () => snap ? ({
+      status: snap.n >= 1 && snap.restored === 'نسخه-۱' && daily ? 'PASS' : 'PARTIAL', metric: snap,
+      evidence: `snapshots listed ${snap.n} → after restore ${snap.after} (restore first snapshots the current state); restored value «${snap.restored}»${snap.err ? ', error ' + snap.err : ''}; automatic snapshot taken in a fresh browser within 20 s of opening the hub, no click: ${daily} (it runs only while the hub is open)` })
+      : ({ status: 'NOTBUILT', evidence: 'backup is manual only (button in the data centre); no scheduled or versioned backup' }));
     await ctxB.close();
-    const auto = fs.readdirSync(path.join(L.HUB, 'js/core')).some(f => /autobackup/.test(f)) || /setInterval\([^)]*export|auto(?:matic)?Backup/i.test(fs.readFileSync(path.join(L.HUB, 'js/core/backup.js'), 'utf8'));
-    await R.a10.check('A10.5', 'backups happen automatically on a schedule, with versions kept', () => ({ status: auto ? 'PASS' : 'NOTBUILT', evidence: auto ? 'automatic backup found' : 'backup is manual only (button in the data centre); no scheduled or versioned backup' }));
   }
 
   /* ---------- 9 (browser part). in-app alert from a central-verdict change, with dedup ---------- */
