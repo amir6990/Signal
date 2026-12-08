@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { isShare, expand, summarise, status, normalize, CAP } from '../../scripts/archive/universe-history.mjs';
+const sh = (n, flow = 1, extra = {}) => ({ lVal30: n, lVal18AFC: 'x', flow, cgrValCotTitle: '', ...extra });
+assert.equal(isShare(sh('فولاد مباركه اصفهان')), true, 'plain share');
+assert.equal(isShare(sh('ح . بانك ملت', 1, { lVal18AFC: 'وبملتح' })), false, 'rights issue');
+assert.equal(isShare(sh('آتي وبملت-1405/09/18', 3)), false, 'futures');
+assert.equal(isShare(sh('اختيارفروش تبعي ايران خودرو', 3)), false, 'option');
+assert.equal(isShare(sh('صندوق س توسعه فولاد- ثابت', 1, { cgrValCotTitle: 'بازار صندوق های قابل معامله' })), false, 'fund');
+assert.equal(isShare(sh('مرابحه داروسازي شهيدقاضي070917', 2)), false, 'sukuk');
+assert.equal(isShare(sh('بانك انصار', 1)), true, 'delisted bank is a share');
+assert.equal(expand('ab').length, 'ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهیآئ0123456789 '.length);
+assert.deepEqual(summarise([{ dEven: 20200102 }, { dEven: 20190101 }, { dEven: 0 }]), { n: 2, first: 20190101, last: 20200102 });
+assert.equal(status(20221105, 20261208), 'stopped'); assert.equal(status(20261207, 20261208), 'active'); assert.equal(status(null, 20261208), 'noHistory');
+assert.equal(normalize('بانك  سرمايه'), 'بانک سرمایه'); assert.equal(CAP, 40);
+console.log('universe-history: all checks passed');
