@@ -458,8 +458,8 @@
   /* TGJU current prices for every series in one request (call.tgju.org/ajax.json, the file TGJU's own pages poll):
      current[key] = { p: price, h: high, l: low, d / dp: change, ts: 'YYYY-MM-DD HH:MM:SS' Tehran time }. Checked 2026-11-15 from a PC in Iran
      (geram18, price_dollar_rl, sekee, mesghal, crypto-tether-irr stamped 13:33 that day; ons stamped on its last world session). */
-  function tgjuNow() {
-    if (NOWP && Date.now() - NOWP.t < 90000) return NOWP.p;
+  function tgjuNow(force) {   // force: skip the 90 s shared copy (a fetch the person asked for)
+    if (!force && NOWP && Date.now() - NOWP.t < 90000) return NOWP.p;
     var pr = tgjuNow0(); NOWP = { t: Date.now(), p: pr }; pr.catch(function () { NOWP = null; }); return pr;
   }
   function tgjuNow0() {

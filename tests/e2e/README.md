@@ -6,6 +6,7 @@ Run from the repository root (Node + Playwright with Chromium; the hub pages are
 node tests/e2e/test_entry_persistence.js   # data entry, persistence, restart, two open pages (~1 min)
 node tests/e2e/test_reliability.js         # failed saves reported, error log, exact restore, snapshots without secrets, history merge (~45 s)
 node tests/e2e/test_smoke_all_tools.js     # every tool of every page opens without an error, twice (~6 min)
+node tests/e2e/test_open_fresh.js          # opening the app fetches fresh prices itself, add-only, errors shown (~1 min)
 ```
 
 `test_entry_persistence.js` covers the 2026-12-08 fixes: typed text survives background redraws (live tick, engine run,
