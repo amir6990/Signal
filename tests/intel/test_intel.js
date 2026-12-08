@@ -64,6 +64,31 @@ t('A04.8 builds with AI off; no forecast lines; an AI line passes only if marked
   const c = B.build({ now: NOW, series, news, map, weeks: 6, ai: true, aiLines: [{ ai: true, kind: 'interp', text: { en: 'x', fa: 'x' }, evidence: [] }, { ai: false, kind: 'fact', text: { en: 'sneaky', fa: 's' }, evidence: [] }] });
   assert.strictEqual(c.lines.filter(l => l.ai).length, 1, 'only the line marked ai:true is passed through');
 });
+
+const brief = () => B.build({ now: NOW, series, news, map, weeks: 60, backtest: { best: 1.28, required: 1.5 } });
+const anyEv = b => Object.keys(b.evidence).filter(k => b.evidence[k].type === 'price')[0];
+t('analyst request: contains the rules, the 8 questions, the evidence ids, and no secrets', () => {
+  const b = brief(), p = B.prompt(b); assert.ok(/REPLY WITH JSON ONLY/.test(p) && /1 what happened/.test(p) && /8 what evidence would confirm or invalidate/.test(p));
+  assert.ok(p.includes(anyEv(b))); assert.ok(!/sk-ant|api[_-]?key|passphrase/i.test(p)); assert.ok(p.length < 60000, 'size ' + p.length);
+});
+t('analyst answer: a good answer is accepted, marked AI, and keeps its sources', () => {
+  const b = brief(), id = anyEv(b), v = B.validate({ developments: [{ title: { en: 'Gold break', fa: 'گسست طلا' }, lines: [
+    { kind: 'fact', text: { en: 'f', fa: 'ف' }, evidence: [id, 'ai:1'] }, { kind: 'interp', text: { en: 'i' }, evidence: [id] },
+    { kind: 'forecast', text: { en: 'fc' }, horizon: '2-6 weeks', basis: 'judgment', probability: 0.9, confirm: ['coin +3%'], invalidate: ['ounce reverses'], evidence: [] }] }],
+    newEvidence: [{ id: 'ai:1', url: 'https://example.com/a', title: 'T', date: '2026-12-01', src: 'example.com' }] }, b, NOW);
+  assert.strictEqual(v.rejected.length, 0, JSON.stringify(v.rejected)); assert.ok(v.lines.every(l => l.ai === true)); assert.ok(v.evidence['ai:1'].unverified && v.evidence['ai:1'].tier === 'C');
+  assert.strictEqual(v.lines[2].probability, undefined, 'a judgment forecast may not carry a probability');
+  const merged = { lines: v.lines, evidence: Object.assign({}, b.evidence, v.evidence) }; assert.strictEqual(B.unsupportedFacts(merged).length, 0);
+});
+t('analyst answer: invented sources, bare facts and incomplete forecasts are rejected', () => {
+  const b = brief(), id = anyEv(b), bad = [
+    { kind: 'fact', text: { en: 'x' }, evidence: [] }, { kind: 'fact', text: { en: 'x' }, evidence: ['px:NOPE:20260101'] },
+    { kind: 'fact', text: { en: 'x' }, evidence: ['ai:2'] }, { kind: 'forecast', text: { en: 'x' }, horizon: '1w', basis: 'judgment', confirm: ['a'], invalidate: [] },
+    { kind: 'forecast', text: { en: 'x' }, basis: 'judgment', confirm: ['a'], invalidate: ['b'] }, { kind: 'prophecy', text: { en: 'x' } }, { kind: 'interp', text: {}, evidence: [id] }];
+  const v = B.validate({ developments: [{ title: 'T', lines: bad }], newEvidence: [{ id: 'ai:2', url: 'http://insecure.example', title: 'x', date: '2026-12-01' }, { id: 'ai:3', url: 'https://x.example', title: 'x', date: '2030-01-01' }, { id: 'evil', url: 'https://x.example', title: 'x', date: '2026-12-01' }] }, b, NOW);
+  assert.strictEqual(v.lines.length, 0, 'accepted: ' + JSON.stringify(v.lines)); assert.strictEqual(v.rejected.length, bad.length + 3); assert.deepStrictEqual(Object.keys(v.evidence), []);
+});
+t('analyst answer: garbage in, nothing out, no crash', () => { const b = brief(); [null, {}, { developments: 'x' }, { developments: [null, {}] }].forEach(a => assert.doesNotThrow(() => B.validate(a, b, NOW))); });
 t('news intensity is not computed without 63 days of archive and says so', () => {
   const b = B.build({ now: NOW, series, news, map, weeks: 2 }); assert.ok(b.lines.some(l => /No intensity test yet/.test(l.text.en)));
 });

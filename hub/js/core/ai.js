@@ -194,5 +194,5 @@
     };
     return step(0);
   }
-  Hub.ai = { settings: settings, save: save, sampler: sampler, status: status, test: test, precheck: precheck, models: models, parseJSON: parseJSON, search: search };
+  Hub.ai = { bridge: bridgeClient, settings: settings, save: save, sampler: sampler, status: status, test: test, precheck: precheck, models: models, parseJSON: parseJSON, search: search };
 })(typeof window !== 'undefined' ? window : globalThis);

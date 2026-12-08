@@ -93,16 +93,63 @@
   var KIND = { fact: ['Fact', 'واقعیت'], interp: ['Interpretation', 'تفسیر'], assumption: ['Assumption', 'فرض'], forecast: ['Forecast', 'پیش‌بینی'] };
   function chip(r) {
     var t = h('span', { class: 'chip', 'data-notr': '1', style: 'margin-inline-end:.4rem;font-size:.8em;opacity:.85', title: (r.title || '') + ' ' + r.src }, [
-      r.type === 'map' ? 'map' : r.tier + ' · ' + dstr(r.date) + ' · ' + r.src,
+      r.type === 'map' ? 'map' : (r.unverified ? 'AI-cited, unverified · ' : '') + r.tier + ' · ' + dstr(r.date) + ' · ' + r.src,
     ]);
     if (r.url) {
       return h('a', { href: r.url, target: '_blank', rel: 'noopener', 'data-notr': '1', style: 'margin-inline-end:.4rem;font-size:.8em' }, [
-        r.tier + ' · ' + dstr(r.date) + ' · ' + r.src,
+        (r.unverified ? 'AI-cited, unverified · ' : '') + r.tier + ' · ' + dstr(r.date) + ' · ' + r.src,
       ]);
     }
     return t;
   }
-  function drawBrief(el, b, note) {
+  function LINE(el, l, b) {
+    var k = KIND[l.kind] || [l.kind, l.kind],
+      row = h('div', {
+        style:
+          'margin:.5rem 0;padding:.4rem .6rem;border-inline-start:3px solid ' +
+          (l.kind === 'fact' ? 'var(--accent,#4c9)' : l.kind === 'interp' ? 'var(--warn,#cb4)' : 'var(--muted,#888)'),
+      });
+    row.appendChild(
+      h('div', { 'data-notr': '1' }, [
+        h('b', { text: (lang() === 'fa' ? k[1] : k[0]) + (l.ai ? (lang() === 'fa' ? ' (هوش مصنوعی)' : ' (AI)') : '') + ': ' }),
+        document.createTextNode(tx(l.text)),
+      ]),
+    );
+    if (l.kind === 'forecast')
+      row.appendChild(
+        h('div', { class: 'muted', 'data-notr': '1', style: 'font-size:.9em' }, [
+          'Horizon: ' +
+            l.horizon +
+            ' · basis: ' +
+            l.basis +
+            (typeof l.probability === 'number' ? ' · probability ' + Math.round(l.probability * 100) + '%' : '') +
+            ' · confirms: ' +
+            l.confirm.join('; ') +
+            ' · invalidates: ' +
+            l.invalidate.join('; '),
+        ]),
+      );
+    if (l.evidence && l.evidence.length)
+      row.appendChild(
+        h(
+          'div',
+          {},
+          l.evidence
+            .map(function (i) {
+              return b.evidence[i] ? chip(b.evidence[i]) : null;
+            })
+            .filter(Boolean),
+        ),
+      );
+    el.appendChild(row);
+  }
+  function drawLines(el, lines, evidence) {
+    var b = { evidence: evidence };
+    lines.forEach(function (l) {
+      LINE(el, l, b);
+    });
+  }
+  function drawBrief(el, b, note, ai) {
     el.textContent = '';
     el.appendChild(
       h('p', {
@@ -117,33 +164,90 @@
       }),
     );
     if (note) el.appendChild(h('p', { class: 'callout warn', 'data-notr': '1', text: note }));
-    b.lines.forEach(function (l) {
-      var k = KIND[l.kind] || [l.kind, l.kind],
-        row = h('div', {
-          style:
-            'margin:.5rem 0;padding:.4rem .6rem;border-inline-start:3px solid ' +
-            (l.kind === 'fact' ? 'var(--accent,#4c9)' : l.kind === 'interp' ? 'var(--warn,#cb4)' : 'var(--muted,#888)'),
-        });
-      row.appendChild(
-        h('div', { 'data-notr': '1' }, [
-          h('b', { text: (lang() === 'fa' ? k[1] : k[0]) + (l.ai ? (lang() === 'fa' ? ' (هوش مصنوعی)' : ' (AI)') : '') + ': ' }),
-          document.createTextNode(tx(l.text)),
-        ]),
-      );
-      if (l.evidence && l.evidence.length)
-        row.appendChild(
-          h(
-            'div',
-            {},
-            l.evidence
-              .map(function (i) {
-                return b.evidence[i] ? chip(b.evidence[i]) : null;
-              })
-              .filter(Boolean),
-          ),
-        );
-      el.appendChild(row);
+    drawLines(el, b.lines, b.evidence);
+    if (ai) drawAI(el, b, ai);
+  }
+
+  /* ---------- the analyst without an API key (Hub.ai bridge: copy the request, paste the answer from your own Claude chat) ---------- */
+  var SKEY = 'hub.intel.v1';
+  function saved() {
+    var S = U.store.get(SKEY, null);
+    return S && Array.isArray(S.answers) ? S : { version: 1, answers: [] };
+  }
+  function drawAI(el, b, a) {
+    el.appendChild(
+      h('h3', {
+        'data-notr': '1',
+        text: (lang() === 'fa' ? 'تحلیل هوش مصنوعی (از گفت‌وگوی Claude شما)' : 'AI analysis (from your own Claude chat)') + ' · ' + dstr(a.at),
+      }),
+    );
+    el.appendChild(
+      h('p', {
+        class: 'muted',
+        'data-notr': '1',
+        text:
+          'Built from the brief of ' +
+          dstr(a.builtAt) +
+          ' (market data to ' +
+          (a.asOf ? dstr(a.asOf) : '—') +
+          '). Every source was checked against the evidence list; sources the AI added are marked unverified. Stored on this device only.',
+      }),
+    );
+    var ev = Object.assign({}, b.evidence, a.evidence || {}),
+      by = {};
+    a.lines.forEach(function (l) {
+      (by[l.dev] = by[l.dev] || []).push(l);
     });
+    Object.keys(by).forEach(function (d) {
+      el.appendChild(h('h4', { 'data-notr': '1', text: d || '—' }));
+      drawLines(el, by[d], ev);
+    });
+    if (a.rejected && a.rejected.length)
+      el.appendChild(
+        h('p', {
+          class: 'callout warn',
+          'data-notr': '1',
+          text:
+            a.rejected.length +
+            ' line(s) were rejected by the checker: ' +
+            a.rejected
+              .slice(0, 3)
+              .map(function (r) {
+                return r.why;
+              })
+              .join(' | '),
+        }),
+      );
+  }
+  function ask(b, done) {
+    if (!Hub.ai || !Hub.ai.bridge) return done(new Error('The AI bridge is not available on this page.'));
+    Hub.ai
+      .bridge()
+      .json(B.prompt(b), {})
+      .then(function (ans) {
+        var v = B.validate(ans, b, Date.now()),
+          S = saved(),
+          rec = {
+            at: Date.now(),
+            builtAt: b.builtAt,
+            asOf: b.asOf,
+            lines: v.lines,
+            evidence: v.evidence,
+            rejected: v.rejected.map(function (r) {
+              return { why: r.why };
+            }),
+          };
+        if (!v.lines.length)
+          return done(new Error('No line passed the checker. ' + (rec.rejected[0] ? rec.rejected[0].why : 'The answer had no developments.')));
+        S.answers = S.answers.concat([rec]).slice(-20);
+        if (U.store.set(SKEY, S) === false) return done(new Error('The analysis could not be saved on this device.'));
+        done(null, rec);
+      })
+      .catch(function (e) {
+        if (e && e.code === 'aborted') return done(null, null);
+        log('ai bridge', e);
+        done(e);
+      });
   }
   function renderBrief(el) {
     el.appendChild(h('p', { class: 'muted', text: 'Loading the evidence archive…' }));
@@ -163,9 +267,42 @@
           b = B.build({ now: now, series: series(), news: r[0], map: r[1], backtest: r[2], weeks: 6, ai: false });
         if (!r[1]) note = 'The transmission map could not be loaded, so no interpretations are shown.';
         if (!Object.keys(series()).length) note = 'No market history is stored on this device yet; update the data first (System · Data updates).';
-        U.whenIdle('intel-brief', function () {
-          drawBrief(el, b, note);
-        });
+        var draw = function (msg) {
+          U.whenIdle('intel-brief', function () {
+            var S = saved(),
+              last = S.answers[S.answers.length - 1];
+            drawBrief(el, b, msg || note, last);
+            var bar = h('div', { class: 'row-ctl', style: 'margin:.8rem 0' }, [
+              h('button', {
+                type: 'button',
+                class: 'btn primary',
+                'data-notr': '1',
+                text: lang() === 'fa' ? 'تحلیل با Claude (بدون کلید)' : 'Analyse with Claude (no key)',
+                onclick: function () {
+                  ask(b, function (err, rec) {
+                    draw(
+                      err
+                        ? 'The AI analysis failed: ' + err.message
+                        : rec
+                          ? 'AI analysis saved. ' +
+                            rec.lines.length +
+                            ' line(s) accepted' +
+                            (rec.rejected.length ? ', ' + rec.rejected.length + ' rejected.' : '.')
+                          : null,
+                    );
+                  });
+                },
+              }),
+              h('span', {
+                class: 'muted',
+                'data-notr': '1',
+                text: ' Copies a request for your own Claude chat, then you paste the answer back. No API key, nothing leaves this device except what you paste.',
+              }),
+            ]);
+            el.insertBefore(bar, el.children[1] || null);
+          });
+        };
+        draw();
       })
       .catch(function (e) {
         log('brief', e);

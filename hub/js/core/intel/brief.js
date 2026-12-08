@@ -403,7 +403,104 @@
     });
   }
 
-  var api = { build: build, select: select, events: events, unsupportedFacts: unsupportedFacts, SERIES: SERIES, CAT: CAT };
+  /* ---------- the analyst without an API key: a request the person pastes into their own Claude chat, and a strict check of the answer ---------- */
+  var KINDS = { fact: 1, interp: 1, assumption: 1, forecast: 1 };
+  function prompt(b, o) {
+    o = o || {};
+    var facts = b.lines.map(function (l) {
+        return { kind: l.kind, text: l.text.en, evidence: l.evidence };
+      }),
+      ev = Object.keys(b.evidence).map(function (k) {
+        var r = b.evidence[k];
+        return { id: r.id, type: r.type, src: r.src, tier: r.tier, date: new Date(r.date).toISOString().slice(0, 10), url: r.url, title: r.title };
+      });
+    return [
+      'You are the analyst of a personal Economic Intelligence desk covering Iran and the global economy. The owner makes investment decisions; you do not. Write for a finance professional: direct, no filler, no generic introductions.',
+      '',
+      'TASK: pick the one to three developments in the material below that matter most for markets, businesses or investment decisions in Iran. For each, answer these 8 questions: 1 what happened; 2 why it matters; 3 what underlying trend it indicates; 4 what could happen next; 5 the alternative scenarios; 6 which markets, sectors and assets are affected; 7 over what time horizon; 8 what evidence would confirm or invalidate the analysis.',
+      '',
+      'RULES (an automatic checker rejects lines that break them):',
+      '- Every line has a kind: "fact" (reported or measured, with a source), "interp" (your reading of a fact), "assumption" (something you assume and the reader can check), "forecast" (what you expect).',
+      '- A "fact" must cite evidence ids from the EVIDENCE list below. You may add your own sources in "newEvidence" (id starting "ai:", a real https url you actually read, an ISO date YYYY-MM-DD of the source, a title). Do not invent sources, dates or numbers. If you cannot support a statement, make it an "assumption" or leave it out.',
+      '- A "forecast" must have: "horizon" (e.g. "2-6 weeks"), "basis" ("frequency" only if the material gives a historical frequency with its sample size, otherwise "judgment"), "confirm": [1-3 observable indicators with a threshold], "invalidate": [1-3 observable indicators with a threshold]. Give a probability only when basis is "frequency".',
+      '- State uncertainty explicitly. If the evidence is thin say so. Challenge the obvious reading; include one alternative explanation. The map entries are priors, not measurements. The detectors are unvalidated, so a flag alone is not a reason for action.',
+      '- Each line has text in English ("en") and Persian ("fa").',
+      '',
+      'REPLY WITH JSON ONLY, no prose and no code fences, in this shape:',
+      '{"developments":[{"title":{"en":"","fa":""},"lines":[{"kind":"fact","text":{"en":"","fa":""},"evidence":["id"]},{"kind":"forecast","text":{"en":"","fa":""},"horizon":"","basis":"judgment","confirm":[""],"invalidate":[""],"evidence":[]}]}],"newEvidence":[{"id":"ai:1","url":"https://","title":"","date":"YYYY-MM-DD","src":"publisher"}]}',
+      '',
+      'DATE OF THIS BRIEF: ' +
+        new Date(b.builtAt).toISOString().slice(0, 10) +
+        '; latest market data: ' +
+        (b.asOf ? new Date(b.asOf).toISOString().slice(0, 10) : 'unknown'),
+      '',
+      'MATERIAL (statements the system already made):',
+      JSON.stringify(facts),
+      '',
+      'EVIDENCE:',
+      JSON.stringify(ev),
+      o.note ? '\nNOTE FROM THE OWNER: ' + o.note : '',
+    ].join('\n');
+  }
+  function validate(ans, b, now) {
+    var out = { lines: [], evidence: {}, rejected: [], titles: [] },
+      ne = {},
+      bad = function (why, x) {
+        out.rejected.push({ why: why, line: x });
+      };
+    ((ans && Array.isArray(ans.newEvidence)) ? ans.newEvidence : []).forEach(function (r) {
+      var d = r && Date.parse(r.date);
+      if (r && /^ai:[\w-]+$/.test(r.id || '') && /^https:\/\/[^\s]+$/.test(r.url || '') && isFinite(d) && d <= (now || Date.now()) + 864e5 && r.title) {
+        var rec = {
+          id: r.id,
+          type: 'news',
+          src: String(r.src || r.url.split('/')[2]).slice(0, 60),
+          tier: 'C',
+          date: d,
+          url: r.url,
+          title: String(r.title).slice(0, 200),
+          unverified: true,
+        };
+        ne[r.id] = rec;
+        out.evidence[r.id] = rec;
+      } else bad('source rejected (needs id "ai:…", an https url, a valid past date and a title)', r);
+    });
+    var known = function (i) {
+      return b.evidence[i] || ne[i];
+    };
+    ((ans && Array.isArray(ans.developments)) ? ans.developments : []).forEach(function (dev) {
+      var title = (dev && dev.title && (dev.title.en || dev.title)) || '';
+      if (title) out.titles.push(title);
+      ((dev && Array.isArray(dev.lines)) ? dev.lines : []).forEach(function (l) {
+        if (!l || !KINDS[l.kind]) return bad('unknown kind', l);
+        var t = l.text && (l.text.en || (typeof l.text === 'string' && l.text));
+        if (!t || typeof t !== 'string') return bad('no text', l);
+        var ids = Array.isArray(l.evidence) ? l.evidence : [],
+          miss = ids.filter(function (i) {
+            return !known(i);
+          });
+        if (miss.length) return bad('cites evidence that does not exist: ' + miss.join(', '), l);
+        if (l.kind === 'fact' && !ids.length) return bad('a fact needs at least one source', l);
+        var line = { kind: l.kind, ai: true, dev: title, text: { en: t, fa: (l.text && l.text.fa) || t }, evidence: ids };
+        if (l.kind === 'forecast') {
+          var c = Array.isArray(l.confirm) ? l.confirm.filter(Boolean) : [],
+            v = Array.isArray(l.invalidate) ? l.invalidate.filter(Boolean) : [];
+          if (!l.horizon || !c.length || !v.length || (l.basis !== 'frequency' && l.basis !== 'judgment'))
+            return bad('a forecast needs horizon, basis, and at least one confirming and one invalidating indicator', l);
+          line.horizon = String(l.horizon);
+          line.basis = l.basis;
+          line.confirm = c;
+          line.invalidate = v;
+          if (l.basis === 'frequency' && typeof l.probability === 'number' && l.probability >= 0 && l.probability <= 1 && ids.length)
+            line.probability = l.probability;
+        }
+        out.lines.push(line);
+      });
+    });
+    return out;
+  }
+
+  var api = { build: build, select: select, events: events, unsupportedFacts: unsupportedFacts, prompt: prompt, validate: validate, SERIES: SERIES, CAT: CAT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     var Hub = (root.Hub = root.Hub || {});
