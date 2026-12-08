@@ -1,0 +1,3058 @@
+{
+ "version": 1,
+ "schema": "fw-registry-1",
+ "generatedAt": "2026-12-08T06:07:44.997Z",
+ "costMode": "flat",
+ "note": {
+  "en": "Only champion entries with actionable=true may influence a recommendation. Legacy champions (inUseToday) were approved by their own module before this framework and are not actionable here until they pass the gate and Amir approves them.",
+  "fa": "فقط مدل‌های قهرمان با actionable=true مجازند بر توصیه اثر بگذارند. قهرمان‌های قدیمی (inUseToday) پیش از این چارچوب توسط ماژول خودشان تأیید شده‌اند و تا قبولی در دروازه و تأیید امیر، اینجا قابل اقدام نیستند."
+ },
+ "summary": {
+  "cells": 400,
+  "champions": 24,
+  "actionable": 0,
+  "legacyChampions": 24,
+  "legacyFailingGate": 13,
+  "challengers": 24
+ },
+ "cells": {
+  "stock|s:شبریز|5|direction": {
+   "champion": {
+    "modelId": "ML-ar@ml1#stock|s:شبریز|5|direction",
+    "expId": "ML-s:شبریز-S",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.806Z",
+    "gate": {
+     "verdict": "reject",
+     "failed": [
+      "G6",
+      "G9"
+     ],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2",
+      "G8"
+     ],
+     "reportId": "ML-s:شبریز-S@6e2d230cd0"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:دسبحان|5|direction": {
+   "champion": {
+    "modelId": "ML-mr@ml1#stock|s:دسبحان|5|direction",
+    "expId": "ML-s:دسبحان-S",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.807Z",
+    "gate": {
+     "verdict": "reject",
+     "failed": [
+      "G9"
+     ],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2"
+     ],
+     "reportId": "ML-s:دسبحان-S@babd560b14"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|5|direction:T3": {
+   "champion": {
+    "modelId": "AMMIM-GBM@am1.2#gold|*|5|direction:T3",
+    "expId": "AM-gold-5-T3",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.807Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-gold-5-T3@4831627865"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|5|direction:T5": {
+   "champion": {
+    "modelId": "AMMIM-PPREV@am1.2#gold|*|5|direction:T5",
+    "expId": "AM-gold-5-T5",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.807Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-gold-5-T5@2c7b9c8261"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|5|direction:T5": {
+   "champion": {
+    "modelId": "AMMIM-B1@am1.2#fx|*|5|direction:T5",
+    "expId": "AM-fx-5-T5",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.808Z",
+    "gate": {
+     "verdict": "reject",
+     "failed": [
+      "G3"
+     ],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-fx-5-T5@c3f406d4c9"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|5|direction:T6": {
+   "champion": {
+    "modelId": "AMMIM-GBM@am1.2#fx|*|5|direction:T6",
+    "expId": "AM-fx-5-T6",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.808Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-fx-5-T6@77168e68bc"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|60|direction:T6": {
+   "champion": {
+    "modelId": "AMMIM-STK@am1.2#fx|*|60|direction:T6",
+    "expId": "AM-fx-60-T6",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.808Z",
+    "gate": {
+     "verdict": "insufficient",
+     "failed": [],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-fx-60-T6@c504d7bc1f"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|5|direction:T1": {
+   "champion": {
+    "modelId": "AMMIM-GBM@am1.2#stock|*|5|direction:T1",
+    "expId": "AM-stock-5-T1",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.808Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-5-T1@ab87c5cf54"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|5|direction:T3": {
+   "champion": {
+    "modelId": "AMMIM-STK@am1.2#stock|*|5|direction:T3",
+    "expId": "AM-stock-5-T3",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-5-T3@1810b654b9"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|5|direction:T4": {
+   "champion": {
+    "modelId": "AMMIM-GBM@am1.2#stock|*|5|direction:T4",
+    "expId": "AM-stock-5-T4",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-5-T4@0c4a7a5f97"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|5|direction:T5": {
+   "champion": {
+    "modelId": "AMMIM-LIN@am1.2#stock|*|5|direction:T5",
+    "expId": "AM-stock-5-T5",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-5-T5@8edebe1591"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|5|direction:T6": {
+   "champion": {
+    "modelId": "AMMIM-LIN@am1.2#stock|*|5|direction:T6",
+    "expId": "AM-stock-5-T6",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-5-T6@bc4bfb194f"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|20|direction:T3": {
+   "champion": {
+    "modelId": "AMMIM-STK@am1.2#stock|*|20|direction:T3",
+    "expId": "AM-stock-20-T3",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.810Z",
+    "gate": {
+     "verdict": "insufficient",
+     "failed": [],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-20-T3@95a906bbc9"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|20|direction:T4": {
+   "champion": {
+    "modelId": "AMMIM-STK@am1.2#stock|*|20|direction:T4",
+    "expId": "AM-stock-20-T4",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.810Z",
+    "gate": {
+     "verdict": "insufficient",
+     "failed": [],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-20-T4@7ae784220e"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|20|direction:T5": {
+   "champion": {
+    "modelId": "AMMIM-LIN@am1.2#stock|*|20|direction:T5",
+    "expId": "AM-stock-20-T5",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.810Z",
+    "gate": {
+     "verdict": "insufficient",
+     "failed": [],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-20-T5@669b567419"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|20|direction:T6": {
+   "champion": {
+    "modelId": "AMMIM-GBM@am1.2#stock|*|20|direction:T6",
+    "expId": "AM-stock-20-T6",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.811Z",
+    "gate": {
+     "verdict": "insufficient",
+     "failed": [],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-stock-20-T6@ee5e1af466"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|5|direction:T3": {
+   "champion": {
+    "modelId": "AMMIM-STK@am1.2#eqfund|*|5|direction:T3",
+    "expId": "AM-eqfund-5-T3",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.811Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-eqfund-5-T3@a4621d59b7"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|5|direction:T4": {
+   "champion": {
+    "modelId": "AMMIM-LIN@am1.2#eqfund|*|5|direction:T4",
+    "expId": "AM-eqfund-5-T4",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.811Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-eqfund-5-T4@fa25ee8481"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|5|direction:T5": {
+   "champion": {
+    "modelId": "AMMIM-STK@am1.2#eqfund|*|5|direction:T5",
+    "expId": "AM-eqfund-5-T5",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.811Z",
+    "gate": {
+     "verdict": "promotable",
+     "failed": [],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-eqfund-5-T5@33dd5bd351"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|5|direction:T3": {
+   "champion": {
+    "modelId": "AMMIM-B1@am1.2#cmdty|*|5|direction:T3",
+    "expId": "AM-cmdty-5-T3",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.812Z",
+    "gate": {
+     "verdict": "reject",
+     "failed": [
+      "G6"
+     ],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-cmdty-5-T3@4c272b195c"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|5|direction:T5": {
+   "champion": {
+    "modelId": "AMMIM-B1@am1.2#cmdty|*|5|direction:T5",
+    "expId": "AM-cmdty-5-T5",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.812Z",
+    "gate": {
+     "verdict": "reject",
+     "failed": [
+      "G6"
+     ],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-cmdty-5-T5@b2f55a8260"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|5|direction:T3": {
+   "champion": {
+    "modelId": "AMMIM-B1@am1.2#world|*|5|direction:T3",
+    "expId": "AM-world-5-T3",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.812Z",
+    "gate": {
+     "verdict": "reject",
+     "failed": [
+      "G6"
+     ],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-world-5-T3@c3c551c63e"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|5|direction:T5": {
+   "champion": {
+    "modelId": "AMMIM-B1@am1.2#world|*|5|direction:T5",
+    "expId": "AM-world-5-T5",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.812Z",
+    "gate": {
+     "verdict": "reject",
+     "failed": [
+      "G6"
+     ],
+     "insufficient": [],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-world-5-T5@fa1db06cd8"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|5|direction:T3": {
+   "champion": {
+    "modelId": "AMMIM-PPREV@am1.2#index|*|5|direction:T3",
+    "expId": "AM-index-5-T3",
+    "state": "production",
+    "legacy": true,
+    "approvedBy": "legacy (approved by its own module before the framework)",
+    "approvedAt": "2026-12-08T06:07:40.813Z",
+    "gate": {
+     "verdict": "insufficient",
+     "failed": [],
+     "insufficient": [
+      "G10"
+     ],
+     "warnings": [
+      "G1",
+      "G2",
+      "G9"
+     ],
+     "reportId": "AM-index-5-T3@5319a85114"
+    },
+    "drift": null,
+    "actionable": false,
+    "inUseToday": true
+   },
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-PPREV@p-d38#index|*|1|direction:T1",
+     "expId": "L-d38-index-h1-T1",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-index-h1-T1@f221cee918"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "index|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-PPREV@p-d38#index|*|1|direction:T2",
+     "expId": "L-d38-index-h1-T2",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-index-h1-T2@b35490e999"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "index|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-LAS@p-d38#index|*|1|direction:T3",
+     "expId": "L-d38-index-h1-T3",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-index-h1-T3@8bc201a6b4"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "index|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|5|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|5|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|5|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "index|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|5|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|5|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|5|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|5|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|120|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|120|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|120|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|120|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|120|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cfund|*|120|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|5|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|5|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-B1@p-d38#world|*|10|direction:T5",
+     "expId": "L-d38-world-h10-T5",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-world-h10-T5@133a5302d5"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "world|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|120|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|120|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|120|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|120|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|120|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "world|*|120|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|5|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|5|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|120|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|120|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|120|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|120|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|120|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "cmdty|*|120|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#stock|*|1|direction:T1",
+     "expId": "L-d38-stock-h1-T1",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-stock-h1-T1@b527b7efdf"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "stock|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-QR@p-d38#stock|*|1|direction:T2",
+     "expId": "L-d38-stock-h1-T2",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-stock-h1-T2@96d674955f"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "stock|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-STK@p-d38#stock|*|1|direction:T3",
+     "expId": "L-d38-stock-h1-T3",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-stock-h1-T3@af068b15e0"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "stock|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#stock|*|1|direction:T4",
+     "expId": "L-d38-stock-h1-T4",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-stock-h1-T4@9481fccbf3"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "stock|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-LAS@p-d38#stock|*|1|direction:T5",
+     "expId": "L-d38-stock-h1-T5",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-stock-h1-T5@c51bf9320f"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "stock|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#stock|*|1|direction:T6",
+     "expId": "L-d38-stock-h1-T6",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-stock-h1-T6@34fcb4b2d4"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "stock|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-QR@p-d38#stock|*|5|direction:T2",
+     "expId": "L-d38-stock-h5-T2",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-stock-h5-T2@f835114104"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "stock|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#eqfund|*|1|direction:T1",
+     "expId": "L-d38-eqfund-h1-T1",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-eqfund-h1-T1@ae2d160481"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "eqfund|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-ENT@p-d38#eqfund|*|1|direction:T2",
+     "expId": "L-d38-eqfund-h1-T2",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-eqfund-h1-T2@6c13d29486"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "eqfund|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-STK@p-d38#eqfund|*|1|direction:T3",
+     "expId": "L-d38-eqfund-h1-T3",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-eqfund-h1-T3@e9e41298c5"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "eqfund|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-ENT@p-d38#eqfund|*|1|direction:T4",
+     "expId": "L-d38-eqfund-h1-T4",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-eqfund-h1-T4@47436bb5c9"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "eqfund|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-ENT@p-d38#eqfund|*|1|direction:T5",
+     "expId": "L-d38-eqfund-h1-T5",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-eqfund-h1-T5@16e4b93ad5"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "eqfund|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|5|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|120|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|120|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|120|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|120|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|120|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "eqfund|*|120|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#fx|*|1|direction:T5",
+     "expId": "L-d38-fx-h1-T5",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-fx-h1-T5@6085e22aae"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "fx|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#fx|*|1|direction:T6",
+     "expId": "L-d38-fx-h1-T6",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-fx-h1-T6@57521d4c48"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "fx|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|5|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#fx|*|5|direction:T3",
+     "expId": "L-d38-fx-h5-T3",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-fx-h5-T3@2a94188291"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "fx|*|5|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#fx|*|10|direction:T6",
+     "expId": "L-d38-fx-h10-T6",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-fx-h10-T6@5a91b4b6b1"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "fx|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|120|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|120|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|120|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|120|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|120|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|120|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|5|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|5|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|5|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|5|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|120|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|120|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|120|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|120|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|120|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|*|120|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|1|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|1|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|1|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|1|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#gold|*|1|direction:T4",
+     "expId": "L-d38-gold-h1-T4",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-gold-h1-T4@fc60af727f"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "gold|*|1|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-GBM@p-d38#gold|*|1|direction:T5",
+     "expId": "L-d38-gold-h1-T5",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-gold-h1-T5@7574c766c9"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "gold|*|1|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-STK@p-d38#gold|*|1|direction:T6",
+     "expId": "L-d38-gold-h1-T6",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-gold-h1-T6@27b6fd7243"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "gold|*|5|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|5|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|5|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|5|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|10|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|10|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|10|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": [
+    {
+     "modelId": "D38-ENT@p-d38#gold|*|10|direction:T3",
+     "expId": "L-d38-gold-h10-T3",
+     "state": "validated",
+     "legacy": false,
+     "approvedBy": null,
+     "approvedAt": null,
+     "gate": {
+      "verdict": "promotable",
+      "failed": [],
+      "insufficient": [],
+      "warnings": [
+       "G1",
+       "G2",
+       "G9"
+      ],
+      "reportId": "L-d38-gold-h10-T3@8035385f2a"
+     },
+     "drift": null
+    }
+   ]
+  },
+  "gold|*|10|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|10|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|10|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|20|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|20|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|20|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|20|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|20|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|20|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|60|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|60|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|60|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|60|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|60|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|60|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|120|direction:T1": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|120|direction:T2": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|120|direction:T3": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|120|direction:T4": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|120|direction:T5": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|120|direction:T6": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|*|1|strategy": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|1|strategy": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|*|1|strategy": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|g:nim|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|g:rob|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|g:gerami|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|g:crypto-tether-irr|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|g:crypto-tether-irr|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "fx|g:price_eur|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "crypto|x:eth|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "commodity|x:wti|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "commodity|x:wti|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "commodity|x:wti|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "commodity|x:ng|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "commodity|x:ng|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "intl|x:ust10|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "commodity|x:copper|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:فملی|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:فملی|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:فملی|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وبملت|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شپنا|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شبندر|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شبندر|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وتجارت|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شستا|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شستا|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شتران|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شتران|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شتران|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شپدیس|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:ومعادن|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:ومعادن|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:ومعادن|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تاصیکو|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تاصیکو|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تاصیکو|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تاپیکو|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تاپیکو|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وغدیر|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:ونوین|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وبصادر|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وبصادر|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وپارس|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وپاسار|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وپاسار|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وپاسار|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:پارسان|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:پارسان|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شبریز|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شسپا|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شسپا|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شسپا|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:خگستر|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:خگستر|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:خگستر|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:کالا|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:کالا|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:کالا|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وساپا|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:کچاد|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:کچاد|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:کاما|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وخارزم|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:سپید|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:سپید|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:خبهمن|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:خبهمن|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:خزامیا|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:حکشتی|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وبانک|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:فباهنر|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:فباهنر|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تیپیکو|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تیپیکو|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:تیپیکو|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وصندوق|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:وصندوق|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شبهرن|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شبهرن|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:غکورش|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:دالبر|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:دالبر|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:حفاری|20|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:حفاری|60|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "stock|s:شاراک|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  }
+ }
+}
