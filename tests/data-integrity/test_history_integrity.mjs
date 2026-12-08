@@ -63,11 +63,14 @@ t('a cloud base may replace the old one only if no symbol and no row is lost; at
   const r = baseSafe({ a: 10, b: 5, d: 7 }, { a: 9, b: 5 }); assert.equal(r.ok, false); assert.deepEqual(r.lost, ['d']); assert.deepEqual(r.shorter, ['a 10→9']);
   const now = Date.parse('2026-12-08T12:00:00Z'); assert.equal(baseDue({ publishedAt: '2026-12-01T09:31:50Z' }, now), true); assert.equal(baseDue({ publishedAt: '2026-12-05T00:00:00Z' }, now), false); assert.equal(baseDue(null, now), true);
 });
-// published data: after the repair no TGJU gold / FX row breaks OHLC order (A02.7 measures the same on the live files)
-t('published TGJU gold/FX rows are OHLC-consistent once repaired', () => {
-  const f = path.join(HUB, 'data/tgju.json'); if (!fs.existsSync(f)) return; const j = JSON.parse(fs.readFileSync(f, 'utf8')); let bad = 0, fixed = 0;
-  for (const sk of ['hub.sig-gold.v1', 'hub.sig-fx.v1']) { const D = (j.stores[sk] || {}).data || {}; for (const k of Object.keys(D)) { const s = HM.fixSeries(D[k]); fixed += s.fixed;
-    s.rows.forEach(r => { if (r.high < r.low || r.close > r.high * 1.0000001 || r.close < r.low * 0.9999999) bad++; }); } }
-  console.log('     rows repaired on the published file:', fixed); assert.equal(bad, 0);
+// published data: after the repair no row of the stores A02.7 reads breaks OHLC order (last 250 rows, same rule as A02.7)
+t('published gold, FX, global and Iran-economy rows are OHLC-consistent once repaired', () => {
+  const rd = f => { const p = path.join(HUB, 'data', f); return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')).stores : null; }, tg = rd('tgju.json'), ts = rd('tse.json'); if (!tg) return;
+  let n = 0, bad = 0, fixed = 0; const ex = [], r4 = x => x == null ? x : Math.round(x * 1e4) / 1e4;
+  const chk = (s, o, h, l, c, d) => { n++; const ok = [o, h, l, c].every(x => x == null || x > 0) && (h == null || l == null || (l <= h * 1.000001 && (o == null || (o >= l * 0.999999 && o <= h * 1.000001)) && c >= l * 0.999999 && c <= h * 1.000001)); if (!ok) { bad++; if (ex.length < 5) ex.push(s + ' ' + d); } };
+  for (const sk of ['hub.sig-gold.v1', 'hub.sig-fx.v1', 'hub.sigglobal.v1']) { const D = (tg[sk] || {}).data || {}; for (const k of Object.keys(D)) { if (!Array.isArray(D[k])) continue; const s = HM.fixSeries(D[k]); fixed += s.fixed; s.rows.slice(-250).forEach(r => chk(k, r.open, r.high, r.low, r.close, r.date)); } }
+  const LV = ts && ts['hub.longview.v1'] && ts['hub.longview.v1'].data || {};   // longview packs [date, o, h, l, c] rounded to 1e-4 after the same repair
+  for (const k of Object.keys(LV)) (LV[k].d || []).slice(-250).forEach(a => { const r = HM.fixOHLC({ date: a[0], open: a[1], high: a[2], low: a[3], close: a[4] }); if (r !== undefined && r.ohlcFix) fixed++; chk(k, r4(r.open), r4(r.high), r4(r.low), r4(r.close), r.date); });
+  console.log(`     ${n} rows checked, ${fixed} repaired`); assert.equal(bad, 0, ex.join('; '));
 });
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

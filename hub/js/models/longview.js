@@ -43,7 +43,11 @@
   function gdate(jdn) { var g = J.d2g(jdn); return g.gy * 10000 + g.gm * 100 + g.gd; }
   function synthD(seed, n, start, drift, vol) { var s = seed, r = function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }, g = function () { return Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(6.2832 * r()); }, out = [], p = start, d0 = J.g2d(2026, 11, 10) - Math.round(n * 7 / 5);
     for (var i = 0; i < n; i++) { var o = p; p = p * Math.exp(drift + vol * g() + 0.004 * Math.sin(i / 37) + 0.003 * Math.sin(i / 11)); out.push({ date: gdate(d0 + Math.round(i * 7 / 5)), open: o, high: Math.max(o, p) * 1.004, low: Math.min(o, p) * 0.996, close: p }); } return out; }
-  function store(rows) { return { w: pack(LV.weekly(rows)), d: pack(rows.slice(-900)) }; }
+  /* OHLC repair before packing (2026-12-08): TGJU's text-compare low > high, TSETMC index rows whose high is rounded below the close. Packed rows
+     have no room for the source's values, so they are kept beside the series: fx = [[date, rawHigh, rawLow], …] (last 200) */
+  function store(rows) { var HM = Hub.histMerge, fx = [];
+    if (HM && HM.fixOHLC) rows = rows.map(function (r) { var x = HM.fixOHLC(r); if (x !== r) fx.push([r.date, r.high, r.low]); return x; });
+    var o = { w: pack(LV.weekly(rows)), d: pack(rows.slice(-900)) }; if (fx.length) o.fx = fx.slice(-200); return o; }
   function ensure(S) {
     if (!S.opt) S.opt = {}; ['sWin', 'mWin', 'lWin'].forEach(function (k, i) { if (!(S.opt[k] >= 0) || S.opt[k] === '') S.opt[k] = HZ[i].def; }); if (!S.opt.cover) S.opt.cover = 0.95; if (!S.opt.ahead) S.opt.ahead = 120;
     if (!S.macro) S.macro = {}; if (!S.hz) S.hz = 'm';
