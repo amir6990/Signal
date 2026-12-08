@@ -144,7 +144,10 @@
 
   /* ---------- router ----------------------------------------------- */
   // after a full engine run started in a quiet moment, the open decision / analysis page is drawn again from the new verdicts
-  root.addEventListener('hub:engine', function () { if (current && /^(trade-center|analysis-center|trading-engine)$/.test(current.id)) { var y = root.scrollY; try { route(); root.scrollTo(0, y); } catch (e) { /* ignore */ } } });
+  /* …but never while the person is typing into the page: the remount threw away the typed text and the focus (2026-12-08); it waits until the
+     field is left (Hub.util.whenIdle), then remounts once, keeping the scroll position */
+  root.addEventListener('hub:engine', function () { if (!current || !/^(trade-center|analysis-center|trading-engine)$/.test(current.id)) return; var id0 = current.id;
+    Hub.util.whenIdle('route', function () { if (!current || current.id !== id0) return; var y = root.scrollY; try { route(); root.scrollTo(0, y); } catch (e) { /* ignore */ } }); });
   function route() {
     var id = (location.hash || (root.HUB_APP ? '#market-dash' : '#home')).slice(1) || (root.HUB_APP ? 'market-dash' : 'home');
     // «#tool/tab» opens a tool on one of its tabs (directive 28: links straight to the opportunities centre or the analysis centre)
@@ -388,7 +391,7 @@
     });
   }
 
-  function rerenderAll() { renderNav(); route(); }
+  function rerenderAll() { Hub.util.whenIdle('all', function () { var y = root.scrollY; renderNav(); route(); try { root.scrollTo(0, y); } catch (e) { /* ignore */ } }); }   /* data pulls, language switch: not while typing (2026-12-08) */
 
   function start(hold) {
     if (Hub.i18n) Hub.i18n.init();
