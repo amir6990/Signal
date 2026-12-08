@@ -42,13 +42,13 @@ function seriesStats(rows) {
   await R.check('A03.4', 'history guard: rows arriving out of order or duplicated are normalised (sorted, one row per date)', () => {
     const old = mk(20230101, 200, 100), fresh = old.slice(-5).reverse().concat(old.slice(-2)).map(r => ({ ...r }));
     const m = HM.mergeSeries(old, fresh, []); const s = seriesStats(m);
-    return { status: s.dup === 0 && s.unord === 0 ? 'PASS' : 'FAIL', metric: s, evidence: `fresh rows reversed + 2 duplicates → duplicates ${s.dup}, out-of-order ${s.unord} (merge concatenates; it does not sort or de-duplicate)` };
+    return { status: s.dup === 0 && s.unord === 0 ? 'PASS' : 'FAIL', metric: s, evidence: `fresh rows reversed + 2 duplicates → duplicates ${s.dup}, out-of-order ${s.unord}` };
   });
-  await R.check('A03.5', 'history guard: the 3,000-row cap drops the oldest rows silently (≈ 12 years of sessions)', () => {
-    const old = mk(2010_01_01, 3000, 100), tail = mk(dk(old[2999]), 11, 4000).slice(1), rep = [];
+  await R.check('A03.5', `history guard: at the row cap (${HM.CAP}) the oldest rows are dropped only with a report`, () => {
+    const old = mk(2000_01_01, HM.CAP, 100), tail = mk(dk(old[HM.CAP - 1]), 11, 4000).slice(1), rep = [];
     const m = HM.mergeSeries(old, tail, rep, 's');
-    const dropped = dk(m[0]) !== dk(old[0]);
-    return { status: dropped ? 'PARTIAL' : 'PASS', metric: { cap: HM.CAP, after: m.length }, evidence: `3000 stored + 10 new → ${m.length} rows; oldest date ${dk(old[0])} → ${dk(m[0])}; dropped rows reported: ${rep.some(x => /cap|drop/.test(JSON.stringify(x)))}` };
+    const dropped = dk(m[0]) !== dk(old[0]), reported = rep.some(x => /cap|drop|trim/.test(JSON.stringify(x)));
+    return { status: !dropped || reported ? 'PASS' : 'PARTIAL', metric: { cap: HM.CAP, after: m.length }, evidence: `${HM.CAP} stored + 10 new → ${m.length} rows; oldest date ${dk(old[0])} → ${dk(m[0])}; dropped rows reported: ${reported}` };
   });
 
   /* ---------- 2. published history ---------- */
@@ -92,9 +92,10 @@ function seriesStats(rows) {
     const bad = other.filter(s => s.dup || s.unord || s.nonpos); return { status: bad.length ? 'FAIL' : 'PASS', metric: bad.length,
       evidence: bad.length ? bad.map(s => `${s.k} dup ${s.dup} unord ${s.unord} nonpos ${s.nonpos}`).join('; ') : `${other.length} series clean` };
   });
-  await R.check('A03.12', 'no series is silently truncated at the 3,000-row cap (oldest history lost)', () => {
-    const cap = other.filter(s => s.n >= HM.CAP); return { status: cap.length ? 'FAIL' : 'PASS', metric: cap.length,
-      evidence: cap.length ? 'at cap: ' + cap.map(s => `${s.k} (${s.n} rows from ${s.from})`).join(', ') : 'none at cap' };
+  await R.check('A03.12', 'no series sits at the row cap (its oldest history may already be lost)', () => {
+    const cap = other.filter(s => s.n >= HM.CAP), legacy = other.filter(s => s.n === 3000 && HM.CAP > 3000);
+    return { status: cap.length ? 'FAIL' : legacy.length ? 'PARTIAL' : 'PASS', metric: { atCap: cap.length, legacy3000: legacy.length },
+      evidence: cap.length ? 'at cap: ' + cap.map(s => `${s.k} (${s.n} rows from ${s.from})`).join(', ') : legacy.length ? `none at the current cap (${HM.CAP}), but ${legacy.length} series still hold exactly 3,000 rows from the old cap — their earlier history must be re-fetched: ` + legacy.map(s => `${s.k} from ${s.from}`).join(', ') : 'none at cap' };
   });
   await R.check('A03.13', 'gold / FX / global series depth (rows, first date) — reported for the data-source section', () => ({
     status: 'PASS', metric: other.map(s => [s.k, s.n, s.from, s.to, s.maxGap]), evidence: other.map(s => `${s.k} ${s.n} (${s.from}→${s.to}, max gap ${s.maxGap})`).join('; ') }));

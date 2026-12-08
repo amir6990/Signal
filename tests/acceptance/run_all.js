@@ -14,7 +14,7 @@ for (const s of steps) { const t0 = Date.now(); const r = spawnSync(process.exec
 
 // the existing e2e tests of the tree under test
 const e2e = [];
-if (process.env.ACC_SKIP_E2E !== '1') for (const [id, f] of [['E2E.entry', 'test_entry_persistence.js'], ['E2E.smoke', 'test_smoke_all_tools.js']]) {
+if (process.env.ACC_SKIP_E2E !== '1') for (const [id, f] of [['E2E.entry', 'test_entry_persistence.js'], ['E2E.reliability', 'test_reliability.js'], ['E2E.smoke', 'test_smoke_all_tools.js']]) {
   const p = path.join(L.REPO, 'tests/e2e', f);
   if (!fs.existsSync(p)) { e2e.push({ id, status: 'SKIP', criterion: f, evidence: 'not in this tree (PR #1 not merged?)' }); continue; }
   const r = spawnSync(process.execPath, [p], { cwd: L.REPO, encoding: 'utf8', timeout: 20 * 60e3 }); const out = (r.stdout || '') + (r.stderr || '');

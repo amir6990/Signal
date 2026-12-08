@@ -17,7 +17,7 @@ const all = js.map(x => x.s).join('\n');
   });
   await R.check('A14.2', 'a global error handler records uncaught errors (window.onerror / unhandledrejection) into a persistent error log', () => {
     const h = /addEventListener\(\s*['"](error|unhandledrejection)['"]|onerror\s*=\s*function\s*\(\s*msg|onunhandledrejection/.test(all), log = /hub\.(errors|errlog|log)\.v\d/.test(all);
-    return { status: h && log ? 'PASS' : h || log ? 'PARTIAL' : 'NOTBUILT', evidence: `global handler: ${h}; persistent error-log store: ${log}. Errors go to the browser console (${(all.match(/console\.(error|warn)/g) || []).length} calls) and disappear with the tab` };
+    return { status: h && log ? 'PASS' : h || log ? 'PARTIAL' : 'NOTBUILT', evidence: `global handler: ${h}; persistent error-log store: ${log}. ${h && log ? 'errors persist in the log' : 'errors go only to the browser console and disappear with the tab'}` };
   });
   await R.check('A14.3', 'code is readable: lines over 400 characters are < 2 % of code lines', () => {
     let n = 0, long = 0; const per = js.map(x => { const ls = x.s.split('\n'); n += ls.length; const k = ls.filter(l => l.length > 400).length; long += k; return [x.f, k]; }).sort((a, b) => b[1] - a[1]).slice(0, 5);

@@ -135,7 +135,8 @@
         "A10.2",
         "A10.3",
         "A10.4",
-        "A10.5"
+        "A10.5",
+        "E2E.reliability"
       ],
       "owner": "reliability thread"
     },
@@ -174,7 +175,8 @@
       "must_pass": [
         "A14.2",
         "A14.5",
-        "A14.6"
+        "A14.6",
+        "E2E.reliability"
       ],
       "report_only": [
         "A14.1",
