@@ -59,11 +59,11 @@ function seriesStats(rows) {
   await R.check('A03.6', 'stock history base set is complete and is the one stocks.json names (same publish time, same shard count)', () => {
     const missing = base.meta.filter(m => m.missing).map(m => m.f), b0 = base.meta[0] || {};
     // PR #8: stocks.json names the base's last session (base.last); the tail must reach back to it, so no session falls between them
-    const t0 = Math.min(...Object.values(tail.D).filter(r => r && r.length).map(r => r[0].date)), lastOK = st.base && st.base.last ? t0 <= st.base.last : null;
+    const t0 = Math.max(...Object.values(tail.D).filter(r => r && r.length).map(r => r[0].date)), lastOK = st.base && st.base.last ? t0 <= st.base.last : null;
     const same = (b0.publishedAt === (st.base && st.base.publishedAt) || lastOK === true) && b0.shards === nb;
     const age = (L.NOW - Date.parse(b0.publishedAt)) / 864e5;
     return { status: missing.length || b0.shards !== nb ? 'FAIL' : same && age <= 8 ? 'PASS' : 'PARTIAL', metric: { named: st.base, found: { publishedAt: b0.publishedAt, shards: b0.shards, by: b0.by } },
-      evidence: `stocks.json names base ${JSON.stringify(st.base)}; stocks-base.json says publishedAt ${b0.publishedAt}, shards ${b0.shards}, by ${b0.by}; base.last ${st.base && st.base.last}, tail starts ${t0} (covers the join: ${lastOK}); missing files: ${missing.join(', ') || 'none'}; base age ${age.toFixed(1)} d (design: weekly)` };
+      evidence: `stocks.json names base ${JSON.stringify(st.base)}; stocks-base.json says publishedAt ${b0.publishedAt}, shards ${b0.shards}, by ${b0.by}; base.last ${st.base && st.base.last}, latest tail start ${t0} (every symbol covers the join: ${lastOK}); missing files: ${missing.join(', ') || 'none'}; base age ${age.toFixed(1)} d (design: weekly)` };
   });
   const merged = {}; const keys = new Set([...Object.keys(base.D), ...Object.keys(tail.D)]); let disagree = 0, overlap = 0; const disEx = [];
   keys.forEach(k => { const b = base.D[k] || [], t = tail.D[k] || []; const bm = {}; b.forEach(r => { bm[r.date] = r.close; });
