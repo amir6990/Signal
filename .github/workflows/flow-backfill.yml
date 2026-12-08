@@ -4,9 +4,6 @@
 name: flow-backfill
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/flow-backfill]
-    paths: ['scripts/archive/flows-backfill.mjs', '.github/workflows/flow-backfill.yml']
 permissions:
   contents: write
 concurrency:
