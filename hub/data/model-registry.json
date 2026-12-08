@@ -1,7 +1,7 @@
 {
  "version": 1,
  "schema": "fw-registry-1",
- "generatedAt": "2026-12-08T09:15:04.341Z",
+ "generatedAt": "2026-12-08T09:28:40.834Z",
  "costMode": "none",
  "note": {
   "en": "Only champion entries with actionable=true may influence a recommendation. Legacy champions (inUseToday) were approved by their own module before this framework and are not actionable here until they pass the gate and Amir approves them.",
@@ -15,6 +15,19 @@
   "legacyFailingGate": 0,
   "challengers": 24
  },
+ "actionableCells": [
+  "eqfund|*|5|direction:T3",
+  "eqfund|*|5|direction:T4",
+  "eqfund|*|5|direction:T5",
+  "fx|*|5|direction:T6",
+  "gold|*|5|direction:T3",
+  "gold|*|5|direction:T5",
+  "stock|*|5|direction:T1",
+  "stock|*|5|direction:T3",
+  "stock|*|5|direction:T4",
+  "stock|*|5|direction:T5",
+  "stock|*|5|direction:T6"
+ ],
  "cells": {
   "stock|s:شبریز|5|direction": {
    "champion": null,
