@@ -1,0 +1,1156 @@
+{
+ "version": "0.1-draft",
+ "asOf": "2026-12-08",
+ "note": "Priors to be reviewed by Amir and graded by the forecast ledger. Signs are usual direction, not forecasts.",
+ "assets": [
+  "equity_ir",
+  "fx_ir",
+  "gold_ir",
+  "bonds_ir",
+  "real_estate_ir",
+  "crypto",
+  "oil",
+  "gold_global",
+  "global_rates"
+ ],
+ "events": [
+  {
+   "id": "cbi_tightening",
+   "category": "monetary_ir",
+   "name": {
+    "fa": "انقباض پولی بانک مرکزی",
+    "en": "CBI tightening (corridor / interbank / deposit-rate cap up)"
+   },
+   "detect": [
+    "interbank rate +1pp in 4 weeks",
+    "news: rates topic + Tier A CBI source"
+   ],
+   "channels": [
+    "higher discount rate",
+    "deposits and fixed income compete with equities",
+    "credit cost for firms"
+   ],
+   "effects": [
+    {
+     "asset": "equity_ir",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "bonds_ir",
+     "sign": "- (yields up)",
+     "confidence": "medium"
+    },
+    {
+     "asset": "real_estate_ir",
+     "sign": "-",
+     "confidence": "low"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "- short term",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days to 6 weeks for equities; months for real estate",
+   "iran_notes": "Interbank rate is administratively steered (corridor); a jump often reflects bank liquidity stress, not a policy choice. Check which one.",
+   "confirm": [
+    "interbank rate holds higher 4+ weeks",
+    "Akhza YTM rises",
+    "net individual outflows from TSE"
+   ],
+   "invalidate": [
+    "rate reverses within 4 weeks",
+    "index rises with net individual inflows"
+   ],
+   "refs": [
+    "CBI monetary policy reports",
+    "IMF Article IV Iran (latest)"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "cbi_easing",
+   "category": "monetary_ir",
+   "name": {
+    "fa": "انبساط پولی / تزریق نقدینگی",
+    "en": "CBI easing or large open-market repo injection"
+   },
+   "detect": [
+    "interbank rate -1pp in 4 weeks",
+    "CBI repo volume spike (manual until automated)"
+   ],
+   "channels": [
+    "lower discount rate",
+    "liquidity to banks then assets"
+   ],
+   "effects": [
+    {
+     "asset": "equity_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "bonds_ir",
+     "sign": "+ (yields down)",
+     "confidence": "medium"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "low"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "low"
+    }
+   ],
+   "lag": "1-8 weeks",
+   "iran_notes": "Injections that rescue banks can lift FX expectations more than equities.",
+   "confirm": [
+    "interbank rate stays lower",
+    "index breadth improves"
+   ],
+   "invalidate": [
+    "FX jumps while index falls (stress reading, not easing)"
+   ],
+   "refs": [
+    "CBI open market operation notices"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "money_growth_accel",
+   "category": "monetary_ir",
+   "name": {
+    "fa": "شتاب رشد نقدینگی و پایه پولی",
+    "en": "Acceleration of M2 / base money growth"
+   },
+   "detect": [
+    "M2 or base money y/y up 3pp vs 6 months earlier (manual monthly entry)"
+   ],
+   "channels": [
+    "more rials chasing fixed real assets",
+    "inflation expectations"
+   ],
+   "effects": [
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "real_estate_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "+ nominal",
+     "confidence": "low"
+    },
+    {
+     "asset": "bonds_ir",
+     "sign": "-",
+     "confidence": "low"
+    }
+   ],
+   "lag": "3-12 months",
+   "iran_notes": "CBI publication lags 2-4 months; the market often prices it first through the free FX rate.",
+   "confirm": [
+    "monthly inflation rises within 3-6 months",
+    "free USD trend up"
+   ],
+   "invalidate": [
+    "inflation falls despite money growth (velocity drop)"
+   ],
+   "refs": [
+    "CBI money and banking statistics"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "inflation_surprise_up",
+   "category": "monetary_ir",
+   "name": {
+    "fa": "تورم بالاتر از روند",
+    "en": "Monthly inflation above its own trend"
+   },
+   "detect": [
+    "monthly CPI above AR(1) forecast by its 80th pct error (macro surprise detector)"
+   ],
+   "channels": [
+    "real rates fall",
+    "hedge demand for real assets"
+   ],
+   "effects": [
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "+ nominal / - real",
+     "confidence": "low"
+    },
+    {
+     "asset": "bonds_ir",
+     "sign": "-",
+     "confidence": "medium"
+    }
+   ],
+   "lag": "1-3 months",
+   "iran_notes": "SCI and CBI figures differ and publication is irregular; record which source.",
+   "confirm": [
+    "next month also above trend",
+    "coin premium widens"
+   ],
+   "invalidate": [
+    "next month reverts below trend"
+   ],
+   "refs": [
+    "Statistical Centre of Iran CPI",
+    "CBI CPI"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "deficit_monetised",
+   "category": "fiscal_ir",
+   "name": {
+    "fa": "کسری بودجه و تأمین از بانک مرکزی",
+    "en": "Budget deficit financed by CBI / NDF / bank borrowing"
+   },
+   "detect": [
+    "news: fiscal topic + Tier A source mentioning تنخواه or استقراض",
+    "oil revenue shortfall vs budget (manual)"
+   ],
+   "channels": [
+    "base money growth",
+    "inflation expectations"
+   ],
+   "effects": [
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "+ nominal",
+     "confidence": "low"
+    },
+    {
+     "asset": "bonds_ir",
+     "sign": "-",
+     "confidence": "low"
+    }
+   ],
+   "lag": "1-9 months",
+   "iran_notes": "The تنخواه (treasury overdraft) at CBI is the usual first sign; repayment at year-end matters.",
+   "confirm": [
+    "base money growth up next release",
+    "free USD up"
+   ],
+   "invalidate": [
+    "overdraft repaid within the fiscal year"
+   ],
+   "refs": [
+    "Majlis Research Center budget reports"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "gov_debt_supply_up",
+   "category": "fiscal_ir",
+   "name": {
+    "fa": "افزایش عرضه اوراق دولتی",
+    "en": "Heavy government bond (Akhza / sukuk) issuance"
+   },
+   "detect": [
+    "news: fiscal + auction size; Akhza YTM +2pp"
+   ],
+   "channels": [
+    "higher risk-free rate",
+    "crowding out of equity flows"
+   ],
+   "effects": [
+    {
+     "asset": "bonds_ir",
+     "sign": "- (yields up)",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "-",
+     "confidence": "medium"
+    }
+   ],
+   "lag": "2-8 weeks",
+   "iran_notes": "Banks are often forced buyers; watch the auction acceptance rate.",
+   "confirm": [
+    "auction yields rise",
+    "TSE money outflow"
+   ],
+   "invalidate": [
+    "auctions undersubscribed but yields flat (CBI absorbing)"
+   ],
+   "refs": [
+    "Ministry of Economy auction notices"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "fx_regime_change",
+   "category": "fx_ir",
+   "name": {
+    "fa": "تغییر نظام ارزی / نرخ رسمی",
+    "en": "Official FX regime change (unification, preferential rate removal, exchange-centre rate move)"
+   },
+   "detect": [
+    "official/free gap moves 2 sigma",
+    "news: fx topic + Tier A"
+   ],
+   "channels": [
+    "rial revenue of exporters",
+    "import costs",
+    "inflation pass-through"
+   ],
+   "effects": [
+    {
+     "asset": "equity_ir",
+     "sign": "+ exporters / - importers",
+     "confidence": "medium"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days for equities; 1-6 months for inflation",
+   "iran_notes": "Sector split matters more than the index: petrochemicals, metals, refining gain; auto, pharma, food lose.",
+   "confirm": [
+    "exporters outperform index",
+    "official rate stays at new level"
+   ],
+   "invalidate": [
+    "rule reversed or delayed"
+   ],
+   "refs": [
+    "CBI circulars",
+    "Exchange centre (مرکز مبادله) rates"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "fx_free_break",
+   "category": "fx_ir",
+   "name": {
+    "fa": "جهش یا شکست نرخ ارز آزاد",
+    "en": "Free-market USD break (price-break detector)"
+   },
+   "detect": [
+    "free USD weekly move beyond 2.5 sigma"
+   ],
+   "channels": [
+    "inflation expectations",
+    "rial asset repricing"
+   ],
+   "effects": [
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "high"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "+ nominal, lagged",
+     "confidence": "medium"
+    },
+    {
+     "asset": "crypto",
+     "sign": "+ in rial",
+     "confidence": "high"
+    },
+    {
+     "asset": "real_estate_ir",
+     "sign": "+ lagged",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days for gold and coin; 2-10 weeks for equities",
+   "iran_notes": "Equities usually lag FX; the index/USD ratio measures the gap.",
+   "confirm": [
+    "index/USD ratio mean-reverts upward within 10 weeks"
+   ],
+   "invalidate": [
+    "FX reverses fully within 4 weeks"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "tse_rule_change",
+   "category": "market_rules_ir",
+   "name": {
+    "fa": "تغییر مقررات بازار سرمایه",
+    "en": "TSE / SEO rule change (price limits, halts, support fund, settlement)"
+   },
+   "detect": [
+    "news: equity topic + SEO / exchange source"
+   ],
+   "channels": [
+    "liquidity and price discovery",
+    "forced flows"
+   ],
+   "effects": [
+    {
+     "asset": "equity_ir",
+     "sign": "±",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days",
+   "iran_notes": "Support-fund buying can hide real demand for weeks; track individual net flows separately.",
+   "confirm": [
+    "volume responds within 1 week"
+   ],
+   "invalidate": [
+    "no change in turnover"
+   ],
+   "refs": [
+    "SEO notices (سازمان بورس)"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "market_halt",
+   "category": "market_rules_ir",
+   "name": {
+    "fa": "تعطیلی یا توقف بازار",
+    "en": "Market closure or broad halt"
+   },
+   "detect": [
+    "TSETMC no trades on a business day; news"
+   ],
+   "channels": [
+    "pent-up orders",
+    "liquidity freeze"
+   ],
+   "effects": [
+    {
+     "asset": "equity_ir",
+     "sign": "- on reopening (historically)",
+     "confidence": "low"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "low"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "low"
+    }
+   ],
+   "lag": "at reopening",
+   "iran_notes": "Price limits spread the adjustment over several sessions after reopening.",
+   "confirm": [
+    "queue of sell orders on reopening"
+   ],
+   "invalidate": [
+    "buy queues on reopening"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "sanctions_tightening",
+   "category": "geopolitics",
+   "name": {
+    "fa": "تشدید تحریم",
+    "en": "New US/EU designations on oil, shipping, banks, petrochemicals"
+   },
+   "detect": [
+    "news: geo topic + OFAC recent actions page mentioning Iran"
+   ],
+   "channels": [
+    "export volumes and discounts",
+    "FX access",
+    "shipping and insurance costs"
+   ],
+   "effects": [
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "- for targeted sectors",
+     "confidence": "medium"
+    },
+    {
+     "asset": "oil",
+     "sign": "+ small",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days for FX; quarters for volumes",
+   "iran_notes": "Markets adapt to routine designations; size of impact depends on whether enforcement on buyers (China) changes.",
+   "confirm": [
+    "export discount widens",
+    "free USD rises"
+   ],
+   "invalidate": [
+    "no change in reported export volumes after 1 quarter"
+   ],
+   "refs": [
+    "OFAC recent actions"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "un_eu_sanctions",
+   "category": "geopolitics",
+   "name": {
+    "fa": "بازگشت یا تمدید تحریم‌های سازمان ملل / اروپا",
+    "en": "UN or EU sanctions reimposition or extension"
+   },
+   "detect": [
+    "UN SC consolidated list change; news Tier A"
+   ],
+   "channels": [
+    "legal barriers for counterparties",
+    "expectations"
+   ],
+   "effects": [
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "-",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days (expectations) to quarters (trade)",
+   "iran_notes": "Often priced before the formal date; the surprise is in enforcement, not the announcement.",
+   "confirm": [
+    "FX premium persists 4 weeks after"
+   ],
+   "invalidate": [
+    "FX gives back the move within 4 weeks"
+   ],
+   "refs": [
+    "UN SC consolidated list"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "negotiation_progress",
+   "category": "geopolitics",
+   "name": {
+    "fa": "پیشرفت مذاکرات / کاهش تنش",
+    "en": "Credible progress in negotiations or de-escalation"
+   },
+   "detect": [
+    "news: geo topic, 2+ Tier A/B sources; FX falls 2.5 sigma"
+   ],
+   "channels": [
+    "risk premium falls",
+    "expected FX inflow"
+   ],
+   "effects": [
+    {
+     "asset": "fx_ir",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "+ (importers, banks); - exporters in rial",
+     "confidence": "medium"
+    },
+    {
+     "asset": "crypto",
+     "sign": "- in rial",
+     "confidence": "medium"
+    }
+   ],
+   "lag": "days",
+   "iran_notes": "Headline-driven moves often reverse; require official confirmation from both sides.",
+   "confirm": [
+    "FX stays lower 4 weeks",
+    "coin bubble narrows"
+   ],
+   "invalidate": [
+    "talks stall within 2 weeks and FX recovers"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "military_escalation",
+   "category": "geopolitics",
+   "name": {
+    "fa": "تشدید نظامی",
+    "en": "Military escalation involving Iran or the region"
+   },
+   "detect": [
+    "news: geo topic spike + Tier A; FX and gold break"
+   ],
+   "channels": [
+    "risk premium",
+    "capital flight",
+    "supply disruption"
+   ],
+   "effects": [
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "high"
+    },
+    {
+     "asset": "gold_ir",
+     "sign": "+",
+     "confidence": "high"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "oil",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "gold_global",
+     "sign": "+",
+     "confidence": "low"
+    }
+   ],
+   "lag": "hours to days",
+   "iran_notes": "Market halts and internet disruption may prevent trading; plan for no exit.",
+   "confirm": [
+    "escalation persists beyond 1 week"
+   ],
+   "invalidate": [
+    "ceasefire within days"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "hormuz_shipping",
+   "category": "geopolitics",
+   "name": {
+    "fa": "اختلال کشتیرانی / تنگه هرمز",
+    "en": "Shipping disruption in the Gulf or Strait of Hormuz"
+   },
+   "detect": [
+    "news: geo + oil keywords; Brent 2.5 sigma up"
+   ],
+   "channels": [
+    "oil and freight prices",
+    "insurance"
+   ],
+   "effects": [
+    {
+     "asset": "oil",
+     "sign": "+",
+     "confidence": "high"
+    },
+    {
+     "asset": "global_rates",
+     "sign": "+ inflation expectations",
+     "confidence": "low"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "low"
+    }
+   ],
+   "lag": "hours to weeks",
+   "iran_notes": "Iran also exports through the strait; higher prices do not mean higher Iranian revenue.",
+   "confirm": [
+    "tanker rates and Brent stay higher 2 weeks"
+   ],
+   "invalidate": [
+    "Brent retraces within a week"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "fed_hawkish",
+   "category": "global_monetary",
+   "name": {
+    "fa": "سیاست انقباضی فدرال رزرو",
+    "en": "Hawkish Fed / US yields rise"
+   },
+   "detect": [
+    "US 10y +40bp in 4 weeks; Fed RSS"
+   ],
+   "channels": [
+    "stronger dollar",
+    "tighter global liquidity"
+   ],
+   "effects": [
+    {
+     "asset": "gold_global",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "crypto",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "oil",
+     "sign": "-",
+     "confidence": "low"
+    },
+    {
+     "asset": "global_rates",
+     "sign": "+",
+     "confidence": "high"
+    }
+   ],
+   "lag": "days to weeks",
+   "iran_notes": "Effect on Iranian markets runs mainly through gold ounce and crypto, not capital flows.",
+   "confirm": [
+    "DXY up",
+    "real yields up"
+   ],
+   "invalidate": [
+    "yields reverse within 2 weeks"
+   ],
+   "refs": [
+    "FOMC statements"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "fed_dovish",
+   "category": "global_monetary",
+   "name": {
+    "fa": "سیاست انبساطی فدرال رزرو",
+    "en": "Dovish Fed / US yields fall"
+   },
+   "detect": [
+    "US 10y -40bp in 4 weeks; Fed RSS"
+   ],
+   "channels": [
+    "weaker dollar",
+    "looser liquidity"
+   ],
+   "effects": [
+    {
+     "asset": "gold_global",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "crypto",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "global_rates",
+     "sign": "-",
+     "confidence": "high"
+    }
+   ],
+   "lag": "days to weeks",
+   "iran_notes": "Through ounce gold to coin and 18k gold in rial.",
+   "confirm": [
+    "DXY down"
+   ],
+   "invalidate": [
+    "yields reverse"
+   ],
+   "refs": [
+    "FOMC statements"
+   ],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "dollar_strength",
+   "category": "global_monetary",
+   "name": {
+    "fa": "تقویت شاخص دلار",
+    "en": "Broad dollar strength (DXY broad up 2.5 sigma)"
+   },
+   "detect": [
+    "FRED DTWEXBGS break"
+   ],
+   "channels": [
+    "commodity prices in USD fall",
+    "EM pressure"
+   ],
+   "effects": [
+    {
+     "asset": "gold_global",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "oil",
+     "sign": "-",
+     "confidence": "low"
+    },
+    {
+     "asset": "crypto",
+     "sign": "-",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days to weeks",
+   "iran_notes": "Iranian FX moves are mostly domestic; DXY affects them via the euro and dirham crosses.",
+   "confirm": [
+    "gold ounce falls"
+   ],
+   "invalidate": [
+    "DXY reverses"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "oil_up",
+   "category": "commodities",
+   "name": {
+    "fa": "افزایش قیمت نفت",
+    "en": "Oil price shock up (Brent 2.5 sigma up)"
+   },
+   "detect": [
+    "Brent weekly break up"
+   ],
+   "channels": [
+    "Iran oil revenue if volumes hold",
+    "petrochemical and refining margins",
+    "budget"
+   ],
+   "effects": [
+    {
+     "asset": "oil",
+     "sign": "+",
+     "confidence": "high"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "+ petchem, refining",
+     "confidence": "medium"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "- if revenue reaches the market",
+     "confidence": "low"
+    }
+   ],
+   "lag": "weeks to quarters",
+   "iran_notes": "Sanction discounts and volume limits break the link; revenue needs repatriation.",
+   "confirm": [
+    "export volumes stable",
+    "refining and petchem outperform"
+   ],
+   "invalidate": [
+    "Brent reverses within 4 weeks"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "oil_down",
+   "category": "commodities",
+   "name": {
+    "fa": "سقوط قیمت نفت",
+    "en": "Oil price crash (Brent 2.5 sigma down)"
+   },
+   "detect": [
+    "Brent weekly break down"
+   ],
+   "channels": [
+    "budget gap",
+    "FX supply"
+   ],
+   "effects": [
+    {
+     "asset": "fx_ir",
+     "sign": "+",
+     "confidence": "medium"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "- petchem, refining",
+     "confidence": "medium"
+    },
+    {
+     "asset": "bonds_ir",
+     "sign": "- (more issuance)",
+     "confidence": "low"
+    }
+   ],
+   "lag": "weeks to quarters",
+   "iran_notes": "Larger deficit raises the odds of deficit monetisation (see deficit_monetised).",
+   "confirm": [
+    "budget revision news",
+    "FX rises"
+   ],
+   "invalidate": [
+    "Brent recovers within 4 weeks"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "global_risk_off",
+   "category": "global_risk",
+   "name": {
+    "fa": "ریسک‌گریزی جهانی",
+    "en": "Global risk-off (VIX spike, high-yield spreads widen)"
+   },
+   "detect": [
+    "VIX > 90th pct of 2y; HY spread +100bp in 4 weeks"
+   ],
+   "channels": [
+    "deleveraging",
+    "safe-haven demand"
+   ],
+   "effects": [
+    {
+     "asset": "crypto",
+     "sign": "-",
+     "confidence": "high"
+    },
+    {
+     "asset": "oil",
+     "sign": "-",
+     "confidence": "medium"
+    },
+    {
+     "asset": "gold_global",
+     "sign": "+ (after initial selling)",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days",
+   "iran_notes": "Limited direct link to TSE; crypto and ounce are the channels.",
+   "confirm": [
+    "VIX stays elevated 2 weeks"
+   ],
+   "invalidate": [
+    "VIX normalises within a week"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "china_demand",
+   "category": "commodities",
+   "name": {
+    "fa": "تغییر تقاضای چین",
+    "en": "China demand shift (steel, metals, petrochemicals)"
+   },
+   "detect": [
+    "copper and aluminium 2.5 sigma; news"
+   ],
+   "channels": [
+    "prices and volumes of Iranian commodity exports"
+   ],
+   "effects": [
+    {
+     "asset": "equity_ir",
+     "sign": "± metals, steel, petchem",
+     "confidence": "medium"
+    }
+   ],
+   "lag": "weeks to quarters",
+   "iran_notes": "China is the main buyer of Iranian oil and many commodity exports.",
+   "confirm": [
+    "IME export prices move the same way"
+   ],
+   "invalidate": [
+    "metals reverse"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "gold_global_trend",
+   "category": "commodities",
+   "name": {
+    "fa": "روند طلای جهانی",
+    "en": "Gold ounce trend break"
+   },
+   "detect": [
+    "ounce price break or regime flip"
+   ],
+   "channels": [
+    "coin and 18k gold in rial"
+   ],
+   "effects": [
+    {
+     "asset": "gold_ir",
+     "sign": "+ same direction",
+     "confidence": "high"
+    }
+   ],
+   "lag": "days",
+   "iran_notes": "Coin moves = ounce x free USD x bubble; separate the three.",
+   "confirm": [
+    "coin follows within 1 week"
+   ],
+   "invalidate": [
+    "coin bubble absorbs the move"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "coin_bubble_extreme",
+   "category": "fx_ir",
+   "name": {
+    "fa": "حباب سکه افراطی",
+    "en": "Coin premium over intrinsic value at an extreme (dislocation detector)"
+   },
+   "detect": [
+    "coin vs (ounce x USD) ratio |z| >= 2"
+   ],
+   "channels": [
+    "mean reversion of premium",
+    "expectation signal"
+   ],
+   "effects": [
+    {
+     "asset": "gold_ir",
+     "sign": "- when bubble high / + when negative",
+     "confidence": "medium"
+    }
+   ],
+   "lag": "2-12 weeks",
+   "iran_notes": "A high bubble often signals expected FX rise, not only coin overvaluation.",
+   "confirm": [
+    "ratio reverts"
+   ],
+   "invalidate": [
+    "FX rises to justify the premium"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "crypto_regulation_ir",
+   "category": "market_rules_ir",
+   "name": {
+    "fa": "مقررات رمزارز در ایران",
+    "en": "Iranian crypto rules (exchange gateways, CBI restrictions)"
+   },
+   "detect": [
+    "news: crypto keywords + CBI source; USDT/USD ratio 2 sigma"
+   ],
+   "channels": [
+    "access to USDT as FX substitute"
+   ],
+   "effects": [
+    {
+     "asset": "crypto",
+     "sign": "± in rial",
+     "confidence": "medium"
+    },
+    {
+     "asset": "fx_ir",
+     "sign": "+ if access blocked",
+     "confidence": "low"
+    }
+   ],
+   "lag": "days",
+   "iran_notes": "USDT/free USD premium is the measurable effect.",
+   "confirm": [
+    "USDT premium widens"
+   ],
+   "invalidate": [
+    "no change in premium"
+   ],
+   "refs": [],
+   "status": "draft, unreviewed"
+  },
+  {
+   "id": "housing_policy",
+   "category": "real_economy_ir",
+   "name": {
+    "fa": "سیاست مسکن و اجاره",
+    "en": "Housing policy (rent caps, housing tax, mortgage limits)"
+   },
+   "detect": [
+    "news: housing keywords + Tier A"
+   ],
+   "channels": [
+    "housing demand and yields"
+   ],
+   "effects": [
+    {
+     "asset": "real_estate_ir",
+     "sign": "±",
+     "confidence": "low"
+    },
+    {
+     "asset": "equity_ir",
+     "sign": "± construction sector",
+     "confidence": "low"
+    }
+   ],
+   "lag": "months",
+   "iran_notes": "No reliable high-frequency housing price series in Signal yet; effect cannot be measured.",
+   "confirm": [
+    "transactions data (manual)"
+   ],
+   "invalidate": [],
+   "refs": [
+    "CBI Tehran housing reports"
+   ],
+   "status": "draft, unreviewed"
+  }
+ ]
+}
