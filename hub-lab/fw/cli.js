@@ -11,7 +11,7 @@
    node hub-lab/fw/cli.js demote <modelId> --reason <text>
    node hub-lab/fw/cli.js export [path]                  write the public registry (default hub/data/model-registry.json)
    node hub-lab/fw/cli.js state | hypotheses | gaps      list */
-const path = require('path'), R = require('./registry'), G = require('./gate'), X = require('./experiments');
+const path = require('path'), C = require('./core'), R = require('./registry'), G = require('./gate'), X = require('./experiments');
 const [cmd, a1] = process.argv.slice(2), flag = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : null; };
 const out = o => console.log(typeof o === 'string' ? o : JSON.stringify(o, null, 1));
 const DEF_EXPORT = path.join(__dirname, '..', '..', 'hub', 'data', 'model-registry.json');
@@ -31,7 +31,7 @@ switch (cmd) {
   case 'state': out(R.state().cells); break;
   case 'hypotheses': out(require('./hypotheses').list().filter(h => h.source.type !== 'legacy')); break;
   case 'gaps': out(require('./gaps').list()); break;
-  case 'live': { const L = require('./live'); const h = flag('git') ? L.harvestGit(flag('git')) : null; let n = 0; try { n = L.harvest(JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', '..', 'hub', 'data', 'ammim.json'), 'utf8')), 'hub/data'); } catch (e) { console.error('harvest: ' + e.message); } const r = L.run(); R.exportPublic(DEF_EXPORT); out({ gitHarvest: h, harvested: n, cells: r.map(x => ({ cell: x.cell, status: x.status, n: x.n, liveMean: x.liveMean, why: x.why })) }); break; }
+  case 'live': { const L = require('./live'); const h = flag('git') ? L.harvestGit(flag('git')) : null; let n = 0; try { n = L.harvest(JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', '..', 'hub', 'data', 'ammim.json'), 'utf8')), 'hub/data'); } catch (e) { console.error('harvest: ' + e.message); } const r = L.run(); C.writeJson('live-status.json', { at: C.now(), cells: r.map(x => ({ cell: x.cell, status: x.status, n: x.n || 0, liveMean: x.liveMean == null ? null : +x.liveMean.toFixed(4), expected: x.expectedSkill == null ? null : x.expectedSkill })) }); R.exportPublic(DEF_EXPORT); out({ gitHarvest: h, harvested: n, cells: r.map(x => ({ cell: x.cell, status: x.status, n: x.n, liveMean: x.liveMean, why: x.why })) }); break; }
   case 'seed-gaps': out(require('./seedgaps').run()); break;
   default: out(require('fs').readFileSync(__filename, 'utf8').split('\n').slice(2, 14).join('\n'));
 }
