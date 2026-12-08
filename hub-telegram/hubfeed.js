@@ -5,11 +5,11 @@ const fs = require('fs'), path = require('path'), https = require('https'), http
 const FILES = ['central.json', 'ammim.json', 'research.json', 'modellab.json'];
 let LOADED = null;
 function load(coreDir) {
-  if (LOADED) return LOADED; globalThis.window = globalThis; globalThis.Hub = { util: { lite: () => false } }; globalThis.ST = {};
+  if (LOADED) return LOADED; globalThis.window = globalThis; globalThis.HUB_HEADLESS = true; globalThis.Hub = { util: { lite: () => false } }; globalThis.ST = {};
   const store = { get: (k, d) => ST[k] === undefined ? d : JSON.parse(JSON.stringify(ST[k])), getRO: (k, d) => ST[k] === undefined ? d : ST[k], set: (k, v) => { ST[k] = v; }, keys: () => ST };
   Hub.util.store = store; globalThis.document = { hidden: false, addEventListener() {}, createElement() { return { style: {}, setAttribute() {}, appendChild() {} }; }, body: {} };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-  for (const m of ['cycles', 'central', 'modellab', 'ammim', 'ammimlab', 'ammimlive', 'unified']) require(path.resolve(coreDir, m + '.js'));
+  for (const m of ['cycles', 'central', 'modellab', 'ammim', 'ammimlab', 'ammimlive', 'unified', 'portfolio', 'posreview', 'palerts']) require(path.resolve(coreDir, m + '.js'));
   return (LOADED = Hub);
 }
 function get(url) { return new Promise((res, rej) => { (url.startsWith('https') ? https : http).get(url, url.startsWith('https') ? { agent: require('./proxy').agentFor() } : {}, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' ' + url)); } const b = []; r.on('data', c => b.push(c)); r.on('end', () => res(Buffer.concat(b).toString('utf8'))); }).on('error', rej); }); }

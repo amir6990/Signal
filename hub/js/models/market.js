@@ -306,47 +306,14 @@
     var iv = setInterval(function () { if (!document.body.contains(box)) { clearInterval(iv); return; } S = Hub.live.status(); pull(); }, 5000);
     return box;
   }
-  /* ---------- directive 46: «سرمایه‌گذاری‌های من» — one list of positions (the trading engine's E.positions), judged by the SAME central decision ---------- */
-  var MYK = 'hub.myinvest.v1', ESK = 'hub.tradingEngine.v1'; var MIDRAFT = {};   /* the entry form's typed, not yet saved values */
-  function esGet() { var S = U.store.get(ESK, null) || {}; S.e = S.e || {}; if (!Array.isArray(S.e.positions)) S.e.positions = []; return S; }
-  function esSave(S) { try { return U.store.set(ESK, S) !== false; } catch (e) { console.error(e); return false; } }
-  function myGet() { var m = U.store.get(MYK, null) || {}; m.log = m.log || []; m.last = m.last || {}; return m; }
+  /* ---------- «سرمایه‌گذاری‌های من» (2026-12-08): the ledger, the graded guidance and the alerts live in core/portfolio.js, core/posreview.js,
+     core/palerts.js and models/portfolio-ui.js. This file keeps only the one-click «add to my investments» used by the opportunity cards. ---------- */
   function jnow() { var J = Hub.jalali; try { return J && J.jstr ? J.jstr(Math.floor(Date.now() / 864e5) + 2440588) : ''; } catch (e) { return ''; } }
-  var REC = { HOLD: 'نگهداری (HOLD)', SELL: 'فروش (SELL)', REDUCE: 'کاهش (REDUCE)', ADD: 'افزودن (ADD)', NA: 'عدم اقدام (NO ACTION)' };
-  var RECC = { HOLD: 'sev-info', SELL: 'sev-crit', REDUCE: 'sev-warn', ADD: 'sev-good', NA: 'sev-info' };
-  function posRows() { var S = esGet(); return S.e.positions.filter(function (p) { return p.asset; }).map(UN.position); }
-  /* every change of recommendation is written once to a permanent log (for later comparison with outcomes) */
-  function logChanges(rows) { var M = myGet(), ch = false; rows.forEach(function (o) { if (!o.key) return; var id = o.key + '|' + (o.p.date || '') + '|' + (o.p.entry || ''), was = M.last[id]; if (was !== o.rec) { M.log.push({ at: Date.now(), id: id, key: o.key, sym: o.v && o.v.sym, from: was || null, to: o.rec, why: String(o.why || '').slice(0, 240), px: o.px }); M.last[id] = o.rec; ch = true; } }); if (ch) { M.log = M.log.slice(-1000); try { U.store.set(MYK, M); } catch (e) { /* full */ } } return M; }
-  function addPos(v, price, qty, fees, date, stop, tp1) { var S = esGet(), r = C.get() && C.get().by ? C.get().by[v.key] : null, L = r && r.lv || {};
-    S.e.positions.push({ asset: v.sym, key: v.key, date: date || jnow(), entry: price, qty: qty || null, fees: fees || 0, stop: isF(stop) ? stop : (isF(L.stop) ? Math.round(L.stop) : null), tp1: isF(tp1) ? tp1 : (L.tp && isF(L.tp[0]) ? Math.round(L.tp[0]) : null), partial: false }); return esSave(S); }
-  Hub.myinvest = { addFromOpp: function (v) { var o = v.opp, b = o && o.buy ? (o.buy[0] + o.buy[1]) / 2 : (o && o.px); addPos(v, Math.round(b), null, 0, jnow(), o && isF(o.stop) ? Math.round(o.stop) : null, o && o.tp && isF(o.tp[0]) ? Math.round(o.tp[0]) : null); }, rows: posRows, REC: REC };
-  function myInvestTab(ctx) {
-    var box = h('div', { class: 'stack' });
-    /* the typed values live in MIDRAFT (module memory), not only in the DOM: any redraw of this page — the person's own (after a delete) or a
-       background one — gives them back, and only a successful «ثبت موقعیت» clears them (2026-12-08). Persian/Arabic digits and separators via U.parseNum. */
-    function num(id) { var v = U.parseNum(MIDRAFT[id] != null ? MIDRAFT[id] : (document.getElementById(id) || {}).value); return isFinite(v) ? v : NaN; }
-    function form() { var all = UN.all().filter(function (x) { return x.tradable; }), dl = h('datalist', { id: 'mi-dl' }, all.slice(0, 3000).map(function (x) { return h('option', { value: x.sym, label: x.name }); }));
-      var keep = function (el) { el.value = MIDRAFT[el.id] || ''; el.addEventListener('input', function () { MIDRAFT[el.id] = el.value; }); return el; };
-      var f = function (id, ph, w) { return keep(h('input', { id: id, class: 'fld', placeholder: ph, style: 'width:' + (w || 130) + 'px', autocomplete: 'off', inputmode: id === 'mi-d' ? 'text' : 'decimal' })); };
-      var msg = h('span', { class: 'small', role: 'status', 'aria-live': 'polite' });
-      var say = function (t, bad) { msg.textContent = t; msg.className = 'small ' + (bad ? 'crit-t' : 'good-t'); };
-      return h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;align-items:center' }, [dl, keep(h('input', { id: 'mi-s', class: 'fld', list: 'mi-dl', placeholder: 'نماد', style: 'width:140px', autocomplete: 'off' })), f('mi-d', 'تاریخ خرید ' + jnow()), f('mi-p', 'قیمت خرید'), f('mi-q', 'تعداد'), f('mi-f', 'هزینه‌ها (ریال)'),
-        h('button', { class: 'btn', type: 'button', text: 'ثبت موقعیت', onclick: function () { var s = String(MIDRAFT['mi-s'] || '').trim(), v = UN.all().filter(function (x) { return x.sym === s || x.name === s; })[0], pr = num('mi-p'), q = num('mi-q'), fe = num('mi-f');
-          if (!s) { say('نماد را وارد کنید.', 1); return; } if (!v) { say('نماد «' + s + '» در سامانه پیدا نشد؛ مقادیر واردشده حفظ شد.', 1); return; } if (!(pr > 0)) { say('قیمت خرید باید عددی بزرگ‌تر از صفر باشد.', 1); return; }
-          if (MIDRAFT['mi-q'] && !(q > 0)) { say('تعداد معتبر نیست.', 1); return; } if (MIDRAFT['mi-f'] && !(fe >= 0)) { say('هزینه‌ها معتبر نیست.', 1); return; }
-          var ok = addPos(v, pr, q > 0 ? q : null, fe > 0 ? fe : 0, String(MIDRAFT['mi-d'] || '').trim() || jnow());
-          if (!ok) { say('ذخیره نشد (فضای ذخیره‌سازی مرورگر پر یا در دسترس نیست). مقادیر حفظ شد؛ از پشتیبان‌گیری استفاده کنید.', 1); return; }
-          MIDRAFT = {}; draw(); U.toast('موقعیت ' + v.sym + ' ثبت شد.', 'good'); } }), msg]); }
-    function draw() { var rows = posRows(), M = logChanges(rows), S = esGet();
-      var tr = rows.map(function (o, i) { var p = o.p, en = +p.entry, q = +p.qty || 0, fees = +p.fees || 0, pl = isF(o.px) && en > 0 ? o.px / en - 1 : NaN, plA = q && isF(o.px) ? q * (o.px - en) - fees : NaN, warn = [];
-        if (isF(o.px) && isF(o.stop) && o.px > 0 && (o.px - o.stop) / o.px < 0.03) warn.push('نزدیک حد ضرر'); if (isF(o.px) && o.tp && isF(o.tp[0]) && (o.tp[0] - o.px) / o.px < 0.03 && o.tp[0] >= o.px) warn.push('نزدیک هدف ۱');
-        return [h('b', { 'data-notr': '1', text: p.asset }), px(en), px(o.px), q ? fa(q, 0) : '—', isF(plA) ? fa(plA, 0) : '—', pc(pl, 1), isF(o.stop) ? px(o.stop) : '—', (o.tp || []).map(function (x) { return px(x); }).join(' / ') || '—', chip(REC[o.rec], RECC[o.rec]), h('span', { class: 'small', text: String(o.why || '').slice(0, 160) + (warn.length ? ' ⚠ ' + warn.join('، ') : '') }),
-          h('button', { class: 'btn ghost', type: 'button', text: 'حذف', onclick: function () { var s2 = esGet(), k = s2.e.positions.indexOf(p); var kk = s2.e.positions.findIndex(function (z) { return z.asset === p.asset && z.date === p.date && z.entry === p.entry; }); if (kk >= 0) { s2.e.positions.splice(kk, 1); esSave(s2); draw(); } } })]; });
-      var lg = M.log.slice(-40).reverse().map(function (l) { return [when(l.at), l.sym || l.key, l.from ? REC[l.from] : 'ثبت اولیه', REC[l.to], px(l.px), String(l.why || '').slice(0, 120)]; });
-      box.replaceChildren(ctx.panel('ثبت موقعیت جدید', [P('از صفحهٔ «فرصت‌های معاملاتی» هم می‌توانید یک فرصت را با یک کلیک اضافه کنید. حد ضرر و هدف اولیه از تصمیم مرکزی گرفته می‌شود. هزینه‌ها شامل کارمزد/مالیات خرید است.'), form()]),
-        ctx.panel('موقعیت‌های من', [tr.length ? table(['نماد', 'قیمت خرید', 'قیمت فعلی', 'تعداد', 'سود/زیان خالص (ریال)', 'بازده', 'حد ضرر فعلی', 'اهداف', 'توصیهٔ سامانه', 'دلیل اصلی / هشدار', ''], tr) : emptyState('موقعیتی ثبت نشده', 'نماد، تاریخ، قیمت، تعداد و هزینه را وارد کنید تا سامانه به‌طور مداوم HOLD / SELL / REDUCE / ADD را با حد ضرر و هدف به‌روز نشان دهد.')]),
-        ctx.panel('سابقهٔ تغییر توصیه‌ها (برای سنجش بعدی با نتیجهٔ واقعی)', [lg.length ? table(['زمان', 'نماد', 'از', 'به', 'قیمت', 'دلیل'], lg) : P('هنوز تغییری ثبت نشده است.')])); }
-    draw(); return box; }
+  Hub.myinvest = { addFromOpp: function (v) { var o = v.opp, b = o && o.buy ? (o.buy[0] + o.buy[1]) / 2 : (o && o.px), r = Hub.portfolio.addTrade({ sym: v.sym, key: v.key, side: 'buy', qty: null, px: Math.round(b), date: jnow(), plan: { stop: o && isF(o.stop) ? Math.round(o.stop) : null, tp1: o && o.tp && isF(o.tp[0]) ? Math.round(o.tp[0]) : null } }); if (!r.ok) throw new Error(r.error); },
+    rows: function () { return []; } };
+  function myInvestTab(ctx) { return Hub.portfolioUI ? Hub.portfolioUI.positions(ctx) : ctx.panel('موقعیت‌ها', [emptyState('ماژول سبد بارگذاری نشده است.')]); }
+  function ledgerTab(ctx) { return Hub.portfolioUI ? Hub.portfolioUI.ledger(ctx) : ctx.panel('دفتر معاملات', [emptyState('ماژول سبد بارگذاری نشده است.')]); }
+  function alertsTab(ctx) { return Hub.portfolioUI ? Hub.portfolioUI.alerts(ctx) : ctx.panel('هشدارها', [emptyState('ماژول سبد بارگذاری نشده است.')]); }
   /* directive 46 · 4: past decisions against the real outcome (Hub.scorecard) */
   function scoreTab(ctx) {
     var SC = Hub.scorecard, box = h('div', { class: 'stack' });
@@ -397,7 +364,7 @@
   function kp(ctx) { var o = UN.opps(), f = freshness(); return [['Valid opportunities', function () { return fa(o.length, 0); }, function () { return 'فقط معتبرها'; }], ['Data state', function () { return f.fa; }, function () { return 'آخرین پردازش ' + when(f.at); }]]; }
   mk('market-dash', 'Market Intelligence & Trading Dashboard', 'داشبورد هوش بازار و فرصت‌های معاملاتی', 'The first page: market overview, valid trading opportunities, forecasts, assets near an opportunity, model status and alerts — from one decision layer.', [['dash', 'داشبورد', dash]]);
   mk('opportunities', 'Unified Trading Opportunities', 'فرصت‌های معاملاتی یکپارچه', 'Every opportunity of every market in one standard row with filters; click a row for the asset page.', [['opps', 'فرصت‌ها', oppsTab], ['engine', 'موتور تصمیم', engineTab]], kp);
-  mk('my-invest', 'My Investments', 'سرمایه‌گذاری‌های من', 'Your positions judged by the same central decision: HOLD / SELL / REDUCE / ADD with stop, targets, reason and a log of every change.', [['mine', 'موقعیت‌ها', myInvestTab], ['score', 'کارنامه: پیش‌بینی در برابر واقعیت', scoreTab], ['dossier', 'پروندهٔ سناریو', dossierTab]]);
+  mk('my-invest', 'My Investments', 'سرمایه‌گذاری‌های من', 'Your positions judged by the same central decision: HOLD / SELL / REDUCE / ADD with stop, targets, reason and a log of every change.', [['mine', 'موقعیت‌ها و توصیه‌ها', myInvestTab], ['ledger', 'دفتر معاملات', ledgerTab], ['alerts', 'هشدارها و تلگرام', alertsTab], ['score', 'کارنامه: پیش‌بینی در برابر واقعیت', scoreTab], ['dossier', 'پروندهٔ سناریو', dossierTab]]);
   mk('asset', 'Asset analysis', 'تحلیل دارایی', 'One page per asset: current status, forecast, trading opportunity, reason, model validity, chart and decision history.', [['asset', 'دارایی', assetTab]]);
   mk('live-monitor', 'Live Data Monitoring Center', 'مرکز پایش داده زنده', 'Sources, delay, completeness, assets without live data, backup sources, source disagreements and data alerts of the local live-data collector.', [['live', 'پایش داده', liveTab]], kp);
   mk('model-center', 'Model Intelligence Center', 'مرکز مدل‌ها', 'Three levels: the final result, the comparison, and the specialist lab (walk-forward, parameters, new models, validation).', [['l1', 'نتیجهٔ نهایی', modelTab1], ['l2', 'مقایسه', modelTab2], ['l3', 'آزمایشگاه تخصصی', modelTab3]]);
