@@ -40,7 +40,7 @@
     groups: [{ id: 'wb-valuation', en: 'Valuation', fa: 'ارزش‌گذاری', mods: ['valuation', 'statements'] }, { id: 'wb-deals', en: 'Deals (M&A, PE)', fa: 'معاملات (ادغام و تملک، سرمایه‌گذاری خصوصی)', mods: ['ib', 'pe'] },
       { id: 'wb-capital', en: 'Capital raising', fa: 'تأمین مالی', mods: ['financing', 'bonds', 'ipo'] }, { id: 'wb-strategy', en: 'Strategy', fa: 'راهبرد', mods: ['strategy'] }] };
   var ALL = AREAS.concat([WORKBENCH, SYSTEM]);
-  // shown in an area's list as an archived item (kept reachable, not promoted)
+  // archived: not in the menu (Amir, 2026-12-08); reachable from the menu search and the area page's «Also in this area» list
   var ARCHIVED = { astro: 'Archived: 0 of 12,642 tests survived the false-discovery-rate correction' };
 
   // short names for the menu (the tools keep their full titles on their own pages)

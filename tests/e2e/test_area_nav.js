@@ -48,9 +48,15 @@ const AREAS = ['overview', 'economy', 'opportunities', 'portfolio', 'markets', '
   errs = await open(page, 'app.html', '', 6000);
   r = await page.evaluate(() => ({ hash: location.hash, view: document.querySelector('#view').children.length, areas: document.querySelectorAll('.nav-area').length }));
   check('app shell', r.view > 0 && r.areas === 8 && !errs.length, JSON.stringify(r) + ' ' + errs.join(' | '));
-  // 6. Persian mode: rtl and translated area names
-  await page.evaluate(() => localStorage.setItem('hub.lang', JSON.stringify('fa')));
+  // 5b. planetary cycles is archived: not in the menu, found by the menu search and on the Research page
   await open(page, 'desk.html', 'area-research', 4000);
+  r = await page.evaluate(() => { const a = document.querySelector('.nav-link[data-id="astro"]'); const vis0 = !!a && !a.hidden;
+    const q = document.querySelector('.nav-search'); q.value = 'planetary'; q.dispatchEvent(new Event('input')); const vis1 = !!a && !a.hidden;
+    return { inMenu: vis0, bySearch: vis1, onPage: !!document.querySelector('#view .area-more a[href*="astro"]') }; });
+  check('planetary cycles archived', !r.inMenu && r.bySearch && r.onPage, JSON.stringify(r));
+  // 6. Persian mode: rtl and translated area names
+  await open(page, 'desk.html', 'area-research', 2500);
+  await page.evaluate(() => localStorage.setItem('hub.lang', JSON.stringify('fa'))); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3500);
   r = await page.evaluate(() => ({ dir: document.documentElement.getAttribute('dir'), names: [...document.querySelectorAll('.nav-area')].map(a => a.textContent.trim()) }));
   check('Persian menu', r.dir === 'rtl' && r.names.every(t => !/[A-Za-z]{3,}/.test(t)), JSON.stringify(r));
   await page.evaluate(() => localStorage.setItem('hub.lang', JSON.stringify('en')));
