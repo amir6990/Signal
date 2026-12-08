@@ -21,8 +21,11 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
     const bad = items.filter(x => !x.t || !x.l || !(x.d > 0) || !x.s); return { status: bad.length ? 'FAIL' : 'PASS', metric: `${items.length - bad.length}/${items.length}`, evidence: `${bad.length} incomplete of ${items.length}` };
   });
   await R4.check('A04.3', 'news history is kept (archive ≥ 90 days) so developments can be traced and forecasts graded', () => {
-    const ds = items.map(x => x.d).sort((a, b) => a - b), days = ds.length ? (ds[ds.length - 1] - ds[0]) / 864e5 : 0;
-    return { status: days >= 90 ? 'PASS' : 'FAIL', metric: +days.toFixed(1), evidence: `published store holds ${items.length} items spanning ${days.toFixed(1)} days (${new Date(ds[0]).toISOString().slice(0, 10)} → ${new Date(ds[ds.length - 1]).toISOString().slice(0, 10)}); older items are dropped (rolling list, no archive)` };
+    // the Economic Intelligence archive (hub/data/intel/news-YYYY-MM.json, PR #5) counts when present; else the rolling store
+    const dir = path.join(L.DATA, 'intel'); let arch = [];
+    if (fs.existsSync(dir)) fs.readdirSync(dir).filter(f => /^news-\d{4}-\d{2}\.json$/.test(f)).forEach(f => { try { arch = arch.concat((JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).items || [])); } catch (e) { /* reported below as missing */ } });
+    const src = arch.length ? arch : items, ds = src.map(x => x.d).filter(x => x > 0).sort((a, b) => a - b), days = ds.length ? (ds[ds.length - 1] - ds[0]) / 864e5 : 0;
+    return { status: days >= 90 ? 'PASS' : 'FAIL', metric: +days.toFixed(1), evidence: `${arch.length ? 'intel archive' : 'published news store (no archive yet)'} holds ${src.length} items spanning ${days.toFixed(1)} days (${new Date(ds[0]).toISOString().slice(0, 10)} → ${new Date(ds[ds.length - 1]).toISOString().slice(0, 10)}); older items are dropped (rolling list, no archive)` };
   });
   await R4.check('A04.4', 'tier-A official sources (CBI, Statistical Centre, SEO/Codal, Fed, ECB) are among the feeds', () => {
     const names = Object.keys(st).join(' | '), have = ['Federal Reserve', 'ECB', 'بانک مرکزی ج', 'مرکز آمار', 'کدال', 'سازمان بورس'].filter(s => names.includes(s));
