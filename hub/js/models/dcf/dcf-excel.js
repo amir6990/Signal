@@ -93,7 +93,7 @@
     scalar('gb', 'Terminal growth input (1 as entered, 2 real→nominal Fisher, 3 real + inflation)', '#', M.gBuild === 'fisher' ? 2 : M.gBuild === 'additive' ? 3 : 1, FMT.int, 'Applies on a nominal model only; real model uses g as entered');
     scalar('xff', 'FCFF exit multiple (1 EV/EBITDA, 2 EV/EBIT, 3 EV/Sales)', '#', XF.indexOf(M.exitFcff) + 1, FMT.int);
     put(wsA, 4, r - 1, { f: '=CHOOSE(' + a.xff + ',"EV / EBITDA","EV / EBIT","EV / Sales")' }, 'calc');
-    scalar('xfe', 'FCFE exit multiple (1 P/E, 2 P/S, 3 P/B, 4 EV/EBITDA − net debt)', '#', XE.indexOf(M.exitFcfe) + 1, FMT.int);
+    scalar('xfe', 'FCFE exit multiple (1 P/E, 2 P/S, 3 P/B, 4 EV/EBITDA − debt)', '#', XE.indexOf(M.exitFcfe) + 1, FMT.int);
     put(wsA, 4, r - 1, { f: '=CHOOSE(' + a.xfe + ',"P / E","P / S","P / B","EV / EBITDA − net debt")' }, 'calc');
     r++;
     sec(wsA, r++, 'Cost of capital', 9);
@@ -311,7 +311,7 @@
     }
     fRow('ebit', 'EBIT', unitTxt, function (t, pc) { return '=' + fin('ebit', pc); });
     fRow('tr', 'Tax rate', '%', function (t) { return '=' + drv('taxRate', t); }, 'pct');
-    fRow('tx', 'Less: tax on EBIT', unitTxt, function (t) { return '=-' + A(3 + t, fc.ebit) + '*' + A(3 + t, fc.tr); });
+    fRow('tx', 'Less: tax on EBIT', unitTxt, function (t) { return '=-MAX(0,' + A(3 + t, fc.ebit) + ')*' + A(3 + t, fc.tr); });
     fRow('nopat', 'NOPAT', unitTxt, function (t) { return '=' + A(3 + t, fc.ebit) + '+' + A(3 + t, fc.tx); }, 'money', 'total');
     fRow('da', 'Plus: D&A', unitTxt, function (t, pc) { return '=' + fin('da', pc); });
     fRow('cx', 'Less: capex', unitTxt, function (t, pc) { return '=-' + fin('capex', pc); });
@@ -389,6 +389,7 @@
     eRow('da', 'Plus: D&A', function (t, pc) { return '=' + fin('da', pc); });
     eRow('cx', 'Less: capex', function (t, pc) { return '=-' + fin('capex', pc); });
     eRow('dn', 'Less: increase in NWC', function (t, pc) { return '=' + fin('dnwc', pc); });
+    eRow('ri', 'Less: after-tax interest on retained FCFE', function (t, pc) { return '=-(' + fin('cash', pc - 1) + '-' + finAbs('cash', lastH) + ")*" + c.cyu + "*(1-" + drv('taxRate', t) + ')'; });
     eRow('dd', 'Plus: net borrowing / (repayment)', function (t) { return "='Assumptions'!" + L(3 + t) + '$' + a.dDebtRow; });
     eRow('fcfe', 'Free cash flow to equity', function (t) { var c3 = L(3 + t); return '=SUM(' + c3 + fe.ni + ':' + c3 + fe.dd + ')'; }, 'money', 'total');
     eRow('df', 'Discount factor at cost of equity', function (t) { return '=1/(1+$D$12)^' + A(3 + t, fc.per); }, 'dec3');
@@ -409,8 +410,8 @@
     teRow('assump', 'Assumption: perpetual growth / FCFE exit multiple', '', '=' + a.tvg, '=' + a.multE);
     wsC.getCell(A(3, te.assump)).numFmt = FMT.pct2; wsC.getCell(A(4, te.assump)).numFmt = FMT.x;
     teRow('metric', 'Final-year FCFE / exit metric (NI, revenue, book equity or EBITDA)', unitTxt, '=$H$' + fe.fcfe,
-      '=CHOOSE(' + a.xfe + ',' + finAbs('ni', lastP) + ',' + finAbs('rev', lastP) + ',' + finAbs('eq', lastP) + ',' + finAbs('ebitda', lastP) + ')');
-    teRow('nd', 'Net debt at year N (deducted only for EV/EBITDA exit)', unitTxt, null, '=IF(' + a.xfe + '=4,' + finAbs('debt', lastP) + '-' + finAbs('cash', lastP) + '+' + finAbs('mi', lastP) + ',0)');
+      '=CHOOSE(' + a.xfe + ',' + finAbs('ni', lastP) + '+$H$' + fe.ri + ',' + finAbs('rev', lastP) + ',' + finAbs('eq', lastP) + '-(' + finAbs('cash', lastP) + '-' + finAbs('cash', lastH) + '),' + finAbs('ebitda', lastP) + ')', null, null, null, 'P/E and P/B exclude retained FCFE and its interest');
+    teRow('nd', 'Debt at year N (deducted only for EV/EBITDA exit)', unitTxt, null, '=IF(' + a.xfe + '=4,' + finAbs('debt', lastP) + ',0)', null, null, null, 'Cash and minority are not netted: already in the bridge or in PV(FCFE)');
     teRow('tv', 'Terminal equity value (undiscounted)', unitTxt, '=IF(IF(' + a.tvr + '=2,$D$15,$D$12)>D' + te.assump + ',D' + te.metric + '*(1+D' + te.assump + ')/(IF(' + a.tvr + '=2,$D$15,$D$12)-D' + te.assump + '),NA())', '=E' + te.metric + '*E' + te.assump + '-E' + te.nd, null, null, null, 'Gordon requires cost of equity > g');
     teRow('pvtv', 'PV of terminal value', unitTxt, '=D' + te.tv + '/(1+$D$12)^D' + tv.per, '=E' + te.tv + '/(1+$D$12)^E' + tv.per);
     teRow('sumpv', 'Sum of PV of FCFE', unitTxt, '=SUM($D$' + fe.pv + ':$H$' + fe.pv + ')', '=SUM($D$' + fe.pv + ':$H$' + fe.pv + ')');
@@ -478,7 +479,7 @@
       return '=IF(' + rt + '>' + gc + ',(' + sumpvR(fcfeRng, kc) + '+' + feN + '*(1+' + gc + ')/(' + rt + '-' + gc + ')/(1+' + kc + ')^' + perG + '+' + adjE + ')*' + c.psf + ',NA())';
     });
     gridRow.eX = nr;
-    nr = grid(nr, 'FCFE · value per share · exit multiple (cost of equity × ' + XL[M.exitFcfe] + (M.exitFcfe === 'evEbitda' ? ' − net debt' : '') + ')', 'Ke', KE, 'multiple', a.multE, stepE, 'x', function (kc, mc) {
+    nr = grid(nr, 'FCFE · value per share · exit multiple (cost of equity × ' + XL[M.exitFcfe] + (M.exitFcfe === 'evEbitda' ? ' − debt' : '') + ')', 'Ke', KE, 'multiple', a.multE, stepE, 'x', function (kc, mc) {
       return '=(' + sumpvR(fcfeRng, kc) + '+(' + meN + '*' + mc + '-' + ndN + ')/(1+' + kc + ')^' + perX + '+' + adjE + ')*' + c.psf;
     });
     gridRow.evG = nr;
@@ -546,7 +547,7 @@
       'Unlevered free cash flow = EBIT × (1 − t) + D&A − capex − increase in operating NWC, discounted at WACC (enterprise value).',
       'FCFE = net income + D&A − capex − increase in NWC + net borrowing, discounted at the cost of equity (equity value directly). Opening cash is added; debt is not deducted because debt service is inside FCFE.',
       'FCFF and FCFE are both calculated; Assumptions picks the headline. A large gap usually means the target D/(D+E) in WACC is inconsistent with the projected financing plan.',
-      'Exit multiples: FCFF uses EV/EBITDA, EV/EBIT or EV/Sales on final-year metrics; FCFE uses P/E, P/S, P/B (book equity at N) or EV/EBITDA − projected net debt at N.',
+      'Exit multiples: FCFF uses EV/EBITDA, EV/EBIT or EV/Sales on final-year metrics; FCFE uses P/E, P/S, P/B (book equity at N) or EV/EBITDA − projected debt at N. FCFE counts as paid out each year, so P/E, P/B and the cash yield exclude cash the projection retained.',
       'Valuation date = last historical fiscal year-end. No stub period. Discount period t, or t − 0.5 with mid-year convention.',
       'Terminal value: Gordon = UFCF(N) × (1 + g) / (WACC − g), discounted at N − 0.5 with mid-year; exit multiple = EBITDA(N) × multiple, discounted at N (Rosenbaum & Pearl).',
       'Real basis: drivers are in constant prices of the last historical year. WACC, cost of debt and cash yield are entered nominal and converted with Fisher: (1 + n) / (1 + π) − 1.',
