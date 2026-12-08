@@ -53,3 +53,8 @@ Material: OOS R^2 >= 1% at 4 or 13 weeks, both halves. Low power is expected (ab
 - Deep learning (LSTM/Transformer): with about 3000 daily bars per series and no proven signal in simpler models, a deep model would mostly fit noise; revisit only if F3 shows a pooled signal worth more capacity.
 - Fundamentals for Iranian stocks: no point-in-time financial-statement history in the repo (Codal not automated). Inventory gap, not testable.
 - Macro (CPI, M2, oil exports): no automated series yet (Economic Intelligence thread). Only the market proxies above.
+
+## Clarifications written after F1 ran and before F2-F5 were run (2026-12-08)
+- F2 loss form: QLIKE = ln f + y/f (identical differences to y/f - ln(y/f) - 1, and defined when y = 0). "Material >= 2%" is read as a mean QLIKE gain >= 0.02 nats vs EWMA, pooled over assets, for at least one horizon.
+- F2 pooled significance: t over assets of each asset's mean loss difference (assets are cross-correlated; stated as a caveat), plus per-cell Diebold-Mariano with BH.
+- Return clipping: daily log returns beyond +-0.5 are treated as data errors and set to 0 (applies to all models and the benchmark equally).
