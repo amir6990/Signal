@@ -105,8 +105,18 @@
   try { if (root.BroadcastChannel) { bc = new root.BroadcastChannel('hub-store'); bc.onmessage = function (e) { var k = e && e.data && e.data.k; if (!k || SKIPPED[k]) return; delete OBJ[k];
     if (!idb) { delete mem[k]; return; } try { var g = idb.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { mem[k] = g.result == null ? null : g.result; delete OBJ[k]; try { document.dispatchEvent(new CustomEvent('hub:store', { detail: { k: k } })); } catch (x) { /* ignore */ } }; } catch (x) { delete mem[k]; } }; } } catch (e) { bc = null; }
   function announce(k) { if (bc) try { bc.postMessage({ k: k }); } catch (e) { /* ignore */ } }
-  function idbPut(k, s) { if (!idb) { announce(k); return; } try { var tx = idb.transaction('kv', 'readwrite'); if (s == null) tx.objectStore('kv').delete(k); else tx.objectStore('kv').put(s, k);
-    var p = new Promise(function (res) { tx.oncomplete = function () { announce(k); res(); }; tx.onerror = tx.onabort = function () { res(); }; }); pend.push(p); p.then(function () { pend = pend.filter(function (x) { return x !== p; }); }); } catch (e) { /* ignore */ } }
+  /* error log (2026-12-08): every failed save and every uncaught error is kept in localStorage «hub.errors.v1» (last 200, newest last), so
+     a failure is never only a console line. A failed save of a key also shows a toast (once a minute per key). */
+  var EKEY = 'hub.errors.v1', SAVEWARN = {};
+  function errList() { try { var a = JSON.parse(localStorage.getItem(EKEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function logError(src, msg, extra) { var a = errList(); a.push({ at: Date.now(), src: String(src || ''), msg: String(msg && msg.message || msg || '').slice(0, 400), x: extra ? String(extra).slice(0, 400) : undefined, page: root.location ? String(root.location.pathname || '').split('/').pop() + (root.location.hash || '') : '' });
+    if (a.length > 200) a = a.slice(-200); try { localStorage.setItem(EKEY, JSON.stringify(a)); } catch (e) { /* storage itself failing: the toast still shows */ }
+    try { if (root.document) root.document.dispatchEvent(new CustomEvent('hub:error', { detail: a[a.length - 1] })); } catch (e) { /* no DOM */ } }
+  function saveFailed(k, why) { logError('store', 'save failed: ' + k, why); if (Date.now() - (SAVEWARN[k] || 0) < 60e3) return; SAVEWARN[k] = Date.now();
+    try { toast((root.Hub.i18n && root.Hub.i18n.lang() !== 'fa') ? 'Not saved: ' + k + ' (' + why + ')' : 'ذخیره نشد: ' + k + ' (' + why + ') — جزئیات در فهرست خطاها', 'crit'); } catch (e) { /* toast needs the DOM */ } }
+  /* true when the write was handed to IndexedDB; a later failure of the transaction is logged and shown (saveFailed) */
+  function idbPut(k, s) { if (!idb) { announce(k); return false; } try { var tx = idb.transaction('kv', 'readwrite'); if (s == null) tx.objectStore('kv').delete(k); else tx.objectStore('kv').put(s, k);
+    var p = new Promise(function (res) { tx.oncomplete = function () { announce(k); res(); }; tx.onerror = tx.onabort = function () { saveFailed(k, String((tx.error && (tx.error.name || tx.error.message)) || 'IndexedDB')); res(); }; }); pend.push(p); p.then(function () { pend = pend.filter(function (x) { return x !== p; }); }); return true; } catch (e) { logError('store', 'IndexedDB put threw: ' + k, e && (e.name || e.message)); return false; } }
   function full() { if (warned) return; warned = true; try { toast((root.Hub.i18n && root.Hub.i18n.lang() === 'fa') ? 'حافظهٔ مرورگر پر است؛ دادهٔ تازه فقط تا بستن برنامه می‌ماند.' : 'Browser storage is full; new data lasts only until the app is closed.', 'warn'); } catch (e) { /* ignore */ } }
   /* on a phone the big stores are held once, as the parsed object: the JSON text (the stock store is ≈ 170 MB of text, twice that in memory)
      is dropped once it is parsed and written; a short token stands in for it, so a later get still returns the same object. Writes and
@@ -137,9 +147,9 @@
       var c = RO[k]; if (c && c.s === v) return c.o; var o = JSON.parse(v); RO[k] = { s: v, o: o }; return o; } catch (e) { return d; } },
     set: function (k, v) { if (SKIPPED[k]) { try { console.warn('hub store: '+k+' not loaded on this phone (viewer) — write refused'); } catch (e) {} return false; }
       var s; try { s = JSON.stringify(v); } catch (e) { return false; }
-      mem[k] = s; if (!idb) PRE[k] = 1; idbPut(k, s); if (BIG[k]) { OBJ[k] = { s: s, o: v }; slim(k); }
-      if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } return true; }
-      try { localStorage.setItem(k, s); return true; } catch (e) { if (!idb) full(); return !!idb; }
+      mem[k] = s; if (!idb) PRE[k] = 1; var ok = idbPut(k, s); if (BIG[k]) { OBJ[k] = { s: s, o: v }; slim(k); }
+      if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } if (!ok) saveFailed(k, 'IndexedDB'); return ok; }
+      try { localStorage.setItem(k, s); return true; } catch (e) { if (!idb) full(); if (!ok) saveFailed(k, String(e && e.name || 'localStorage')); return ok; }
     },
     del: function (k) { delete OBJ[k]; delete mem[k]; mem[k] = null; if (!idb) PRE[k] = 1; idbPut(k, null); try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
     ready: function () {
@@ -178,7 +188,7 @@
     // backup (directive 36): every stored key with its stored text, and a raw write that keeps the text as it is
     keys: function () { var o = {}; Object.keys(mem).forEach(function (k) { if (mem[k] != null) o[k] = 1; }); try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^hub\./.test(k)) o[k] = 1; } } catch (e) { /* ignore */ } return Object.keys(o).sort(); },
     raw: function (k) { var c = OBJ[k], v = Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : lsGet(k); if (typeof v === 'string' && v.charAt(0) === '\u0001' && c && c.o) { try { return JSON.stringify(c.o); } catch (e) { return null; } } return v == null ? null : v; },
-    setRaw: function (k, s) { if (typeof s !== 'string') return false; delete OBJ[k]; delete RO[k]; delete SKIPPED[k]; mem[k] = s; if (!idb) PRE[k] = 1; idbPut(k, s); if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } return true; } try { localStorage.setItem(k, s); } catch (e) { /* IndexedDB holds it */ } return true; },
+    setRaw: function (k, s) { if (typeof s !== 'string') return false; delete OBJ[k]; delete RO[k]; delete SKIPPED[k]; mem[k] = s; if (!idb) PRE[k] = 1; var ok = idbPut(k, s); if (idb && s.length > SMALL) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } if (!ok) saveFailed(k, 'IndexedDB'); return ok; } try { localStorage.setItem(k, s); } catch (e) { if (!ok) { saveFailed(k, String(e && e.name || 'localStorage')); return false; } } return true; },
     // re-read keys from IndexedDB now (another window just wrote them; its change notices may still be on the way)
     reload: function (ks) { if (!idb) return Promise.resolve(); return Promise.all(ks.map(function (k) { return new Promise(function (res) { try { var g = idb.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { if (!SKIPPED[k]) { mem[k] = g.result == null ? null : g.result; delete OBJ[k]; delete RO[k]; } res(); }; g.onerror = function () { res(); }; } catch (e) { res(); } }); })); },
     // complete load: true once every item is in memory, false if the database cannot be opened (never resolves early on a slow disk)
@@ -268,11 +278,13 @@
       root.document.addEventListener('focusout', arm, true); }
     return false; }
   function pendingIdle() { return Object.keys(EDQ); }
+  try { if (root.addEventListener) { root.addEventListener('error', function (e) { if (e && e.message) logError('page', e.message, (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
+    root.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; logError('promise', r && (r.message || r) || 'unhandled rejection'); }); } } catch (e) { /* no window */ }
   Hub.util = { asset: asset, parseNum: parseNum, normaliseDigits: normaliseDigits, fmt: fmt, fmtNum: fmtNum, fmtPct: fmtPct, fmtX: fmtX,
     toInput: toInput, fromInput: fromInput, getPath: getPath, setPath: setPath, clone: clone, h: h, clear: clear,
     /* phone profile: a phone browser keeps the full five-year history only for the core watch list; the rest of a market-wide list keeps
        300 sessions (short and medium horizons work, the long horizon says «داده ناکافی»). Override: localStorage hub.lite = '1' / '0'. */
     lite: function () { try { var o = localStorage.getItem('hub.lite'); if (o === '1') return true; if (o === '0') return false; } catch (e) { /* ignore */ }
       var n = root.navigator || {}; return /iPhone|iPad|iPod|Android|Mobile/i.test(n.userAgent || '') || (n.maxTouchPoints > 1 && /Macintosh/.test(n.userAgent || '')) || (n.deviceMemory > 0 && n.deviceMemory <= 4); },
-    store: store, toast: toast, editing: editing, isField: isField, whenIdle: whenIdle, pendingIdle: pendingIdle, saveFile: saveFile, stamp: stamp, slug: slug, csvFromRows: csvFromRows };
+    store: store, toast: toast, errors: { log: logError, list: errList, clear: function () { try { localStorage.removeItem(EKEY); } catch (e) { /* ignore */ } }, KEY: EKEY }, editing: editing, isField: isField, whenIdle: whenIdle, pendingIdle: pendingIdle, saveFile: saveFile, stamp: stamp, slug: slug, csvFromRows: csvFromRows };
 })(window);

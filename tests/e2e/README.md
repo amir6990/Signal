@@ -4,6 +4,7 @@ Run from the repository root (Node + Playwright with Chromium; the hub pages are
 
 ```bash
 node tests/e2e/test_entry_persistence.js   # data entry, persistence, restart, two open pages (~1 min)
+node tests/e2e/test_reliability.js         # failed saves reported, error log, exact restore, history merge (~30 s)
 node tests/e2e/test_smoke_all_tools.js     # every tool of every page opens without an error, twice (~6 min)
 ```
 

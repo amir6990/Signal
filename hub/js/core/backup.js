@@ -31,15 +31,27 @@
       if (!bad && from < t.length) parts.push(t.slice(from));
       if (r.done || bad) { if (!bad && parts.length) { var last = parts.join(''); parts = []; if (last) take(last); } if (bad) try { rd.cancel(); } catch (e) { /* ignore */ } return fin(); } return pump(); }); })(); }
   // two passes: the whole file is checked first (structure, every item's length, item count); only a file that checks out is written
-  function importFile(file) { return scan(file, null).then(function (R) { if (R.bad) throw new Error(R.bad); if (!R.head) throw new Error('فایل خالی است'); if (R.head.n != null && R.head.n !== R.n) throw new Error('فایل ناقص است: ' + R.n + ' از ' + R.head.n + ' قلم');
-    var st = U().store; return scan(file, function (k, v) { st.setRaw(k, v); }).then(function (R2) { return (st.flush ? st.flush() : Promise.resolve()).then(function () { return { n: R2.n, at: R.head.at, app: R.head.app }; }); }); }); }
+  function importFile(file, opt) { return scan(file, null).then(function (R) { if (R.bad) throw new Error(R.bad); if (!R.head) throw new Error('فایل خالی است'); if (R.head.n != null && R.head.n !== R.n) throw new Error('فایل ناقص است: ' + R.n + ' از ' + R.head.n + ' قلم');
+    /* restore gives back exactly the backed-up state (2026-12-08): by default ('replace') a hub key that is not in the file is removed after
+       every item of the file was written; {mode:'merge'} keeps such keys. A write the store refuses is counted and makes the restore fail loudly. */
+    var st = U().store, seen = {}, bad = [], before = st.keys(); return scan(file, function (k, v) { seen[k] = 1; if (st.setRaw(k, v) === false) bad.push(k); }).then(function (R2) {
+      var removed = []; if (!(opt && opt.mode === 'merge')) before.forEach(function (k) { if (!seen[k] && /^hub\./.test(k) && k !== 'hub.errors.v1') { st.del(k); removed.push(k); } });
+      return (st.flush ? st.flush() : Promise.resolve()).then(function () { if (bad.length) throw new Error('ذخیرهٔ ' + bad.length + ' قلم ناموفق بود: ' + bad.slice(0, 5).join('، '));
+        return { n: R2.n, at: R.head.at, app: R.head.app, removed: removed }; }); }); }); }
   // the panel shown in the data centre
   function panel(ctx) { var h = U().h, fa = function (x) { return (+x).toLocaleString('fa-IR'); }, msg = h('p', { class: 'small', 'data-notr': '1' }), st = U().store, ks = st.keys(), tot = 0; ks.forEach(function (k) { tot += st.size(k) || 0; });
     var inp = h('input', { type: 'file', accept: '.hubbak,.txt', style: 'display:none' });
     inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (!f) return; if (!root.confirm('همهٔ داده‌های این دستگاه با محتوای «' + f.name + '» جایگزین شود؟ (پیشنهاد: اول از وضعیت فعلی پشتیبان بگیرید.)')) { inp.value = ''; return; }
-      msg.textContent = 'در حال خواندن و بررسی فایل…'; importFile(f).then(function (r) { msg.textContent = 'بازیابی شد: ' + fa(r.n) + ' قلم (پشتیبان ' + (r.at || '') + '). برنامه دوباره باز می‌شود…'; setTimeout(function () { root.location.reload(); }, 1500); }, function (e) { msg.textContent = 'بازیابی انجام نشد و چیزی تغییر نکرد: ' + e.message; }); inp.value = ''; });
+      msg.textContent = 'در حال خواندن و بررسی فایل…'; importFile(f).then(function (r) { msg.textContent = 'بازیابی شد: ' + fa(r.n) + ' قلم (پشتیبان ' + (r.at || '') + ')' + (r.removed && r.removed.length ? '؛ ' + fa(r.removed.length) + ' قلمِ ساخته‌شده پس از پشتیبان حذف شد' : '') + '. برنامه دوباره باز می‌شود…'; setTimeout(function () { root.location.reload(); }, 1500); }, function (e) { msg.textContent = 'بازیابی انجام نشد و چیزی تغییر نکرد: ' + e.message; }); inp.value = ''; });
     return ctx.panel('پشتیبان‌گیری و بازیابی', [h('p', { class: 'small', 'data-notr': '1', text: 'روی این دستگاه ' + fa(ks.length) + ' مجموعهٔ داده (حدود ' + fa(Math.round(tot / 1048576)) + ' مگابایت) ذخیره است. پشتیبان یک فایل کامل از همهٔ آن‌هاست؛ با بازیابی روی همین یا دستگاهی دیگر (مرورگر، گوشی یا برنامهٔ دسکتاپ) دقیقاً همین وضعیت برمی‌گردد. توجه: کلیدهای API و توکن ثبت‌شده هم در فایل هست؛ فایل را جای امن نگه دارید.' }),
       h('div', { class: 'row-ctl', style: 'gap:.5rem;flex-wrap:wrap' }, [h('button', { class: 'btn', type: 'button', text: 'گرفتن پشتیبان کامل', onclick: function () { msg.textContent = 'در حال ساخت فایل…'; setTimeout(function () { exportFile().then(function (r) { msg.textContent = 'فایل ' + r.name + ' ساخته شد: ' + fa(r.n) + ' قلم، ' + fa(Math.round(r.bytes / 1048576)) + ' مگابایت.'; }, function (e) { msg.textContent = 'ناموفق: ' + e.message; }); }, 30); } }),
-        h('button', { class: 'btn ghost', type: 'button', text: 'بازیابی از فایل پشتیبان…', onclick: function () { inp.click(); } }), inp]), msg]); }
+        h('button', { class: 'btn ghost', type: 'button', text: 'بازیابی از فایل پشتیبان…', onclick: function () { inp.click(); } }), inp]), msg, errBox()]); }
+  /* the persistent error log (Hub.util.errors): failed saves and uncaught errors, newest first, so a failure is never silent */
+  function errBox() { var h = U().h, E = U().errors; if (!E) return null; var box = h('div', { class: 'stack', 'data-notr': '1' });
+    function draw() { var L = E.list().slice(-15).reverse(); U().clear(box); box.appendChild(h('h3', { text: 'خطاهای اخیر (' + E.list().length + ')' }));
+      if (!L.length) { box.appendChild(h('p', { class: 'small muted', text: 'خطایی ثبت نشده است.' })); return; }
+      L.forEach(function (e) { box.appendChild(h('p', { class: 'small', text: new Date(e.at).toLocaleString('fa-IR') + ' · ' + e.src + ' · ' + e.msg + (e.x ? ' (' + e.x + ')' : '') + (e.page ? ' — ' + e.page : '') })); });
+      box.appendChild(h('button', { class: 'btn ghost', type: 'button', text: 'پاک کردن فهرست خطاها', onclick: function () { E.clear(); draw(); } })); }
+    draw(); return box; }
   Hub.backup = { exportFile: exportFile, importFile: importFile, scan: scan, build: build, panel: panel };
 })(typeof window !== 'undefined' ? window : globalThis);
