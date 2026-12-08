@@ -1,19 +1,101 @@
 {
  "version": 1,
  "schema": "fw-registry-1",
- "generatedAt": "2026-12-08T09:28:40.834Z",
+ "generatedAt": "2026-12-08T19:04:46.754Z",
  "costMode": "none",
  "note": {
   "en": "Only champion entries with actionable=true may influence a recommendation. Legacy champions (inUseToday) were approved by their own module before this framework and are not actionable here until they pass the gate and Amir approves them.",
   "fa": "فقط مدل‌های قهرمان با actionable=true مجازند بر توصیه اثر بگذارند. قهرمان‌های قدیمی (inUseToday) پیش از این چارچوب توسط ماژول خودشان تأیید شده‌اند و تا قبولی در دروازه و تأیید امیر، اینجا قابل اقدام نیستند."
  },
  "summary": {
-  "cells": 400,
+  "cells": 401,
   "champions": 11,
   "actionable": 11,
   "legacyChampions": 0,
   "legacyFailingGate": 0,
   "challengers": 24
+ },
+ "live": {
+  "at": "2026-12-08T19:04:46.736Z",
+  "cells": [
+   {
+    "cell": "gold|*|5|direction:T3",
+    "status": "not-scored",
+    "n": 0,
+    "liveMean": null,
+    "expected": null
+   },
+   {
+    "cell": "gold|*|5|direction:T5",
+    "status": "insufficient",
+    "n": 1,
+    "liveMean": 0.3057,
+    "expected": 0.0584
+   },
+   {
+    "cell": "fx|*|5|direction:T6",
+    "status": "not-scored",
+    "n": 0,
+    "liveMean": null,
+    "expected": null
+   },
+   {
+    "cell": "stock|*|5|direction:T1",
+    "status": "insufficient",
+    "n": 2,
+    "liveMean": 0.7166,
+    "expected": 0.1266
+   },
+   {
+    "cell": "stock|*|5|direction:T3",
+    "status": "not-scored",
+    "n": 0,
+    "liveMean": null,
+    "expected": null
+   },
+   {
+    "cell": "stock|*|5|direction:T4",
+    "status": "not-scored",
+    "n": 0,
+    "liveMean": null,
+    "expected": null
+   },
+   {
+    "cell": "stock|*|5|direction:T5",
+    "status": "insufficient",
+    "n": 2,
+    "liveMean": 0.623,
+    "expected": 0.2156
+   },
+   {
+    "cell": "stock|*|5|direction:T6",
+    "status": "not-scored",
+    "n": 0,
+    "liveMean": null,
+    "expected": null
+   },
+   {
+    "cell": "eqfund|*|5|direction:T3",
+    "status": "not-scored",
+    "n": 0,
+    "liveMean": null,
+    "expected": null
+   },
+   {
+    "cell": "eqfund|*|5|direction:T4",
+    "status": "not-scored",
+    "n": 0,
+    "liveMean": null,
+    "expected": null
+   },
+   {
+    "cell": "eqfund|*|5|direction:T5",
+    "status": "insufficient",
+    "n": 1,
+    "liveMean": 0.0426,
+    "expected": 0.0804
+   }
+  ]
  },
  "actionableCells": [
   "eqfund|*|5|direction:T3",
@@ -86,7 +168,11 @@
      ],
      "reportId": "AM-gold-5-T5@2c7b9c8261"
     },
-    "drift": null,
+    "drift": {
+     "status": "insufficient",
+     "n": 1,
+     "at": "2026-12-08T19:04:46.727Z"
+    },
     "actionable": true,
     "inUseToday": false
    },
@@ -150,7 +236,11 @@
      ],
      "reportId": "AM-stock-5-T1@ab87c5cf54"
     },
-    "drift": null,
+    "drift": {
+     "status": "insufficient",
+     "n": 2,
+     "at": "2026-12-08T19:04:46.729Z"
+    },
     "actionable": true,
     "inUseToday": false
    },
@@ -231,7 +321,11 @@
      ],
      "reportId": "AM-stock-5-T5@8edebe1591"
     },
-    "drift": null,
+    "drift": {
+     "status": "insufficient",
+     "n": 2,
+     "at": "2026-12-08T19:04:46.732Z"
+    },
     "actionable": true,
     "inUseToday": false
    },
@@ -359,7 +453,11 @@
      ],
      "reportId": "AM-eqfund-5-T5@33dd5bd351"
     },
-    "drift": null,
+    "drift": {
+     "status": "insufficient",
+     "n": 1,
+     "at": "2026-12-08T19:04:46.735Z"
+    },
     "actionable": true,
     "inUseToday": false
    },
@@ -2795,6 +2893,11 @@
    "challengers": []
   },
   "stock|s:شاراک|5|direction": {
+   "champion": null,
+   "fallback": null,
+   "challengers": []
+  },
+  "gold|*|60|direction:hecm": {
    "champion": null,
    "fallback": null,
    "challengers": []

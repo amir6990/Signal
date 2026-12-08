@@ -500,7 +500,75 @@
     return out;
   }
 
-  var api = { build: build, select: select, events: events, unsupportedFacts: unsupportedFacts, prompt: prompt, validate: validate, SERIES: SERIES, CAT: CAT };
+  /* The feed other modules read (portfolio alerts): Hub.intel.feed() → items { id, severity 'watch'|'elevated', tier, assets[], classes[], sectors[], text{en,fa}, asOf, link }.
+   Detectors failed their pre-registered back-test, so no item is ever 'alert' and every item is tier 'C': the portfolio router then sends them to the digest at most. */
+  var CLASS = { USD: ['fx_ir'], USDT: ['fx_ir', 'crypto'], COIN: ['gold_ir'], GOLD18: ['gold_ir'], OUNCE: ['gold_ir', 'global'], BRENT: ['oil_energy', 'global'], TEDPIX: ['equity_ir'] };
+  function ymd(d) {
+    d = String(d);
+    return Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));
+  }
+  function uniq(a) {
+    return a.filter(function (x, i) {
+      return a.indexOf(x) === i;
+    });
+  }
+  function feed(evs, conf, nowMs) {
+    var out = [],
+      inConf = {};
+    (conf || []).forEach(function (c) {
+      var ser = uniq([c.series].concat((c.with || []).map(function (w) { return String(w).split(':')[1]; }))).filter(function (k) { return SERIES[k]; });
+      inConf[c.series + '|' + c.d] = 1;
+      out.push({
+        id: 'intel:conf:' + c.series + ':' + c.d,
+        severity: 'elevated',
+        tier: 'C',
+        assets: ser.map(function (k) { return SERIES[k]; }),
+        classes: uniq([].concat.apply([], ser.map(function (k) { return CLASS[k] || []; }))),
+        sectors: [],
+        text: {
+          en: 'Two early-warning flags on linked markets within 2 weeks (' + (c.with || []).join(' + ') + '). Detectors are unvalidated.',
+          fa: 'دو هشدار زودهنگام در بازارهای مرتبط در ۲ هفته (' + (c.with || []).join(' + ') + '). آشکارسازها اعتبارسنجی نشده‌اند.',
+        },
+        asOf: ymd(c.d),
+        link: '#area-economy',
+      });
+    });
+    (evs || []).forEach(function (e) {
+      if (inConf[e.series + '|' + e.d]) return;
+      out.push({
+        id: 'intel:' + e.det + ':' + e.series + ':' + e.d,
+        severity: 'watch',
+        tier: 'C',
+        assets: SERIES[e.series] ? [SERIES[e.series]] : [],
+        classes: CLASS[e.series] || [],
+        sectors: [],
+        text: {
+          en: (e.ratio ? e.ratio + ' ratio' : e.series + ' weekly move') + ' flagged by ' + e.det + ' (unvalidated)',
+          fa: (e.ratio ? 'نسبت ' + e.ratio : 'حرکت هفتگی ' + e.series) + ' توسط ' + e.det + ' (اعتبارسنجی‌نشده)',
+        },
+        asOf: ymd(e.d),
+        link: '#area-economy',
+      });
+    });
+    return out.filter(function (x) { return !nowMs || nowMs - x.asOf < 21 * 864e5; });
+  }
+
+  var GROUP = { USD: 'fx', USDT: 'fx', COIN: 'gold', GOLD18: 'gold', OUNCE: 'gold', BRENT: 'oil', TEDPIX: 'equity' },
+    NEAR = { 'fx|gold': 1, 'fx|equity': 1, 'gold|oil': 1, 'oil|fx': 1 };
+  function linked(a, b) {
+    var x = GROUP[a],
+      y = GROUP[b];
+    return x === y || NEAR[x + '|' + y] || NEAR[y + '|' + x];
+  }
+  function feedFromSeries(series, nowMs) {
+    var ev = events(series, 3),
+      sig = ev.map(function (e) {
+        return { det: e.det, w: e.w, d: e.d, series: e.series };
+      });
+    return feed(ev, D.d7(sig, linked), nowMs);
+  }
+
+  var api = { feedFromSeries: feedFromSeries, linked: linked, feed: feed, CLASS: CLASS, build: build, select: select, events: events, unsupportedFacts: unsupportedFacts, prompt: prompt, validate: validate, SERIES: SERIES, CAT: CAT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     var Hub = (root.Hub = root.Hub || {});

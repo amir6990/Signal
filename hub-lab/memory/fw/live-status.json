@@ -1,0 +1,82 @@
+{
+ "at": "2026-12-08T19:04:46.736Z",
+ "cells": [
+  {
+   "cell": "gold|*|5|direction:T3",
+   "status": "not-scored",
+   "n": 0,
+   "liveMean": null,
+   "expected": null
+  },
+  {
+   "cell": "gold|*|5|direction:T5",
+   "status": "insufficient",
+   "n": 1,
+   "liveMean": 0.3057,
+   "expected": 0.0584
+  },
+  {
+   "cell": "fx|*|5|direction:T6",
+   "status": "not-scored",
+   "n": 0,
+   "liveMean": null,
+   "expected": null
+  },
+  {
+   "cell": "stock|*|5|direction:T1",
+   "status": "insufficient",
+   "n": 2,
+   "liveMean": 0.7166,
+   "expected": 0.1266
+  },
+  {
+   "cell": "stock|*|5|direction:T3",
+   "status": "not-scored",
+   "n": 0,
+   "liveMean": null,
+   "expected": null
+  },
+  {
+   "cell": "stock|*|5|direction:T4",
+   "status": "not-scored",
+   "n": 0,
+   "liveMean": null,
+   "expected": null
+  },
+  {
+   "cell": "stock|*|5|direction:T5",
+   "status": "insufficient",
+   "n": 2,
+   "liveMean": 0.623,
+   "expected": 0.2156
+  },
+  {
+   "cell": "stock|*|5|direction:T6",
+   "status": "not-scored",
+   "n": 0,
+   "liveMean": null,
+   "expected": null
+  },
+  {
+   "cell": "eqfund|*|5|direction:T3",
+   "status": "not-scored",
+   "n": 0,
+   "liveMean": null,
+   "expected": null
+  },
+  {
+   "cell": "eqfund|*|5|direction:T4",
+   "status": "not-scored",
+   "n": 0,
+   "liveMean": null,
+   "expected": null
+  },
+  {
+   "cell": "eqfund|*|5|direction:T5",
+   "status": "insufficient",
+   "n": 1,
+   "liveMean": 0.0426,
+   "expected": 0.0804
+  }
+ ]
+}

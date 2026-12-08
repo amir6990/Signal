@@ -96,7 +96,7 @@ function exportPublic(out) {
   const doc = { version: 1, schema: 'fw-registry-1', generatedAt: C.now(), costMode: require('./costs').settings().costMode,
     note: { en: 'Only champion entries with actionable=true may influence a recommendation. Legacy champions (inUseToday) were approved by their own module before this framework and are not actionable here until they pass the gate and Amir approves them.',
       fa: 'فقط مدل‌های قهرمان با actionable=true مجازند بر توصیه اثر بگذارند. قهرمان‌های قدیمی (inUseToday) پیش از این چارچوب توسط ماژول خودشان تأیید شده‌اند و تا قبولی در دروازه و تأیید امیر، اینجا قابل اقدام نیستند.' },
-    summary: sum, actionableCells: Object.keys(cells).filter(k => cells[k].champion && cells[k].champion.actionable).sort(), cells };
+    summary: sum, live: C.readJson('live-status.json', null), actionableCells: Object.keys(cells).filter(k => cells[k].champion && cells[k].champion.actionable).sort(), cells };
   return out ? { path: C.writeJson(null, doc, out), doc } : { doc };
 }
 module.exports = { state, model, championRec, submit, startShadow, requestApproval, approve, reject, demote, rollback, retire, legacyProduction, approveLegacy, recordDrift, exportPublic, MAX_CHALLENGERS };
