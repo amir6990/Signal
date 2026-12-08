@@ -15,7 +15,8 @@
 (function (root) {
   'use strict';
   var Hub = root.Hub = root.Hub || {};
-  var CAP = 3000, NEED = { s: 260, m: 260, l: 560, full: 1250 };
+  var CAP = 8000,   /* was 3000 until 2026-12-08: 14 gold/FX series sat at the cap and lost their oldest day on every update */
+      NEED = { s: 260, m: 260, l: 560, full: 1250 };
   function isRows(a) { return Array.isArray(a) && a.length > 0 && a[0] && typeof a[0] === 'object' && !Array.isArray(a[0]) && a[0].date != null; }
   function isPacked(a) { return Array.isArray(a) && a.length > 0 && Array.isArray(a[0]) && typeof a[0][0] === 'number' && a[0][0] > 19000000; }
   function dk(r) { return Array.isArray(r) ? r[0] : +r.date || r.date; }
@@ -24,14 +25,21 @@
   // do the two series measure the same thing in the same unit? (overlapping dates, official rows only)
   function sameUnit(o, n) { var m = {}; o.forEach(function (r) { if (!r.live) m[dk(r)] = cl(r); }); var g = [];
     n.forEach(function (r) { var v = m[dk(r)], c = cl(r); if (!r.live && v > 0 && c > 0) g.push(Math.abs(c / v - 1)); }); return g.length < 3 || median(g.slice(-60)) <= 0.05; }
+  /* fresh rows in date order, one per date (an official row wins over a provisional «live» one; otherwise the later one) — sources do not
+     always deliver sorted, unique rows, and the merge below relies on the first and last date of the fresh range */
+  function tidy(n) { var by = {}, ks = [], unsorted = false, prev = -Infinity;
+    n.forEach(function (r) { var d = dk(r); if (d == null || d !== d) return; if (+d < prev) unsorted = true; prev = +d;
+      if (!(d in by)) { ks.push(d); by[d] = r; return; } if (by[d] && !by[d].live && r && r.live) return; by[d] = r; });
+    if (!unsorted && ks.length === n.length) return n; ks.sort(function (a, b) { return a - b; }); return ks.map(function (d) { return by[d]; }); }
   function mergeSeries(o, n, rep, path) {
+    if (n && n.length) n = tidy(n);
     if (!o || !o.length) return n; if (!n || !n.length) return o;
     if (!sameUnit(o, n)) { if (rep) rep.push({ path: path, kind: 'unit', old: o.length, fresh: n.length, kept: n.length >= o.length ? 'fresh' : 'old' }); return n.length >= o.length ? n : o; }
     // the fresh series is authoritative inside its own date range (an official row replaces a provisional one; a weekly bar that grew
     // during the week replaces its earlier partial version); stored rows before that range are kept, and official rows after it too
     var f0 = dk(n[0]), fL = dk(n[n.length - 1]), pre = o.filter(function (r) { return dk(r) < f0; }), suf = o.filter(function (r) { return dk(r) > fL && !r.live; });
     var out = pre.concat(n, suf), added = n.filter(function (r) { var d = dk(r); return !o.some(function (q) { return dk(q) === d; }); }).length;
-    if (out.length > CAP) out = out.slice(-CAP);
+    if (out.length > CAP) { if (rep) rep.push({ path: path, kind: 'trimmed', dropped: out.length - CAP, from: dk(out[0]) }); out = out.slice(-CAP); }
     if (rep && out.length > n.length) rep.push({ path: path, kind: 'kept', old: o.length, fresh: n.length, merged: out.length, added: added });
     return out;
   }
