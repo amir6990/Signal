@@ -75,6 +75,37 @@ async function test(name, fn) { try { await fn(); results.push(['PASS', name]); 
     assert.deepStrictEqual(r, { v: 1 });
   });
 
+  await test('automatic snapshot: user records kept, market data and secrets left out; restore brings records back and keeps current keys', async () => {
+    const r = await page.evaluate(async () => {
+      const st = Hub.util.store;
+      st.set('hub.test.rec.v1', { positions: [{ asset: 'X', entry: 100 }] }); st.set('hub.test.cfg.v1', { token: 'SECRET-1', apiKey: 'K-1', name: 'n' }); await st.flush();
+      const s1 = await Hub.backup.snapshotNow('test');
+      const raw = await new Promise(res => { const rq = indexedDB.open('hub-snapshots', 1); rq.onsuccess = () => { const g = rq.result.transaction('snaps').objectStore('snaps').get(s1.id); g.onsuccess = () => { res(g.result); rq.result.close(); }; }; });
+      const keys = Object.keys(raw.items), txt = JSON.stringify(raw.items);
+      st.set('hub.test.rec.v1', { positions: [] }); st.set('hub.test.cfg.v1', { token: 'SECRET-2', apiKey: 'K-2', name: 'changed' }); await st.flush();
+      await Hub.backup.restoreSnap(s1.id);
+      return { keys, leak: /SECRET-1|K-1/.test(txt), data: keys.filter(k => /^hub\.(sigstocks|central|modellab|ammim|news|errors)/.test(k)), rec: st.get('hub.test.rec.v1'), cfg: st.get('hub.test.cfg.v1'), list: (await Hub.backup.listSnaps()).length };
+    });
+    assert.ok(r.keys.includes('hub.test.rec.v1'), 'user record not in snapshot');
+    assert.strictEqual(r.leak, false, 'secret stored in snapshot');
+    assert.deepStrictEqual(r.data, [], 'market data in snapshot: ' + r.data);
+    assert.deepStrictEqual(r.rec, { positions: [{ asset: 'X', entry: 100 }] }, 'record not restored');
+    assert.deepStrictEqual(r.cfg, { token: 'SECRET-2', apiKey: 'K-2', name: 'n' }, 'restore must keep current secrets and restore the rest');
+    assert.ok(r.list >= 2 && r.list <= 7, 'retention: ' + r.list);
+  });
+
+  await test('backup file without secrets: no token in the file; restoring it keeps the device keys', async () => {
+    const r = await page.evaluate(async () => {
+      const st = Hub.util.store; st.set('hub.test.cfg.v1', { token: 'SECRET-3', name: 'a' }); await st.flush();
+      const b = Hub.backup.build({ noSecrets: true }); const txt = await b.blob.text();
+      st.set('hub.test.cfg.v1', { token: 'SECRET-4', name: 'b' }); await st.flush();
+      await Hub.backup.importFile(new File([b.blob], 'b.hubbak'));
+      return { leak: txt.includes('SECRET-3'), cfg: st.get('hub.test.cfg.v1') };
+    });
+    assert.strictEqual(r.leak, false);
+    assert.deepStrictEqual(r.cfg, { token: 'SECRET-4', name: 'a' });
+  });
+
   await test('history merge: unsorted / duplicate fresh rows are ordered and de-duplicated, official beats provisional', async () => {
     const out = await page.evaluate(() => Hub.histMerge.mergeSeries(
       [{ date: 20240101, close: 10 }, { date: 20240102, close: 11 }],
@@ -91,7 +122,7 @@ async function test(name, fn) { try { await fn(); results.push(['PASS', name]); 
     assert.strictEqual(r.trim.length, 1, 'a trim beyond the cap was not reported');
   });
 
-  await page.evaluate(async () => { ['hub.test.fail.v1', 'hub.test.ok.v1', 'hub.test.keep.v1', 'hub.test.added.v1', 'hub.test.merge.v1'].forEach(k => Hub.util.store.del(k)); await Hub.util.store.flush(); });
+  await page.evaluate(async () => { ['hub.test.rec.v1', 'hub.test.cfg.v1', 'hub.test.fail.v1', 'hub.test.ok.v1', 'hub.test.keep.v1', 'hub.test.added.v1', 'hub.test.merge.v1'].forEach(k => Hub.util.store.del(k)); await Hub.util.store.flush(); });
   await test('no uncaught page errors', async () => { assert.deepStrictEqual(errors, []); });
   await browser.close();
   results.forEach(r => console.log(r.join(' | ')));
