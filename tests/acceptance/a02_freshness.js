@@ -75,10 +75,10 @@ const H = 3600e3;
   // OHLC sanity on the latest 250 rows of every price series
   await R.check('A02.7', 'price rows are internally consistent: low ≤ open, close ≤ high, all > 0 (last 250 rows of every gold/FX/global/Iran series)', () => {
     let n = 0, bad = 0; const ex = [];
-    const chk = (k, s, o, h, l, c, d) => { n++; const ok = [o, h, l, c].every(x => x == null || x > 0) && (h == null || l == null || (l <= h * 1.000001 && (o == null || (o >= l * 0.999999 && o <= h * 1.000001)) && c >= l * 0.999999 && c <= h * 1.000001)); if (!ok) { bad++; if (ex.length < 8) ex.push(`${k}:${s}@${d} o${o} h${h} l${l} c${c}`); } };
-    ['hub.sig-gold.v1', 'hub.sig-fx.v1', 'hub.sigglobal.v1'].forEach(k => Object.entries(tg[k].data || {}).forEach(([s, v]) => Array.isArray(v) && v.slice(-250).forEach(r => chk(k, s, r.open, r.high, r.low, r.close, r.date))));
+    let fixed = 0; const chk = (k, s, o, h, l, c, d, r) => { n++; if (r && r.ohlcFix) fixed++; const ok = [o, h, l, c].every(x => x == null || x > 0) && (h == null || l == null || (l <= h * 1.000001 && (o == null || (o >= l * 0.999999 && o <= h * 1.000001)) && c >= l * 0.999999 && c <= h * 1.000001)); if (!ok) { bad++; if (ex.length < 8) ex.push(`${k}:${s}@${d} o${o} h${h} l${l} c${c}`); } };
+    ['hub.sig-gold.v1', 'hub.sig-fx.v1', 'hub.sigglobal.v1'].forEach(k => Object.entries(tg[k].data || {}).forEach(([s, v]) => Array.isArray(v) && v.slice(-250).forEach(r => chk(k, s, r.open, r.high, r.low, r.close, r.date, r))));
     Object.entries(ts['hub.longview.v1'].data).forEach(([s, v]) => (v.d || []).slice(-250).forEach(r => chk('longview', s, r[1], r[2], r[3], r[4], r[0])));
-    return { status: bad === 0 ? 'PASS' : bad / n < 0.01 ? 'PARTIAL' : 'FAIL', metric: `${bad}/${n}`, evidence: `${bad} of ${n} rows break OHLC order${ex.length ? ': ' + ex.join('; ') : ''}` };
+    return { status: bad === 0 ? 'PASS' : bad / n < 0.01 ? 'PARTIAL' : 'FAIL', metric: `${bad}/${n}`, evidence: `${bad} of ${n} rows break OHLC order (repaired rows marked ohlcFix: ${fixed})${ex.length ? ': ' + ex.join('; ') : ''}` };
   });
 
   // the probe of every external source (cloud-probe.json) — how old is the last reachability test

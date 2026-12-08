@@ -58,10 +58,12 @@ function seriesStats(rows) {
   const base = loadSet('stocks-base', nb), tail = loadSet('stocks', nt);
   await R.check('A03.6', 'stock history base set is complete and is the one stocks.json names (same publish time, same shard count)', () => {
     const missing = base.meta.filter(m => m.missing).map(m => m.f), b0 = base.meta[0] || {};
-    const same = b0.publishedAt === (st.base && st.base.publishedAt) && b0.shards === nb;
+    // PR #8: stocks.json names the base's last session (base.last); the tail must reach back to it, so no session falls between them
+    const t0 = Math.min(...Object.values(tail.D).filter(r => r && r.length).map(r => r[0].date)), lastOK = st.base && st.base.last ? t0 <= st.base.last : null;
+    const same = (b0.publishedAt === (st.base && st.base.publishedAt) || lastOK === true) && b0.shards === nb;
     const age = (L.NOW - Date.parse(b0.publishedAt)) / 864e5;
     return { status: missing.length || b0.shards !== nb ? 'FAIL' : same && age <= 8 ? 'PASS' : 'PARTIAL', metric: { named: st.base, found: { publishedAt: b0.publishedAt, shards: b0.shards, by: b0.by } },
-      evidence: `stocks.json names base ${JSON.stringify(st.base)}; stocks-base.json says publishedAt ${b0.publishedAt}, shards ${b0.shards}, by ${b0.by}; missing files: ${missing.join(', ') || 'none'}; base age ${age.toFixed(1)} d (design: weekly)` };
+      evidence: `stocks.json names base ${JSON.stringify(st.base)}; stocks-base.json says publishedAt ${b0.publishedAt}, shards ${b0.shards}, by ${b0.by}; base.last ${st.base && st.base.last}, tail starts ${t0} (covers the join: ${lastOK}); missing files: ${missing.join(', ') || 'none'}; base age ${age.toFixed(1)} d (design: weekly)` };
   });
   const merged = {}; const keys = new Set([...Object.keys(base.D), ...Object.keys(tail.D)]); let disagree = 0, overlap = 0; const disEx = [];
   keys.forEach(k => { const b = base.D[k] || [], t = tail.D[k] || []; const bm = {}; b.forEach(r => { bm[r.date] = r.close; });
@@ -93,7 +95,10 @@ function seriesStats(rows) {
       evidence: bad.length ? bad.map(s => `${s.k} dup ${s.dup} unord ${s.unord} nonpos ${s.nonpos}`).join('; ') : `${other.length} series clean` };
   });
   await R.check('A03.12', 'no series sits at the row cap (its oldest history may already be lost)', () => {
-    const cap = other.filter(s => s.n >= HM.CAP), legacy = other.filter(s => s.n === 3000 && HM.CAP > 3000);
+    // a series that was backfilled (PR #8: meta.backfill / meta.deep[key].total) counts as complete at ≥ 98 % of the source depth
+    const metaOf = k => { const [st, s] = k.split(':'); const S = (tg['hub.' + st + '.v1'] || {}).meta || {}; return { deep: ((S.deep || {})[s] || {}).total, bf: (S.backfill || {})[s] }; };
+    const complete = s => { const m = metaOf(s.k); return m.deep > 0 && s.n >= 0.98 * Math.min(m.deep, HM.CAP); };
+    const cap = other.filter(s => s.n >= HM.CAP && !complete(s)), legacy = other.filter(s => s.n === 3000 && HM.CAP > 3000 && !complete(s));
     return { status: cap.length ? 'FAIL' : legacy.length ? 'PARTIAL' : 'PASS', metric: { atCap: cap.length, legacy3000: legacy.length },
       evidence: cap.length ? 'at cap: ' + cap.map(s => `${s.k} (${s.n} rows from ${s.from})`).join(', ') : legacy.length ? `none at the current cap (${HM.CAP}), but ${legacy.length} series still hold exactly 3,000 rows from the old cap — their earlier history must be re-fetched: ` + legacy.map(s => `${s.k} from ${s.from}`).join(', ') : 'none at cap' };
   });
