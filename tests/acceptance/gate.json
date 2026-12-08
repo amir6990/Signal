@@ -1,0 +1,19 @@
+{
+  "_doc": "Final-acceptance gate. Every id listed under must_pass has to be PASS (SKIP and PARTIAL do not count) when the suite is rerun after the other threads merge. 'added_by' lists checks that the owning thread must add to this suite together with its feature; until they exist the area cannot pass. Thresholds live in the check scripts.",
+  "areas": {
+    "a01": { "title": "Stability and performance", "must_pass": ["A01.1", "A01.2", "A01.3", "E2E.smoke"], "owner": "all" },
+    "a02": { "title": "Market data correctness and freshness", "must_pass": ["A02.1", "A02.2", "A02.4", "A02.5", "A02.6", "A02.7"], "owner": "reliability / data" },
+    "a03": { "title": "Historical data integrity", "must_pass": ["A03.1", "A03.2", "A03.3", "A03.4", "A03.6", "A03.8", "A03.11", "A03.12"], "owner": "reliability (full history)" },
+    "a04": { "title": "Economic Intelligence sources and reporting", "must_pass": ["A04.1", "A04.2", "A04.3", "A04.5"], "added_by": ["A04.6 every fact on a development card links to a stored evidence item (source tier, date)", "A04.7 early-warning detectors fire on the pre-registered thresholds (replay test on stored history)", "A04.8 brief builds with AI off; AI lines are labelled and decrypt only with the passphrase"], "owner": "Economic Intelligence thread" },
+    "a05": { "title": "Scenario and forecasting validation", "must_pass": ["A05.1", "A05.4", "A05.5"], "report_only": ["A05.2", "A05.3"], "added_by": ["A05.6 every scenario has probabilities that sum to 1, a trigger, an invalidation and an expiry", "A05.7 expired scenarios and forecasts are graded automatically (outcome ledger seq > 0 and growing)"], "owner": "scenario forecasting thread", "_note": "A05.2/A05.3 measure whether the models have skill. They are reported, not gated: the product passes if it says honestly that skill is absent, and fails if it presents unvalidated forecasts as decisions." },
+    "a06": { "title": "Investment opportunity ranking", "must_pass": ["A06.1", "A06.2", "A06.4", "A06.5"], "report_only": ["A06.3"], "owner": "opportunities / navigation" },
+    "a07": { "title": "Entry, target, stop and risk", "must_pass": ["A07.1", "A07.2", "A07.3", "A07.4", "A07.5", "A07.7", "A07.8"], "gate_when_present": ["A07.6"], "owner": "trading engine" },
+    "a08": { "title": "Portfolio monitoring and recommendations", "must_pass": ["A08.1", "A08.1b", "A08.2", "A08.3", "E2E.entry"], "added_by": ["A08.4 portfolio alerts (stop/target/concentration) fire for held positions in a replay"], "owner": "portfolio thread" },
+    "a09": { "title": "Alert delivery and reliability", "must_pass": ["A09.1", "A09.2b", "A09.3:push-alerts.yml", "A09.5"], "report_only": ["A09.3:telegram-bot.yml", "A09.3:cloud-engine.yml"], "owner": "portfolio / alerts thread" },
+    "a10": { "title": "Updates, backup and recovery", "must_pass": ["A10.1", "A10.2", "A10.3", "A10.4", "A10.5"], "owner": "reliability thread" },
+    "a11": { "title": "Persistence after restart", "must_pass": ["A11.1", "A11.2", "E2E.entry"], "owner": "reliability thread" },
+    "a12": { "title": "Local-first and AI independence", "must_pass": ["A12.1", "A12.2"], "report_only": ["A12.3"], "owner": "all" },
+    "a13": { "title": "UI consistency and usability", "must_pass": ["A13.1", "A13.2", "A13.3", "A13.4"], "owner": "navigation thread" },
+    "a14": { "title": "Logging, error handling, maintainability", "must_pass": ["A14.2", "A14.5", "A14.6"], "report_only": ["A14.1", "A14.3", "A14.4"], "owner": "reliability thread" }
+  }
+}
