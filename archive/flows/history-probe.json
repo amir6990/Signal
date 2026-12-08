@@ -1,5 +1,5 @@
 {
- "at": "2026-12-08T05:59:21.225Z",
+ "at": "2026-12-08T06:01:15.657Z",
  "endpoint": "https://cdn.tsetmc.com/api/ClientType/GetClientTypeHistory/{insCode}",
  "instruments": {
   "46348559193224090": {
