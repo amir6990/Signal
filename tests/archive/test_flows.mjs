@@ -2,18 +2,19 @@
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { buildRecord, appendIfNew, storedDates, fileFor, summariseHistory, MIN_ROWS } from '../../scripts/archive/flows.mjs';
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
-const ov = d => ({ marketOverview: { marketActivityDEven: d } });
+const ov = (d, st = 'C') => ({ marketOverview: { marketActivityDEven: d, marketState: st } });
 const dto = k => Array.from({ length: k }, (_, i) => ({ insCode: String(1000 + i), buy_I_Value: i * 10, sell_N_Volume: i, buy_CountI: 3 }));
 
 t('builds a record with insCode first and all fields kept', () => {
   const r = buildRecord(ov(20261207), { clientTypeAllDto: [...dto(MIN_ROWS), { insCode: '1000', buy_I_Value: 999 }, { insCode: '9', extra: 5 }] }, 'X');
-  assert.equal(r.date, 20261207); assert.equal(r.at, 'X'); assert.equal(r.cols[0], 'insCode');
+  assert.equal(r.date, 20261207); assert.equal(r.at, 'X'); assert.equal(r.state, 'C'); assert.equal(r.cols[0], 'insCode');
   assert.deepEqual(r.cols, ['insCode', 'buy_CountI', 'buy_I_Value', 'extra', 'sell_N_Volume']);
   assert.equal(r.n, MIN_ROWS + 1, 'duplicate insCode dropped, new one kept');
   assert.equal(r.rows.find(x => x[0] === '1000')[2], 0, 'first occurrence of a duplicate wins');
   assert.equal(r.rows.find(x => x[0] === '9')[1], null, 'missing field stored as null');
 });
 t('rejects a missing session date', () => assert.throws(() => buildRecord(ov(0), { clientTypeAllDto: dto(MIN_ROWS) }), /session date/));
+t('rejects an open market (partial intraday totals)', () => assert.throws(() => buildRecord(ov(20261207, 'F'), { clientTypeAllDto: dto(MIN_ROWS) }), /market is open/));
 t('rejects a short response', () => assert.throws(() => buildRecord(ov(20261207), { clientTypeAllDto: dto(MIN_ROWS - 1) }), /only/));
 t('rejects an empty response', () => assert.throws(() => buildRecord(ov(20261207), null), /only 0/));
 t('appends once per session, monthly files', () => {

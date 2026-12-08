@@ -20,6 +20,9 @@ async function retry(fn, tries = 3) { let e; for (let i = 0; i < tries; i++) { t
 export function buildRecord(overview, all, at = new Date().toISOString()) {
   const o = (overview && overview.marketOverview) || {}, date = Number(o.marketActivityDEven);
   if (!(date > 20000000 && date < 30000000)) throw new Error('session date missing in the market overview');
+  // during trading hours the feed holds running intraday totals; storing them would freeze a partial session (later runs skip a stored date)
+  const state = String(o.marketState || '');
+  if (state === 'F') throw new Error(`market is open (state ${state}); the session is stored only after the close`);
   const list = ((all && all.clientTypeAllDto) || []).filter(c => c && c.insCode != null);
   if (list.length < MIN_ROWS) throw new Error(`only ${list.length} instruments in GetClientTypeAll (minimum ${MIN_ROWS})`);
   // columns: insCode first, then every other field the feed sends, sorted, so a new field is kept rather than dropped
@@ -27,7 +30,7 @@ export function buildRecord(overview, all, at = new Date().toISOString()) {
   const cols = ['insCode', ...[...keys].sort()];
   const seen = new Set(), rows = [];
   for (const c of list) { const id = String(c.insCode); if (seen.has(id)) continue; seen.add(id); rows.push(cols.map(k => k === 'insCode' ? id : (c[k] === undefined ? null : c[k]))); }
-  return { date, at, source: API + 'ClientType/GetClientTypeAll', n: rows.length, cols, rows };
+  return { date, at, state, source: API + 'ClientType/GetClientTypeAll', n: rows.length, cols, rows };
 }
 
 export function fileFor(dir, date) { return path.join(dir, String(date).slice(0, 6) + '.jsonl'); }
@@ -53,12 +56,14 @@ export function summariseHistory(j) {
 async function main() {
   const dir = path.resolve(process.env.FLOW_DIR || 'archive/flows'), probe = process.argv.includes('--probe');
   const [ov, all] = await Promise.all([retry(() => get('MarketData/GetMarketOverview/1', 20000)), retry(() => get('ClientType/GetClientTypeAll'))]);
-  const rec = buildRecord(ov, all);
-  const wrote = appendIfNew(dir, rec);
-  console.log(JSON.stringify({ session: rec.date, instruments: rec.n, columns: rec.cols, written: wrote, file: path.relative(process.cwd(), fileFor(dir, rec.date)) }));
+  let rec = null;
+  try { rec = buildRecord(ov, all); }
+  catch (e) { if (!/market is open/.test(e.message)) throw e; console.log('skipped:', e.message); }   // open market = nothing to store yet, not a failure
+  if (rec) { const wrote = appendIfNew(dir, rec); console.log(JSON.stringify({ session: rec.date, instruments: rec.n, columns: rec.cols, written: wrote, file: path.relative(process.cwd(), fileFor(dir, rec.date)) })); }
   if (probe) {
-    // Foolad plus the three largest instruments by individual buy value in today's record
-    const iv = rec.cols.indexOf('buy_I_Value'), top = iv > 0 ? rec.rows.slice().sort((a, b) => (b[iv] || 0) - (a[iv] || 0)).slice(0, 3).map(r => r[0]) : [];
+    // Foolad plus the three largest instruments by individual buy volume in the current feed
+    const list = ((all && all.clientTypeAllDto) || []).filter(c => c && c.insCode != null);
+    const top = list.slice().sort((a, b) => (b.buy_I_Volume || 0) - (a.buy_I_Volume || 0)).slice(0, 3).map(c => String(c.insCode));
     const codes = [...new Set(['46348559193224090', ...top])], out = { at: new Date().toISOString(), endpoint: API + 'ClientType/GetClientTypeHistory/{insCode}', instruments: {} };
     for (const c of codes) { try { out.instruments[c] = summariseHistory(await retry(() => get('ClientType/GetClientTypeHistory/' + c, 60000))); } catch (e) { out.instruments[c] = { error: String(e.message || e).slice(0, 200) }; } }
     fs.writeFileSync(path.join(dir, 'history-probe.json'), JSON.stringify(out, null, 1) + '\n');

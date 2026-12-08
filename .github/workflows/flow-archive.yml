@@ -1,5 +1,5 @@
 # Daily archive of TSETMC individual / institutional flows for every instrument (scripts/archive/flows.mjs → archive/flows/YYYYMM.jsonl).
-# Iran trades Saturday–Wednesday; the market closes 12:30 Tehran (09:00 UTC). Two runs a day: the second only fills a missed first run,
+# Iran trades Saturday–Wednesday; the market closes 12:30 Tehran (09:00 UTC); while it is open the script stores nothing. Two runs a day: the second only fills a missed first run,
 # because a session already stored is skipped. A push of the script or this file runs once with --probe (how far back TSETMC history goes).
 name: flow-archive
 on:
