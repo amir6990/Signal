@@ -158,7 +158,7 @@
     AR.AREAS.forEach(function (a) {
       var l = h('a', { href: areaHref(a), class: 'nav-link top nav-area', dataset: { area: a.id } }, [h('span', { class: 'nav-num', text: String(a.n), 'data-notr': '1' }), h('span', { text: AR.label(a) })]);
       main.appendChild(l);
-      a.tools.forEach(function (id) { if (!toolKnown(id) || id === a.primary) return; var b = tlink(id, 'nav-sub'); b.dataset.inArea = a.id; if (!cur || cur.id !== a.id) b.hidden = true; main.appendChild(b); subs.push(b); }); });
+      a.tools.forEach(function (id) { if (!toolKnown(id) || id === a.primary) return; var b = tlink(id, 'nav-sub'); b.dataset.inArea = a.id; if (AR.ARCHIVED[id]) b.dataset.ref = '1'; if (!cur || cur.id !== a.id || b.dataset.ref) b.hidden = true; main.appendChild(b); subs.push(b); }); });
     nav.appendChild(main);
     // the Workbench: four groups of the corporate-finance module pages, collapsed unless one of their tools is open
     var W = AR.WORKBENCH, open = {}; try { open = JSON.parse(localStorage.getItem('hub.nav.open') || '{}') || {}; } catch (e) { open = {}; }
@@ -175,7 +175,7 @@
     nav.appendChild(h('a', { href: areaHref(AR.SYSTEM), class: 'nav-link top nav-area nav-system', dataset: { area: 'system' } }, [h('span', { class: 'nav-num', text: '⚙', 'aria-hidden': 'true', 'data-notr': '1' }), h('span', { text: AR.label(AR.SYSTEM) })]));
     gear(areaHref(AR.SYSTEM));
     q.addEventListener('input', function () { var v = q.value.trim().toLowerCase();
-      subs.forEach(function (b) { var c = curArea(); b.hidden = v ? b.textContent.toLowerCase().indexOf(v) < 0 : !(c && c.id === b.dataset.inArea); });
+      subs.forEach(function (b) { var c = curArea(); b.hidden = v ? b.textContent.toLowerCase().indexOf(v) < 0 : !!b.dataset.ref || !(c && c.id === b.dataset.inArea); });
       main.querySelectorAll('.nav-area').forEach(function (a) { a.style.display = !v || a.textContent.toLowerCase().indexOf(v) >= 0 || subs.some(function (b) { return !b.hidden && b.dataset.inArea === a.dataset.area; }) ? '' : 'none'; });
       groups.forEach(function (g) { var any = false; g.grp.querySelectorAll('.nav-link').forEach(function (a) { var hit = !v || a.textContent.toLowerCase().indexOf(v) >= 0; a.style.display = hit ? '' : 'none'; any = any || hit; }); g.grp.style.display = any ? '' : 'none'; if (v) g.set(any); }); });
   }
@@ -223,7 +223,7 @@
     var id = (location.hash || '#home').slice(1).split('/')[0], t = byId(id), sid = t ? home(t) : null;
     if (areaNavOn()) { var ca = curArea(), full = (location.hash || '').slice(1);
       document.querySelectorAll('.nav-area').forEach(function (a) { var on = !!ca && a.dataset.area === ca.id; a.classList.toggle('active', on); a.setAttribute('aria-current', on ? 'page' : 'false'); });
-      document.querySelectorAll('.nav-link[data-in-area]').forEach(function (b) { b.hidden = !(ca && ca.id === b.dataset.inArea); });
+      document.querySelectorAll('.nav-link[data-in-area]').forEach(function (b) { b.hidden = !!b.dataset.ref || !(ca && ca.id === b.dataset.inArea); });
       document.querySelectorAll('.nav-link:not(.nav-area)').forEach(function (a) { var on = a.dataset.id === full || a.dataset.id === id && full.indexOf('/') < 0; a.classList.toggle('active', on); a.setAttribute('aria-current', on ? 'page' : 'false'); });
       return; }
     document.querySelectorAll('.nav-link').forEach(function (a) { a.classList.toggle('active', a.dataset.id === id); a.setAttribute('aria-current', a.dataset.id === id ? 'page' : 'false'); });
