@@ -252,16 +252,19 @@
     /* directive 33: the model lab. Only an APPROVED selection (beat climatology on the holdout after multiple-testing correction, stable) can
        act, and only as a brake: a would-be entry is held when that model gives a rise over the plan's horizon a probability under 45 %.
        A trial / rejected / missing selection never changes the decision (shown as a label only). */
+    /* 2026-12-08 model governance (hub-lab/fw, Hub.modelreg): once a registry has been read, a module's own «approved» counts only if
+       the registry holds an approved, not-suspended champion for that cell. Before the first read the module's approval stands. */
+    var REG = Hub.modelreg && Hub.modelreg.ready() ? Hub.modelreg : null, MLH = { S: 5, M: 20, L: 60 };
     var ml = Hub.modellab && Hub.modellab.forKey ? Hub.modellab.forKey(key, prim) : null;
-    if (ml && ml.st === 'approved' && isF(ml.p) && !rr.held && (f[0] === 'buy' || f[0] === 'scale') && ml.p < 0.45) { f = ['wait', 'مدل تأییدشدهٔ آزمایشگاه مدل‌ها (' + ml.fa + ') احتمال رشد در ' + HZFA[prim] + ' را ' + Math.round(ml.p * 100) + '٪ می‌دهد (زیر ۴۵٪)؛ ورود تا هم‌جهت‌شدن متوقف است. ' + f[1]]; if (sg === 'buyOk') sg = 'none'; }
+    if (ml && ml.st === 'approved' && (!REG || REG.allowsModelLab(key, MLH[prim])) && isF(ml.p) && !rr.held && (f[0] === 'buy' || f[0] === 'scale') && ml.p < 0.45) { f = ['wait', 'مدل تأییدشدهٔ آزمایشگاه مدل‌ها (' + ml.fa + ') احتمال رشد در ' + HZFA[prim] + ' را ' + Math.round(ml.p * 100) + '٪ می‌دهد (زیر ۴۵٪)؛ ورود تا هم‌جهت‌شدن متوقف است. ' + f[1]]; if (sg === 'buyOk') sg = 'none'; }
     /* directive 34: AMMIM. Only APPROVED outputs act, and only as brakes on a new entry: the three-way direction (P(down) − P(up) ≥ 0.10)
        or the standard trade (+s target before −0.5s stop) at least 5 points less likely than the asset's own base rate. Trial outputs are labels only.
        (An absolute rule — negative expected value after costs — was replaced before release: with share costs it would have blocked almost every share entry,
        which is a statement about costs, not about the model's skill.) */
     var am = Hub.ammimlive && Hub.ammimlive.forKey ? Hub.ammimlive.forKey(key, prim) : null, amWhy = null;
     if (am && !rr.held && (f[0] === 'buy' || f[0] === 'scale')) {
-      if (am.st.T1 === 'approved' && am.p.T1 && am.p.T1[1] - am.p.T1[0] >= 0.10) amWhy = 'AMMIM (تأییدشده): احتمال افت ' + Math.round(am.p.T1[1] * 100) + '٪ در برابر رشد ' + Math.round(am.p.T1[0] * 100) + '٪ در ' + HZFA[prim];
-      else if (am.st.T5 === 'approved' && am.p.T5 && am.b0 && am.b0.T5 && am.p.T5[0] < am.b0.T5[0] - 0.05) amWhy = 'AMMIM (تأییدشده): احتمال رسیدن به هدف پیش از حد ضرر ' + Math.round(am.p.T5[0] * 100) + '٪ است، کمتر از نرخ معمول همین دارایی (' + Math.round(am.b0.T5[0] * 100) + '٪)';
+      if (am.st.T1 === 'approved' && (!REG || REG.allowsAmmim(am.fam, am.h, 'T1')) && am.p.T1 && am.p.T1[1] - am.p.T1[0] >= 0.10) amWhy = 'AMMIM (تأییدشده): احتمال افت ' + Math.round(am.p.T1[1] * 100) + '٪ در برابر رشد ' + Math.round(am.p.T1[0] * 100) + '٪ در ' + HZFA[prim];
+      else if (am.st.T5 === 'approved' && (!REG || REG.allowsAmmim(am.fam, am.h, 'T5')) && am.p.T5 && am.b0 && am.b0.T5 && am.p.T5[0] < am.b0.T5[0] - 0.05) amWhy = 'AMMIM (تأییدشده): احتمال رسیدن به هدف پیش از حد ضرر ' + Math.round(am.p.T5[0] * 100) + '٪ است، کمتر از نرخ معمول همین دارایی (' + Math.round(am.b0.T5[0] * 100) + '٪)';
       if (!amWhy && prim === 'L' && am.hecm && am.hecm.st === 'approved' && isF(am.hecm.p) && am.hecm.p < am.hecm.base - 0.10) amWhy = 'مدل تصحیح خطای طلا (تأییدشده در آزمون تاریخی): احتمال رشد ۶۰ جلسهٔ آینده ' + Math.round(am.hecm.p * 100) + '٪ در برابر نرخ پایهٔ ' + Math.round(am.hecm.base * 100) + '٪ (قیمت داخلی بالاتر از برابری انس × دلار است)';
       if (amWhy) { f = ['wait', amWhy + '؛ ورود تا بهبود متوقف است. ' + f[1]]; if (sg === 'buyOk') sg = 'none'; } }
     ['s', 'm', 'l'].forEach(function (h) { var H = HZK[h], v = hv[h] || null; hz[H] = { hz: H, fa: HZFA[H], primary: H === prim, view: v ? v.view : null, gate: v ? v.code : null, gateFa: v ? v.status || v.fa : null,

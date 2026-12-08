@@ -20,7 +20,8 @@ function state() {
     const m = models[e.modelId] = models[e.modelId] || { modelId: e.modelId, cell: e.cell, expId: e.expId, state: null, history: [] };
     if (e.expId) m.expId = e.expId; m.history.push({ at: e.at, type: e.type, to: e.to, by: e.by || null, reason: e.reason || null });
     if (e.to) m.state = e.to; if (e.reportId) m.reportId = e.reportId; if (e.verdict) m.verdict = e.verdict; if (e.failed) m.failed = e.failed;
-    if (e.type === 'approve' || e.type === 'legacy-production') { m.approvedBy = e.by; m.approvedAt = e.at; m.evidence = e.evidence || null; m.legacy = e.type === 'legacy-production'; }
+    if (e.type === 'approve' || e.type === 'legacy-production') { m.approvedBy = e.by; m.approvedAt = e.at; m.evidence = e.evidence || null; m.legacy = e.type === 'legacy-production'; if (e.type === 'approve' && m.legacyImport) m.reproPending = true; }
+    if (e.type === 'legacy-production') m.legacyImport = true;
     if (e.type === 'drift') m.drift = e.drift;
   });
   Object.values(models).forEach(m => { const c = cells[m.cell] = cells[m.cell] || { cell: m.cell, champion: null, fallback: null, challengers: [], other: [] };
@@ -70,6 +71,14 @@ function rollback(cell, a) {
 function retire(id, reason) { const m = model(id); if (!m) throw new Error('unknown model'); if (m.state === 'production') throw new Error('demote or roll back a production model before retiring it'); return ev({ type: 'retire', modelId: id, cell: m.cell, to: 'retired', reason }); }
 /* models that production uses today but that were approved by their own module, not by this gate */
 function legacyProduction(expId, note) { const e = X.get(expId), id = X.modelId(e); return ev({ type: 'legacy-production', modelId: id, expId, cell: X.cellOf(e), to: 'production', by: 'legacy (approved by its own module before the framework)', evidence: note }); }
+/* owner's explicit decision to keep a legacy champion that passes today's gate. Reproducibility (G2) stays an open item on
+   the record; the model is actionable but flagged until it is re-run under a fw runner. */
+function approveLegacy(id, a) {
+  if (!a || !a.by || !a.evidence) throw new Error('approval needs {by, evidence}');
+  const m = model(id); need(m, ['production'], 'approve legacy'); if (!m.legacy) throw new Error(id + ' is not a legacy champion');
+  const rep = G.evaluate(X.get(m.expId), { champion: null }); if (rep.verdict !== 'promotable') throw new Error(id + ' does not pass the gate: ' + rep.failed.concat(rep.insufficient).join(', '));
+  return ev({ type: 'approve', modelId: id, cell: m.cell, to: 'production', by: a.by, evidence: a.evidence, reportId: rep.id, reason: 'legacy kept by owner decision; reproducible re-run pending (G2 warn)' });
+}
 function recordDrift(id, d) { const m = model(id); return ev({ type: 'drift', modelId: id, cell: m && m.cell, drift: d }); }
 
 /* the only file production may read: actionable = production, approved, not degraded */
@@ -77,7 +86,7 @@ function exportPublic(out) {
   const S = state(), cells = {}, sum = { cells: 0, champions: 0, actionable: 0, legacyChampions: 0, legacyFailingGate: 0, challengers: 0 };
   Object.values(S.cells).forEach(c => {
     const pub = m => { if (!m) return null; const rep = m.reportId ? G.reports(m.expId).filter(r => r.id === m.reportId)[0] : (G.reports(m.expId).slice(-1)[0] || null);
-      return { modelId: m.modelId, expId: m.expId, state: m.state, legacy: !!m.legacy, approvedBy: m.approvedBy || null, approvedAt: m.approvedAt || null,
+      return { modelId: m.modelId, expId: m.expId, state: m.state, legacy: !!m.legacy, reproPending: !!m.reproPending, approvedBy: m.approvedBy || null, approvedAt: m.approvedAt || null,
         gate: rep ? { verdict: rep.verdict, failed: rep.failed, insufficient: rep.insufficient, warnings: rep.warnings, reportId: rep.id } : null, drift: m.drift ? { status: m.drift.status, n: m.drift.n, at: m.drift.at } : null }; };
     const ch = pub(S.models[c.champion]); if (ch) { ch.actionable = ch.state === 'production' && !ch.legacy && !(ch.drift && ch.drift.status === 'degraded');   // legacy champions need Amir's approval under the gate first
       ch.inUseToday = !!ch.legacy; }
@@ -87,7 +96,7 @@ function exportPublic(out) {
   const doc = { version: 1, schema: 'fw-registry-1', generatedAt: C.now(), costMode: require('./costs').settings().costMode,
     note: { en: 'Only champion entries with actionable=true may influence a recommendation. Legacy champions (inUseToday) were approved by their own module before this framework and are not actionable here until they pass the gate and Amir approves them.',
       fa: 'فقط مدل‌های قهرمان با actionable=true مجازند بر توصیه اثر بگذارند. قهرمان‌های قدیمی (inUseToday) پیش از این چارچوب توسط ماژول خودشان تأیید شده‌اند و تا قبولی در دروازه و تأیید امیر، اینجا قابل اقدام نیستند.' },
-    summary: sum, cells };
+    summary: sum, actionableCells: Object.keys(cells).filter(k => cells[k].champion && cells[k].champion.actionable).sort(), cells };
   return out ? { path: C.writeJson(null, doc, out), doc } : { doc };
 }
-module.exports = { state, model, championRec, submit, startShadow, requestApproval, approve, reject, demote, rollback, retire, legacyProduction, recordDrift, exportPublic, MAX_CHALLENGERS };
+module.exports = { state, model, championRec, submit, startShadow, requestApproval, approve, reject, demote, rollback, retire, legacyProduction, approveLegacy, recordDrift, exportPublic, MAX_CHALLENGERS };

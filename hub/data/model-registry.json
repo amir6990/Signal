@@ -1,78 +1,41 @@
 {
  "version": 1,
  "schema": "fw-registry-1",
- "generatedAt": "2026-12-08T06:07:44.997Z",
- "costMode": "flat",
+ "generatedAt": "2026-12-08T09:28:40.834Z",
+ "costMode": "none",
  "note": {
   "en": "Only champion entries with actionable=true may influence a recommendation. Legacy champions (inUseToday) were approved by their own module before this framework and are not actionable here until they pass the gate and Amir approves them.",
   "fa": "فقط مدل‌های قهرمان با actionable=true مجازند بر توصیه اثر بگذارند. قهرمان‌های قدیمی (inUseToday) پیش از این چارچوب توسط ماژول خودشان تأیید شده‌اند و تا قبولی در دروازه و تأیید امیر، اینجا قابل اقدام نیستند."
  },
  "summary": {
   "cells": 400,
-  "champions": 24,
-  "actionable": 0,
-  "legacyChampions": 24,
-  "legacyFailingGate": 13,
+  "champions": 11,
+  "actionable": 11,
+  "legacyChampions": 0,
+  "legacyFailingGate": 0,
   "challengers": 24
  },
+ "actionableCells": [
+  "eqfund|*|5|direction:T3",
+  "eqfund|*|5|direction:T4",
+  "eqfund|*|5|direction:T5",
+  "fx|*|5|direction:T6",
+  "gold|*|5|direction:T3",
+  "gold|*|5|direction:T5",
+  "stock|*|5|direction:T1",
+  "stock|*|5|direction:T3",
+  "stock|*|5|direction:T4",
+  "stock|*|5|direction:T5",
+  "stock|*|5|direction:T6"
+ ],
  "cells": {
   "stock|s:شبریز|5|direction": {
-   "champion": {
-    "modelId": "ML-ar@ml1#stock|s:شبریز|5|direction",
-    "expId": "ML-s:شبریز-S",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.806Z",
-    "gate": {
-     "verdict": "reject",
-     "failed": [
-      "G6",
-      "G9"
-     ],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2",
-      "G8"
-     ],
-     "reportId": "ML-s:شبریز-S@6e2d230cd0"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "stock|s:دسبحان|5|direction": {
-   "champion": {
-    "modelId": "ML-mr@ml1#stock|s:دسبحان|5|direction",
-    "expId": "ML-s:دسبحان-S",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.807Z",
-    "gate": {
-     "verdict": "reject",
-     "failed": [
-      "G9"
-     ],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2"
-     ],
-     "reportId": "ML-s:دسبحان-S@babd560b14"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
@@ -81,9 +44,10 @@
     "modelId": "AMMIM-GBM@am1.2#gold|*|5|direction:T3",
     "expId": "AM-gold-5-T3",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.807Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.181Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -96,8 +60,8 @@
      "reportId": "AM-gold-5-T3@4831627865"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
@@ -107,9 +71,10 @@
     "modelId": "AMMIM-PPREV@am1.2#gold|*|5|direction:T5",
     "expId": "AM-gold-5-T5",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.807Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.187Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -122,37 +87,14 @@
      "reportId": "AM-gold-5-T5@2c7b9c8261"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
   },
   "fx|*|5|direction:T5": {
-   "champion": {
-    "modelId": "AMMIM-B1@am1.2#fx|*|5|direction:T5",
-    "expId": "AM-fx-5-T5",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.808Z",
-    "gate": {
-     "verdict": "reject",
-     "failed": [
-      "G3"
-     ],
-     "insufficient": [],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-fx-5-T5@c3f406d4c9"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
@@ -161,9 +103,10 @@
     "modelId": "AMMIM-GBM@am1.2#fx|*|5|direction:T6",
     "expId": "AM-fx-5-T6",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.808Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.198Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -176,37 +119,14 @@
      "reportId": "AM-fx-5-T6@77168e68bc"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
   },
   "fx|*|60|direction:T6": {
-   "champion": {
-    "modelId": "AMMIM-STK@am1.2#fx|*|60|direction:T6",
-    "expId": "AM-fx-60-T6",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.808Z",
-    "gate": {
-     "verdict": "insufficient",
-     "failed": [],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-fx-60-T6@c504d7bc1f"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
@@ -215,9 +135,10 @@
     "modelId": "AMMIM-GBM@am1.2#stock|*|5|direction:T1",
     "expId": "AM-stock-5-T1",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.808Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.210Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -230,8 +151,8 @@
      "reportId": "AM-stock-5-T1@ab87c5cf54"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
@@ -241,9 +162,10 @@
     "modelId": "AMMIM-STK@am1.2#stock|*|5|direction:T3",
     "expId": "AM-stock-5-T3",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.214Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -256,8 +178,8 @@
      "reportId": "AM-stock-5-T3@1810b654b9"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
@@ -267,9 +189,10 @@
     "modelId": "AMMIM-GBM@am1.2#stock|*|5|direction:T4",
     "expId": "AM-stock-5-T4",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.219Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -282,8 +205,8 @@
      "reportId": "AM-stock-5-T4@0c4a7a5f97"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
@@ -293,9 +216,10 @@
     "modelId": "AMMIM-LIN@am1.2#stock|*|5|direction:T5",
     "expId": "AM-stock-5-T5",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.223Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -308,8 +232,8 @@
      "reportId": "AM-stock-5-T5@8edebe1591"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
@@ -319,9 +243,10 @@
     "modelId": "AMMIM-LIN@am1.2#stock|*|5|direction:T6",
     "expId": "AM-stock-5-T6",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.809Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.228Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -334,121 +259,29 @@
      "reportId": "AM-stock-5-T6@bc4bfb194f"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
   },
   "stock|*|20|direction:T3": {
-   "champion": {
-    "modelId": "AMMIM-STK@am1.2#stock|*|20|direction:T3",
-    "expId": "AM-stock-20-T3",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.810Z",
-    "gate": {
-     "verdict": "insufficient",
-     "failed": [],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-stock-20-T3@95a906bbc9"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "stock|*|20|direction:T4": {
-   "champion": {
-    "modelId": "AMMIM-STK@am1.2#stock|*|20|direction:T4",
-    "expId": "AM-stock-20-T4",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.810Z",
-    "gate": {
-     "verdict": "insufficient",
-     "failed": [],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-stock-20-T4@7ae784220e"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "stock|*|20|direction:T5": {
-   "champion": {
-    "modelId": "AMMIM-LIN@am1.2#stock|*|20|direction:T5",
-    "expId": "AM-stock-20-T5",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.810Z",
-    "gate": {
-     "verdict": "insufficient",
-     "failed": [],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-stock-20-T5@669b567419"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "stock|*|20|direction:T6": {
-   "champion": {
-    "modelId": "AMMIM-GBM@am1.2#stock|*|20|direction:T6",
-    "expId": "AM-stock-20-T6",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.811Z",
-    "gate": {
-     "verdict": "insufficient",
-     "failed": [],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-stock-20-T6@ee5e1af466"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
@@ -457,9 +290,10 @@
     "modelId": "AMMIM-STK@am1.2#eqfund|*|5|direction:T3",
     "expId": "AM-eqfund-5-T3",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.811Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.254Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -472,8 +306,8 @@
      "reportId": "AM-eqfund-5-T3@a4621d59b7"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
@@ -483,9 +317,10 @@
     "modelId": "AMMIM-LIN@am1.2#eqfund|*|5|direction:T4",
     "expId": "AM-eqfund-5-T4",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.811Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.261Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -498,8 +333,8 @@
      "reportId": "AM-eqfund-5-T4@fa25ee8481"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
@@ -509,9 +344,10 @@
     "modelId": "AMMIM-STK@am1.2#eqfund|*|5|direction:T5",
     "expId": "AM-eqfund-5-T5",
     "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.811Z",
+    "legacy": false,
+    "reproPending": true,
+    "approvedBy": "Amir",
+    "approvedAt": "2026-12-08T09:15:04.266Z",
     "gate": {
      "verdict": "promotable",
      "failed": [],
@@ -524,149 +360,34 @@
      "reportId": "AM-eqfund-5-T5@33dd5bd351"
     },
     "drift": null,
-    "actionable": false,
-    "inUseToday": true
+    "actionable": true,
+    "inUseToday": false
    },
    "fallback": null,
    "challengers": []
   },
   "cmdty|*|5|direction:T3": {
-   "champion": {
-    "modelId": "AMMIM-B1@am1.2#cmdty|*|5|direction:T3",
-    "expId": "AM-cmdty-5-T3",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.812Z",
-    "gate": {
-     "verdict": "reject",
-     "failed": [
-      "G6"
-     ],
-     "insufficient": [],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-cmdty-5-T3@4c272b195c"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "cmdty|*|5|direction:T5": {
-   "champion": {
-    "modelId": "AMMIM-B1@am1.2#cmdty|*|5|direction:T5",
-    "expId": "AM-cmdty-5-T5",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.812Z",
-    "gate": {
-     "verdict": "reject",
-     "failed": [
-      "G6"
-     ],
-     "insufficient": [],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-cmdty-5-T5@b2f55a8260"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "world|*|5|direction:T3": {
-   "champion": {
-    "modelId": "AMMIM-B1@am1.2#world|*|5|direction:T3",
-    "expId": "AM-world-5-T3",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.812Z",
-    "gate": {
-     "verdict": "reject",
-     "failed": [
-      "G6"
-     ],
-     "insufficient": [],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-world-5-T3@c3c551c63e"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "world|*|5|direction:T5": {
-   "champion": {
-    "modelId": "AMMIM-B1@am1.2#world|*|5|direction:T5",
-    "expId": "AM-world-5-T5",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.812Z",
-    "gate": {
-     "verdict": "reject",
-     "failed": [
-      "G6"
-     ],
-     "insufficient": [],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-world-5-T5@fa1db06cd8"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
   "index|*|5|direction:T3": {
-   "champion": {
-    "modelId": "AMMIM-PPREV@am1.2#index|*|5|direction:T3",
-    "expId": "AM-index-5-T3",
-    "state": "production",
-    "legacy": true,
-    "approvedBy": "legacy (approved by its own module before the framework)",
-    "approvedAt": "2026-12-08T06:07:40.813Z",
-    "gate": {
-     "verdict": "insufficient",
-     "failed": [],
-     "insufficient": [
-      "G10"
-     ],
-     "warnings": [
-      "G1",
-      "G2",
-      "G9"
-     ],
-     "reportId": "AM-index-5-T3@5319a85114"
-    },
-    "drift": null,
-    "actionable": false,
-    "inUseToday": true
-   },
+   "champion": null,
    "fallback": null,
    "challengers": []
   },
@@ -679,6 +400,7 @@
      "expId": "L-d38-index-h1-T1",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -705,6 +427,7 @@
      "expId": "L-d38-index-h1-T2",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -731,6 +454,7 @@
      "expId": "L-d38-index-h1-T3",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1137,6 +861,7 @@
      "expId": "L-d38-world-h10-T5",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1428,6 +1153,7 @@
      "expId": "L-d38-stock-h1-T1",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1454,6 +1180,7 @@
      "expId": "L-d38-stock-h1-T2",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1480,6 +1207,7 @@
      "expId": "L-d38-stock-h1-T3",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1506,6 +1234,7 @@
      "expId": "L-d38-stock-h1-T4",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1532,6 +1261,7 @@
      "expId": "L-d38-stock-h1-T5",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1558,6 +1288,7 @@
      "expId": "L-d38-stock-h1-T6",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1584,6 +1315,7 @@
      "expId": "L-d38-stock-h5-T2",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1680,6 +1412,7 @@
      "expId": "L-d38-eqfund-h1-T1",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1706,6 +1439,7 @@
      "expId": "L-d38-eqfund-h1-T2",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1732,6 +1466,7 @@
      "expId": "L-d38-eqfund-h1-T3",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1758,6 +1493,7 @@
      "expId": "L-d38-eqfund-h1-T4",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1784,6 +1520,7 @@
      "expId": "L-d38-eqfund-h1-T5",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1970,6 +1707,7 @@
      "expId": "L-d38-fx-h1-T5",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -1996,6 +1734,7 @@
      "expId": "L-d38-fx-h1-T6",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -2032,6 +1771,7 @@
      "expId": "L-d38-fx-h5-T3",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -2088,6 +1828,7 @@
      "expId": "L-d38-fx-h10-T6",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -2394,6 +2135,7 @@
      "expId": "L-d38-gold-h1-T4",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -2420,6 +2162,7 @@
      "expId": "L-d38-gold-h1-T5",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -2446,6 +2189,7 @@
      "expId": "L-d38-gold-h1-T6",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {
@@ -2502,6 +2246,7 @@
      "expId": "L-d38-gold-h10-T3",
      "state": "validated",
      "legacy": false,
+     "reproPending": false,
      "approvedBy": null,
      "approvedAt": null,
      "gate": {

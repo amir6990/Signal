@@ -1,6 +1,6 @@
 # Model governance baseline
 
-Generated 2026-12-08 by `node hub-lab/fw/cli.js report`. Cost mode: **flat** (stress: flat2). Thresholds: alpha=0.05, dsrMin=0.95, pboMax=0.5, holdRetain=0.5, foldShare=0.667, minFolds=3, regimeMinN=60, regimeZ=1.96, ddMult=1.25, eceMax=0.1, minSkill=0.02, minTrades=100, minIndep=60, missedMax=0.2.
+Generated 2026-12-08 by `node hub-lab/fw/cli.js report`. Cost mode: **none** (stress: flat2). Thresholds: alpha=0.05, dsrMin=0.95, pboMax=0.5, holdRetain=0.5, foldShare=0.667, minFolds=3, regimeMinN=60, regimeZ=1.96, ddMult=1.25, eceMax=0.1, minSkill=0.02, minTrades=100, minIndep=60, missedMax=0.2.
 
 ## Verdicts by producer
 
@@ -28,30 +28,17 @@ Approved by their own module before this framework. Read by `hub/js/core/central
 
 | Model | Gate verdict | Failed | Insufficient | Holdout skill | Independent n |
 |---|---|---|---|---:|---:|
-| `ML-ar@ml1#stock|s:شبریز|5|direction` | reject | G6, G9 | G10 | 0.0126 | 31 |
-| `ML-mr@ml1#stock|s:دسبحان|5|direction` | reject | G9 | G10 | 0.1929 | 29 |
 | `AMMIM-GBM@am1.2#gold|*|5|direction:T3` | promotable | — | — | 0.0517 | 170 |
 | `AMMIM-PPREV@am1.2#gold|*|5|direction:T5` | promotable | — | — | 0.0584 | 170 |
-| `AMMIM-B1@am1.2#fx|*|5|direction:T5` | reject | G3 | — | 0.0335 | 185 |
 | `AMMIM-GBM@am1.2#fx|*|5|direction:T6` | promotable | — | — | 0.143 | 185 |
-| `AMMIM-STK@am1.2#fx|*|60|direction:T6` | insufficient | — | G10 | 0.1455 | 15 |
 | `AMMIM-GBM@am1.2#stock|*|5|direction:T1` | promotable | — | — | 0.1266 | 66 |
 | `AMMIM-STK@am1.2#stock|*|5|direction:T3` | promotable | — | — | 0.1294 | 66 |
 | `AMMIM-GBM@am1.2#stock|*|5|direction:T4` | promotable | — | — | 0.2096 | 66 |
 | `AMMIM-LIN@am1.2#stock|*|5|direction:T5` | promotable | — | — | 0.2156 | 66 |
 | `AMMIM-LIN@am1.2#stock|*|5|direction:T6` | promotable | — | — | 0.2094 | 66 |
-| `AMMIM-STK@am1.2#stock|*|20|direction:T3` | insufficient | — | G10 | 0.1256 | 16 |
-| `AMMIM-STK@am1.2#stock|*|20|direction:T4` | insufficient | — | G10 | 0.1577 | 16 |
-| `AMMIM-LIN@am1.2#stock|*|20|direction:T5` | insufficient | — | G10 | 0.1818 | 16 |
-| `AMMIM-GBM@am1.2#stock|*|20|direction:T6` | insufficient | — | G10 | 0.1381 | 16 |
 | `AMMIM-STK@am1.2#eqfund|*|5|direction:T3` | promotable | — | — | 0.0761 | 70 |
 | `AMMIM-LIN@am1.2#eqfund|*|5|direction:T4` | promotable | — | — | 0.0651 | 70 |
 | `AMMIM-STK@am1.2#eqfund|*|5|direction:T5` | promotable | — | — | 0.0804 | 70 |
-| `AMMIM-B1@am1.2#cmdty|*|5|direction:T3` | reject | G6 | — | 0.0083 | 155 |
-| `AMMIM-B1@am1.2#cmdty|*|5|direction:T5` | reject | G6 | — | 0.0171 | 155 |
-| `AMMIM-B1@am1.2#world|*|5|direction:T3` | reject | G6 | — | 0.0137 | 156 |
-| `AMMIM-B1@am1.2#world|*|5|direction:T5` | reject | G6 | — | 0.019 | 156 |
-| `AMMIM-PPREV@am1.2#index|*|5|direction:T3` | insufficient | — | G10 | 0.1498 | 24 |
 
 ## Challengers that pass the gate (not in production)
 
