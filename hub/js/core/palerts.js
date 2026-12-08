@@ -176,7 +176,7 @@
     return out; }
   function GR(g, l) { var G = Hub.posreview && (l === 'en' ? Hub.posreview.GRADEEN : Hub.posreview.GRADE); return (G && G[g]) || g; }
 
-  Hub.palerts = { KEY: KEY, TYPES: TYPES, defaults: defaults, route: route, digest: digest, digestDue: digestDue, reviewEvents: reviewEvents, replay: replay, text: text, teh: teh, quiet: quiet, tick: tick, setSet: setSet, state: load, log: log, attention: attention, lastDigest: function () { return LASTDIGEST; } };
+  Hub.palerts = { macroEvents: macroEvents, KEY: KEY, TYPES: TYPES, defaults: defaults, route: route, digest: digest, digestDue: digestDue, reviewEvents: reviewEvents, replay: replay, text: text, teh: teh, quiet: quiet, tick: tick, setSet: setSet, state: load, log: log, attention: attention, lastDigest: function () { return LASTDIGEST; } };
   if (Hub.portfolio) Hub.portfolio.replay = replay;
   // run while a page is open: every minute, and shortly after the data changes
   try { if (root.document && !root.HUB_HEADLESS && root.document.addEventListener) { var T = null, ev = function () { clearTimeout(T); T = setTimeout(function () { tick(); }, 4000); }; root.document.addEventListener('hub:store', function (e) { var k = e && e.detail && e.detail.k; if (k === 'hub.central.v1' || k === 'hub.portfolio.v1' || k === 'hub.livepx.v1' || k === 'hub.scenario.v1') ev(); });
