@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '50 6,10,14,18,22 * * *'
   workflow_dispatch:
+  push:   # test runs on the development branch only
+    branches: ['claude/project-thread-a1ss22']
+    paths: ['scripts/intel/collect.mjs', '.github/workflows/intel-collect.yml']
 permissions:
   contents: write
 concurrency:
