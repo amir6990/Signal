@@ -53,10 +53,10 @@
     --input: #0a4fd0;
     --input-bg: rgba(10, 79, 208, 0.05);
     --link: #137a45;
-    --accent: #a56c12;
-    --accent-2: #1b7f88;
-    --good: #1d8a5b;
-    --warn: #b8640d;
+    --accent: #986311;
+    --accent-2: #1a7a83;
+    --good: #1a7e53;
+    --warn: #a75b0c;
     --crit: #c23634;
     --hist: rgba(0, 0, 0, 0.025);
     --heat-lo: #e08c88;
@@ -76,10 +76,10 @@
   --input: #0a4fd0;
   --input-bg: rgba(10, 79, 208, 0.05);
   --link: #137a45;
-  --accent: #a56c12;
-  --accent-2: #1b7f88;
-  --good: #1d8a5b;
-  --warn: #b8640d;
+  --accent: #986311;
+  --accent-2: #1a7a83;
+  --good: #1a7e53;
+  --warn: #a75b0c;
   --crit: #c23634;
   --hist: rgba(0, 0, 0, 0.025);
   --heat-lo: #e08c88;
@@ -701,3 +701,40 @@ details.fold { margin: .6rem 0; } details.fold > summary { cursor: pointer; padd
 .tfind input { max-width: 18rem; flex: 1 1 10rem; }
 th[aria-sort="ascending"]::after { content:" ▲"; font-size:.7em; } th[aria-sort="descending"]::after { content:" ▼"; font-size:.7em; }
 .tf-row th { padding: .15rem .25rem; font-weight: normal; } .tf-ctl { width: 100%; min-width: 4.5rem; font: inherit; font-size: .8em; padding: .15rem .25rem; }
+
+/* ---------------------------------------------------------------------
+ * Touch targets and minimum label size on touch screens (2026-12-08).
+ * Desktop (fine pointer) keeps the dense workbench sizes unchanged.
+ * Controls reach 44px (Apple HIG / WCAG 2.5.5); in-table cells stop at
+ * 36px so models stay readable on a phone. Micro labels go no smaller
+ * than 0.72rem. Uses min-height only, so no fixed layout is broken.
+ * --------------------------------------------------------------------- */
+/* ---- decision-first navigation (js/core/area.js) ---- */
+.nav-link[hidden] { display: none !important; }
+.nav-link.nav-area { justify-content: flex-start; }
+.nav-main .nav-area.active { color: var(--fg); background: var(--panel-2); }
+.nav-main .nav-area.active .nav-num { color: var(--accent); }
+.nav-link.nav-system { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.area-head { margin: 0 0 12px; }
+.area-head .eyebrow { margin: 0; }
+.area-q { margin: 2px 0 0; font-size: 0.95rem; color: var(--muted); }
+.attention { border-inline-start: 3px solid var(--accent); }
+.attn-list { margin: 0; padding-inline-start: 1.4em; display: flex; flex-direction: column; gap: 6px; }
+.attn.sev-1 a { color: var(--crit); font-weight: 600; }
+.attn.sev-2 a { color: var(--warn); }
+.attn.stale a { opacity: 0.7; }
+.attn .chip { margin-inline-start: 6px; }
+.gear-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1rem; line-height: 1; }
+@media (pointer: coarse) {
+  .btn, .seg-btn, .f-text, .f-sel, .f-in, .tab, .lang-switch button { min-height: 44px; }
+  .btn, .seg-btn, .f-text, .f-sel, .f-in { height: auto; }
+  .icon-btn { width: 44px; height: 44px; }
+  .nav-link, .nav-sec, .gear-btn { min-height: 44px; }
+  .mini { min-height: 36px; min-width: 36px; }
+  .cell-in, .cell-txt, .cell-sel, .cl-in { height: 36px; }
+  .grid th, .grid td, .grid.list th, .grid.list td { height: 38px; }
+  .chip, .tab-grp-lbl, .src-tag, .note-dot, .tag { font-size: 0.72rem; }
+  .note-dot { width: 20px; height: 20px; }
+}
+/* Keep the language switch whole on narrow screens (the Persian label was clipped to "رسی"). */
+.lang-switch { flex: none; } .lang-switch button { white-space: nowrap; }

@@ -1,0 +1,1426 @@
+{
+ "tree": "default a8a337c + PR #1 4e95108 merged locally (c073e04)",
+ "at": "2026-12-08T06:16:44.401Z",
+ "areas": {
+  "a01": {
+   "area": "a01",
+   "title": "Application stability and performance",
+   "at": "2026-12-08T06:09:33.887Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 3
+   },
+   "checks": [
+    {
+     "id": "A01.1",
+     "status": "PASS",
+     "criterion": "every module page renders its first view in < 5 s on desktop (bundled data, from disk)",
+     "evidence": "desk.html 583 ms; trading.html 131 ms; iran.html 123 ms; strategy.html 170 ms; statements.html 127 ms; valuation.html 121 ms; financing.html 134 ms; bonds.html 143 ms; ipo.html 140 ms; ib.html 134 ms; pe.html 136 ms; index.html 120 ms; app.html 313 ms; JS heap after the tour 48 MB",
+     "metric": [
+      {
+       "f": "desk.html",
+       "ms": 583,
+       "ok": true
+      },
+      {
+       "f": "trading.html",
+       "ms": 131,
+       "ok": true
+      },
+      {
+       "f": "iran.html",
+       "ms": 123,
+       "ok": true
+      },
+      {
+       "f": "strategy.html",
+       "ms": 170,
+       "ok": true
+      },
+      {
+       "f": "statements.html",
+       "ms": 127,
+       "ok": true
+      },
+      {
+       "f": "valuation.html",
+       "ms": 121,
+       "ok": true
+      },
+      {
+       "f": "financing.html",
+       "ms": 134,
+       "ok": true
+      },
+      {
+       "f": "bonds.html",
+       "ms": 143,
+       "ok": true
+      },
+      {
+       "f": "ipo.html",
+       "ms": 140,
+       "ok": true
+      },
+      {
+       "f": "ib.html",
+       "ms": 134,
+       "ok": true
+      },
+      {
+       "f": "pe.html",
+       "ms": 136,
+       "ok": true
+      },
+      {
+       "f": "index.html",
+       "ms": 120,
+       "ok": true
+      },
+      {
+       "f": "app.html",
+       "ms": 313,
+       "ok": true
+      }
+     ]
+    },
+    {
+     "id": "A01.2",
+     "status": "PASS",
+     "criterion": "no uncaught page error while opening every page",
+     "evidence": "none",
+     "metric": 0
+    },
+    {
+     "id": "A01.3",
+     "status": "PASS",
+     "criterion": "phone (iPhone 13 profile) with the real published data: first view < 5 s, central verdicts loaded < 30 s, no page error",
+     "evidence": "first view 612 ms, 1055 central verdicts after 1505 ms, heap 78 MB, page errors 0; external requests blocked: 2",
+     "metric": {
+      "firstView": 612,
+      "synced": 1505,
+      "verdicts": 1055,
+      "heapMB": 78
+     }
+    }
+   ]
+  },
+  "a02": {
+   "area": "a02",
+   "title": "Market data correctness and freshness",
+   "at": "2026-12-08T06:08:12.361Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 6,
+    "FAIL": 2
+   },
+   "checks": [
+    {
+     "id": "A02.1",
+     "status": "PASS",
+     "criterion": "last cloud-engine run is less than 24 h old and finished without error",
+     "evidence": "cloud-engine.json at 2026-12-07T17:18:45.232Z (12.8 h ago), engine.ok=true, sample=false, run 463 s",
+     "metric": 12.8
+    },
+    {
+     "id": "A02.2",
+     "status": "PASS",
+     "criterion": "every live feed store (prices, news, central verdict) is less than 24 h old and not sample data",
+     "evidence": "hub.sig-gold.v1 12.9h; hub.sig-fx.v1 12.9h; hub.sigglobal.v1 12.9h; hub.sigoptions.v1 12.9h; hub.sigtemporal.v1 12.9h; hub.longview.v1 12.9h; hub.sigstocks.v1 12.9h; hub.news.v1 12.9h; hub.central.v1 12.8h; hub.ammimnow.v1 12.8h",
+     "metric": "10/10"
+    },
+    {
+     "id": "A02.3",
+     "status": "PASS",
+     "criterion": "research / model stores (model lab, AMMIM fit, research engine) are less than 8 days old",
+     "evidence": "hub.scorecard.v1 0.5d; hub.tradedesk.v1 no time; hub.ammim.v1 4.5d; hub.modellab.v1 7.2d; hub.research.v1 5.7d",
+     "metric": "5/5"
+    },
+    {
+     "id": "A02.4",
+     "status": "PASS",
+     "criterion": "TSE watch list: ≥ 90 % of symbols have the last expected session at publish time; ≤ 5 % lag more than 5 sessions",
+     "evidence": "789 symbols; expected session 20261207 (published 2026-12-07T17:18:44.476Z); current 733, 1–5 behind 37, >5 behind 19 (suspended / halted symbols are expected here); cloud-engine summary: {\"n\":1669,\"max\":20261207,\"atMax\":1087,\"within5\":1117}; expected session as of now 20261207",
+     "metric": 0.929
+    },
+    {
+     "id": "A02.5",
+     "status": "FAIL",
+     "criterion": "gold, FX, global and Iran-economy series: last row within 3 days (global within 4) of the publish time",
+     "evidence": "stale: sigglobal.v1:wti=20261118, sigglobal.v1:ng=20261118, sigglobal.v1:ust10=20261203, sigglobal.v1:alu=20261118",
+     "metric": "34/38"
+    },
+    {
+     "id": "A02.6",
+     "status": "PASS",
+     "criterion": "same instrument in two stores agrees within 2 % (free-market USD: sig-fx vs longview; ounce: sig-gold)",
+     "evidence": "last sig-fx 20261207=2910000, longview 20261207=2910000; ratio median 1.0000 over 60 common days; days off by >2 %: 0",
+     "metric": 0
+    },
+    {
+     "id": "A02.7",
+     "status": "FAIL",
+     "criterion": "price rows are internally consistent: low ≤ open, close ≤ high, all > 0 (last 250 rows of every gold/FX/global/Iran series)",
+     "evidence": "151 of 9500 rows break OHLC order: hub.sig-gold.v1:mesghal@20260907 o1009830000 h999990000 l1000010000 c998970000; hub.sig-gold.v1:mesghal@20261121 o1007160000 h999990000 l1000010000 c993960000; hub.sig-gold.v1:sekee@20260629 o1749800000 h1749400000 l1689800000 c1690050000; hub.sig-gold.v1:sekee@20260707 o1789800000 h1790000000 l1789800000 c1799800000; hub.sig-gold.v1:sekee@20260906 o2379950000 h2385100000 l2345049059 c2339900000; hub.sig-gold.v1:sekee@20260908 o2300100000 h2350100000 l2349950000 c2349950000; hub.sig-gold.v1:nim@20260131 o1000300000 h999900000 l1000300000 c1033200000; hub.sig-gold.v1:nim@20260201 o1024400000 h999600000 l1001100000 c998800000",
+     "metric": "151/9500"
+    },
+    {
+     "id": "A02.8",
+     "status": "PASS",
+     "criterion": "source reachability probe (cloud-probe.json) is less than 7 days old and every source answered",
+     "evidence": "probe 2026-12-03T09:17:52.907Z (4.9 d ago): 13 sources, failing: none; Telegram API curl: curl -4: 401 0.260060s / curl -6: 000 0.000553sFAIL / curl : 401 0.419113s",
+     "metric": 4.9
+    }
+   ]
+  },
+  "a03": {
+   "area": "a03",
+   "title": "Historical data integrity",
+   "at": "2026-12-08T06:08:19.252Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 6,
+    "FAIL": 2,
+    "PARTIAL": 5
+   },
+   "checks": [
+    {
+     "id": "A03.1",
+     "status": "PASS",
+     "criterion": "history guard: an update never shortens a stored series (fresh tail of 40 rows into 1,000 stored)",
+     "evidence": "stored 1000 + 40 new sessions → 1040 rows, first date kept: true",
+     "metric": 1040
+    },
+    {
+     "id": "A03.2",
+     "status": "PASS",
+     "criterion": "history guard: a fresh series in another unit (×10, rial vs toman) is not mixed into the stored one and is reported",
+     "evidence": "result 500 rows, mixed units: false, report: [{\"path\":\"x\",\"kind\":\"unit\",\"old\":500,\"fresh\":100,\"kept\":\"old\"}]",
+     "metric": null
+    },
+    {
+     "id": "A03.3",
+     "status": "PASS",
+     "criterion": "history guard: stored official rows after the fresh range are kept; a provisional (live) row is replaced",
+     "evidence": "300 stored (last provisional), fresh covers the middle → 299 rows, provisional kept: false",
+     "metric": 299
+    },
+    {
+     "id": "A03.4",
+     "status": "FAIL",
+     "criterion": "history guard: rows arriving out of order or duplicated are normalised (sorted, one row per date)",
+     "evidence": "fresh rows reversed + 2 duplicates → duplicates 0, out-of-order 4 (merge concatenates; it does not sort or de-duplicate)",
+     "metric": {
+      "n": 206,
+      "from": 20230101,
+      "to": 20231007,
+      "dup": 0,
+      "unord": 4,
+      "gap10": 0,
+      "maxGap": 3,
+      "nonpos": 0
+     }
+    },
+    {
+     "id": "A03.5",
+     "status": "PARTIAL",
+     "criterion": "history guard: the 3,000-row cap drops the oldest rows silently (≈ 12 years of sessions)",
+     "evidence": "3000 stored + 10 new → 3000 rows; oldest date 20100102 → 20100116; dropped rows reported: false",
+     "metric": {
+      "cap": 3000,
+      "after": 3000
+     }
+    },
+    {
+     "id": "A03.6",
+     "status": "PARTIAL",
+     "criterion": "stock history base set is complete and is the one stocks.json names (same publish time, same shard count)",
+     "evidence": "stocks.json names base {\"publishedAt\":\"2026-11-21T11:39:01.325Z\",\"shards\":16}; stocks-base.json says publishedAt 2026-12-01T09:31:50.215Z, shards 16, by pc; missing files: none; base age 6.9 d (design: weekly)",
+     "metric": {
+      "named": {
+       "publishedAt": "2026-11-21T11:39:01.325Z",
+       "shards": 16
+      },
+      "found": {
+       "publishedAt": "2026-12-01T09:31:50.215Z",
+       "shards": 16,
+       "by": "pc"
+      }
+     }
+    },
+    {
+     "id": "A03.7",
+     "status": "PARTIAL",
+     "criterion": "stock tail and base agree on the overlapping sessions (close within 0.1 %; revisions after capital increases excepted)",
+     "evidence": "31 of 50672 overlapping rows differ: سیلور@20261121: base 10641 tail 10630; ولیز@20261121: base 5550 tail 5540; نقرا@20261121: base 7885 tail 7866; ریتون@20261121: base 21810 tail 21893; نقرین@20261121: base 8433 tail 8412",
+     "metric": "31/50672"
+    },
+    {
+     "id": "A03.8",
+     "status": "PASS",
+     "criterion": "stock history after base + tail merge: no duplicate dates, no out-of-order rows, no non-positive closes",
+     "evidence": "1669 symbols; duplicates 0, out-of-order 0, non-positive 0",
+     "metric": {
+      "dup": 0,
+      "unord": 0,
+      "nonpos": 0
+     }
+    },
+    {
+     "id": "A03.9",
+     "status": "PARTIAL",
+     "criterion": "stock history depth: median ≥ 1,250 sessions (engine validation need); share below 260 (short/medium need) reported",
+     "evidence": "rows per symbol min 2 / p10 35 / median 643 / max 1254; ≥1250: 23; <260: 633; at the 3,000 cap: 0",
+     "metric": {
+      "min": 2,
+      "p10": 35,
+      "med": 643,
+      "max": 1254
+     }
+    },
+    {
+     "id": "A03.10",
+     "status": "PARTIAL",
+     "criterion": "stock history gaps: gaps longer than 20 sessions (beyond Nowruz closures, which the Sat–Wed calendar here does not model) are rare (< 5 % of symbols)",
+     "evidence": "1134 of 1669 symbols have at least one gap > 20 sessions; largest: پویا 788, مرقام2 742, خاتم4 470, گکوثر2 444, دیوان 340",
+     "metric": 1134
+    },
+    {
+     "id": "A03.11",
+     "status": "PASS",
+     "criterion": "gold / FX / global / Iran-economy series: no duplicates, no out-of-order rows, no non-positive closes",
+     "evidence": "38 series clean",
+     "metric": 0
+    },
+    {
+     "id": "A03.12",
+     "status": "FAIL",
+     "criterion": "no series is silently truncated at the 3,000-row cap (oldest history lost)",
+     "evidence": "at cap: sig-gold:ons (3000 rows from 20150717), sig-gold:price_dollar_rl (3000 rows from 20151213), sig-gold:geram18 (3000 rows from 20151107), sig-gold:geram24 (3000 rows from 20151111), sig-gold:mesghal (3000 rows from 20151108), sig-gold:sekee (3000 rows from 20151111), sig-gold:sekeb (3000 rows from 20150922), sig-gold:nim (3000 rows from 20150701), sig-gold:rob (3000 rows from 20150607), sig-gold:gerami (3000 rows from 20150303), sig-fx:price_dollar_rl (3000 rows from 20151213), sig-fx:price_eur (3000 rows from 20150922), sig-fx:price_aed (3000 rows from 20150906), sigglobal:brent (3000 rows from 20170704)",
+     "metric": 14
+    },
+    {
+     "id": "A03.13",
+     "status": "PASS",
+     "criterion": "gold / FX / global series depth (rows, first date) — reported for the data-source section",
+     "evidence": "sig-gold:ons 3000 (20150717→20261207, max gap 3); sig-gold:price_dollar_rl 3000 (20151213→20261207, max gap 9); sig-gold:geram18 3000 (20151107→20261207, max gap 10); sig-gold:geram24 3000 (20151111→20261207, max gap 10); sig-gold:mesghal 3000 (20151108→20261207, max gap 6); sig-gold:sekee 3000 (20151111→20261207, max gap 6); sig-gold:sekeb 3000 (20150922→20261207, max gap 6); sig-gold:nim 3000 (20150701→20261207, max gap 11); sig-gold:rob 3000 (20150607→20261207, max gap 11); sig-gold:gerami 3000 (20150303→20261207, max gap 13); sig-gold:silver_999 1742 (20201031→20261207, max gap 60); sig-fx:price_dollar_rl 3000 (20151213→20261207, max gap 9); sig-fx:crypto-tether-irr 2085 (20201112→20261207, max gap 60); sig-fx:price_eur 3000 (20150922→20261207, max gap 10); sig-fx:price_aed 3000 (20150906→20261207, max gap 10); sigglobal:btc 1515 (20221015→20261207, max gap 1); sigglobal:eth 1515 (20221015→20261207, max gap 1); sigglobal:brent 3000 (20170704→20261205, max gap 3); sigglobal:wti 1256 (20211118→20261118, max gap 4); sigglobal:ng 1257 (20211118→20261118, max gap 4); sigglobal:ust10 1267 (20211117→20261203, max gap 4); sigglobal:copper 1337 (20211118→20261204, max gap 4); sigglobal:alu 1256 (20211118→20261118, max gap 4); sigglobal:ffr 1284 (20221009→20261204, max gap 4); sigglobal:silver 509 (20241122→20261204, max gap 4); sigglobal:usdt 369 (20251204→20261207, max gap 1); longview:شاخص کل بورس 913 (20230219→20261207, max gap 5); longview:شاخص هم‌وزن بورس 913 (20230219→20261207, max gap 5); longview:دلار آزاد تهران 917 (20231004→20261207, max gap 9); longview:تتر (USDT) 920 (20240521→20261207, max gap 5); longview:یورو 917 (20231004→20261207, max gap 10); longview:درهم امارات 917 (20231004→20261207, max gap 10); longview:سکه امامی 917 (20231015→20261207, max gap 5); longview:طلای ۱۸ عیار 917 (20231005→20261207, max gap 10); longview:انس جهانی طلا 915 (20230720→20261207, max gap 3); longview:نفت برنت 916 (20240111→20261207, max gap 6); longview:بیت‌کوین (دلار) 919 (20240602→20261207, max gap 1); longview:شاخص کل به دلار 913 (20230219→20261207, max gap 5)",
+     "metric": [
+      [
+       "sig-gold:ons",
+       3000,
+       20150717,
+       20261207,
+       3
+      ],
+      [
+       "sig-gold:price_dollar_rl",
+       3000,
+       20151213,
+       20261207,
+       9
+      ],
+      [
+       "sig-gold:geram18",
+       3000,
+       20151107,
+       20261207,
+       10
+      ],
+      [
+       "sig-gold:geram24",
+       3000,
+       20151111,
+       20261207,
+       10
+      ],
+      [
+       "sig-gold:mesghal",
+       3000,
+       20151108,
+       20261207,
+       6
+      ],
+      [
+       "sig-gold:sekee",
+       3000,
+       20151111,
+       20261207,
+       6
+      ],
+      [
+       "sig-gold:sekeb",
+       3000,
+       20150922,
+       20261207,
+       6
+      ],
+      [
+       "sig-gold:nim",
+       3000,
+       20150701,
+       20261207,
+       11
+      ],
+      [
+       "sig-gold:rob",
+       3000,
+       20150607,
+       20261207,
+       11
+      ],
+      [
+       "sig-gold:gerami",
+       3000,
+       20150303,
+       20261207,
+       13
+      ],
+      [
+       "sig-gold:silver_999",
+       1742,
+       20201031,
+       20261207,
+       60
+      ],
+      [
+       "sig-fx:price_dollar_rl",
+       3000,
+       20151213,
+       20261207,
+       9
+      ],
+      [
+       "sig-fx:crypto-tether-irr",
+       2085,
+       20201112,
+       20261207,
+       60
+      ],
+      [
+       "sig-fx:price_eur",
+       3000,
+       20150922,
+       20261207,
+       10
+      ],
+      [
+       "sig-fx:price_aed",
+       3000,
+       20150906,
+       20261207,
+       10
+      ],
+      [
+       "sigglobal:btc",
+       1515,
+       20221015,
+       20261207,
+       1
+      ],
+      [
+       "sigglobal:eth",
+       1515,
+       20221015,
+       20261207,
+       1
+      ],
+      [
+       "sigglobal:brent",
+       3000,
+       20170704,
+       20261205,
+       3
+      ],
+      [
+       "sigglobal:wti",
+       1256,
+       20211118,
+       20261118,
+       4
+      ],
+      [
+       "sigglobal:ng",
+       1257,
+       20211118,
+       20261118,
+       4
+      ],
+      [
+       "sigglobal:ust10",
+       1267,
+       20211117,
+       20261203,
+       4
+      ],
+      [
+       "sigglobal:copper",
+       1337,
+       20211118,
+       20261204,
+       4
+      ],
+      [
+       "sigglobal:alu",
+       1256,
+       20211118,
+       20261118,
+       4
+      ],
+      [
+       "sigglobal:ffr",
+       1284,
+       20221009,
+       20261204,
+       4
+      ],
+      [
+       "sigglobal:silver",
+       509,
+       20241122,
+       20261204,
+       4
+      ],
+      [
+       "sigglobal:usdt",
+       369,
+       20251204,
+       20261207,
+       1
+      ],
+      [
+       "longview:شاخص کل بورس",
+       913,
+       20230219,
+       20261207,
+       5
+      ],
+      [
+       "longview:شاخص هم‌وزن بورس",
+       913,
+       20230219,
+       20261207,
+       5
+      ],
+      [
+       "longview:دلار آزاد تهران",
+       917,
+       20231004,
+       20261207,
+       9
+      ],
+      [
+       "longview:تتر (USDT)",
+       920,
+       20240521,
+       20261207,
+       5
+      ],
+      [
+       "longview:یورو",
+       917,
+       20231004,
+       20261207,
+       10
+      ],
+      [
+       "longview:درهم امارات",
+       917,
+       20231004,
+       20261207,
+       10
+      ],
+      [
+       "longview:سکه امامی",
+       917,
+       20231015,
+       20261207,
+       5
+      ],
+      [
+       "longview:طلای ۱۸ عیار",
+       917,
+       20231005,
+       20261207,
+       10
+      ],
+      [
+       "longview:انس جهانی طلا",
+       915,
+       20230720,
+       20261207,
+       3
+      ],
+      [
+       "longview:نفت برنت",
+       916,
+       20240111,
+       20261207,
+       6
+      ],
+      [
+       "longview:بیت‌کوین (دلار)",
+       919,
+       20240602,
+       20261207,
+       1
+      ],
+      [
+       "longview:شاخص کل به دلار",
+       913,
+       20230219,
+       20261207,
+       5
+      ]
+     ]
+    }
+   ]
+  },
+  "a04": {
+   "area": "a04",
+   "title": "Economic Intelligence source quality and reporting",
+   "at": "2026-12-08T06:08:22.145Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 2,
+    "FAIL": 1,
+    "PARTIAL": 1,
+    "NOTBUILT": 1
+   },
+   "checks": [
+    {
+     "id": "A04.1",
+     "status": "PASS",
+     "criterion": "news collector: every configured feed answered in the last run",
+     "evidence": "مهر · اقتصاد (30, direct); ایسنا · اقتصاد (30, direct); ایرنا · اقتصاد (30, direct); دنیای اقتصاد (30, direct); بورس نیوز (100, direct); خبرآنلاین · اقتصاد (30, direct); تجارت نیوز (100, direct); Bing News · بورس تهران (12, direct); Bing News · دلار، طلا و سکه (12, direct); Bing News · بانک مرکزی و تورم (11, direct); سنا (پایگاه خبری بازار سرمایه) (10, rss2json); Federal Reserve · press releases (20, direct); Google News · oil, Fed, gold (10, rss2json); ECB · press (15, direct)",
+     "metric": "14/14"
+    },
+    {
+     "id": "A04.2",
+     "status": "PASS",
+     "criterion": "every news item carries title, link, timestamp and source",
+     "evidence": "0 incomplete of 800",
+     "metric": "800/800"
+    },
+    {
+     "id": "A04.3",
+     "status": "FAIL",
+     "criterion": "news history is kept (archive ≥ 90 days) so developments can be traced and forecasts graded",
+     "evidence": "published store holds 800 items spanning 2.2 days (2026-12-05 → 2026-12-07); older items are dropped (rolling list, no archive)",
+     "metric": 2.2
+    },
+    {
+     "id": "A04.4",
+     "status": "PARTIAL",
+     "criterion": "tier-A official sources (CBI, Statistical Centre, SEO/Codal, Fed, ECB) are among the feeds",
+     "evidence": "official sources present: Federal Reserve, ECB; Iranian official sources (CBI, SCI, Codal, SEO) are not collected — Iranian coverage is press RSS (ISNA, IRNA, Mehr, Donya-e-Eqtesad, Boursenews …) and Bing/Google news searches",
+     "metric": [
+      "Federal Reserve",
+      "ECB"
+     ]
+    },
+    {
+     "id": "A04.5",
+     "status": "NOTBUILT",
+     "criterion": "Economic Intelligence capability (evidence store, early-warning detectors, development cards, forecast ledger, brief) is built",
+     "evidence": "design approved for review only (no hub.intel.v1 / hub.newsarchive.v1 code); existing pieces: news.js (feeds), efi.js (on-demand report), iranmacro.js (manual monthly entry)",
+     "metric": null
+    }
+   ]
+  },
+  "a05": {
+   "area": "a05",
+   "title": "Scenario and forecasting validation",
+   "at": "2026-12-08T06:08:19.754Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 1,
+    "FAIL": 3,
+    "NOTBUILT": 1
+   },
+   "checks": [
+    {
+     "id": "A05.1",
+     "status": "PASS",
+     "criterion": "forecast models are selected on a validation segment and tested on an untouched holdout (walk-forward design present)",
+     "evidence": "example g:ons: validation from 20190715 (1360 obs), holdout from 20241002 (584 obs), DM test p-values stored per model",
+     "metric": null
+    },
+    {
+     "id": "A05.2",
+     "status": "FAIL",
+     "criterion": "share of asset × horizon cells with an approved (holdout-validated) forecast model is ≥ 25 %",
+     "evidence": "model-lab selection matrix (2026-12-01): approved 2 of 183 cells; trial 38, rejected 45, none 98. Forecasts for the other cells carry no validated skill.",
+     "metric": {
+      "none": 98,
+      "rejected": 45,
+      "trial": 38,
+      "approved": 2,
+      "total": 183
+     }
+    },
+    {
+     "id": "A05.3",
+     "status": "FAIL",
+     "criterion": "AMMIM: skill measured on validation survives on the holdout (no decay from validation to holdout)",
+     "evidence": "S: validation 0.047 → holdout 0.013 (n 30); M: validation 0.078 → holdout -0.076 (n 24); L: validation 0.196 → holdout -0.291 (n 31)",
+     "metric": {
+      "S": {
+       "n": 30,
+       "val": 0.04696667,
+       "hold": 0.01327333
+      },
+      "M": {
+       "n": 24,
+       "val": 0.07824583,
+       "hold": -0.07598333
+      },
+      "L": {
+       "n": 31,
+       "val": 0.1963226,
+       "hold": -0.291329
+      }
+     }
+    },
+    {
+     "id": "A05.4",
+     "status": "FAIL",
+     "criterion": "forecast ledger: forecasts are hash-chained and their real outcomes are being graded",
+     "evidence": "ledger 2026-12-02T13:56:00.420Z: 5481 forecasts registered, chain verified true; outcomes graded: 0 (hash GENESIS) — no forecast has been scored against what happened",
+     "metric": {
+      "forecasts": 5481,
+      "outcomes": 0,
+      "chainOK": true
+     }
+    },
+    {
+     "id": "A05.5",
+     "status": "NOTBUILT",
+     "criterion": "integrated scenario forecasting (base / upside / downside with probabilities, linked to Economic Intelligence) exists",
+     "evidence": "no integrated scenario module; per-asset scenario text exists (Hub.dossier, time-price) but no shared scenario engine (thread \"integrated scenario forecasting\" is scoping)",
+     "metric": null
+    }
+   ]
+  },
+  "a06": {
+   "area": "a06",
+   "title": "Investment opportunity ranking",
+   "at": "2026-12-08T06:08:19.761Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 3,
+    "PARTIAL": 1,
+    "NOTBUILT": 1
+   },
+   "checks": [
+    {
+     "id": "A06.1",
+     "status": "PASS",
+     "criterion": "ranking is a strict order: ranks are unique and run 1..N without holes",
+     "evidence": "845 ranked of 1055; contiguous 1..N: true",
+     "metric": 845
+    },
+    {
+     "id": "A06.2",
+     "status": "PASS",
+     "criterion": "rank follows the published priority score (higher priority never ranked below lower, after concentration discount)",
+     "evidence": "0 adjacent inversions of the priority score in 845 ranked rows (the concentration / correlation discount re-orders by design: see opprank.js)",
+     "metric": 0
+    },
+    {
+     "id": "A06.3",
+     "status": "PARTIAL",
+     "criterion": "at least one ranked opportunity has passed validation (an actionable, validated buy exists or \"no opportunity\" is stated)",
+     "evidence": "validation status of ranked rows: {\"rej\":814,\"review\":11,\"cond\":14,\"exp\":6}; top 5: 1. تتر (USDT) (ردشده, conf 83); 2. تکپاد (ردشده, conf 88); 3. سکه بهار آزادی (ردشده, conf 81); 4. دارونو (ردشده, conf 90); 5. صنم (ردشده, conf 88). The list ranks unvalidated ideas; the UI labels them «در انتظار تأیید» — useful as a watch list, not as decisions.",
+     "metric": {
+      "rej": 814,
+      "review": 11,
+      "cond": 14,
+      "exp": 6
+     }
+    },
+    {
+     "id": "A06.4",
+     "status": "PASS",
+     "criterion": "every ranked row states why (reason text) and its validation status",
+     "evidence": "0 ranked rows without reason or status",
+     "metric": 0
+    },
+    {
+     "id": "A06.5",
+     "status": "NOTBUILT",
+     "criterion": "ranking quality is measured: realised outcome of top-ranked vs bottom-ranked ideas over time",
+     "evidence": "no rank-decile performance record found in the published stores (scorecard holds per-signal records, not rank buckets)",
+     "metric": null
+    }
+   ]
+  },
+  "a07": {
+   "area": "a07",
+   "title": "Entry, target, stop and risk calculations",
+   "at": "2026-12-08T06:08:19.851Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 4,
+    "PARTIAL": 2,
+    "SKIP": 1,
+    "FAIL": 1
+   },
+   "checks": [
+    {
+     "id": "A07.1",
+     "status": "PASS",
+     "criterion": "every record that carries a plan has finite entry zone, stop and three targets",
+     "evidence": "1033 of 1055 records carry a plan; incomplete: none",
+     "metric": "1033/1033"
+    },
+    {
+     "id": "A07.2",
+     "status": "PASS",
+     "criterion": "plan geometry: long = stop < entry-low ≤ entry-high < T1 ≤ T2 ≤ T3; short/sell = mirror image",
+     "evidence": "1029 long, 4 short/sell plans; broken geometry: none",
+     "metric": {
+      "longs": 1029,
+      "shorts": 4,
+      "bad": 0
+     }
+    },
+    {
+     "id": "A07.3",
+     "status": "PARTIAL",
+     "criterion": "published R:R equals (T2 − price) ÷ (price − stop) within 1 % (reward and risk measured from the current price)",
+     "evidence": "4 mismatches: o:طهرم1043 px 14699 stop 23412.8 T2 5853.2 rr 1; o:طهرم1042 px 9273.5 stop 14620.8 T2 3655.2 rr 1; o:ضهرم1045 px 5350.5 stop 3285 T2 10950 rr 2.5; o:طملی1006 px 1129 stop 1768 T2 442 rr 1",
+     "metric": "1021/1025"
+    },
+    {
+     "id": "A07.4",
+     "status": "PARTIAL",
+     "criterion": "stop distance is plausible: 0.5 % – 40 % of price (no zero-risk or absurd plans)",
+     "evidence": "stop distance p10/median/p90 = 4.7% / 7.5% / 10.0%; outside 0.5–40 %: 15 (s:سیلور 0.1%, g:price_eur 0.4%, s:ثقزوی 0.0%, s:عمارت دی 0.0%, s:ولپارس 0.1%, s:کطبس 0.4%)",
+     "metric": {
+      "p10": 0.047,
+      "med": 0.075,
+      "p90": 0.1
+     }
+    },
+    {
+     "id": "A07.5",
+     "status": "PASS",
+     "criterion": "entry zone is near the market: mid-zone within 15 % of the last price",
+     "evidence": "0 plans with the entry zone > 15 % from price",
+     "metric": 0
+    },
+    {
+     "id": "A07.6",
+     "status": "SKIP",
+     "criterion": "an actionable buy (tier buy/go) is only published with R:R ≥ 1.5 and an approved validation status",
+     "evidence": "no actionable buy in this snapshot (tiers: {\"wait\":832,\"none\":210,\"floor\":13}) — the rule cannot be exercised on real output; it is a gate check for later snapshots",
+     "metric": {
+      "actionable": 0,
+      "tiers": {
+       "wait": 832,
+       "none": 210,
+       "floor": 13
+      }
+     }
+    },
+    {
+     "id": "A07.8",
+     "status": "FAIL",
+     "criterion": "published R:R is sane (≤ 20) and, for a long plan, the current price is still above the stop",
+     "evidence": "R:R > 20: 23 (s:عمارت دی rr 1183 px 15494 stop 15492.95; s:ثقزوی rr 1072 px 3210 stop 3208.943; s:ولپارس rr 376 px 6960 stop 6950.335; s:نقراط rr 229 px 10954 stop 10938.72; s:کطبس rr 98 px 32990 stop 32847.87); long plans whose price is already at/below the stop: 8 (s:سیلور px 11376 stop 11386.77 zone 11628–11717; s:وطوبی px 6350 stop 6395.968 zone 6471–6541; s:دفرا px 37540 stop 37949.24 zone 38285–38666; s:نوین px 9500 stop 9595.349 zone 9682–9785; s:سافرون px 71317 stop 71767.29 zone 72864–73457). Cause: R:R is measured from the last price, not from the entry zone, so a price just above the stop gives a huge ratio.",
+     "metric": {
+      "absurdRR": 23,
+      "priceBelowStop": 8
+     }
+    },
+    {
+     "id": "A07.7",
+     "status": "PASS",
+     "criterion": "position sizing (position.js size()): shares = floor(equity × risk% ÷ (|entry − stop| + entry × costs) ÷ lot) × lot, capped by max position %",
+     "evidence": "long 5000/4600 lot 1: want 21276, got 21276; long 5000/4600 lot 100: want 21200, got 21200; long 5000/4950 lot 1: want 20000, got 20000; short 1000/1100 lot 1: want 100000, got 100000; long 1000/1000 lot 1: want 0, got 0",
+     "metric": [
+      21276,
+      21200,
+      20000,
+      100000,
+      0
+     ]
+    }
+   ]
+  },
+  "a08": {
+   "area": "a08",
+   "title": "Portfolio monitoring and position recommendations",
+   "at": "2026-12-08T06:09:33.894Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 2,
+    "NOTBUILT": 1,
+    "PARTIAL": 1
+   },
+   "checks": [
+    {
+     "id": "A08.1",
+     "status": "PASS",
+     "criterion": "a recorded position (real published data) gets a recommendation with the central stop and targets",
+     "evidence": "position دارونو @52502 ×10 (central stop 46813.06) → row: دارونو ۵۲٬۵۰۲ ۵۲٬۵۰۲ ۱۰ ۰ ۰٫۰٪ ۴۶٬۸۱۳ ۶۴٬۵۸۲ / ۷۰٬۲۷۱ / ۷۵٬۹۶۰ نگهداری (HOLD) دروازهٔ اعتبار میان‌مدت (چند هفته تا چند ماه): اعتبار مستقل دارایی ندارد — آزمون مستقل دارایی رد شد: نمونهٔ دارایی کم (5 < 20)؛ برون‌نمونهٔ دارایی کم (5 < 8). ت حذف",
+     "metric": {
+      "pick": {
+       "sym": "دارونو",
+       "key": "s:دارونو",
+       "px": 52502,
+       "stop": 46813.06
+      },
+      "rec": "HOLD"
+     }
+    },
+    {
+     "id": "A08.1b",
+     "status": "PASS",
+     "criterion": "from disk (no published data) a position says plainly that no central verdict exists, instead of a silent blank",
+     "evidence": "bundled-data position بیت‌کوین (BTC): «رکورد مرکزی این دارایی نیست» shown",
+     "metric": null
+    },
+    {
+     "id": "A08.2",
+     "status": "NOTBUILT",
+     "criterion": "portfolio-level risk on holdings (concentration, correlation, drawdown, VaR on what is actually held) is shown",
+     "evidence": "my-invest judges each position on its own; portfolio risk exists only inside the trading engine for its own simulated book (VaR / stress tests), not for the holdings entered here — portfolio thread is scoping",
+     "metric": null
+    },
+    {
+     "id": "A08.3",
+     "status": "PARTIAL",
+     "criterion": "position recommendations are graded against what happened afterwards (track record of HOLD/SELL calls)",
+     "evidence": "a «کارنامه: پیش‌بینی در برابر واقعیت» tab and a change log exist; no graded outcomes yet (see A05.4)",
+     "metric": null
+    }
+   ]
+  },
+  "a09": {
+   "area": "a09",
+   "title": "Alert delivery and reliability",
+   "at": "2026-12-08T06:08:22.152Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "FAIL": 4,
+    "SKIP": 1,
+    "PARTIAL": 1,
+    "NOTBUILT": 1
+   },
+   "checks": [
+    {
+     "id": "A09.1",
+     "status": "FAIL",
+     "criterion": "Web Push to a closed app is configured: public VAPID key and at least one device subscription are published",
+     "evidence": "hub/push/vapid.json MISSING, hub/push/subs.json MISSING; the scheduled push job ends \"push not configured … nothing to do\" and still reports success",
+     "metric": null
+    },
+    {
+     "id": "A09.2",
+     "status": "SKIP",
+     "criterion": "in-app alert rules: a central verdict change produces exactly one alert, and a repeat produces none (dedup)",
+     "evidence": "exercised in the browser check a10_browser.js (A09.2b) because alerts.js needs the page store",
+     "metric": null
+    },
+    {
+     "id": "A09.3:cloud-engine.yml",
+     "status": "FAIL",
+     "criterion": "cloud-engine.yml: scheduled runs actually happen (≥ 50 % of the cron schedule over 14 days) and succeed",
+     "evidence": "cloud-engine.yml: 8 scheduled runs in 14 days against ≈ 84 in the cron (10 %); 20/20 succeeded. GitHub drops scheduled runs under load — the cron is not a delivery guarantee.",
+     "metric": {
+      "runs": 20,
+      "scheduled": 8,
+      "expected": 84,
+      "success": 20
+     }
+    },
+    {
+     "id": "A09.3:push-alerts.yml",
+     "status": "FAIL",
+     "criterion": "push-alerts.yml: scheduled runs actually happen (≥ 50 % of the cron schedule over 14 days) and succeed",
+     "evidence": "push-alerts.yml: 22 scheduled runs in 14 days against ≈ 180 in the cron (12 %); 23/23 succeeded. GitHub drops scheduled runs under load — the cron is not a delivery guarantee.",
+     "metric": {
+      "runs": 23,
+      "scheduled": 22,
+      "expected": 180,
+      "success": 23
+     }
+    },
+    {
+     "id": "A09.3:telegram-bot.yml",
+     "status": "FAIL",
+     "criterion": "telegram-bot.yml: scheduled runs actually happen (≥ 50 % of the cron schedule over 14 days) and succeed",
+     "evidence": "telegram-bot.yml: 12 scheduled runs in 14 days against ≈ 2016 in the cron (1 %); 16/17 succeeded. GitHub drops scheduled runs under load — the cron is not a delivery guarantee.",
+     "metric": {
+      "runs": 17,
+      "scheduled": 12,
+      "expected": 2016,
+      "success": 16
+     }
+    },
+    {
+     "id": "A09.4",
+     "status": "PARTIAL",
+     "criterion": "Telegram delivery path exists (bot job with owner, events sent)",
+     "evidence": "telegram-bot.yml present; the last run log (2026-12-07 23:49 UTC) read \"once ok · opps 0 · events 4 · sent 2 · owner true\" — delivery works when the job runs, but the job runs ~1×/day instead of every 10 min (see A09.3)",
+     "metric": null
+    },
+    {
+     "id": "A09.5",
+     "status": "NOTBUILT",
+     "criterion": "alert delivery is acknowledged / audited end-to-end (sent → received), with a missed-alert report",
+     "evidence": "alerts.js keeps an in-app history and a \"missed\" list for in-app alerts; nothing confirms that a push or Telegram message reached the phone",
+     "metric": null
+    }
+   ]
+  },
+  "a09b": {
+   "area": "a09b",
+   "title": "In-app alerts (browser part)",
+   "at": "2026-12-08T06:09:33.900Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 1
+   },
+   "checks": [
+    {
+     "id": "A09.2b",
+     "status": "PASS",
+     "criterion": "in-app alerts: a verdict change (wait → confirmed buy) raises an alert; evaluating the same verdict again raises none",
+     "evidence": "first snapshot 0 events, change 1 (buyOk), repeat 0",
+     "metric": {
+      "first": 0,
+      "change": 1,
+      "repeat": 0,
+      "types": "buyOk"
+     }
+    }
+   ]
+  },
+  "a10": {
+   "area": "a10",
+   "title": "Data updates, backup and recovery",
+   "at": "2026-12-08T06:09:33.907Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 2,
+    "PARTIAL": 1,
+    "FAIL": 1,
+    "NOTBUILT": 1
+   },
+   "checks": [
+    {
+     "id": "A10.1",
+     "status": "PASS",
+     "criterion": "full backup → restore into a fresh browser gives back every stored item byte-for-byte",
+     "evidence": "backup 5 items (121 KB), restored 5, differing 0; items skipped at backup: 0",
+     "metric": {
+      "items": 5,
+      "restored": 5,
+      "differing": 0,
+      "skipped": 0
+     }
+    },
+    {
+     "id": "A10.2",
+     "status": "PASS",
+     "criterion": "a truncated backup file is refused and changes nothing",
+     "evidence": "rejected: قلم «hub.acctest.big.v1» ناقص است; store untouched: true",
+     "metric": null
+    },
+    {
+     "id": "A10.3",
+     "status": "PARTIAL",
+     "criterion": "restore returns exactly the backed-up state (items created after the backup are removed or reported)",
+     "evidence": "an item written before the restore and absent from the backup is still there after it (restore merges, it does not replace) — the screen promises \"exactly the same state\"",
+     "metric": null
+    },
+    {
+     "id": "A10.4",
+     "status": "FAIL",
+     "criterion": "a failed save (storage full / IndexedDB error) is reported to the caller (set() → false) and shown on screen",
+     "evidence": "set() returned true; message shown: none",
+     "metric": {
+      "ret": true,
+      "shown": []
+     }
+    },
+    {
+     "id": "A10.5",
+     "status": "NOTBUILT",
+     "criterion": "backups happen automatically on a schedule, with versions kept",
+     "evidence": "backup is manual only (button in the data centre); no scheduled or versioned backup",
+     "metric": null
+    }
+   ]
+  },
+  "a11": {
+   "area": "a11",
+   "title": "Persistence after restart",
+   "at": "2026-12-08T06:09:33.915Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 2
+   },
+   "checks": [
+    {
+     "id": "A11.1",
+     "status": "PASS",
+     "criterion": "a small (localStorage) and a large (IndexedDB, 200 KB) record survive closing and restarting the browser",
+     "evidence": "set() returned [true,true]; after restart small={\"a\":1,\"t\":\"آزمون\"}, big length 200000",
+     "metric": {
+      "small": {
+       "a": 1,
+       "t": "آزمون"
+      },
+      "big": 200000
+     }
+    },
+    {
+     "id": "A11.2",
+     "status": "PASS",
+     "criterion": "a value typed into a model (DCF) survives a browser restart",
+     "evidence": "field #meta-company: before Sample Industrial Co. (illustrative), typed 0.137, after restart \"0.137\"",
+     "metric": null
+    }
+   ]
+  },
+  "a12": {
+   "area": "a12",
+   "title": "Local-first operation and AI independence",
+   "at": "2026-12-08T06:09:33.921Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 2,
+    "PARTIAL": 1
+   },
+   "checks": [
+    {
+     "id": "A12.1",
+     "status": "PASS",
+     "criterion": "with the network off every core page still opens and shows content without page errors",
+     "evidence": "desk.html#market-dash: 1022 chars; desk.html#my-invest: 603 chars; trading.html#trading-engine: 4001 chars; valuation.html#dcf: 2081 chars; pe.html#lbo: 1436 chars; bonds.html#bond: 1078 chars; iran.html#long-view: 6141 chars; strategy.html#strategy-engine: 6940 chars",
+     "metric": [
+      {
+       "page": "desk.html#market-dash",
+       "ok": true,
+       "chars": 1022,
+       "errs": 0
+      },
+      {
+       "page": "desk.html#my-invest",
+       "ok": true,
+       "chars": 603,
+       "errs": 0
+      },
+      {
+       "page": "trading.html#trading-engine",
+       "ok": true,
+       "chars": 4001,
+       "errs": 0
+      },
+      {
+       "page": "valuation.html#dcf",
+       "ok": true,
+       "chars": 2081,
+       "errs": 0
+      },
+      {
+       "page": "pe.html#lbo",
+       "ok": true,
+       "chars": 1436,
+       "errs": 0
+      },
+      {
+       "page": "bonds.html#bond",
+       "ok": true,
+       "chars": 1078,
+       "errs": 0
+      },
+      {
+       "page": "iran.html#long-view",
+       "ok": true,
+       "chars": 6141,
+       "errs": 0
+      },
+      {
+       "page": "strategy.html#strategy-engine",
+       "ok": true,
+       "chars": 6940,
+       "errs": 0
+      }
+     ]
+    },
+    {
+     "id": "A12.2",
+     "status": "PASS",
+     "criterion": "with no AI key and no network, \"ask Claude\" features fall back to the local rule-based engine",
+     "evidence": "Hub.localAI present: true; AI client without key and network: sampler() → null, status \"off\" (null = no AI → local engine / copy-prompt fallback)",
+     "metric": {
+      "hasLocal": true,
+      "got": null,
+      "via": "off"
+     }
+    },
+    {
+     "id": "A12.3",
+     "status": "PARTIAL",
+     "criterion": "no third-party runtime dependency for the interface (fonts, scripts) — a blocked CDN in Iran does not change the UI",
+     "evidence": "pages load fonts from fonts.googleapis.com (Vazirmatn, IBM Plex); offline they fall back to system fonts — readable, but the look differs and the request can hang on filtered networks",
+     "metric": null
+    }
+   ]
+  },
+  "a13": {
+   "area": "a13",
+   "title": "UI consistency and usability",
+   "at": "2026-12-08T06:09:33.926Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "PASS": 3,
+    "NOTBUILT": 1
+   },
+   "checks": [
+    {
+     "id": "A13.1",
+     "status": "PASS",
+     "criterion": "phone width (390 px): no page scrolls sideways",
+     "evidence": "none",
+     "metric": [
+      [
+       "desk.html",
+       0
+      ],
+      [
+       "trading.html",
+       0
+      ],
+      [
+       "iran.html",
+       0
+      ],
+      [
+       "strategy.html",
+       0
+      ],
+      [
+       "statements.html",
+       0
+      ],
+      [
+       "valuation.html",
+       0
+      ],
+      [
+       "financing.html",
+       0
+      ],
+      [
+       "bonds.html",
+       0
+      ],
+      [
+       "ipo.html",
+       0
+      ],
+      [
+       "ib.html",
+       0
+      ],
+      [
+       "pe.html",
+       0
+      ]
+     ]
+    },
+    {
+     "id": "A13.2",
+     "status": "PASS",
+     "criterion": "every visible button has a text or an accessible label",
+     "evidence": "all labelled",
+     "metric": 0
+    },
+    {
+     "id": "A13.3",
+     "status": "PASS",
+     "criterion": "Persian mode is consistently Persian and right-to-left (Latin words < 15 % of view text, dir=rtl)",
+     "evidence": "desk.html rtl latin 0%; trading.html rtl latin 6%; iran.html rtl latin 1%; strategy.html rtl latin 0%; statements.html rtl latin 6%; valuation.html rtl latin 5%; financing.html rtl latin 4%; bonds.html rtl latin 8%; ipo.html rtl latin 5%; ib.html rtl latin 5%; pe.html rtl latin 7%",
+     "metric": [
+      [
+       "desk.html",
+       "rtl",
+       0
+      ],
+      [
+       "trading.html",
+       "rtl",
+       0.06
+      ],
+      [
+       "iran.html",
+       "rtl",
+       0.01
+      ],
+      [
+       "strategy.html",
+       "rtl",
+       0
+      ],
+      [
+       "statements.html",
+       "rtl",
+       0.06
+      ],
+      [
+       "valuation.html",
+       "rtl",
+       0.05
+      ],
+      [
+       "financing.html",
+       "rtl",
+       0.04
+      ],
+      [
+       "bonds.html",
+       "rtl",
+       0.08
+      ],
+      [
+       "ipo.html",
+       "rtl",
+       0.05
+      ],
+      [
+       "ib.html",
+       "rtl",
+       0.05
+      ],
+      [
+       "pe.html",
+       "rtl",
+       0.07
+      ]
+     ]
+    },
+    {
+     "id": "A13.4",
+     "status": "NOTBUILT",
+     "criterion": "decision-first navigation (6 areas) replaces the tool-per-menu structure",
+     "evidence": "today: 11 module pages and 78 tool entries; the approved 6-area navigation is not built yet (navigation thread, gated on PR #1)",
+     "metric": {
+      "modules": 11,
+      "tools": 78
+     }
+    }
+   ]
+  },
+  "a14": {
+   "area": "a14",
+   "title": "Logging, error handling and maintainability",
+   "at": "2026-12-08T06:08:22.356Z",
+   "hubRoot": "/home/user/sut",
+   "commit": "c073e04",
+   "summary": {
+    "FAIL": 2,
+    "NOTBUILT": 1,
+    "PARTIAL": 2,
+    "PASS": 1
+   },
+   "checks": [
+    {
+     "id": "A14.1",
+     "status": "FAIL",
+     "criterion": "errors are not swallowed: catch blocks that do nothing (empty or comment only) are < 10 % of all catch blocks",
+     "evidence": "207 of 379 catch blocks do nothing (55 %); most in js/models/trading-engine.js 40, js/core/tradeengine.js 19, js/core/util.js 12, js/core/central.js 10, js/models/market.js 10, js/core/app.js 9",
+     "metric": {
+      "total": 379,
+      "empty": 207,
+      "share": 0.55
+     }
+    },
+    {
+     "id": "A14.2",
+     "status": "NOTBUILT",
+     "criterion": "a global error handler records uncaught errors (window.onerror / unhandledrejection) into a persistent error log",
+     "evidence": "global handler: false; persistent error-log store: false. Errors go to the browser console (11 calls) and disappear with the tab",
+     "metric": null
+    },
+    {
+     "id": "A14.3",
+     "status": "PARTIAL",
+     "criterion": "code is readable: lines over 400 characters are < 2 % of code lines",
+     "evidence": "909 of 32636 lines exceed 400 characters (2.8 %); most: js/models/trading-engine.js 114, js/models/trade-center.js 82, js/core/i18n-fa.js 50, js/models/strategy-engine.js 46, js/models/sukukcap.js 46",
+     "metric": {
+      "lines": 32636,
+      "long": 909,
+      "share": 0.028
+     }
+    },
+    {
+     "id": "A14.4",
+     "status": "PASS",
+     "criterion": "module size: no single source file over 3,000 lines / 400 KB",
+     "evidence": "none",
+     "metric": []
+    },
+    {
+     "id": "A14.5",
+     "status": "FAIL",
+     "criterion": "one cache stamp everywhere: every page shell, manifest.js and sw.js load the same ?v= version",
+     "evidence": "page stamps: 202612080429 (13 pages); manifest 202612080429; sw.js 202612080400",
+     "metric": {
+      "pages": {
+       "202612080429": 13
+      },
+      "manifest": "202612080429",
+      "sw": "202612080400"
+     }
+    },
+    {
+     "id": "A14.6",
+     "status": "PARTIAL",
+     "criterion": "automated tests exist for every area (browser + data checks) and run without manual steps",
+     "evidence": "3 test files: tests/e2e/test_entry_persistence.js, tests/e2e/test_smoke_all_tools.js, tests/test_timeframe.py; run in CI on every push: false",
+     "metric": [
+      "tests/e2e/test_entry_persistence.js",
+      "tests/e2e/test_smoke_all_tools.js",
+      "tests/test_timeframe.py"
+     ]
+    }
+   ]
+  },
+  "e2e": {
+   "area": "e2e",
+   "checks": [
+    {
+     "id": "E2E.entry",
+     "status": "PASS",
+     "criterion": "test_entry_persistence.js",
+     "evidence": "PASS | typing survives a live-price tick (focused field) | PASS | typed values survive a redraw after the field lost focus | PASS | unknown symbol: clear message, values kept, nothing saved | PASS | add a position, restart the app, it is still there; delete, restart, it is gone | PASS | Trading opportunities centre: typed search survives an engine redraw | PASS | two pages open: a position added on the desk survives the trading page saving its own state | PASS | no uncaught page errors"
+    },
+    {
+     "id": "E2E.smoke",
+     "status": "PASS",
+     "criterion": "test_smoke_all_tools.js",
+     "evidence": "96/96 tool opens clean"
+    }
+   ]
+  }
+ }
+}

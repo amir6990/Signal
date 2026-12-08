@@ -1,0 +1,9 @@
+{
+ "costMode": "none",
+ "stressMode": "flat2",
+ "flat": 0.012,
+ "decidedBy": "Amir, 2026-12-08 (project thread: 'nothing' to the cost question)",
+ "minSkill": 0.02,
+ "eceMax": 0.10,
+ "thresholdsConfirmedBy": "Amir, 2026-12-08"
+}

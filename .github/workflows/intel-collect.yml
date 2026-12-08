@@ -1,0 +1,27 @@
+# Economic Intelligence evidence collector: appends the cloud engine's headlines to a monthly news archive and refreshes FRED global series.
+# Writes only hub/data/intel/ (the cloud engine commits hub/data/*.json and never touches this folder). No secrets, no AI.
+name: intel-collect
+on:
+  schedule:
+    - cron: '50 6,10,14,18,22 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: intel-collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/intel/collect.mjs
+      - name: commit
+        run: |
+          git config user.name "hub-intel-bot"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data/intel
+          git commit -qm "intel: evidence archive $(date -u +%FT%TZ) [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull --rebase -q && git push -q && exit 0; sleep $((i*10)); done; exit 1
