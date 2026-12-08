@@ -1,6 +1,6 @@
 # Model governance baseline
 
-Generated 2026-12-08 by `node hub-lab/fw/cli.js report`. Cost mode: **flat** (stress: flat2). Thresholds: alpha=0.05, dsrMin=0.95, pboMax=0.5, holdRetain=0.5, foldShare=0.667, minFolds=3, regimeMinN=60, regimeZ=1.96, ddMult=1.25, eceMax=0.1, minSkill=0.02, minTrades=100, minIndep=60, missedMax=0.2.
+Generated 2026-12-08 by `node hub-lab/fw/cli.js report`. Cost mode: **none** (stress: flat2). Thresholds: alpha=0.05, dsrMin=0.95, pboMax=0.5, holdRetain=0.5, foldShare=0.667, minFolds=3, regimeMinN=60, regimeZ=1.96, ddMult=1.25, eceMax=0.1, minSkill=0.02, minTrades=100, minIndep=60, missedMax=0.2.
 
 ## Verdicts by producer
 

@@ -3,7 +3,9 @@
    none  : gross, diagnostic only — can never promote a model that trades
    flat  : the hub's flat round-trip cost (1.2 %, directive 46; same value as Model Lab and the scorecard) — default
    flat2 : double the flat cost — the stress test a model must survive to be promoted
-   table : per-class table hub-research/costs40.json (base case). Off by default: Amir withdrew per-class cost modelling on 2026-12-04. */
+   table : per-class table hub-research/costs40.json (base case). Off by default: Amir withdrew per-class cost modelling on 2026-12-04.
+   The repo's setting lives in hub-lab/memory/fw/settings.json. Since 2026-12-08 Amir's decision is costMode "none": the gate
+   then skips G5 (n/a, labelled) and judges gross results; the other modes stay available for diagnostics. */
 const path = require('path'), C = require('./core');
 const FLAT = 0.012;
 const MODES = {

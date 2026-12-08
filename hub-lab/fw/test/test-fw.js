@@ -48,6 +48,9 @@ const e1 = done(strat(hA, 'champ', 1), good({ pass: true, verdict: 'accepted' })
 
 { const d = done(strat(hA, 'prereg-no', 1), good({ preRegPromote: false })); ok('producer pre-registered rule preRegPromote:false blocks promotion', G.evaluate(d.id, { save: false }).failed.indexOf('G1') >= 0); }
 
+{ const f = C.file('settings.json'); fs.writeFileSync(f, JSON.stringify({ costMode: 'none', decidedBy: 'test' })); const d = done(strat(hA, 'nocost', 1), good({ net: { none: 0.01 } }));
+  const r = G.evaluate(d.id, { save: false }); ok('owner setting costMode none: G5 n/a and gross record promotable', r.criteria.find(c => c.id === 'G5').status === 'na' && r.verdict === 'promotable', r.failed); fs.unlinkSync(f); }
+
 /* lifecycle: champion / challenger / approval / rollback / budget */
 { const s1 = R.submit(e1.id); ok('submit promotable → validated', s1.state === 'validated', s1.state);
   ok('cannot approve without request', throws(() => R.approve(s1.modelId, { by: 'Amir', evidence: 'msg' }), /awaiting-approval/));
