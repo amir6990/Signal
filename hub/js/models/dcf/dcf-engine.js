@@ -34,7 +34,7 @@
    *            'fcfe' (free cash flow to equity at cost of equity → equity directly) — Damodaran; preferred
    *            for banks/financials or when leverage is set by policy rather than a target ratio.
    * exitFcff : terminal multiple on enterprise value — EV/EBITDA (default) · EV/EBIT · EV/Sales
-   * exitFcfe : terminal multiple on equity value — P/E (default) · P/S · P/B · EV/EBITDA − net debt  */
+   * exitFcfe : terminal multiple on equity value — P/E (default) · P/S · P/B · EV/EBITDA − debt  */
   var METHOD_DEF = { cf: 'fcff', tvRate: 'same', gBuild: 'direct', exitFcff: 'evEbitda', exitFcfe: 'pe' };
   /* tvRate : 'same' (TV discounted in the Gordon denominator at the forecast rate — best practice) | 'rf' (risk-free, house)
    * gBuild : 'direct' (g as entered, on the model basis) | 'fisher' (real g → nominal: (1+g)(1+π)−1 — best practice
@@ -74,9 +74,14 @@
   function tvRateOf(state, W) { return methodOf(state).tvRate === 'rf' ? wacc(state.wacc, state.settings.basis).rfUsed : W; }
   function exitMetric(P, type) {
     var t = P.revenue.length - 1;
-    return type === 'evEbit' ? P.ebit[t] : (type === 'evSales' || type === 'ps') ? P.revenue[t] : type === 'pe' ? P.netIncome[t] : type === 'pb' ? P.equity[t] : P.ebitda[t];
+    // P/E and P/B use the as-if-distributed lines: FCFE treats every year's free cash flow as paid out, so
+    // the year-N earnings and book equity must exclude the cash (and its interest) the projection retained.
+    return type === 'evEbit' ? P.ebit[t] : (type === 'evSales' || type === 'ps') ? P.revenue[t] : type === 'pe' ? P.netIncomeDist[t] : type === 'pb' ? P.equityDist[t] : P.ebitda[t];
   }
-  function netDebtAt(P, t) { return P.debt[t] - P.cash[t] + P.minority[t]; }
+  /* Claims deducted from an EV/EBITDA exit in the FCFE method: debt at N only. Cash is not netted:
+   * opening cash is already added in the bridge and everything accumulated since is already inside
+   * PV(FCFE). Minority is already deducted at t0 in the bridge. Netting cash here counted it twice. */
+  function fcfeExitClaimsAt(P, t) { return P.debt[t]; }
   function multipleOf(state, scenKey, type) { return num(state.scenarios[scenKey][EXITS[type].field]); }
 
   var UNIT_MULT = { 'thousand': 1e3, 'million': 1e6, 'billion': 1e9, 'trillion': 1e12, 'units': 1 };
@@ -150,14 +155,15 @@
     var keys = ['revenue', 'cogs', 'grossProfit', 'sga', 'otherOpex', 'ebitda', 'da', 'ebit', 'interestExp', 'interestInc',
       'ebt', 'tax', 'netIncome', 'ar', 'inventory', 'otherCA', 'ppe', 'otherNCA', 'ap', 'otherCL', 'debt', 'otherNCL',
       'minority', 'equity', 'cash', 'totalAssets', 'totalLE', 'balanceCheck', 'nwc', 'dNwc', 'capex', 'dividends',
-      'cfo', 'cfi', 'cff', 'netCashFlow', 'nopat', 'ufcf', 'period', 'df', 'pvUfcf', 'ebitdaMargin', 'dDebt', 'fcfe'];
+      'cfo', 'cfi', 'cff', 'netCashFlow', 'nopat', 'ufcf', 'period', 'df', 'pvUfcf', 'ebitdaMargin', 'dDebt', 'fcfe',
+      'retainedInt', 'netIncomeDist', 'equityDist'];
     keys.forEach(function (k) { P[k] = []; });
 
     var prev = {
       revenue: last(H.revenue), ppe: last(H.ppe), otherNCA: last(H.otherNCA), otherNCL: last(H.otherNCL),
       minority: last(H.minority), equity: last(H.equity), cash: last(H.cash), debt: last(H.debt), nwc: last(H.nwc)
     };
-    var mid = !!state.settings.midYear;
+    var mid = !!state.settings.midYear, cash0 = prev.cash;
 
     for (var t = 0; t < N; t++) {
       var rev = prev.revenue * (1 + g[t]);
@@ -185,7 +191,9 @@
       var ta = cash + ar + inv + oc + ppe + prev.otherNCA;
       var tle = ap + ol + debt + prev.otherNCL + prev.minority + equity;
 
-      var nopat = ebit * (1 - tx[t]);
+      var nopat = ebit - Math.max(0, ebit) * tx[t];       // no tax credit on an operating loss (same rule as net income)
+      // after-tax interest earned on FCFE the projection kept as cash; FCFE assumes it was paid out, so remove it
+      var retInt = (prev.cash - cash0) * rc * (1 - tx[t]);
       var ufcf = nopat + d - capex - dN;
       var per = mid ? t + 0.5 : t + 1;
       var df = 1 / Math.pow(1 + W, per);
@@ -197,7 +205,8 @@
         minority: prev.minority, equity: equity, cash: cash, totalAssets: ta, totalLE: tle, balanceCheck: ta - tle,
         nwc: nwc, dNwc: dN, capex: capex, dividends: div, cfo: cfo, cfi: cfi, cff: cff, netCashFlow: cfo + cfi + cff,
         nopat: nopat, ufcf: ufcf, period: per, df: df, pvUfcf: ufcf * df, ebitdaMargin: rev ? ebitda / rev : 0,
-        dDebt: dDebt[t], fcfe: ni + d - capex - dN + dDebt[t]     // FCFE = NI + D&A − capex − ΔNWC + net borrowing
+        dDebt: dDebt[t], fcfe: ni - retInt + d - capex - dN + dDebt[t],   // FCFE = NI + D&A − capex − ΔNWC + net borrowing − interest on retained FCFE
+        retainedInt: retInt, netIncomeDist: ni - retInt, equityDist: equity - (cash - cash0)
       };
       keys.forEach(function (k) { P[k].push(row[k]); });
       prev = { revenue: rev, ppe: ppe, otherNCA: prev.otherNCA, otherNCL: prev.otherNCL, minority: prev.minority,
@@ -247,10 +256,10 @@
   /* FCFE: discounted at the cost of equity. Opening cash is added (its yield is in net income, the
    * convention used by Damodaran's FCFE model); opening debt is NOT deducted — debt service is
    * already inside FCFE. Exit on an equity multiple gives equity value at N directly; EV/EBITDA
-   * exit subtracts projected net debt (debt − cash + minority) at N. */
+   * exit subtracts projected debt at N (cash and minority are already in the bridge or in PV(FCFE)). */
   function valueFCFE(state, P, H, ke, g, mult) {
     var mid = !!state.settings.midYear, xt = methodOf(state).exitFcfe;
-    var fN = last(P.fcfe), metN = exitMetric(P, xt), ndN = netDebtAt(P, N - 1);
+    var fN = last(P.fcfe), metN = exitMetric(P, xt), ndN = fcfeExitClaimsAt(P, N - 1);
     var sumPV = 0;
     for (var t = 0; t < N; t++) sumPV += P.fcfe[t] / Math.pow(1 + ke, mid ? t + 0.5 : t + 1);
     var perG = mid ? N - 0.5 : N, perX = N;
@@ -263,7 +272,7 @@
     var ps = perShareFactor(state), wG = num(state.settings.gordonWeight);
     var evG = eqG - b.adjust, evX = eqX - b.adjust;
     return {
-      cf: 'fcfe', exit: xt, exitLabel: EXITS[xt].label + (xt === 'evEbitda' ? ' − net debt' : ''), rateLabel: 'Cost of equity',
+      cf: 'fcfe', exit: xt, exitLabel: EXITS[xt].label + (xt === 'evEbitda' ? ' − debt' : ''), rateLabel: 'Cost of equity',
       sumPV: sumPV, fcfN: fN, ebitdaN: last(P.ebitda), metricN: metN, netDebtN: ndN, wacc: ke, tvRate: rT, g: g, mult: mult,
       perG: perG, perX: perX, adjE: adjE,
       tvG: tvG, tvX: tvX, pvTvG: pvTvG, pvTvX: pvTvX, evG: evG, evX: evX,

@@ -21,8 +21,8 @@
     { key: 'evEbitdaNtm', label: 'EV / EBITDA', per: 'NTM', base: 'ev', den: 'ebitdaNtm', tgt: 'ebitdaNtm' },
     { key: 'peNtm', label: 'P / E', per: 'NTM', base: 'mcap', den: 'netIncomeNtm', tgt: 'netIncomeNtm' }
   ];
-  function peer(name, ticker, market, price, sh, nd, rev, ebitda, ni, revN, ebN, niN) {
-    return { name: name, ticker: ticker, market: market, price: price, sharesMn: sh, netDebt: nd, revenue: rev, ebitda: ebitda, netIncome: ni,
+  function peer(name, ticker, market, price, sh, nd, rev, ebitda, ni, revN, ebN, niN, mi) {
+    return { name: name, ticker: ticker, market: market, price: price, sharesMn: sh, netDebt: nd, minority: mi || 0, revenue: rev, ebitda: ebitda, netIncome: ni,
       revenueNtm: revN, ebitdaNtm: ebN, netIncomeNtm: niN, include: true, _src: {} };
   }
   function compsSample() {
@@ -49,7 +49,7 @@
   }
   function peerCalc(S, p) {
     var u = F.UNIT[S.meta.unit] || 1;
-    var mcap = num(p.price) * num(p.sharesMn) * 1e6 / u, ev = mcap + num(p.netDebt), o = { mcap: mcap, ev: ev };
+    var mcap = num(p.price) * num(p.sharesMn) * 1e6 / u, ev = mcap + num(p.netDebt) + num(p.minority), o = { mcap: mcap, ev: ev };   // EV includes minority: peer EBITDA is 100% consolidated
     MULTS.forEach(function (m) { var d = num(p[m.den]); o[m.key] = p.include !== false && d > 0 ? (m.base === 'ev' ? ev : mcap) / d : null; });
     return o;
   }
@@ -125,8 +125,8 @@
     sc('ms', 'EV/EBITDA step', 'x', num(S.sens.multStep), 'dec'); sc('ds', 'Target EBITDA change step', '%', num(S.sens.metricStep), 'pct');
     /* Peers */
     P.title('Peer set', 'Inputs in blue; market cap, EV and multiples are formulas. Blank multiple = excluded or non-positive denominator.');
-    var hd = ['Include (1/0)', 'Price', 'Shares mn', 'Net debt', 'Revenue LTM', 'EBITDA LTM', 'NI LTM', 'Revenue NTM', 'EBITDA NTM', 'NI NTM', 'Market cap', 'EV', 'EV/Rev LTM', 'EV/EBITDA LTM', 'P/E LTM', 'EV/Rev NTM', 'EV/EBITDA NTM', 'P/E NTM'];
-    P.sec(4, 'Company', 20, hd, 2);
+    var hd = ['Include (1/0)', 'Price', 'Shares mn', 'Net debt', 'Revenue LTM', 'EBITDA LTM', 'NI LTM', 'Revenue NTM', 'EBITDA NTM', 'NI NTM', 'Market cap', 'EV', 'EV/Rev LTM', 'EV/EBITDA LTM', 'P/E LTM', 'EV/Rev NTM', 'EV/EBITDA NTM', 'P/E NTM', 'Minority interest'];
+    P.sec(4, 'Company', 21, hd, 2);
     var r0 = 5, rN = r0 + S.peers.length - 1, unitExpr = F.unitXl(a.unit);
     S.peers.forEach(function (p, i) {
       var rr = r0 + i;
@@ -134,7 +134,8 @@
       P.put(2, rr, p.include === false ? 0 : 1, 'in', 'int');
       ['price', 'sharesMn', 'netDebt', 'revenue', 'ebitda', 'netIncome', 'revenueNtm', 'ebitdaNtm', 'netIncomeNtm'].forEach(function (k, j) { P.put(3 + j, rr, num(p[k]), 'in', j < 2 ? 'money2' : 'money'); });
       P.put(12, rr, { f: '=D' + rr + '*E' + rr + '*1E6/' + unitExpr }, 'calc', 'money');
-      P.put(13, rr, { f: '=M' + rr + '+F' + rr }, 'calc', 'money');
+      P.put(20, rr, num(p.minority), 'in', 'money');
+      P.put(13, rr, { f: '=M' + rr + '+F' + rr + '+U' + rr }, 'calc', 'money');
       var defs = [['N', 'G'], ['N', 'H'], ['M', 'I'], ['N', 'J'], ['N', 'K'], ['M', 'L']];
       defs.forEach(function (d, j) { P.put(14 + j, rr, { f: '=IF(AND($C' + rr + '=1,' + d[1] + rr + '>0),' + d[0] + rr + '/' + d[1] + rr + ',"")' }, 'calc', 'x'); });
     });
@@ -194,7 +195,7 @@
     sum.put(1, 8, 'EV/EBITDA used'); sum.put(2, 8, { f: "='Calculations'!D12" }, 'calc', 'x'); sum.put(3, 8, { f: "='Calculations'!G12" }, 'calc', 'x');
     sum.sec(10, 'Checks at export', 4);
     var rr2 = 11; (R.checks.length ? R.checks : [{ msg: 'No issues flagged.' }]).forEach(function (k) { sum.put(1, rr2++, (k.level ? k.level.toUpperCase() + ': ' : '') + k.msg); });
-    X.notes(b, ['Market cap = price × diluted shares; EV = market cap + net debt (and minority treated in the bridge). Multiples blank when the peer is excluded or the denominator is not positive.',
+    X.notes(b, ['Market cap = price × diluted shares; EV = market cap + net debt + minority interest (peer EBITDA is fully consolidated); the target bridge deducts its own minority. Multiples blank when the peer is excluded or the denominator is not positive.',
       'Scenario: Base = median, Upside = 3rd quartile, Downside = 1st quartile (QUARTILE.INC).',
       'LTM and NTM are computed side by side; NTM needs forecasts (broker or your own) and is only as good as they are.',
       'Peers must be in the model currency and unit. Convert foreign peers before entry; multiples are currency-neutral but EV inputs are not.'], S.sources);
@@ -334,8 +335,8 @@
       return Hub.data.financials(p.ticker, 1).then(function (d) {
         var l = d.lines[d.lines.length - 1];
         p.revenue = l.revenue / u; p.ebitda = (l.revenue - l.cogs - l.sga - l.otherOpex) / u; p.netIncome = (l.revenue - l.cogs - l.sga - l.otherOpex - l.da - l.interestExp + l.interestInc + l.otherNonOp - l.tax) / u;
-        p.netDebt = (l.std + l.ltd - l.cash) / u;
-        ['revenue', 'ebitda', 'netIncome', 'netDebt'].forEach(function (k) { p._src[k] = tag(d._provider + ' ' + d.years[d.years.length - 1]); });
+        p.netDebt = (l.std + l.ltd - l.cash) / u; p.minority = (num(l.minority) || 0) / u;
+        ['revenue', 'ebitda', 'netIncome', 'netDebt', 'minority'].forEach(function (k) { p._src[k] = tag(d._provider + ' ' + d.years[d.years.length - 1]); });
         return p.ticker + ': price, shares and latest annual financials loaded (annual, not trailing-twelve-month).' + warn;
       });
     });
@@ -381,9 +382,9 @@
         return ctx.group([ctx.two(ctx.panel('Target', [metaForm(ctx), f]), ctx.panel('Method weights and steps', [w]))]);
       }], ['peers', 'Peer set', function (ctx) {
         var S = ctx.S, status = h('p', { class: 'muted fetch-status', 'aria-live': 'polite' });
-        var lst = ctx.list({ id: 'cmp-peers', path: 'peers', newRow: function () { return { name: '', ticker: '', market: 'tse', price: 0, sharesMn: 0, netDebt: 0, revenue: 0, ebitda: 0, netIncome: 0, revenueNtm: 0, ebitdaNtm: 0, netIncomeNtm: 0, include: true, _src: {} }; },
+        var lst = ctx.list({ id: 'cmp-peers', path: 'peers', newRow: function () { return { name: '', ticker: '', market: 'tse', price: 0, sharesMn: 0, netDebt: 0, minority: 0, revenue: 0, ebitda: 0, netIncome: 0, revenueNtm: 0, ebitdaNtm: 0, netIncomeNtm: 0, include: true, _src: {} }; },
           cols: [{ key: 'include', label: 'Use', kind: 'bool' }, { key: 'name', label: 'Company', kind: 'text' }, { key: 'ticker', label: 'Symbol', kind: 'text' },
-            { key: 'price', label: 'Price', fmt: 'dec' }, { key: 'sharesMn', label: 'Shares mn', fmt: 'dec' }, { key: 'netDebt', label: 'Net debt' },
+            { key: 'price', label: 'Price', fmt: 'dec' }, { key: 'sharesMn', label: 'Shares mn', fmt: 'dec' }, { key: 'netDebt', label: 'Net debt' }, { key: 'minority', label: 'Minority' },
             { key: 'revenue', label: 'Rev LTM' }, { key: 'ebitda', label: 'EBITDA LTM' }, { key: 'netIncome', label: 'NI LTM' },
             { key: 'revenueNtm', label: 'Rev NTM' }, { key: 'ebitdaNtm', label: 'EBITDA NTM' }, { key: 'netIncomeNtm', label: 'NI NTM' }],
           rowActions: [{ label: 'TSE', title: 'Market: Tehran (TSETMC). Click to switch to global', run: function (row, i, done) { row.market = row.market === 'tse' ? 'global' : 'tse'; done(); } },
