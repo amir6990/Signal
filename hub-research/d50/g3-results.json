@@ -1,0 +1,376 @@
+{
+ "fixed": [
+  {
+   "model": "R20",
+   "n": 11152,
+   "funds": 88,
+   "from": 20230101,
+   "oosR2": 0.1212,
+   "ci": [
+    -0.0077,
+    0.1596
+   ],
+   "p": 0.075,
+   "h1": 0.0176,
+   "h2": 0.1248,
+   "winShare": 0.83,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "model": "R20+R60",
+   "n": 11152,
+   "funds": 88,
+   "from": 20230101,
+   "oosR2": null,
+   "ci": [
+    null,
+    -0.0545
+   ],
+   "p": 0.015,
+   "h1": -0.0237,
+   "h2": null,
+   "winShare": 0.67,
+   "bh": true,
+   "promote": false
+  }
+ ],
+ "dir": [
+  {
+   "group": "equity",
+   "h": 5,
+   "model": "MOM",
+   "n": 6777,
+   "funds": 65,
+   "from": 20240101,
+   "bss": -0.0256,
+   "ci": [
+    -0.0606,
+    0.0142
+   ],
+   "p": 0.26666666666666666,
+   "auc": 0.5197,
+   "h1": -0.0236,
+   "h2": -0.0278,
+   "bssNoLock": -0.025,
+   "nNoLock": 4689,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "equity",
+   "h": 5,
+   "model": "REV",
+   "n": 6777,
+   "funds": 65,
+   "from": 20240101,
+   "bss": -0.0015,
+   "ci": [
+    -0.0163,
+    0.0148
+   ],
+   "p": 0.96,
+   "auc": 0.5686,
+   "h1": -0.0075,
+   "h2": 0.0051,
+   "bssNoLock": -0.0066,
+   "nNoLock": 4689,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "equity",
+   "h": 5,
+   "model": "RIDGE",
+   "n": 6777,
+   "funds": 65,
+   "from": 20240101,
+   "bss": -0.0266,
+   "ci": [
+    -0.0901,
+    0.0302
+   ],
+   "p": 0.3466666666666667,
+   "auc": 0.5352,
+   "h1": -0.0106,
+   "h2": -0.0443,
+   "bssNoLock": -0.0176,
+   "nNoLock": 4689,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "equity",
+   "h": 5,
+   "model": "ENS",
+   "n": 6777,
+   "funds": 65,
+   "from": 20240101,
+   "bss": -0.0097,
+   "ci": [
+    -0.0416,
+    0.023
+   ],
+   "p": 0.54,
+   "auc": 0.5522,
+   "h1": -0.0082,
+   "h2": -0.0113,
+   "bssNoLock": -0.0089,
+   "nNoLock": 4689,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "equity",
+   "h": 20,
+   "model": "MOM",
+   "n": 6582,
+   "funds": 65,
+   "from": 20240101,
+   "bss": -0.1869,
+   "ci": [
+    -0.3908,
+    -0.0271
+   ],
+   "p": 0.02666666666666667,
+   "auc": 0.4675,
+   "h1": -0.0772,
+   "h2": -0.3263,
+   "bssNoLock": -0.2108,
+   "nNoLock": 4507,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "equity",
+   "h": 20,
+   "model": "REV",
+   "n": 6582,
+   "funds": 65,
+   "from": 20240101,
+   "bss": 0.0002,
+   "ci": [
+    -0.0203,
+    0.0211
+   ],
+   "p": 0.9733333333333334,
+   "auc": 0.5663,
+   "h1": -0.0055,
+   "h2": 0.0075,
+   "bssNoLock": -0.0068,
+   "nNoLock": 4507,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "equity",
+   "h": 20,
+   "model": "RIDGE",
+   "n": 6582,
+   "funds": 65,
+   "from": 20240101,
+   "bss": -0.281,
+   "ci": [
+    -0.5447,
+    -0.0885
+   ],
+   "p": 0.006666666666666667,
+   "auc": 0.4437,
+   "h1": -0.1205,
+   "h2": -0.4853,
+   "bssNoLock": -0.3088,
+   "nNoLock": 4507,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "equity",
+   "h": 20,
+   "model": "ENS",
+   "n": 6582,
+   "funds": 65,
+   "from": 20240101,
+   "bss": -0.114,
+   "ci": [
+    -0.2552,
+    -0.006
+   ],
+   "p": 0.03333333333333333,
+   "auc": 0.4587,
+   "h1": -0.039,
+   "h2": -0.2095,
+   "bssNoLock": -0.1344,
+   "nNoLock": 4507,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 5,
+   "model": "MOM",
+   "n": 1909,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.0283,
+   "ci": [
+    -0.0667,
+    0.004
+   ],
+   "p": 0.08666666666666667,
+   "auc": 0.4297,
+   "h1": -0.043,
+   "h2": -0.0136,
+   "bssNoLock": -0.0288,
+   "nNoLock": 1892,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 5,
+   "model": "REV",
+   "n": 1909,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.0045,
+   "ci": [
+    -0.0375,
+    0.0231
+   ],
+   "p": 0.7866666666666666,
+   "auc": 0.4946,
+   "h1": -0.0016,
+   "h2": -0.0072,
+   "bssNoLock": -0.0054,
+   "nNoLock": 1892,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 5,
+   "model": "RIDGE",
+   "n": 1909,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.0514,
+   "ci": [
+    -0.1101,
+    0.0112
+   ],
+   "p": 0.1,
+   "auc": 0.4816,
+   "h1": -0.0732,
+   "h2": -0.0299,
+   "bssNoLock": -0.0526,
+   "nNoLock": 1892,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 5,
+   "model": "ENS",
+   "n": 1909,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.0167,
+   "ci": [
+    -0.0505,
+    0.0136
+   ],
+   "p": 0.22,
+   "auc": 0.4608,
+   "h1": -0.0225,
+   "h2": -0.0108,
+   "bssNoLock": -0.0174,
+   "nNoLock": 1892,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 20,
+   "model": "MOM",
+   "n": 1864,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.044,
+   "ci": [
+    -0.1653,
+    0.0658
+   ],
+   "p": 0.4533333333333333,
+   "auc": 0.4776,
+   "h1": -0.0849,
+   "h2": -0.0033,
+   "bssNoLock": -0.0468,
+   "nNoLock": 1847,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 20,
+   "model": "REV",
+   "n": 1864,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.0023,
+   "ci": [
+    -0.0325,
+    0.0208
+   ],
+   "p": 0.88,
+   "auc": 0.4193,
+   "h1": -0.0048,
+   "h2": 0.0002,
+   "bssNoLock": -0.0033,
+   "nNoLock": 1847,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 20,
+   "model": "RIDGE",
+   "n": 1864,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.0323,
+   "ci": [
+    -0.1907,
+    0.0953
+   ],
+   "p": 0.6733333333333333,
+   "auc": 0.5967,
+   "h1": -0.0878,
+   "h2": 0.0229,
+   "bssNoLock": -0.0344,
+   "nNoLock": 1847,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "group": "gold",
+   "h": 20,
+   "model": "ENS",
+   "n": 1864,
+   "funds": 15,
+   "from": 20240101,
+   "bss": -0.0013,
+   "ci": [
+    -0.083,
+    0.0715
+   ],
+   "p": 0.9533333333333334,
+   "auc": 0.5342,
+   "h1": -0.0256,
+   "h2": 0.0229,
+   "bssNoLock": -0.0032,
+   "nNoLock": 1847,
+   "bh": false,
+   "promote": false
+  }
+ ]
+}
