@@ -2,7 +2,8 @@
 // expired), and does it serve fundamentals (EPS, P/E, share counts)? Runs on a GitHub runner (TSETMC is unreachable from the sandbox).
 // Prints JSON to the job log and writes nothing to the repo.
 const B = 'https://cdn.tsetmc.com/api/';
-const get = async (p, ms = 30000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(p.startsWith('http') ? p : B + p, { signal: c.signal, headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json,text/plain,*/*' } }); const tx = await r.text(); let j = null; try { j = JSON.parse(tx); } catch (e) {} return { status: r.status, j, bytes: tx.length, head: tx.slice(0, 300) }; } catch (e) { return { status: 0, j: null, head: String(e.message || e) }; } finally { clearTimeout(t); } };
+const get = async (p, ms = 30000, n = 3) => { for (let i = 1; ; i++) { const r = await get1(p, ms); if (r.status || i >= n) return r; await new Promise(z => setTimeout(z, 3000 * i)); } };
+const get1 = async (p, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(p.startsWith('http') ? p : B + p, { signal: c.signal, headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json,text/plain,*/*' } }); const tx = await r.text(); let j = null; try { j = JSON.parse(tx); } catch (e) {} return { status: r.status, j, bytes: tx.length, head: tx.slice(0, 300) }; } catch (e) { return { status: 0, j: null, head: String(e.message || e) + ' | ' + String(e.cause && (e.cause.code || e.cause.message) || '') }; } finally { clearTimeout(t); } };
 const show = (k, o) => console.log(k, JSON.stringify(o).slice(0, 1800));
 const all = await get('ClientType/GetClientTypeAll');
 const live = new Set((all.j && all.j.clientType || []).map(x => String(x.insCode)));
