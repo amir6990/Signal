@@ -709,11 +709,27 @@ th[aria-sort="ascending"]::after { content:" ▲"; font-size:.7em; } th[aria-sor
  * 36px so models stay readable on a phone. Micro labels go no smaller
  * than 0.72rem. Uses min-height only, so no fixed layout is broken.
  * --------------------------------------------------------------------- */
+/* ---- decision-first navigation (js/core/area.js) ---- */
+.nav-link[hidden] { display: none !important; }
+.nav-link.nav-area { justify-content: flex-start; }
+.nav-main .nav-area.active { color: var(--fg); background: var(--panel-2); }
+.nav-main .nav-area.active .nav-num { color: var(--accent); }
+.nav-link.nav-system { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.area-head { margin: 0 0 12px; }
+.area-head .eyebrow { margin: 0; }
+.area-q { margin: 2px 0 0; font-size: 0.95rem; color: var(--muted); }
+.attention { border-inline-start: 3px solid var(--accent); }
+.attn-list { margin: 0; padding-inline-start: 1.4em; display: flex; flex-direction: column; gap: 6px; }
+.attn.sev-1 a { color: var(--crit); font-weight: 600; }
+.attn.sev-2 a { color: var(--warn); }
+.attn.stale a { opacity: 0.7; }
+.attn .chip { margin-inline-start: 6px; }
+.gear-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1rem; line-height: 1; }
 @media (pointer: coarse) {
   .btn, .seg-btn, .f-text, .f-sel, .f-in, .tab, .lang-switch button { min-height: 44px; }
   .btn, .seg-btn, .f-text, .f-sel, .f-in { height: auto; }
   .icon-btn { width: 44px; height: 44px; }
-  .nav-link, .nav-sec { min-height: 44px; }
+  .nav-link, .nav-sec, .gear-btn { min-height: 44px; }
   .mini { min-height: 36px; min-width: 36px; }
   .cell-in, .cell-txt, .cell-sel, .cl-in { height: 36px; }
   .grid th, .grid td, .grid.list th, .grid.list td { height: 38px; }
