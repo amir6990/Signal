@@ -54,6 +54,17 @@ const AREAS = ['overview', 'economy', 'opportunities', 'portfolio', 'markets', '
     const q = document.querySelector('.nav-search'); q.value = 'planetary'; q.dispatchEvent(new Event('input')); const vis1 = !!a && !a.hidden;
     return { inMenu: vis0, bySearch: vis1, onPage: !!document.querySelector('#view .area-more a[href*="astro"]') }; });
   check('planetary cycles archived', !r.inMenu && r.bySearch && r.onPage, JSON.stringify(r));
+  // 5c. Executive Overview: five blocks answer the five questions, none failed, no confidence figure on any opportunity, Persian rtl
+  let ovErr = await open(page, 'desk.html', 'area-overview', 3500);
+  r = await page.evaluate(() => ({ blocks: [...document.querySelectorAll('.ov-block h2')].map(e => e.textContent), failed: document.querySelectorAll('.ov-block .callout.warn').length, oldPanel: !!document.querySelector('.area-head ~ .attention'), conf: /confidence|اطمینان/i.test((document.querySelector('.ov-opps') || {}).innerText || '') }));
+  check('overview five blocks', r.blocks.join('|') === 'What is happening|What matters now|Best opportunities|Your positions|Risks to watch' && !r.failed && !r.oldPanel && !r.conf && !ovErr.length, JSON.stringify(r) + ' ' + ovErr.join(' | '));
+  r = await page.evaluate(() => { const U = Hub.unified, v = { sym: 'T', key: 's:t', main: 'M', model: { M: { tier: 1 } }, opp: { buy: [1, 2], stop: 1, tp: [3], rr: 2, conf: 88 } };
+    U.opps = () => [v]; const d = document.createElement('div'); document.body.appendChild(d); Hub.overview.render(d); const t = d.querySelector('.ov-opps').innerText; d.remove(); return { t, has88: /88/.test(t) }; });
+  check('overview shows evidence grade, never confidence', !r.has88 && /Entry/.test(r.t), JSON.stringify(r));
+  await page.evaluate(() => localStorage.setItem('hub.lang', JSON.stringify('fa'))); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3500);
+  r = await page.evaluate(() => ({ dir: document.documentElement.getAttribute('dir'), h: [...document.querySelectorAll('.ov-block h2')].map(e => e.textContent.trim()) }));
+  check('overview Persian', r.dir === 'rtl' && r.h.length === 5 && r.h.every(t => !/[A-Za-z]{3,}/.test(t)), JSON.stringify(r));
+  await page.evaluate(() => localStorage.setItem('hub.lang', JSON.stringify('en')));
   // 6. Persian mode: rtl and translated area names
   await open(page, 'desk.html', 'area-research', 2500);
   await page.evaluate(() => localStorage.setItem('hub.lang', JSON.stringify('fa'))); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3500);

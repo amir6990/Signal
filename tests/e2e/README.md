@@ -11,3 +11,4 @@ node tests/e2e/test_smoke_all_tools.js     # every tool of every page opens with
 `test_entry_persistence.js` covers the 2026-12-08 fixes: typed text survives background redraws (live tick, engine run,
 data pull), a draft survives losing focus, add → restart → delete → restart of a position, a clear message for a bad
 entry, and a second open page no longer erases a position added elsewhere.
+node tests/e2e/test_update_no_reload.js     # a new app version never reloads the page under a half-typed entry (~10 s)

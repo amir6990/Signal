@@ -9,6 +9,7 @@ function load(coreDir) {
   const store = { get: (k, d) => ST[k] === undefined ? d : JSON.parse(JSON.stringify(ST[k])), getRO: (k, d) => ST[k] === undefined ? d : ST[k], set: (k, v) => { ST[k] = v; }, keys: () => ST };
   Hub.util.store = store; globalThis.document = { hidden: false, addEventListener() {}, createElement() { return { style: {}, setAttribute() {}, appendChild() {} }; }, body: {} };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  Hub.intel = { feed: () => { const F = ST['hub.intelfeed.v1']; return Array.isArray(F) ? F.filter(x => x && x.asOf && Date.now() - x.asOf < 21 * 864e5) : []; } };   // the bot reads intel/feed.json (built by scripts/intel/feed.mjs); it computes no detector itself
   for (const m of ['cycles', 'central', 'modellab', 'ammim', 'ammimlab', 'ammimlive', 'unified', 'portfolio', 'posreview', 'palerts']) require(path.resolve(coreDir, m + '.js'));
   return (LOADED = Hub);
 }
@@ -18,6 +19,10 @@ async function readStores(src) {
   const out = {}; FILEMETA = {};
   for (const f of FILES) { let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/' + f); else { const p = path.resolve(src.dir, f); if (!fs.existsSync(p)) continue; txt = fs.readFileSync(p, 'utf8'); }
     const J = JSON.parse(txt); FILEMETA[f.replace('.json', '')] = { at: J.publishedAt || null, by: J.by || 'pc' }; Object.assign(out, J.stores || {}); }
+  try {   // optional: the Economic Intelligence feed (a missing or broken file only means no intelligence items)
+    let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/intel/feed.json'); else { const p = path.resolve(src.dir, 'intel/feed.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
+    const J = txt && JSON.parse(txt); out['hub.intelfeed.v1'] = J && Array.isArray(J.items) ? J.items : [];
+  } catch (e) { out['hub.intelfeed.v1'] = []; }
   return out;
 }
 const SHEAD = { dir: process.cwd() };
