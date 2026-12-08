@@ -1,0 +1,1002 @@
+{
+ "cells": [
+  {
+   "cls": "stock",
+   "h": 5,
+   "model": "GAUSS",
+   "n": 210088,
+   "cov95": 0.784,
+   "cov80": 0.579,
+   "cov95H": [
+    0.823,
+    0.746
+   ],
+   "cov80H": [
+    0.622,
+    0.537
+   ],
+   "pinball": 0.216
+  },
+  {
+   "cls": "stock",
+   "h": 5,
+   "model": "FHS-OWN",
+   "n": 210088,
+   "cov95": 0.937,
+   "cov80": 0.708,
+   "cov95H": [
+    0.933,
+    0.94
+   ],
+   "cov80H": [
+    0.724,
+    0.692
+   ],
+   "pinball": 0.1819,
+   "gainVsGauss": 0.0341,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 5,
+   "model": "FHS-POOL",
+   "n": 210088,
+   "cov95": 0.95,
+   "cov80": 0.722,
+   "cov95H": [
+    0.944,
+    0.955
+   ],
+   "cov80H": [
+    0.739,
+    0.706
+   ],
+   "pinball": 0.1793,
+   "gainVsGauss": 0.0367,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 5,
+   "model": "FHS-POOL-W",
+   "n": 210088,
+   "cov95": 0.989,
+   "cov80": 0.89,
+   "cov95H": [
+    0.987,
+    0.992
+   ],
+   "cov80H": [
+    0.87,
+    0.909
+   ],
+   "pinball": 0.1895,
+   "gainVsGauss": 0.0265,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "gold",
+   "h": 5,
+   "model": "GAUSS",
+   "n": 21193,
+   "cov95": 0.904,
+   "cov80": 0.789,
+   "cov95H": [
+    0.904,
+    0.904
+   ],
+   "cov80H": [
+    0.783,
+    0.795
+   ],
+   "pinball": 0.1562
+  },
+  {
+   "cls": "gold",
+   "h": 5,
+   "model": "FHS-OWN",
+   "n": 21193,
+   "cov95": 0.951,
+   "cov80": 0.806,
+   "cov95H": [
+    0.953,
+    0.95
+   ],
+   "cov80H": [
+    0.8,
+    0.813
+   ],
+   "pinball": 0.1473,
+   "gainVsGauss": 0.0088,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "gold",
+   "h": 5,
+   "model": "FHS-POOL",
+   "n": 21193,
+   "cov95": 0.953,
+   "cov80": 0.811,
+   "cov95H": [
+    0.954,
+    0.953
+   ],
+   "cov80H": [
+    0.804,
+    0.817
+   ],
+   "pinball": 0.1472,
+   "gainVsGauss": 0.0089,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "gold",
+   "h": 5,
+   "model": "FHS-POOL-W",
+   "n": 21193,
+   "cov95": 0.954,
+   "cov80": 0.814,
+   "cov95H": [
+    0.955,
+    0.954
+   ],
+   "cov80H": [
+    0.807,
+    0.821
+   ],
+   "pinball": 0.1475,
+   "gainVsGauss": 0.0086,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "fx",
+   "h": 5,
+   "model": "GAUSS",
+   "n": 8065,
+   "cov95": 0.913,
+   "cov80": 0.81,
+   "cov95H": [
+    0.926,
+    0.9
+   ],
+   "cov80H": [
+    0.832,
+    0.788
+   ],
+   "pinball": 0.154
+  },
+  {
+   "cls": "fx",
+   "h": 5,
+   "model": "FHS-OWN",
+   "n": 8065,
+   "cov95": 0.948,
+   "cov80": 0.805,
+   "cov95H": [
+    0.949,
+    0.947
+   ],
+   "cov80H": [
+    0.822,
+    0.789
+   ],
+   "pinball": 0.1465,
+   "gainVsGauss": 0.0075,
+   "p": 0.005,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "fx",
+   "h": 5,
+   "model": "FHS-POOL",
+   "n": 8065,
+   "cov95": 0.95,
+   "cov80": 0.806,
+   "cov95H": [
+    0.951,
+    0.949
+   ],
+   "cov80H": [
+    0.825,
+    0.788
+   ],
+   "pinball": 0.146,
+   "gainVsGauss": 0.008,
+   "p": 0.005,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "fx",
+   "h": 5,
+   "model": "FHS-POOL-W",
+   "n": 8065,
+   "cov95": 0.942,
+   "cov80": 0.785,
+   "cov95H": [
+    0.94,
+    0.943
+   ],
+   "cov80H": [
+    0.792,
+    0.778
+   ],
+   "pinball": 0.1455,
+   "gainVsGauss": 0.0085,
+   "p": 0.005,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "index",
+   "h": 5,
+   "model": "GAUSS",
+   "n": 2245,
+   "cov95": 0.815,
+   "cov80": 0.62,
+   "cov95H": [
+    0.819,
+    0.811
+   ],
+   "cov80H": [
+    0.614,
+    0.627
+   ],
+   "pinball": 0.2276
+  },
+  {
+   "cls": "index",
+   "h": 5,
+   "model": "FHS-OWN",
+   "n": 2245,
+   "cov95": 0.951,
+   "cov80": 0.8,
+   "cov95H": [
+    0.962,
+    0.941
+   ],
+   "cov80H": [
+    0.814,
+    0.786
+   ],
+   "pinball": 0.1934,
+   "gainVsGauss": 0.0342,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "index",
+   "h": 5,
+   "model": "FHS-POOL",
+   "n": 2245,
+   "cov95": 0.953,
+   "cov80": 0.796,
+   "cov95H": [
+    0.964,
+    0.941
+   ],
+   "cov80H": [
+    0.807,
+    0.785
+   ],
+   "pinball": 0.1924,
+   "gainVsGauss": 0.0352,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "index",
+   "h": 5,
+   "model": "FHS-POOL-W",
+   "n": 2245,
+   "cov95": 0.983,
+   "cov80": 0.915,
+   "cov95H": [
+    0.99,
+    0.976
+   ],
+   "cov80H": [
+    0.929,
+    0.902
+   ],
+   "pinball": 0.213,
+   "gainVsGauss": 0.0146,
+   "p": 0.145,
+   "bh": false,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 20,
+   "model": "GAUSS",
+   "n": 201658,
+   "cov95": 0.684,
+   "cov80": 0.484,
+   "cov95H": [
+    0.722,
+    0.646
+   ],
+   "cov80H": [
+    0.516,
+    0.451
+   ],
+   "pinball": 0.3377
+  },
+  {
+   "cls": "stock",
+   "h": 20,
+   "model": "FHS-OWN",
+   "n": 201658,
+   "cov95": 0.89,
+   "cov80": 0.681,
+   "cov95H": [
+    0.885,
+    0.895
+   ],
+   "cov80H": [
+    0.674,
+    0.688
+   ],
+   "pinball": 0.2516,
+   "gainVsGauss": 0.0861,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 20,
+   "model": "FHS-POOL",
+   "n": 201658,
+   "cov95": 0.928,
+   "cov80": 0.71,
+   "cov95H": [
+    0.922,
+    0.934
+   ],
+   "cov80H": [
+    0.702,
+    0.718
+   ],
+   "pinball": 0.2395,
+   "gainVsGauss": 0.0982,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 20,
+   "model": "FHS-POOL-W",
+   "n": 201658,
+   "cov95": 0.989,
+   "cov80": 0.899,
+   "cov95H": [
+    0.985,
+    0.994
+   ],
+   "cov80H": [
+    0.884,
+    0.914
+   ],
+   "pinball": 0.2566,
+   "gainVsGauss": 0.0811,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "gold",
+   "h": 20,
+   "model": "GAUSS",
+   "n": 21043,
+   "cov95": 0.864,
+   "cov80": 0.718,
+   "cov95H": [
+    0.876,
+    0.853
+   ],
+   "cov80H": [
+    0.714,
+    0.722
+   ],
+   "pinball": 0.1838
+  },
+  {
+   "cls": "gold",
+   "h": 20,
+   "model": "FHS-OWN",
+   "n": 21043,
+   "cov95": 0.938,
+   "cov80": 0.772,
+   "cov95H": [
+    0.926,
+    0.95
+   ],
+   "cov80H": [
+    0.753,
+    0.791
+   ],
+   "pinball": 0.1538,
+   "gainVsGauss": 0.03,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "gold",
+   "h": 20,
+   "model": "FHS-POOL",
+   "n": 21043,
+   "cov95": 0.947,
+   "cov80": 0.784,
+   "cov95H": [
+    0.938,
+    0.956
+   ],
+   "cov80H": [
+    0.77,
+    0.799
+   ],
+   "pinball": 0.1525,
+   "gainVsGauss": 0.0313,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "gold",
+   "h": 20,
+   "model": "FHS-POOL-W",
+   "n": 21043,
+   "cov95": 0.946,
+   "cov80": 0.795,
+   "cov95H": [
+    0.938,
+    0.954
+   ],
+   "cov80H": [
+    0.777,
+    0.814
+   ],
+   "pinball": 0.1553,
+   "gainVsGauss": 0.0285,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "fx",
+   "h": 20,
+   "model": "GAUSS",
+   "n": 8005,
+   "cov95": 0.873,
+   "cov80": 0.728,
+   "cov95H": [
+    0.908,
+    0.837
+   ],
+   "cov80H": [
+    0.793,
+    0.663
+   ],
+   "pinball": 0.1692
+  },
+  {
+   "cls": "fx",
+   "h": 20,
+   "model": "FHS-OWN",
+   "n": 8005,
+   "cov95": 0.951,
+   "cov80": 0.81,
+   "cov95H": [
+    0.945,
+    0.957
+   ],
+   "cov80H": [
+    0.817,
+    0.804
+   ],
+   "pinball": 0.147,
+   "gainVsGauss": 0.0222,
+   "p": 0.015,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "fx",
+   "h": 20,
+   "model": "FHS-POOL",
+   "n": 8005,
+   "cov95": 0.956,
+   "cov80": 0.81,
+   "cov95H": [
+    0.954,
+    0.959
+   ],
+   "cov80H": [
+    0.821,
+    0.799
+   ],
+   "pinball": 0.145,
+   "gainVsGauss": 0.0242,
+   "p": 0.01,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "fx",
+   "h": 20,
+   "model": "FHS-POOL-W",
+   "n": 8005,
+   "cov95": 0.944,
+   "cov80": 0.788,
+   "cov95H": [
+    0.936,
+    0.952
+   ],
+   "cov80H": [
+    0.78,
+    0.797
+   ],
+   "pinball": 0.1454,
+   "gainVsGauss": 0.0238,
+   "p": 0.005,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "index",
+   "h": 20,
+   "model": "GAUSS",
+   "n": 2230,
+   "cov95": 0.684,
+   "cov80": 0.511,
+   "cov95H": [
+    0.665,
+    0.704
+   ],
+   "cov80H": [
+    0.504,
+    0.518
+   ],
+   "pinball": 0.3924
+  },
+  {
+   "cls": "index",
+   "h": 20,
+   "model": "FHS-OWN",
+   "n": 2230,
+   "cov95": 0.961,
+   "cov80": 0.805,
+   "cov95H": [
+    0.966,
+    0.955
+   ],
+   "cov80H": [
+    0.809,
+    0.802
+   ],
+   "pinball": 0.265,
+   "gainVsGauss": 0.1273,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "index",
+   "h": 20,
+   "model": "FHS-POOL",
+   "n": 2230,
+   "cov95": 0.958,
+   "cov80": 0.809,
+   "cov95H": [
+    0.964,
+    0.952
+   ],
+   "cov80H": [
+    0.815,
+    0.804
+   ],
+   "pinball": 0.2629,
+   "gainVsGauss": 0.1294,
+   "p": 0,
+   "bh": true,
+   "promote": true
+  },
+  {
+   "cls": "index",
+   "h": 20,
+   "model": "FHS-POOL-W",
+   "n": 2230,
+   "cov95": 0.986,
+   "cov80": 0.945,
+   "cov95H": [
+    0.991,
+    0.981
+   ],
+   "cov80H": [
+    0.962,
+    0.927
+   ],
+   "pinball": 0.3191,
+   "gainVsGauss": 0.0733,
+   "p": 0.035,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 60,
+   "model": "GAUSS",
+   "n": 179178,
+   "cov95": 0.636,
+   "cov80": 0.443,
+   "cov95H": [
+    0.705,
+    0.568
+   ],
+   "cov80H": [
+    0.511,
+    0.376
+   ],
+   "pinball": 0.4166
+  },
+  {
+   "cls": "stock",
+   "h": 60,
+   "model": "FHS-OWN",
+   "n": 179178,
+   "cov95": 0.839,
+   "cov80": 0.663,
+   "cov95H": [
+    0.817,
+    0.861
+   ],
+   "cov80H": [
+    0.652,
+    0.674
+   ],
+   "pinball": 0.3037,
+   "gainVsGauss": 0.113,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 60,
+   "model": "FHS-POOL",
+   "n": 179178,
+   "cov95": 0.923,
+   "cov80": 0.709,
+   "cov95H": [
+    0.905,
+    0.94
+   ],
+   "cov80H": [
+    0.695,
+    0.722
+   ],
+   "pinball": 0.2682,
+   "gainVsGauss": 0.1485,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "stock",
+   "h": 60,
+   "model": "FHS-POOL-W",
+   "n": 179178,
+   "cov95": 0.975,
+   "cov80": 0.853,
+   "cov95H": [
+    0.965,
+    0.986
+   ],
+   "cov80H": [
+    0.821,
+    0.884
+   ],
+   "pinball": 0.271,
+   "gainVsGauss": 0.1456,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "gold",
+   "h": 60,
+   "model": "GAUSS",
+   "n": 20643,
+   "cov95": 0.78,
+   "cov80": 0.618,
+   "cov95H": [
+    0.796,
+    0.763
+   ],
+   "cov80H": [
+    0.632,
+    0.603
+   ],
+   "pinball": 0.2729
+  },
+  {
+   "cls": "gold",
+   "h": 60,
+   "model": "FHS-OWN",
+   "n": 20643,
+   "cov95": 0.924,
+   "cov80": 0.776,
+   "cov95H": [
+    0.886,
+    0.962
+   ],
+   "cov80H": [
+    0.718,
+    0.834
+   ],
+   "pinball": 0.1802,
+   "gainVsGauss": 0.0928,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "gold",
+   "h": 60,
+   "model": "FHS-POOL",
+   "n": 20643,
+   "cov95": 0.942,
+   "cov80": 0.793,
+   "cov95H": [
+    0.916,
+    0.968
+   ],
+   "cov80H": [
+    0.738,
+    0.848
+   ],
+   "pinball": 0.1778,
+   "gainVsGauss": 0.0951,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "gold",
+   "h": 60,
+   "model": "FHS-POOL-W",
+   "n": 20643,
+   "cov95": 0.942,
+   "cov80": 0.836,
+   "cov95H": [
+    0.921,
+    0.963
+   ],
+   "cov80H": [
+    0.775,
+    0.896
+   ],
+   "pinball": 0.1974,
+   "gainVsGauss": 0.0755,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "fx",
+   "h": 60,
+   "model": "GAUSS",
+   "n": 7845,
+   "cov95": 0.803,
+   "cov80": 0.638,
+   "cov95H": [
+    0.871,
+    0.735
+   ],
+   "cov80H": [
+    0.702,
+    0.574
+   ],
+   "pinball": 0.2295
+  },
+  {
+   "cls": "fx",
+   "h": 60,
+   "model": "FHS-OWN",
+   "n": 7845,
+   "cov95": 0.952,
+   "cov80": 0.846,
+   "cov95H": [
+    0.94,
+    0.964
+   ],
+   "cov80H": [
+    0.851,
+    0.841
+   ],
+   "pinball": 0.176,
+   "gainVsGauss": 0.0535,
+   "p": 0.005,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "fx",
+   "h": 60,
+   "model": "FHS-POOL",
+   "n": 7845,
+   "cov95": 0.964,
+   "cov80": 0.859,
+   "cov95H": [
+    0.953,
+    0.976
+   ],
+   "cov80H": [
+    0.858,
+    0.86
+   ],
+   "pinball": 0.1701,
+   "gainVsGauss": 0.0594,
+   "p": 0.005,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "fx",
+   "h": 60,
+   "model": "FHS-POOL-W",
+   "n": 7845,
+   "cov95": 0.961,
+   "cov80": 0.853,
+   "cov95H": [
+    0.946,
+    0.977
+   ],
+   "cov80H": [
+    0.856,
+    0.85
+   ],
+   "pinball": 0.1863,
+   "gainVsGauss": 0.0432,
+   "p": 0.035,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "index",
+   "h": 60,
+   "model": "GAUSS",
+   "n": 2190,
+   "cov95": 0.567,
+   "cov80": 0.442,
+   "cov95H": [
+    0.511,
+    0.623
+   ],
+   "cov80H": [
+    0.391,
+    0.493
+   ],
+   "pinball": 0.6488
+  },
+  {
+   "cls": "index",
+   "h": 60,
+   "model": "FHS-OWN",
+   "n": 2190,
+   "cov95": 0.976,
+   "cov80": 0.772,
+   "cov95H": [
+    0.986,
+    0.965
+   ],
+   "cov80H": [
+    0.712,
+    0.831
+   ],
+   "pinball": 0.3661,
+   "gainVsGauss": 0.2828,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "index",
+   "h": 60,
+   "model": "FHS-POOL",
+   "n": 2190,
+   "cov95": 0.968,
+   "cov80": 0.797,
+   "cov95H": [
+    0.98,
+    0.957
+   ],
+   "cov80H": [
+    0.767,
+    0.827
+   ],
+   "pinball": 0.3455,
+   "gainVsGauss": 0.3033,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  },
+  {
+   "cls": "index",
+   "h": 60,
+   "model": "FHS-POOL-W",
+   "n": 2190,
+   "cov95": 0.996,
+   "cov80": 0.882,
+   "cov95H": [
+    1,
+    0.993
+   ],
+   "cov80H": [
+    0.884,
+    0.879
+   ],
+   "pinball": 0.4278,
+   "gainVsGauss": 0.221,
+   "p": 0,
+   "bh": true,
+   "promote": false
+  }
+ ],
+ "choice": {
+  "gold|h5": {
+   "model": "FHS-POOL",
+   "pinball": 0.1472,
+   "cov80": 0.811,
+   "cov95": 0.953
+  },
+  "fx|h5": {
+   "model": "FHS-POOL-W",
+   "pinball": 0.1455,
+   "cov80": 0.785,
+   "cov95": 0.942
+  },
+  "index|h5": {
+   "model": "FHS-POOL",
+   "pinball": 0.1924,
+   "cov80": 0.796,
+   "cov95": 0.953
+  },
+  "gold|h20": {
+   "model": "FHS-POOL-W",
+   "pinball": 0.1553,
+   "cov80": 0.795,
+   "cov95": 0.946
+  },
+  "fx|h20": {
+   "model": "FHS-POOL",
+   "pinball": 0.145,
+   "cov80": 0.81,
+   "cov95": 0.956
+  },
+  "index|h20": {
+   "model": "FHS-POOL",
+   "pinball": 0.2629,
+   "cov80": 0.809,
+   "cov95": 0.958
+  }
+ }
+}
