@@ -2,9 +2,6 @@
 name: intel-probe
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-a1ss22']
-    paths: ['scripts/cloud/intel-probe.mjs', '.github/workflows/intel-probe.yml']
 permissions:
   contents: write
 jobs:
