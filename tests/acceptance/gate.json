@@ -48,7 +48,7 @@
       "added_by": [
         "A04.6 every fact on a development card links to a stored evidence item (source tier, date)",
         "A04.7 early-warning detectors fire on the pre-registered thresholds (replay test on stored history)",
-        "A04.8 brief builds with AI off; AI lines are labelled and decrypt only with the passphrase"
+        "A04.8 brief builds with AI off; AI lines are labelled and validated, kept on the device only (no cloud AI, no encryption needed); the forecast ledger registers and grades"
       ],
       "owner": "Economic Intelligence thread"
     },
