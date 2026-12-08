@@ -22,15 +22,37 @@
   function define(cfg) {
     var S = null, R = null, view = null, headEl = null, kpiObj = null, tabBody = null, tab = null, active = null, tabRefs = [], charts = [], timer = null;
 
-    function persist() { clearTimeout(timer); timer = setTimeout(function () { U.store.set(cfg.storeKey, S); }, 350); }
+    /* lost-update guard (2026-12-08). Several pages of the hub share one store; a tool kept its state in memory and wrote ALL of it back on
+       every save and on leaving the page, so a record another page had added meanwhile (e.g. a position from «سرمایه‌گذاری‌های من» on the
+       desk, while the trading page was open) was silently erased. Now: BASE is the stored text this copy started from; leaving the page
+       writes only if something changed here; a newer copy written by another page is adopted when this one has no unsaved change. */
+    var BASE = null;
+    function snap() { try { return JSON.stringify(S); } catch (e) { return null; } }
+    function save() { timer = null; if (U.store.set(cfg.storeKey, S) !== false) BASE = snap(); }
+    function persist() { clearTimeout(timer); timer = setTimeout(save, 350); }
     function load() {
       var s = U.store.get(cfg.storeKey, null);
       S = s && s.version === cfg.version ? s : cfg.sample();
       S.sources = S.sources || {};
+      BASE = s && s.version === cfg.version ? snap() : null;
     }
+    function onStore(ev) { var k = ev && ev.detail && ev.detail.k; if (k !== cfg.storeKey || !view || !root.document.body.contains(view)) return;
+      var s = U.store.get(cfg.storeKey, null); if (!s || s.version !== cfg.version) return;
+      if (timer || (BASE !== null && snap() !== BASE)) { console.warn('hub: ' + cfg.storeKey + ' changed on another page while this page has unsaved changes — this page keeps its own'); return; }
+      S = s; S.sources = S.sources || {}; BASE = snap();
+      U.whenIdle('tk-' + cfg.id, function () { if (view && root.document.body.contains(view)) { safeRun(); renderHead(); renderTab(active); if (kpiObj) kpiObj.refresh(); } }); }   /* redraw only: no write back, so pages never ping-pong */
     function safeRun() { try { R = cfg.run(S); } catch (e) { console.error(e); U.toast('Calculation error: ' + e.message, 'crit'); R = R || { checks: [] }; } }
     function recompute() { safeRun(); if (kpiObj) kpiObj.refresh(); if (tab && tab.refresh) tab.refresh(); persist(); }
-    function rerender() { safeRun(); renderHead(); renderTab(active); if (kpiObj) kpiObj.refresh(); persist(); }
+    function rerender0() { safeRun(); renderHead(); renderTab(active); if (kpiObj) kpiObj.refresh(); persist(); }
+    /* a rerender asked for by a committed field ('change' fires when the person leaves the field, before the browser moves focus to the
+       field they clicked or tabbed to): draw after the focus has moved, so renderTab can give it back to the same field (2026-12-08) */
+    function rerender() { var ev = root.event; if (ev && ev.type === 'change') { setTimeout(rerender0, 0); return; } rerender0(); }
+    /* the field that has focus, named so the same field can be found again after the tab is rebuilt */
+    function fieldKey(el) { if (!el || !U.isField || !U.isField(el)) return null; var a = el.getAttribute ? function (n) { return el.getAttribute(n); } : function () { return null; };
+      var k = el.id || a('name') || a('aria-label') || a('placeholder'); return k ? { tag: el.tagName, k: k, s: (function () { try { return [el.selectionStart, el.selectionEnd]; } catch (e) { return null; } })() } : null; }
+    function refocus(f) { if (!f || !tabBody) return; var all = tabBody.querySelectorAll(f.tag), el = null;
+      for (var i = 0; i < all.length && !el; i++) { var c = all[i]; if (c.id === f.k || c.getAttribute('name') === f.k || c.getAttribute('aria-label') === f.k || c.getAttribute('placeholder') === f.k) el = c; }
+      if (!el) return; try { el.focus({ preventScroll: true }); if (f.s && f.s[0] != null && el.setSelectionRange) el.setSelectionRange(f.s[0], f.s[1]); } catch (e) { /* number inputs have no selection */ } }
 
     var ctx = {
       get S() { return S; }, get R() { return R; },
@@ -38,6 +60,8 @@
       // switch to another tab of this tool (a summary row opens the full list with its filter already set)
       tab: function (id) { if (findTab(id)) { renderTab(id); try { root.scrollTo(0, 0); } catch (e) { /* ignore */ } } },
       get active() { return active; },
+      // is this tool still on screen (a background redraw of a tool the person has left only wastes work and storage writes)
+      get mounted() { return !!(view && root.document && root.document.body.contains(view)); },
       setState: function (s) { S = s; S.sources = S.sources || {}; rerender(); },
       panel: function (title, kids, cls) {
         var nodes = (kids || []).map(function (k) { if (k && k.el && !k.nodeType) { if (k.refresh) tabRefs.push(k.refresh); return k.el; } return k; });
@@ -91,9 +115,9 @@
       var first = cfg.tabs[0].items[0][0];
       var saved = U.store.get(cfg.storeKey + '.tab', first), want = root.HUB_SUBTAB; root.HUB_SUBTAB = null; if (want && findTab(want)) saved = want;
       renderTab(findTab(saved) ? saved : first);
-      document.addEventListener('hub:theme', onTheme);
+      document.addEventListener('hub:theme', onTheme); document.addEventListener('hub:store', onStore);
     }
-    function unmount() { disposeTab(); destroyCharts(); document.removeEventListener('hub:theme', onTheme); clearTimeout(timer); if (S) U.store.set(cfg.storeKey, S); }
+    function unmount() { disposeTab(); destroyCharts(); document.removeEventListener('hub:theme', onTheme); document.removeEventListener('hub:store', onStore); clearTimeout(timer); if (S && (timer || BASE === null || snap() !== BASE)) save(); timer = null; }
     // a tab may hold an embedded tool: let it save and release before the tab is replaced
     function disposeTab() { if (tab && tab.dispose) { try { tab.dispose(); } catch (e) { console.error(e); } } }
     function onTheme() { renderTab(active); }
@@ -172,6 +196,7 @@
     }
 
     function renderTab(id) {
+      var foc = tabBody && tabBody.contains(document.activeElement) ? fieldKey(document.activeElement) : null;
       disposeTab(); destroyCharts();
       active = id; U.store.set(cfg.storeKey + '.tab', id);
       view.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === id); b.setAttribute('aria-selected', String(b.dataset.tab === id)); });
@@ -183,6 +208,7 @@
       tab.dispose = disp;
       tabBody.appendChild(tab.el);
       if (tab.after) tab.after();
+      if (foc && id === active) refocus(foc);
     }
 
     /* list editor: rows of objects (peers, deals, positions) */

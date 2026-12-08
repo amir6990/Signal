@@ -252,11 +252,27 @@
       s.onload = function () { res((root.HUB_ASSET || {})[id] || null); }; s.onerror = function () { res(null); }; document.head.appendChild(s); }));
     return (ASSETS[id] = root.fetch ? root.fetch(VB + file).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) : Promise.resolve(null));
   }
+  /* edit guard (2026-12-08). Root cause of the «entry resets while I type» bug: background redraws — the live-price tick, store events
+     from other pages, a finished engine run, a data pull — rebuilt the open page from scratch every few seconds, and a field's typed text
+     lived only in the DOM, so it was thrown away with the focus. Every background redraw now goes through whenIdle(): it runs at once when
+     nobody is typing, otherwise it waits (one per key, the latest wins) until focus leaves the data-entry field. A redraw the person asks
+     for (a click, a committed change) is never delayed. */
+  var EDQ = {}, EDT = null, EDH = false;
+  function isField(el) { if (!el || el.nodeType !== 1) return false; var t = el.tagName;
+    if (t === 'INPUT') return !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(el.type || 'text');
+    return t === 'TEXTAREA' || t === 'SELECT' || !!el.isContentEditable; }
+  function editing() { try { var d = root.document; return !!(d && isField(d.activeElement));   /* also while the window is in the background: the person may be checking a price in another app */ } catch (e) { return false; } }
+  function flushIdle() { EDT = null; if (editing()) return; var q = EDQ; EDQ = {}; Object.keys(q).forEach(function (k) { try { q[k](); } catch (e) { console.error(e); } }); }
+  function whenIdle(key, fn) { if (!editing()) { fn(); return true; } EDQ[key] = fn;
+    if (!EDH && root.document) { EDH = true; var arm = function () { clearTimeout(EDT); EDT = setTimeout(flushIdle, 400); };
+      root.document.addEventListener('focusout', arm, true); }
+    return false; }
+  function pendingIdle() { return Object.keys(EDQ); }
   Hub.util = { asset: asset, parseNum: parseNum, normaliseDigits: normaliseDigits, fmt: fmt, fmtNum: fmtNum, fmtPct: fmtPct, fmtX: fmtX,
     toInput: toInput, fromInput: fromInput, getPath: getPath, setPath: setPath, clone: clone, h: h, clear: clear,
     /* phone profile: a phone browser keeps the full five-year history only for the core watch list; the rest of a market-wide list keeps
        300 sessions (short and medium horizons work, the long horizon says «داده ناکافی»). Override: localStorage hub.lite = '1' / '0'. */
     lite: function () { try { var o = localStorage.getItem('hub.lite'); if (o === '1') return true; if (o === '0') return false; } catch (e) { /* ignore */ }
       var n = root.navigator || {}; return /iPhone|iPad|iPod|Android|Mobile/i.test(n.userAgent || '') || (n.maxTouchPoints > 1 && /Macintosh/.test(n.userAgent || '')) || (n.deviceMemory > 0 && n.deviceMemory <= 4); },
-    store: store, toast: toast, saveFile: saveFile, stamp: stamp, slug: slug, csvFromRows: csvFromRows };
+    store: store, toast: toast, editing: editing, isField: isField, whenIdle: whenIdle, pendingIdle: pendingIdle, saveFile: saveFile, stamp: stamp, slug: slug, csvFromRows: csvFromRows };
 })(window);
