@@ -28,6 +28,7 @@ function G1(e) {
     return t <= e.completedAt ? crit('G1', 'pass', t, 'doc committed ≤ ' + e.completedAt, 'legacy: ' + e.preregDoc)
       : crit('G1', 'warn', t, 'doc committed ≤ ' + e.completedAt, 'legacy: ' + e.preregDoc + ' first committed after the results; order cannot be verified from git');
   }
+  if (e.results && e.results.preRegPromote === false) return crit('G1', 'fail', false, 'pre-registered promotion rule met', 'the pre-registered promotion rule excludes this record' + (e.results.note ? ': ' + e.results.note : ''));
   if (!(h.registeredAt <= e.preRegisteredAt)) why.push('hypothesis registered after the experiment');
   if (!(e.preRegisteredAt < e.completedAt)) why.push('results recorded before registration');
   if (e.design.selectionUsedHoldout === true) why.push('holdout used for model selection');

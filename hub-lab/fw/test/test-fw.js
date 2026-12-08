@@ -46,6 +46,8 @@ const e1 = done(strat(hA, 'champ', 1), good({ pass: true, verdict: 'accepted' })
   const d = done(e, { p: 0.0001, skill: { val: 0.008, hold: 0.008 }, vsBenchmark: { metric: 'bss', value: 0.008, p: 0.0001 }, perFold: [{ value: 1 }, { value: 1 }, { value: 1 }], calibration: { ece: 0.02 }, sample: { nIndependent: 5000 } });
   ok('significant but immaterial skill (0.8 %) fails G6', G.evaluate(d.id, { save: false }).failed.indexOf('G6') >= 0); }
 
+{ const d = done(strat(hA, 'prereg-no', 1), good({ preRegPromote: false })); ok('producer pre-registered rule preRegPromote:false blocks promotion', G.evaluate(d.id, { save: false }).failed.indexOf('G1') >= 0); }
+
 /* lifecycle: champion / challenger / approval / rollback / budget */
 { const s1 = R.submit(e1.id); ok('submit promotable → validated', s1.state === 'validated', s1.state);
   ok('cannot approve without request', throws(() => R.approve(s1.modelId, { by: 'Amir', evidence: 'msg' }), /awaiting-approval/));
