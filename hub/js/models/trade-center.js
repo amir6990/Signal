@@ -106,17 +106,17 @@
     var L = r.L || {}, tp = L.tp || [], top = Math.max(isF(tp[1]) ? tp[1] : -Infinity, isF(tp[0]) ? tp[0] : -Infinity), w = L.win;
     // later targets: target 3, then the statistical upside targets of a probable-top zone that lie above target 2 (downside projections are not profit targets of a long)
     var more = (isF(tp[2]) ? [tp[2]] : []).concat(L.ceil ? (L.tzT || []).filter(function (v) { return isF(v) && v > top && !tp.some(function (t) { return Math.abs(t / v - 1) < 0.005; }); }) : []).sort(function (a, b) { return a - b; });
-    var bear = r.tier === 'floor' || trendOf(r) === 'down', F = fbOf(r);
+    var bear = r.tier === 'floor' || trendOf(r) === 'down', F = fbOf(r), cx = L.cx || null;
     return [
       ['۱. قیمت فعلی', n(r.px, r) + (r.pxKind ? ' — ' + r.pxKind : '')],
-      ['۲. محدودهٔ مناسب خرید', L.buy ? zone(L.buy) + (r.tier === 'ok' ? '' : bear ? ' (فقط پس از تأیید برگشت)' : ' (فقط پس از برقراری شرط تأیید)') : fv(F.buy, zone)],
+      ['۲. محدودهٔ مناسب خرید', cx ? 'طرح لغو شد: قیمت ' + n(cx.px) + ' به حد ضرر ' + n(cx.stop) + ' رسیده یا زیر آن است (محدودهٔ ' + zone(cx.buy) + ' دیگر معتبر نیست)' : L.buy ? zone(L.buy) + (r.tier === 'ok' ? '' : bear ? ' (فقط پس از تأیید برگشت)' : ' (فقط پس از برقراری شرط تأیید)') : fv(F.buy, zone)],
       ['۳. سطح تأیید صعودی', isF(L.upConf) ? n(L.upConf) + (L.upD ? ' (' + pct(L.upD.pct, 1) + '، ' + n(L.upD.amt) + ' از قیمت)' : '') + (L.upTxt ? ' — ' + L.upTxt : '') + (isF(L.struct) && L.struct < L.upConf ? ' · تأیید ساختاری زودتر: بسته‌شدن بالای ' + n(L.struct) + ' (' + pct(L.struct / r.px - 1, 1) + ')' : '') : isF(L.struct) ? n(L.struct) + ' (تأیید ساختاری)' : NC],
       ['۴. سطح تأیید نزولی', isF(L.dnConf) ? n(L.dnConf) + (L.dnD ? ' (' + pct(L.dnD.pct, 1) + '، ' + n(L.dnD.amt) + ' از قیمت)' : '') + (L.dnTxt ? ' — ' + L.dnTxt : '') : NC],
       ['۵. محدودهٔ احتمالی کف', L.floor ? zone(L.floor) + (isF(L.tzConf) ? ' · تأیید برگشت: بسته‌شدن بالای ' + n(L.tzConf) : '') + (L.stage ? ' · ' + L.stage.fa : '') : fv(F.floor, zone)],
       ['۶. محدودهٔ احتمالی سقف', L.ceil ? zone(L.ceil) + (isF(L.tzConf) ? ' · تأیید برگشت نزولی: بسته‌شدن زیر ' + n(L.tzConf) : '') + (L.stage ? ' · ' + L.stage.fa : '') : fv(F.ceil, zone)],
       ['۷. حد سود اول', isF(tp[0]) ? n(tp[0]) : fv({ v: (F.tp.v || [])[0], est: F.tp.est })], ['۸. حد سود دوم', isF(tp[1]) ? n(tp[1]) : fv({ v: (F.tp.v || [])[1], est: F.tp.est })],
       ['۹. حد سودهای بعدی', more.length ? more.slice(0, 3).map(function (v) { return n(v); }).join(' / ') : 'توجیه‌شده نیست'],
-      ['۱۰. حد ضرر', isF(L.stop) ? n(L.stop) : fv(F.stop)], ['۱۱. نسبت بازده به ریسک (از قیمت فعلی)', isF(r.rr) ? fa(r.rr, 1) : fv(F.rr, function (v) { return fa(v, 1); })],
+      ['۱۰. حد ضرر', cx ? 'طرح لغو شد (حد ضرر ' + n(cx.stop) + ' فعال شده)' : isF(L.stop) ? n(L.stop) : fv(F.stop)], ['۱۱. نسبت بازده به ریسک (از سقف محدودهٔ ورود تا هدف ۲)', cx ? 'طرح لغو شد' : isF(r.rr) ? fa(r.rr, 1) + (isF(r.rrNow) ? ' (از قیمت فعلی: ' + (r.rrNow > 20 ? 'بیش از ۲۰' : fa(r.rrNow, 1)) + ')' : '') : r.rrBad ? r.rrBad.why : fv(F.rr, function (v) { return fa(v, 1); })],
       ['۱۲. بازهٔ زمانی احتمالی تحقق هدف', w && w.from ? sh(w.from) + ' تا ' + sh(w.to) + (isF(w.T1) ? ' (هدف ' + n(w.T1) + ')' : '') : F.winT || NC],
       ['۱۳. اقدام پیشنهادی', actText(r)],
       ['۱۴. دلیل اصلی', r.st === 'ok' ? r.why : (r.rcFa ? r.rcFa + ': ' : '') + (r.rcWhy || r.why || '—')],
