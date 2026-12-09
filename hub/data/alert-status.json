@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "channel": "telegram",
- "at": 1796792702202,
+ "at": 1796834476922,
  "configured": {
   "token": true,
   "owner": true,
@@ -9,16 +9,16 @@
  },
  "content": "signals",
  "lastDigestDay": null,
- "lastCycleAt": 1796792702065,
- "lastSentAt": 1796792702065,
+ "lastCycleAt": 1796834476921,
+ "lastSentAt": 1796834474364,
  "lastAckAt": null,
- "sent24h": 4,
+ "sent24h": 8,
  "acked24h": 0,
- "sent7d": 4,
+ "sent7d": 8,
  "acked7d": 0,
  "byKind": {
-  "P1": 0,
-  "P2": 4,
+  "P1": 1,
+  "P2": 7,
   "P3": 0,
   "digest": 0,
   "info": 0
@@ -28,25 +28,49 @@
   {
    "type": "data",
    "kind": "P2",
-   "sentAt": 1796792702065,
+   "sentAt": 1796834474364,
    "ackAt": null
   },
   {
    "type": "alerts",
    "kind": "P2",
-   "sentAt": 1796792701893,
+   "sentAt": 1796834472063,
    "ackAt": null
   },
   {
    "type": "alerts",
    "kind": "P2",
-   "sentAt": 1796792701708,
+   "sentAt": 1796834472062,
    "ackAt": null
   },
   {
    "type": "alerts",
    "kind": "P2",
-   "sentAt": 1796792701526,
+   "sentAt": 1796834472061,
+   "ackAt": null
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1796834472060,
+   "ackAt": null
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1796834471077,
+   "ackAt": null
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1796834469375,
+   "ackAt": null
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1796834466777,
    "ackAt": null
   }
  ]

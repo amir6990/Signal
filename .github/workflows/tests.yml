@@ -45,7 +45,7 @@ jobs:
           fail=0
           for t in tests/models/test_valuation_math.js tests/portfolio/test_portfolio_logic.js tests/intel/test_intel.js \
                    tests/forecast/test_scenario.js tests/data-integrity/test_history_integrity.mjs tests/data-integrity/test_tsedb.mjs \
-                   tests/archive/test_flows.mjs tests/archive/test_flows_backfill.mjs tests/ops/test_schedule.js tests/models/test_opp_labels.js; do
+                   tests/archive/test_flows.mjs tests/archive/test_flows_backfill.mjs tests/ops/test_schedule.js tests/models/test_opp_labels.js tests/models/test_confirmed_honest.js; do
             echo "::group::$t"
             if node "$t"; then r=PASS; else r=FAIL; fail=1; echo "::error title=$t::logic test failed"; fi
             echo "::endgroup::"

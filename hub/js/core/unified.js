@@ -132,10 +132,54 @@
       if (why) out.push({ v: v, why: why }); });
     CACHE.near = out; return out;
   }
+  /* confirmed = the central decision's price structure is confirmed (stage confirmed / in progress) on fresh data with a live plan.
+     valid = it ALSO passed every validity gate (= opps()). The rest are listed with the exact gate that failed; they are NOT trading opportunities. */
+  function gateOf(r) {
+    var z = r && r.hzv && r.hzv[String(r.hzc || 'M').toLowerCase()], av = z && z.av, code = z ? z.code : null;
+    if (code === 'noasset') { if (!av) return { code: 'notrades', fa: 'استراتژی منتخب بازار برای این دارایی در تاریخچه هیچ معاملهٔ آزمون‌پذیر ندارد' };
+      if (av.n < AVN.n || av.on < AVN.oos) return { code: 'smallSample', fa: 'آزمون مستقل دارایی: فقط ' + faN(av.n) + ' معامله در تاریخچه (لازم ' + faN(AVN.n) + ') و ' + faN(av.on) + ' برون‌نمونه (لازم ' + faN(AVN.oos) + ')', n: av.n, on: av.on };
+      return { code: 'assetFail', fa: 'آزمون مستقل دارایی رد شد (برون‌نمونه منفی، هزینهٔ دوبرابر یا کنترل آزمون‌های چندگانه)', n: av.n, on: av.on }; }
+    if (r && r.st === 'nodata') return { code: 'nodata', fa: 'دادهٔ کافی یا تازه ندارد' };
+    if (r && r.st === 'exp') return { code: 'ended', fa: 'طرح قبلی منقضی یا ابطال شد' };
+    if (code === 'down') return { code: 'down', fa: 'دید نزولی؛ استراتژی فروش هنوز آزموده نشده' };
+    if (code === 'nocond') return { code: 'nocond', fa: 'شرط ورود استراتژی آزموده‌شده برقرار نیست یا تأیید کافی ندارد' };
+    if (code === 'nobt') return { code: 'nobt', fa: 'استراتژی آزموده‌شده‌ای برای این بازار و افق نیست' };
+    if (code === 'review') return { code: 'review', fa: 'بلوک آخر یا رژیم فعلی ضعیف است' };
+    if (code === 'nodata') return { code: 'nodata', fa: 'دادهٔ کافی یا تازه ندارد' };
+    return { code: 'other', fa: String(r && r.why || 'شرط دیگری برقرار نیست').slice(0, 160) };
+  }
+  var AVN = { n: 20, oos: 8 };
+  var faN = function (x) { return String(x).replace(/[0-9]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[c]; }); };   // mirrors the asset-level test in tradeengine.js (AV); shown, never applied here
+  function confirmed() {
+    fresh(true); if (CACHE.conf) return CACHE.conf; var CC = CACHE.C, out = [];
+    all().forEach(function (v) { var o = v.opp, r = CC && CC.by ? CC.by[v.key] : null; if (!o || !r || !v.tradable || (v.live && v.live.block)) return;
+      if (o.stage !== 'confirmed' && o.stage !== 'progress') return;
+      if (r.st === 'exp' || r.st === 'nodata' || (r.lv && r.lv.cx) || /^طرح لغو شد/.test(r.why || '')) return;   // plan cancelled (price passed the stop) or expired
+      if (v.status && (v.status.code === 'stale' || v.status.code === 'nodata')) return;
+      out.push({ v: v, valid: !!o.active, side: o.side === 'sell' || o.a9 === 'sell' || o.a9 === 'close' || r.sell === 'confirmed' ? 'sell' : 'buy', gate: o.active ? { code: 'ok', fa: 'همهٔ دروازه‌های اعتبار را گذرانده' } : gateOf(r) }); });
+    out.sort(function (a, b) { return (b.valid - a.valid) || C().cmp(a.v.opp.p, b.v.opp.p); });
+    CACHE.conf = out; return out;
+  }
+  /* why there is no valid opportunity: every tradable asset with a central record, counted by the FIRST gate it fails */
+  function blockers() {
+    fresh(true); if (CACHE.blk) return CACHE.blk; var CC = CACHE.C, by = {}, n = 0, valid = 0, trades = [];
+    all().forEach(function (v) { var r = CC && CC.by ? CC.by[v.key] : null; if (!r || !v.tradable) return; n++; if (v.opp && v.opp.active) { valid++; return; }
+      var g = gateOf(r); (by[g.code] = by[g.code] || { code: g.code, n: 0, fa: g.code === 'smallSample' ? 'سابقهٔ خود دارایی برای آزمون مستقل کافی نیست (کمتر از ' + faN(AVN.n) + ' معامله یا ' + faN(AVN.oos) + ' برون‌نمونه)' : g.code === 'other' ? 'سایر شرایط' : g.fa }).n++;
+      if (g.n != null) trades.push(g.n); });
+    trades.sort(function (a, b) { return a - b; });
+    CACHE.blk = { n: n, valid: valid, rows: Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n; }), need: AVN, medTrades: trades.length ? trades[Math.floor(trades.length / 2)] : null, reach: trades.filter(function (x) { return x >= AVN.n; }).length, confirmed: confirmed().length };
+    return CACHE.blk;
+  }
   function overview() {
-    var by = {}; MKT.forEach(function (m) { by[m[0]] = { id: m[0], fa: m[1], n: 0, nOpp: 0, up: 0, down: 0, flat: 0, nofc: 0, risk: null, last: null, stale: 0 }; });
-    all().forEach(function (v) { var g = by[v.market]; if (!g) return; g.n++; if (v.opp && v.opp.active && v.tradable) g.nOpp++;
-      var f = v.fc.M || v.fc.S; if (!f || f.state === 'expired') g.nofc++; else g[f.dir || 'flat']++; if (f && f.state !== 'current') g.stale++; if (f && f.d && (!g.last || f.d > g.last)) g.last = f.d; });
+    /* direction of each asset: the 20-session forecast when its direction model is published, else the 5-session one. A forecast WITHOUT a direction
+       target (the direction model was rejected for that family × horizon, so only range / risk targets are published) is counted as «nodir» —
+       it is NOT a neutral reading. Until 2026-12-09 it was counted as «خنثی», which showed e.g. 659 «neutral» shares that simply had no direction model. */
+    var by = {}; MKT.forEach(function (m) { by[m[0]] = { id: m[0], fa: m[1], n: 0, nOpp: 0, nConf: 0, up: 0, down: 0, flat: 0, nodir: 0, nofc: 0, dirOk: 0, dirTrial: 0, hz: { S: 0, M: 0 }, risk: null, last: null, stale: 0 }; });
+    var cf = {}; confirmed().forEach(function (x) { cf[x.v.key] = 1; });
+    all().forEach(function (v) { var g = by[v.market]; if (!g) return; g.n++; if (v.opp && v.opp.active && v.tradable) g.nOpp++; if (cf[v.key]) g.nConf++;
+      var live = function (x) { return x && x.state !== 'expired'; }, hz = live(v.fc.M) && v.fc.M.dir ? 'M' : live(v.fc.S) && v.fc.S.dir ? 'S' : null, f = hz ? v.fc[hz] : (v.fc.M || v.fc.S);
+      if (!f || f.state === 'expired') g.nofc++; else if (!hz) g.nodir++; else { g[f.dir]++; g.hz[hz]++; if (v.model[hz] && v.model[hz].tier === 1) g.dirOk++; else g.dirTrial++; }
+      if (f && f.state !== 'current') g.stale++; if (f && f.d && (!g.last || f.d > g.last)) g.last = f.d; });
     return MKT.map(function (m) { var g = by[m[0]], tot = g.up + g.down + g.flat; g.dom = !tot ? null : g.up / tot >= 0.55 ? 'up' : g.down / tot >= 0.55 ? 'down' : 'flat'; return g; }).filter(function (g) { return g.n; });
   }
   function modelSummary() {
@@ -167,7 +211,12 @@
   }
 
   /* ---- d41: why a forecast is missing — exact cause with numbers (sessions held / needed, first and last date) instead of «داده ناکافی» ---- */
-  var NEED = { feat: 260, ext: 300, panel: 750 };   // features use 250-session windows; 300 = scored with the family model (never above «trial»); 750 = member of the validation panel
+  var NEED = { feat: 260, ext: 300, panel: 750 };
+  /* a forecast model counts as «awaiting retest» only when its last refit is older than the refit cadence it was validated with.
+     The walk-forward that approved the AMMIM models (d34 pre-registration) refits every 120 sessions (markets 60), so forecasts made up to that far
+     after a refit ARE the tested regime; d37 allows a monthly refit (ammim-refit.yml, self-scheduling). 35 = one month + 5 days slack: stricter than what was tested.
+     Until 2026-12-09 this was 3 days, which demoted every approved model for ~27 days of each month. */
+  var RETEST_DAYS = 35;   // features use 250-session windows; 300 = scored with the family model (never above «trial»); 750 = member of the validation panel
   function shamsiOf(d) { var TE = Hub.tradeEngine; if (!d) return '—'; try { if (TE && TE.shamsi) return TE.shamsi(d); } catch (e) { /* fall through */ } var s = String(d); return s.slice(0, 4) + '/' + s.slice(4, 6) + '/' + s.slice(6, 8); }
   function histOf(key) {   // sessions actually stored for a share / fund: count, first and last date, internal gaps longer than 10 calendar days
     var m = /^s:(.+)$/.exec(key); if (!m) return null; var S = Hub.util.store.getRO ? Hub.util.store.getRO('hub.sigstocks.v1', null) : null, d = S && S.data && S.data[m[1]], px = d && d.px; if (!px) return null;
@@ -192,9 +241,10 @@
     var L = AV() && AV().loadRO(), N = AV() && AV().nowRO(), dataTo = null, fcFor = null; if (!L || !N) return null;
     Object.keys(N.by).forEach(function (k) { var o = N.by[k]; Object.keys(o.h || {}).forEach(function (h) { var d = o.h[h].d; if (d && (!fcFor || d > fcFor)) fcFor = d; }); });
     var test = L.dataTo || null, out = { lastData: fcFor, testTo: test, fitAt: L.at || null, forecastAt: N.at || null, gapDays: fcFor ? ageDays(fcFor) : null, testGapDays: test && fcFor ? Math.round((Date.UTC(+String(fcFor).slice(0, 4), +String(fcFor).slice(4, 6) - 1, +String(fcFor).slice(6, 8)) - Date.UTC(+String(test).slice(0, 4), +String(test).slice(4, 6) - 1, +String(test).slice(6, 8))) / 864e5) : null };
-    out.needRetest = !!(out.testGapDays != null && out.testGapDays > 3); out.stale = out.gapDays != null && out.gapDays > 6;
+    out.needRetest = !!(out.testGapDays != null && out.testGapDays > RETEST_DAYS); out.stale = out.gapDays != null && out.gapDays > 6; out.retestDays = RETEST_DAYS;
+    out.testNote = out.testGapDays != null && out.testGapDays > 0 && !out.needRetest ? 'مدل‌ها تا ' + shamsiOf(out.testTo) + ' بازبرازش شده‌اند (' + out.testGapDays + ' روز پیش از آخرین داده)؛ این فاصله داخل بازه‌ای است که آزمون Walk-Forward همین مدل‌ها را با آن سنجیده (بازبرازش هر ۶۰ تا ۱۲۰ جلسه)؛ بازبرازش ماهانه خودکار است.' : null;
     out.fa = 'آخرین جلسهٔ داده: ' + shamsiOf(out.lastData) + ' · پایان دورهٔ آزمون مدل: ' + shamsiOf(out.testTo) + ' · زمان برازش/انتشار مدل: ' + (out.fitAt ? new Date(out.fitAt).toLocaleDateString('fa-IR') : '—') + ' · زمان محاسبهٔ پیش‌بینی: ' + (out.forecastAt ? new Date(out.forecastAt).toLocaleString('fa-IR') : '—');
-    out.warn = out.stale ? 'داده ' + out.gapDays + ' روز قدیمی است؛ پیش‌بینی‌ها بر پایهٔ آخرین جلسهٔ داده‌اند، نه امروز.' : out.needRetest ? 'داده ' + out.testGapDays + ' روز جلوتر از پایان دورهٔ آزمون مدل است؛ مدل برای این بخش از داده هنوز آزمون نشده و تا آزمون مجدد حداکثر «آزمایشی» است.' : null; return out;
+    out.warn = out.stale ? 'داده ' + out.gapDays + ' روز قدیمی است؛ پیش‌بینی‌ها بر پایهٔ آخرین جلسهٔ داده‌اند، نه امروز.' : out.needRetest ? 'آخرین بازبرازش مدل‌های پیش‌بینی افق‌ها ' + out.testGapDays + ' روز پیش از آخرین داده است (بیش از ' + RETEST_DAYS + ' روز مجاز)؛ تا بازبرازش بعدی، پیش‌بینی‌های افق حداکثر «تحت پایش» است. این به فرصت‌های معاملاتی ربطی ندارد.' : null; return out;
   }
   /* where an opportunity comes from and what backs it — independent of the horizon forecasts */
   function oppSource(r) {
@@ -232,5 +282,5 @@
     o.rec = a === 'sell' || a === 'close' ? 'SELL' : a === 'reduce' || a === 'tp' ? 'REDUCE' : a === 'scale' && ok ? 'ADD' : 'HOLD';
     if (isF(+p.stop) && +p.stop > 0 && o.px <= +p.stop) { o.rec = 'SELL'; o.stopHit = true; o.why = 'قیمت ' + o.px + ' به حد ضرر ثبت‌شدهٔ شما (' + p.stop + ') رسید یا زیر آن است: خروج.'; }
     var L = r.lv || {}; o.stop = isF(+p.stop) && +p.stop > 0 ? Math.max(+p.stop, isF(L.stop) ? L.stop : 0) : (isF(L.stop) ? L.stop : null); o.tp = (L.tp || []).slice(0, 3); return o; }
-  Hub.unified = { position: position, funnel: funnel, TIERFA: TIERFA, TIERSH: TIERSH, coverage: coverage, datesInfo: datesInfo, oppSource: oppSource, histOf: histOf, NEED: NEED, view: view, all: all, opps: opps, near: near, overview: overview, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
+  Hub.unified = { position: position, funnel: funnel, TIERFA: TIERFA, TIERSH: TIERSH, coverage: coverage, datesInfo: datesInfo, oppSource: oppSource, histOf: histOf, NEED: NEED, view: view, all: all, opps: opps, near: near, overview: overview, confirmed: confirmed, blockers: blockers, gateOf: gateOf, RETEST_DAYS: RETEST_DAYS, modelSummary: modelSummary, alerts: alerts, check: check, MKT: MKT, MKFA: MKFA, HZ: HZ, MODEL_FA: MODEL_FA, OPPFA: OPPFA, marketOf: marketOf, sig: sig };
 })(typeof window !== 'undefined' ? window : this);

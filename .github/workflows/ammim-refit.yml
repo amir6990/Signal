@@ -9,13 +9,37 @@ on:
         description: 'run id whose walk-forward artifacts are reused (publish only)'
         required: false
         default: ''
+  # Daily attempt, monthly refit: GitHub skips most cron slots (PR #41 measured ~13 %), so a single monthly slot was often lost and the
+  # models drifted past the retest limit. The `due` job lets a scheduled run through only when the last refit is >= 28 days old (d37: monthly refit).
   schedule:
-    - cron: '30 2 1 * *'
+    - cron: '30 2 * * *'
 permissions:
   contents: write
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.d.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: hub/data/ammim.json
+          sparse-checkout-cone-mode: false
+      - id: d
+        name: is a refit due (last refit >= 28 days ago, or started by hand)?
+        run: |
+          node -e '
+            const fs = require("fs"); let at = 0;
+            try { at = (JSON.parse(fs.readFileSync("hub/data/ammim.json", "utf8")).stores["hub.ammim.v1"] || {}).at || 0; } catch (e) {}
+            const age = (Date.now() - at) / 864e5, ev = process.env.EV, run = ev !== "schedule" || !(age < 28);
+            console.log("event", ev, "last refit", at ? new Date(at).toISOString() : "none", "age days", age.toFixed(1), "-> run", run);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "run=" + run + "\n");'
+        env:
+          EV: ${{ github.event_name }}
   fam:
-    if: ${{ inputs.reuse_run == '' }}
+    needs: due
+    if: ${{ needs.due.outputs.run == 'true' && inputs.reuse_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
@@ -37,8 +61,8 @@ jobs:
           path: research/refit/am-${{ matrix.fam }}.json
           retention-days: 7
   publish:
-    needs: fam
-    if: ${{ always() && (needs.fam.result == 'success' || inputs.reuse_run != '') }}
+    needs: [due, fam]
+    if: ${{ always() && needs.due.outputs.run == 'true' && (needs.fam.result == 'success' || inputs.reuse_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
