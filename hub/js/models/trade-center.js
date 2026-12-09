@@ -1014,7 +1014,7 @@
     return [
       ['۱. دارایی و بازار', r.sym + (r.name && r.name !== r.sym ? ' — ' + r.name : '') + ' · ' + (MKFA[mkOf(r)] || '') + ' · ' + (CLS[r.cls] || r.cls)],
       ['۲. قیمت جاری · زمان', n(px, r) + ' · ' + (e.src === 'قیمت لحظه‌ای' ? 'لحظه‌ای، ' + ago(e.at) : r.pxAt ? 'آخرین تحلیل، ' + ago(r.pxAt) : 'پایانی ' + (r.date || '—'))],
-      ['۳. جهت و وضعیت بازار', TRFA[trendOf(r)] + (r.st4 && r.st4 !== 'none' && r.st4Fa ? ' · ' + r.st4Fa : '')],
+      ['۳. جهت و وضعیت بازار', trendState(r)],
       ['۴. اقدام پیشنهادی', actText(r)],
       ['۵. محدودهٔ مناسب ورود', zoneT],
       ['۶. سطح تأیید ورود', conf],
@@ -1026,13 +1026,16 @@
       ['۱۲. مهم‌ترین دلیل', short(r.st === 'ok' ? r.why : (r.rcFa ? r.rcFa + ': ' : '') + (r.rcWhy || r.why || ''), 220)],
       ['۱۳. شرط ابطال', invOf(r)],
       ['۱۴. وضعیت فرصت و اعتبار', (l.fa || '—') + (l.isNew ? ' (جدید)' : '') + (l.lim ? ' · محدودیت: ' + l.lim : '') + (r.validUntil ? ' · معتبر تا ' + sh(r.validUntil) : '') + ' — ' + short(l.why, 160)]]; }
+  // the «trend / state» cell in full sentences (Hub.oppRank.stateFa: trend + horizons, the floor / ceiling event with its level, what it means)
+  function trendState(r) { var O = OR(); return O.stateFa ? O.stateFa(r, function (v) { return n(v, r); }) : TRFA[trendOf(r)] + (r.st4 && r.st4 !== 'none' && r.st4Fa ? ' · ' + r.st4Fa : ''); }
+  function trendShort(r, full) { var O = OR(); return O.stateShort ? h('span', { 'data-notr': '1', title: full, text: O.stateShort(r, function (v) { return n(v, r); }) }) : full; }
   function hzText(r) { var L = r.L || {}; return L.win && L.win.from ? sh(L.win.from) + ' تا ' + sh(L.win.to) + ' · ' + HZO[hzOf(r)] : isF(r.days) ? 'حدود ' + fa(r.days, 0) + ' جلسه · ' + HZO[hzOf(r)] : r.hz || HZO[hzOf(r)]; }
   function confT(r) { return ({ strong: 'قوی', mid: 'متوسط', weak: 'ضعیف' })[strengthOf(r)] + (isF(r.conf) ? ' (امتیاز قاعده ' + fa(r.conf, 0) + '؛ احتمال نیست)' : '') + ' · موفقیت تاریخی قاعده در کل ' + (CLS[r.cls] || '') + ': ' + (r.bt && isF(r.bt.hit) ? fa(100 * r.bt.hit, 0) + '٪ از ' + fa(r.bt.n, 0) + ' معامله (آمار مشترک بازار، نه این دارایی)' : 'آزموده نشده'); }
   // the sell side (exit / profit-taking for holders): the same 14 fields, read from the bearish half of the plan
   function sellCells(r, px) { var L = r.L || {}, l = r.life || {}, pl = Hub.central.planOf(Object.assign({}, r, { px: isF(px) ? px : r.px })), dn = pl.tp;   // directive 31: the one plan view (Hub.central.planOf)
     return [['۱. دارایی و بازار', r.sym + (r.name && r.name !== r.sym ? ' — ' + r.name : '') + ' · ' + (MKFA[mkOf(r)] || '') + ' · ' + (CLS[r.cls] || r.cls)],
       ['۲. قیمت جاری · زمان', n(px, r) + ' · ' + (r.entryNow && r.entryNow.src === 'قیمت لحظه‌ای' ? 'لحظه‌ای، ' + ago(r.entryNow.at) : 'پایانی ' + (r.date || '—'))],
-      ['۳. جهت و وضعیت بازار', TRFA[trendOf(r)] + (r.st4 && r.st4 !== 'none' && r.st4Fa ? ' · ' + r.st4Fa : '')], ['۴. اقدام پیشنهادی', actText(r)],
+      ['۳. جهت و وضعیت بازار', trendState(r)], ['۴. اقدام پیشنهادی', actText(r)],
       ['۵. محدودهٔ خروج / ذخیرهٔ سود', pl.zone ? zone(pl.zone) + ' (سقف احتمالی)' : isF(L.dnConf) ? 'با بسته‌شدن زیر ' + n(L.dnConf) : NC],
       ['۶. سطح تأیید خروج', l.k === 'confirmed' ? 'تأییدشده' : isF(L.dnConf) ? 'بسته‌شدن زیر ' + n(L.dnConf) : isF(L.tzConf) ? 'بسته‌شدن زیر ' + n(L.tzConf) : NC],
       ['۷. ابطال دید نزولی (به‌جای حد ضرر)', isF(pl.stop) ? 'بسته‌شدن بالای ' + n(pl.stop) : NC],
@@ -1044,10 +1047,17 @@
   function openBtn(ctx, S, r, toOpp) { return h('button', { class: 'btn ghost', type: 'button', 'data-notr': '1', text: r.sym, title: 'جزئیات این فرصت', onclick: function () { S.sel = r.key; S.selFrom = 'opp'; if (toOpp && ctx.tab) ctx.tab('opp'); else ctx.rerender(); try { root.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* ignore */ } } }); }
   function oppTable(ctx, S, A, lim) { var shown = A.slice(0, lim);
     var head = ['رتبه', 'دارایی', 'بازار', 'قیمت · زمان', 'روند / وضعیت', 'اقدام پیشنهادی', 'محدودهٔ ورود', 'سطح تأیید', 'حد ضرر', 'اهداف', 'بازده · R:R', 'افق', 'قدرت · اطمینان', 'دلیل اصلی', 'شرط ابطال', 'وضعیت فرصت'];
-    var rows = shown.map(function (r) { var c = oppCells(r);
-      return [(isF(r.mrank) ? fa(r.mrank, 0) : '—') + (isF(r.rank) ? ' (کل ' + fa(r.rank, 0) + ')' : ''), openBtn(ctx, S, r), MKFA[mkOf(r)] || '—', c[1][1], c[2][1], c[3][1], c[4][1], c[5][1], c[6][1], c[7][1], c[8][1], c[9][1], c[10][1], c[11][1], c[12][1],
-        h('span', { 'data-notr': '1' }, [stageChip(r), document.createTextNode(' ' + short((r.life || {}).why, 90))])]; });
-    return table(head, rows, 'opp-tbl'); }
+    var row = function (r) { var c = oppCells(r);
+      return [(isF(r.mrank) ? fa(r.mrank, 0) : '—') + (isF(r.rank) ? ' (کل ' + fa(r.rank, 0) + ')' : ''), openBtn(ctx, S, r), MKFA[mkOf(r)] || '—', c[1][1], trendShort(r, c[2][1]), c[3][1], c[4][1], c[5][1], c[6][1], c[7][1], c[8][1], c[9][1], c[10][1], c[11][1], c[12][1],
+        h('span', { 'data-notr': '1' }, [stageChip(r), document.createTextNode(' ' + short((r.life || {}).why, 90))])]; };
+    if (OF(S).grp === false) return table(head, shown.map(row), 'opp-tbl');
+    // confirmed first (Hub.central.flt.confGrp): one titled table per group; an empty confirmed group is said, never hidden
+    var CG = Hub.central.flt.confGrp, GF = Hub.central.flt.CGFA, all = [[], [], []], seen = [0, 0, 0];
+    A.forEach(function (r) { seen[CG(r)]++; }); shown.forEach(function (r) { all[CG(r)].push(r); });
+    var EMPTY = ['در این فهرست هیچ سیگنال خرید تأییدشده‌ای نیست.', 'در این فهرست هیچ سیگنال فروش یا خروج تأییدشده‌ای نیست.', null];
+    return h('div', { class: 'stack opp-groups' }, [0, 1, 2].map(function (g) { if (g === 2 && !seen[2]) return null;
+      return h('div', { class: 'opp-grp', 'data-grp': String(g) }, [h('h4', { class: 'opp-grp-h', text: fa(g + 1, 0) + '. ' + GF[g] + ' — ' + fa(seen[g], 0) + ' مورد' + (all[g].length < seen[g] ? ' (' + fa(all[g].length, 0) + ' مورد نمایش داده شده)' : '') }),
+        all[g].length ? table(head, all[g].map(row), 'opp-tbl') : P(seen[g] ? 'برای دیدن این گروه «نمایش موارد بیشتر» را بزنید.' : EMPTY[g], 'small muted')]); })); }
   var PKEY = 'hub.oppPresets.v1';
   function presets() { var p = U.store.get(PKEY, null); return p && typeof p === 'object' && p.v === 1 ? p : { v: 1, by: {} }; }
   function oBar(ctx, S) { var f = OF(S), O = OR();
@@ -1067,7 +1077,7 @@
         sel('hz', [['all', 'همه'], ['S', 'کوتاه‌مدت'], ['M', 'میان‌مدت'], ['L', 'بلندمدت']], 'افق زمانی'), sel('str', [['all', 'همه'], ['strong', 'قوی'], ['mid', 'متوسط'], ['weak', 'ضعیف']], 'قدرت سیگنال')]),
       h('div', { class: 'row-ctl', style: 'flex-wrap:wrap;gap:.5rem;align-items:flex-end' }, [inp('minHit', 'حداقل موفقیت تاریخی قاعده (٪)'), inp('minRR', 'حداقل R:R'), inp('maxDist', 'حداکثر فاصله تا محدودهٔ ورود (٪)'),
         sel('s4', [['all', 'همه']].concat(Object.keys(O.ST4).map(function (k) { return [k, O.ST4[k]]; })), 'نزدیکی به کف / سقف'), sel('exec', [['all', 'همه'], ['executable', 'قابل اجرا'], ['confirmed', 'تأییدشده'], ['analytic', 'تحلیلی (تأییدنشده)'], ['none', 'بدون فرصت']], 'وضعیت تأیید'),
-        cb('isNew', 'فقط جدید (۳۶ ساعت اخیر)'), cb('top', 'فقط ۱۰ فرصت برتر هر بازار'), sel('sort', OSORT, 'مرتب‌سازی'),
+        cb('grp', 'اول تأییدشده‌ها (خرید، سپس فروش)'), cb('isNew', 'فقط جدید (۳۶ ساعت اخیر)'), cb('top', 'فقط ۱۰ فرصت برتر هر بازار'), sel('sort', OSORT, 'مرتب‌سازی'),
         h('button', { class: 'btn ghost', type: 'button', text: 'پاک کردن فیلترها', onclick: function () { S.o = o0(); re(); } })]),
       h('div', { class: 'row-ctl', style: 'flex-wrap:wrap;gap:.5rem;align-items:flex-end' }, [ps, pn, saveP, delP])]); }
   function oppTab(ctx) { var S = ctx.S, R = ctx.R; if (!R.C) return ctx.panel('مرکز جامع فرصت‌های معاملاتی', [P('حکم مرکزی هنوز محاسبه نشده است. «به‌روزرسانی همه» را بزنید (روی گوشی: از کامپیوتر منتشر کنید).')]);
@@ -1080,6 +1090,7 @@
     return ctx.group([det, ctx.panel('همهٔ فرصت‌ها و سیگنال‌ها — ' + fa(A.length, 0) + ' مورد' + (A.length !== all.length ? ' از ' + fa(all.length, 0) + ' دارایی' : ''), [
       P('تنها مرجع نمایش سیگنال‌ها: همهٔ موتورها (تکنیکال، چرخهٔ زمانی، بین‌بازاری، مدل یادگیرنده و …) به موتور مرکزی می‌روند و این فهرست حکم نهایی همان موتور است. ' + line + ' (کل ' + fa(all.length, 0) + ' دارایی). روی نماد بزنید تا جزئیات، نمودار و همهٔ محاسبات را ببینید.', 'small'),
       P('«سیگنال تأییدشده» فقط وقتی است که قیمت لحظه‌ای داخل محدودهٔ ورود باشد و حکم کمتر از ۱٫۲ روز عمر داشته باشد. «پیش‌آگاهی» و «تحت پایش» دستور خرید نیستند.', 'small muted'),
+      P('ستون «روند / وضعیت» دو چیز جدا را می‌گوید: «روند» از میانگین‌های متحرک هر افق است (کوتاه‌مدت: قیمت بالای میانگین ۲۰ روزهٔ رو به بالا؛ میان‌مدت: قیمت بالای میانگین ۵۰ و آن بالای ۲۰۰؛ بلندمدت: میانگین ۲۰۰ رو به بالا) و دیر تغییر می‌کند؛ «رویداد» برگشت از کف یا سقف احتمالی است که با بسته‌شدن قیمت آن سوی سطح تأیید ثبت می‌شود. «روند صعودی + برگشت نزولی تأیید شد» یعنی صعود به سقف احتمالی رسیده و احتمالاً تمام شده است.', 'small muted'),
       oBar(ctx, S), empty || oppTable(ctx, S, A, lim), more])]); }
   // a light line chart of the last closes with the plan's levels (no library; the full chart stays in the analysis centre)
   function miniChart(rows, r) { var L = r.L || {}, A = (rows || []).slice(-160).map(function (q) { return q && (isF(q.close) ? q.close : isF(q.c) ? q.c : null); }).filter(function (v) { return isF(v) && v > 0; }); if (A.length < 10) return null;
