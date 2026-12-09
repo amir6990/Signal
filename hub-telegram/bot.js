@@ -2,7 +2,7 @@
 /* Finance Hub Telegram bot — information only. It never trades and never computes a signal of its own:
    Hub data files -> Hub.unified (the same join the app uses) -> event detection + dedupe -> Telegram. */
 const fs = require('fs'), path = require('path'), https = require('https'), http = require('http');
-const feed = require('./hubfeed'), M = require('./messages'), PF = require('./pfbridge');
+const feed = require('./hubfeed'), M = require('./messages'), PF = require('./pfbridge'), AU = require('./audit');
 const DAY = 864e5;
 
 function loadConfig(file) {
@@ -25,10 +25,11 @@ function api(cfg, method, params) {
     rq.on('timeout', () => rq.destroy(new Error('timeout'))); rq.on('error', e => rej(new Error(String(e.message).split(cfg.token).join('***')))); rq.end(body);
   });
 }
+const ackMarkup = n => ({ inline_keyboard: [[{ text: '✓ دریافت شد', callback_data: 'a:' + n }]] });
 const MENU = { keyboard: [[{ text: '/opportunities' }, { text: '/signals' }], [{ text: '/find' }, { text: '/status' }], [{ text: '/market' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
-async function send(cfg, chat, text) {
+async function send(cfg, chat, text, markup) {
   const t = text.length > 4000 ? text.slice(0, 3990) + '…' : text;
-  for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
+  for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: markup || MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
 }
 /* ---------- event detection (pure function of snapshot + state) ---------- */
 const isExit = M.isExit, isF0 = x => typeof x === 'number' && isFinite(x);
@@ -78,14 +79,14 @@ function digest(pend) {
   Object.keys(g).forEach(k => { const L = g[k]; if (L.length <= 3 || !e0(L).sym) { out.push(...L); return; }
     const lines = L.slice(0, 30).map(e => { const t = e.text.split('\n'); const body = t.find((x, i) => i > 0 && x && !/^(—|⏱)/.test(x)) || ''; return '• ' + M.esc(e.sym) + (body ? ' — ' + body.slice(0, 110) : ''); });
     const foot = (L[0].text.split('\n— — —\n')[1] || '').split('\n').slice(0, 2).join('\n');
-    out.push({ id: 'dig:' + k + ':' + L.length + ':' + L[0].id, type: L[0].type, members: L.map(e => e.id), text: (KIND_TITLE[k] || '🔔 رویدادها') + ' — ' + L.length + ' مورد\n' + lines.join('\n') + (L.length > 30 ? '\n… و ' + (L.length - 30) + ' مورد دیگر' : '') + '\nجزئیات هر مورد: /asset نماد' + (foot ? '\n— — —\n' + foot : '') }); });
+    out.push({ id: 'dig:' + k + ':' + L.length + ':' + L[0].id, type: L[0].type, pri: Math.min.apply(null, L.map(x => x.pri || 9)) % 9 || undefined, members: L.map(e => e.id), text: (KIND_TITLE[k] || '🔔 رویدادها') + ' — ' + L.length + ' مورد\n' + lines.join('\n') + (L.length > 30 ? '\n… و ' + (L.length - 30) + ' مورد دیگر' : '') + '\nجزئیات هر مورد: /asset نماد' + (foot ? '\n— — —\n' + foot : '') }); });
   return out;
 }
 function e0(L) { return L[0]; }
 async function deliver(cfg, st, events) {
   let sent = 0; const chats = Object.keys(st.chats).filter(id => allowed(cfg, st, id));
   for (const id of chats) { const pend = events.filter(e => (!e.chat || String(e.chat) === String(id)) && !st.sent[id + '|' + e.id] && wants(chatCfg(cfg, st, id), e));
-    for (const e of digest(pend)) { try { await send(cfg, id, e.text); (e.members || [e.id]).forEach(m => { st.sent[id + '|' + m] = Date.now(); }); sent++; } catch (er) { st.lastErr = er.message; } } }
+    for (const e of digest(pend)) { try { const kind = AU.kindOf(e), want = AU.needsAck({ kind }), r = await send(cfg, id, e.text, want ? ackMarkup((st.auditN || 0) + 1) : null); AU.recordSent(st, { type: e.type, kind, msgId: r && r.message_id }, Date.now()); (e.members || [e.id]).forEach(m => { st.sent[id + '|' + m] = Date.now(); }); sent++; } catch (er) { st.lastErr = er.message; } } }
   const cut = Date.now() - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* the owner sends the encrypted portfolio file (made in the app); kept only as ciphertext in the bot state */
@@ -153,9 +154,23 @@ async function cycle(cfg, st, hooks) {
   try { const pf = await PF.cycleEvents(H, S, st); pf.ev.forEach(e => { e.chat = st.pfChat; ev.push(e); }); st.last.pfErr = null; } catch (e) { st.last.pfErr = String(e.message).slice(0, 160); }
   if (S.live && S.live.ev) ev.push(...S.live.ev.filter(e => { const k = e.id; return !st.liveSeen || st.liveSeen !== k; })); if (S.live && S.live.ev && S.live.ev[0]) st.liveSeen = S.live.ev[0].id; const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
 }
+/* the owner pressed "✓ received" under an alert: this is the only proof that a person saw it */
+async function onCallback(cfg, st, q) {
+  const m = /^a:(\d+)$/.exec(q.data || ''), chat = q.message && q.message.chat && q.message.chat.id;
+  try { if (!m || chat == null || !allowed(cfg, st, chat)) { await api(cfg, 'answerCallbackQuery', { callback_query_id: q.id }); return; }
+    const e = AU.ack(st, +m[1], Date.now()); await api(cfg, 'answerCallbackQuery', { callback_query_id: q.id, text: e ? 'ثبت شد ✓' : 'این هشدار دیگر در سابقه نیست' });
+    if (e) { try { await api(cfg, 'editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }); } catch (x) { /* message too old to edit */ } }
+  } catch (er) { st.last.lastErr = er.message; }
+}
+/* publish the audit/status file (no chat ids, symbols or amounts) only when it changed */
+function publishStatus(cfg, st, now) {
+  const f = cfg.statusFile || path.resolve(__dirname, '../hub/data/alert-status.json'); let prev = null; try { prev = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* first write */ }
+  const next = AU.status(st, { token: !!cfg.token, passphrase: !!process.env.PORTFOLIO_PASSPHRASE }, now || Date.now()); if (!AU.shouldPublish(prev, next)) return false;
+  fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(next, null, 1) + '\n'); return true;
+}
 async function pollOnce(cfg, st, S, timeout) {
-  const ups = await api(cfg, 'getUpdates', { offset: st.offset || 0, timeout: timeout == null ? 20 : timeout, allowed_updates: ['message'] });
-  for (const u of ups) { st.offset = u.update_id + 1; if (!u.message) continue; let r;
+  const ups = await api(cfg, 'getUpdates', { offset: st.offset || 0, timeout: timeout == null ? 20 : timeout, allowed_updates: ['message', 'callback_query'] });
+  for (const u of ups) { st.offset = u.update_id + 1; if (u.callback_query) { await onCallback(cfg, st, u.callback_query); continue; } if (!u.message) continue; let r;
     if (u.message.document) { try { r = await onDocument(cfg, st, u.message); } catch (e) { r = 'خطا: ' + String(e.message).slice(0, 160); } if (r) { try { await send(cfg, u.message.chat.id, r); } catch (e) { st.lastErr = e.message; } } continue; } try { r = await onMessage(cfg, st, S, u.message); } catch (e) { r = 'خطا: ' + String(e.message).slice(0, 100); } if (r) { try { await send(cfg, u.message.chat.id, r); } catch (e) { st.last.lastErr = e.message; } } }
   saveState(cfg, st); return ups.length;
 }
@@ -165,10 +180,11 @@ async function main() {
   if (process.argv.includes('--once')) {   // scheduled/cloud mode (GitHub Actions): one cycle + answer pending commands, then exit; state is kept by the caller
     let r = null; try { r = await cycle(cfg, st); console.log(new Date().toISOString(), 'once ok · opps', r.S.opps.length, '· events', r.ev.length, '· sent', r.sent, '· owner', st.owner != null); } catch (e) { st.last.lastErr = e.message; saveState(cfg, st); console.error('cycle error:', e.message); }
     try { const n = await pollOnce(cfg, st, r && r.S, 0); console.log('commands handled', n); } catch (e) { console.error('poll error:', e.message); }
+    try { saveState(cfg, st); console.log('status file', publishStatus(cfg, st) ? 'updated' : 'unchanged'); } catch (e) { console.error('status error:', e.message); }
     process.exit(0);
   }
   const run = async () => { try { const r = await cycle(cfg, st); S = r.S; console.log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; console.error('cycle error:', e.message); } lastRun = Date.now(); };
   await run(); for (;;) { try { await pollOnce(cfg, st, S, 20); } catch (e) { console.error('poll error:', e.message); await new Promise(r => setTimeout(r, 5000)); } if (Date.now() - lastRun > cfg.intervalMinutes * 60000) await run(); }
 }
-module.exports = { onDocument, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
+module.exports = { onCallback, publishStatus, onDocument, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
 if (require.main === module) main();

@@ -10,7 +10,7 @@ on:
     types: [completed]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write                   # only to publish hub/data/alert-status.json (counts, priorities, times: no chat ids, symbols or amounts)
   actions: write
 concurrency:
   group: telegram-bot
@@ -40,6 +40,14 @@ jobs:
         env:
           PORTFOLIO_PASSPHRASE: ${{ secrets.PORTFOLIO_PASSPHRASE }}   # decrypts the portfolio file the owner sent (only the encrypted copy is cached; repository is public)
         run: cd hub-telegram && node bot.js --once
+      - name: publish the alert status (sent / acknowledged / missed)
+        if: always() && env.TELEGRAM_BOT_TOKEN != ''
+        run: |
+          if [ -n "$(git status --porcelain hub/data/alert-status.json)" ]; then
+            git config user.name "hub-alert-bot"; git config user.email "hub-alert-bot@users.noreply.github.com"
+            git add hub/data/alert-status.json; git commit -qm "alerts: delivery status [skip ci]"
+            for i in 1 2 3 4; do git pull --rebase --autostash -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 6; done
+          fi
       - name: no token yet
         if: env.TELEGRAM_BOT_TOKEN == ''
         run: echo "TELEGRAM_BOT_TOKEN secret is not set - collector check only"
