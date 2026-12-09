@@ -61,7 +61,7 @@
      KEEP copies are kept. API keys, tokens and passwords are blanked in the copy; restoring a snapshot keeps the current keys. Market data is
      left out because the next update fetches it again (and it is ≈ 170 MB). */
   var KEEP = 7, DAY = 20 * 3600e3, SDB = 'hub-snapshots', SECRET = /(token|apikey|api_key|secret|password|passwd)$/i, SECRETKEYS = { 'hub.keys.v1': 1 }, SCRUB = '\u0000scrubbed';
-  var DATAKEYS = /^hub\.(sigstocks|sigoptions|sigtemporal|longview|sig-gold|sig-fx|sig-global|sigglobal|central|modellab|ammim|ammimnow|research|news|scorecard|tradedesk|livepx|autoupd|updrun|errors|snap)(\.|$)/;
+  var DATAKEYS = /^hub\.(sigstocks|sigoptions|sigtemporal|longview|sig-gold|sig-fx|sig-global|sigglobal|central|modellab|ammim|ammimnow|research|news|scorecard|tradedesk|livepx|openfresh|autoupd|updrun|errors|snap)(\.|$)/;
   function isUserKey(k) { return /^hub\./.test(k) && !DATAKEYS.test(k) && !/\.tab$/.test(k); }
   function scrubAll(o) { if (typeof o === 'string') return o ? SCRUB : o; if (Array.isArray(o)) return o.map(scrubAll); if (!o || typeof o !== 'object') return o; var r = {}; Object.keys(o).forEach(function (k) { r[k] = scrubAll(o[k]); }); return r; }
   function scrub(o) { if (Array.isArray(o)) return o.map(scrub); if (!o || typeof o !== 'object') return o; var r = {};
