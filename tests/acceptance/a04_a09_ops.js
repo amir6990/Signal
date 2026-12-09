@@ -68,12 +68,12 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
   /* ---------- area 9 ---------- */
   const wf = f => exists('.github/workflows/' + f) ? fs.readFileSync(path.join(L.REPO, '.github/workflows', f), 'utf8') : '';
   const pushYml = wf('push-alerts.yml'), push = fs.existsSync(path.join(L.HUB, 'push/vapid.json')), subs = fs.existsSync(path.join(L.HUB, 'push/subs.json'));
-  // 2026-12-09 (owner approved): Telegram is the alert channel. The bot job publishes hub/data/alert-status.json (counts, priorities, times; no chat ids or symbols).
+  // 2026-12-09 (owner approved): Telegram is the alert channel and it sends the hub's trade signals (no holdings). The bot job publishes hub/data/alert-status.json (counts, priorities, times; no chat ids or symbols).
   let tg = null; try { tg = JSON.parse(fs.readFileSync(path.join(L.HUB, 'data/alert-status.json'), 'utf8')); } catch (e) { tg = null; }
   const tgReady = !!(tg && tg.schema === 1 && tg.configured && tg.configured.ready), tgDelivered = !!(tg && tg.lastSentAt);
   await R9.check('A09.1', 'a push channel to a closed app is configured AND has delivered: Web Push (VAPID key + a device subscription) or Telegram (bot token + linked owner + at least one alert sent)', () => ({
     status: (push && subs) || (tgReady && tgDelivered) ? 'PASS' : 'FAIL',
-    evidence: `Web Push: hub/push/vapid.json ${push ? 'present' : 'MISSING'}, hub/push/subs.json ${subs ? 'present' : 'MISSING'}. Telegram: ` + (tg ? `token ${tg.configured.token ? 'set' : 'MISSING'}, owner ${tg.configured.owner ? 'linked' : 'NOT linked (send /start to the bot)'}, portfolio file ${tg.configured.portfolioFile ? 'received' : 'not received'}, last alert sent ${tg.lastSentAt ? new Date(tg.lastSentAt).toISOString() : 'never'}` : 'hub/data/alert-status.json MISSING (the bot job has never published a status: token not set or bot never ran)') }));
+    evidence: `Web Push: hub/push/vapid.json ${push ? 'present' : 'MISSING'}, hub/push/subs.json ${subs ? 'present' : 'MISSING'}. Telegram: ` + (tg ? `token ${tg.configured.token ? 'set' : 'MISSING'}, owner ${tg.configured.owner ? 'linked' : 'NOT linked (send /start to the bot)'}, last alert sent ${tg.lastSentAt ? new Date(tg.lastSentAt).toISOString() : 'never'}` : 'hub/data/alert-status.json MISSING (the bot job has never published a status: token not set or bot never ran)') }));
   await R9.check('A09.2', 'in-app alert rules: a central verdict change produces exactly one alert, and a repeat produces none (dedup)', () => {
     if (!exists('hub/js/core/alerts.js')) return { status: 'NOTBUILT', evidence: 'alerts.js missing' };
     return { status: 'SKIP', evidence: 'exercised in the browser check a10_browser.js (A09.2b) because alerts.js needs the page store' };
