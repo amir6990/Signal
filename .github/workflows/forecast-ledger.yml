@@ -20,10 +20,14 @@ jobs:
         with: { node-version: '22' }
       - run: node tests/forecast/test_scenario.js
       - run: node scripts/forecast/ledger.mjs
+      - name: walk-forward back-test and ranking ledger
+        run: |
+          node scripts/forecast/walkforward.mjs
+          node scripts/forecast/rankledger.mjs
       - name: commit ledger
         run: |
           git config user.name "hub-forecast-ledger"; git config user.email "actions@users.noreply.github.com"
-          git add hub/data/fcledger hub/data/fc-latest.json
+          git add hub/data/fcledger hub/data/fc-latest.json hub/data/rankledger
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "forecast ledger $(date -u +%FT%TZ) [skip ci]"
           for i in 1 2 3; do git pull --rebase -X theirs origin "$GITHUB_REF_NAME" && git push && break || sleep 5; done

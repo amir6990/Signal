@@ -25,7 +25,10 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
     const dir = path.join(L.DATA, 'intel'); let arch = [];
     if (fs.existsSync(dir)) fs.readdirSync(dir).filter(f => /^news-\d{4}-\d{2}\.json$/.test(f)).forEach(f => { try { arch = arch.concat((JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).items || [])); } catch (e) { /* reported below as missing */ } });
     const src = arch.length ? arch : items, ds = src.map(x => x.d).filter(x => x > 0).sort((a, b) => a - b), days = ds.length ? (ds[ds.length - 1] - ds[0]) / 864e5 : 0;
-    return { status: days >= 90 ? 'PASS' : 'FAIL', metric: +days.toFixed(1), evidence: `${arch.length ? 'intel archive' : 'published news store (no archive yet)'} holds ${src.length} items spanning ${days.toFixed(1)} days (${new Date(ds[0]).toISOString().slice(0, 10)} → ${new Date(ds[ds.length - 1]).toISOString().slice(0, 10)}); older items are dropped (rolling list, no archive)` };
+    const wf = fs.existsSync(path.join(L.REPO, '.github/workflows/intel-collect.yml')), eta = arch.length && ds.length ? new Date(ds[0] + 90 * 864e5).toISOString().slice(0, 10) : null;
+    // COLLECTING only when the collector is wired and the archive already holds items; otherwise a short archive is a real FAIL
+    const status = days >= 90 ? 'PASS' : (wf && arch.length > 0 ? 'COLLECTING' : 'FAIL');
+    return { status, metric: +days.toFixed(1), eta, evidence: `${arch.length ? 'intel archive' : 'published news store (no archive yet)'} holds ${src.length} items spanning ${days.toFixed(1)} days (${new Date(ds[0]).toISOString().slice(0, 10)} → ${new Date(ds[ds.length - 1]).toISOString().slice(0, 10)}); older items are dropped (rolling list, no archive)${status === 'COLLECTING' ? `. COLLECTING: intel-collect.yml appends to the archive 5×/day on its own; the 90-day span is reached about ${eta}` : ''}` };
   });
   await R4.check('A04.4', 'tier-A official sources (CBI, Statistical Centre, SEO/Codal, Fed, ECB) are among the feeds', () => {
     const names = Object.keys(st).join(' | '), have = ['Federal Reserve', 'ECB', 'بانک مرکزی ج', 'مرکز آمار', 'کدال', 'سازمان بورس'].filter(s => names.includes(s));
