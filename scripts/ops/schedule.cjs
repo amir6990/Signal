@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 
-const TARGETS = ['cloud-engine.yml', 'push-alerts.yml'];   // telegram-bot.yml is not paced: it already runs after every cloud-engine run (workflow_run)
+const TARGETS = ['cloud-engine.yml', 'push-alerts.yml', 'telegram-bot.yml'];   // telegram-bot.yml is paced too: workflow_run does not fire after a cloud-engine run the pacer dispatched with GITHUB_TOKEN (observed 2026-12-09)
 const PACED_MARK = '· paced';                              // run-name suffix of a run the pacer dispatched (inputs are not visible in the runs API, run-name is)
 
 function field(spec, lo, hi) {

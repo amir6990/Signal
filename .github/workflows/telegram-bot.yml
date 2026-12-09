@@ -1,14 +1,17 @@
-# Telegram bot in the cloud: no PC, no VPN. Every 10 minutes GitHub's server (a) runs the live-data collector against TSETMC / TGJU / Iranian & global exchanges,
+# Telegram bot in the cloud: no PC, no VPN. Every 30 minutes (kept on time by pacer.yml) GitHub's server (a) runs the live-data collector against TSETMC / TGJU / Iranian & global exchanges,
 # (b) runs the bot once (events + commands), (c) keeps the bot's state in the Actions cache (the repo is public, so no chat ids are committed).
 # Repository secrets:  TELEGRAM_BOT_TOKEN  (from @BotFather — the first chat that sends /start becomes the owner).
 name: telegram-bot
+run-name: "telegram-bot${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
   schedule:
-    - cron: '*/10 * * * *'
-  workflow_run:                       # right after every cloud-engine run: GitHub skips many scheduled runs, a fresh snapshot is the best moment to judge the portfolio
+    - cron: '*/30 * * * *'            # every 30 minutes; GitHub drops most cron runs, so pacer.yml dispatches the ones it skipped (scripts/ops/schedule.cjs TARGETS)
+  workflow_run:                       # right after a cloud-engine run that GitHub's cron or a person started. NOT after runs the pacer dispatches with GITHUB_TOKEN: GitHub does not fire workflow_run for those (observed 2026-12-09: three paced cloud-engine runs, no bot run), hence the pacer slots above
     workflows: ['cloud-engine']
     types: [completed]
   workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
 permissions:
   contents: write                   # only to publish hub/data/alert-status.json (counts, priorities, times: no chat ids, symbols or amounts)
   actions: write
