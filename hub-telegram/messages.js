@@ -63,11 +63,5 @@ function status(S, st) {
   const D = S.dates, L = ['🩺 وضعیت سیستم', D ? esc(D.fa) : 'تاریخ‌ها نامشخص']; if (D && D.warn) L.push('⚠️ ' + esc(D.warn)); L.push('دارایی‌های تحت پوشش: ' + fa(S.n) + ' · فرصت معتبر: ' + fa(S.opps.length)); L.push('مدل‌ها: ' + (S.models ? esc(JSON.stringify(S.models.n || S.models.counts || {})) : '—'));
   L.push('تعارض‌های یکپارچگی: ' + fa((S.check || []).length)); if (st) L.push('آخرین چرخهٔ ربات: ' + when(st.lastCycle) + (st.lastErr ? ' · خطا: ' + esc(st.lastErr) : '')); L.push(''); L.push(fresh(S)); return L.join('\n');
 }
-/* ---------- directive 46: positions (kept in the bot's private state, never in the public repo) ---------- */
 const REC = { HOLD: 'نگهداری (HOLD)', SELL: 'فروش (SELL)', REDUCE: 'کاهش (REDUCE)', ADD: 'افزودن (ADD)', NA: 'عدم اقدام (NO ACTION)' };
-const RECI = { HOLD: '🟦', SELL: '🔴', REDUCE: '🟠', ADD: '🟢', NA: '⚪️' };
-const pnl = (p, o) => { const en = +p.price, q = +p.qty || 0, f = +p.fees || 0; return { ret: isF(o.px) && en > 0 ? o.px / en - 1 : NaN, amt: q && isF(o.px) ? q * (o.px - en) - f : NaN }; };
-function posLine(p, o) { const r = pnl(p, o); return RECI[o.rec] + ' ' + esc(p.sym) + ' — ' + REC[o.rec] + '\nخرید ' + num(+p.price) + ' · اکنون ' + num(o.px) + (isF(r.ret) ? ' · ' + (r.ret >= 0 ? '+' : '') + fa((r.ret * 100).toFixed(1)) + '٪' : '') + (isF(r.amt) ? ' · سود/زیان خالص ' + num(r.amt) + ' ریال' : '') + '\nحد ضرر ' + num(o.stop) + ' · اهداف ' + ((o.tp || []).map(num).join(' / ') || '—') + '\nدلیل: ' + esc(String(o.why || '').slice(0, 200)); }
-function posList(rows) { return rows.length ? '📒 سرمایه‌گذاری‌های من — ' + fa(rows.length) + ' موقعیت\n\n' + rows.map(r => posLine(r.p, r.o)).join('\n\n') : 'موقعیتی ثبت نشده. نمونه: /buy فملی 12500 1000 50000  (نماد، قیمت خرید، تعداد، هزینه‌ها به ریال)'; }
-function posChange(p, o, from) { return '🔔 تغییر توصیهٔ موقعیت ' + esc(p.sym) + '\n' + (RECI[from] || '') + ' ' + (REC[from] || '—') + ' ← ' + RECI[o.rec] + ' ' + REC[o.rec] + '\n\n' + posLine(p, o); }
-module.exports = { posList, posChange, posLine, REC, nearList, find, parseArgs, opp, levelChange, foot, fresh, HZN, change, hit, ended, market, oppList, asset, status, esc, isExit, when, shamsi, num, pc, fa };
+module.exports = { REC, nearList, find, parseArgs, opp, levelChange, foot, fresh, HZN, change, hit, ended, market, oppList, asset, status, esc, isExit, when, shamsi, num, pc, fa };

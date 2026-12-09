@@ -15,7 +15,8 @@ function loadConfig(file) {
   return c;
 }
 /* ---------- state (atomic write; contains no token) ---------- */
-function loadState(cfg) { try { return JSON.parse(fs.readFileSync(cfg.stateFile, 'utf8')); } catch (e) { return { owner: null, chats: {}, sent: {}, sig: {}, offset: 0, last: {} }; } }
+const HOLDINGS_KEYS = ['pos', 'posRec', 'pfSealed', 'pfChat', 'pfAt', 'pfRev', 'pfLast', 'pa'];   // the bot carries no holdings: old copies (the 2026-12-08 encrypted hand-over, /buy positions) are dropped from its state
+function loadState(cfg) { let st; try { st = JSON.parse(fs.readFileSync(cfg.stateFile, 'utf8')); } catch (e) { return { owner: null, chats: {}, sent: {}, sig: {}, offset: 0, last: {} }; } HOLDINGS_KEYS.forEach(k => { delete st[k]; }); return st; }
 function saveState(cfg, st) { const tmp = cfg.stateFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(st)); fs.renameSync(tmp, cfg.stateFile); }
 /* ---------- Telegram API ---------- */
 function api(cfg, method, params) {
@@ -58,20 +59,14 @@ function detect(S, st, cfg) {
   // 4) model validity / data health
   const ms = JSON.stringify(S.models && (S.models.n || S.models.counts || S.models)); if (st.last.models && st.last.models !== ms) ev.push({ id: 'mdl:' + now, type: 'model', text: '🧪 وضعیت اعتبار مدل‌ها تغییر کرد\n' + M.esc(ms).slice(0, 600) }); st.last.models = ms;
   const D = S.dates; if (D && (D.stale || D.needRetest)) ev.push({ id: 'data:' + (D.stale ? 'stale' : 'retest') + ':' + D.lastData, type: 'data', text: '🗄 ' + (D.stale ? 'داده کهنه است' : 'مدل‌ها پس از دادهٔ جدید بازآزمایی نشده‌اند') + '\n' + M.esc(D.fa || '') + (D.warn ? '\n' + M.esc(D.warn) : '') });
-  // 5) my positions (directive 46): the same central decision as the app; only a CHANGE into SELL / REDUCE / ADD (or back) is sent, never on stale data
-  if (typeof Hub !== 'undefined' && Hub.unified && Hub.unified.position && fresh) { st.posRec = st.posRec || {}; const day = Math.floor(now / 864e5);
-    Object.keys(st.pos || {}).forEach(chat => (st.pos[chat] || []).forEach(p => { let o; try { o = Hub.unified.position({ asset: p.sym, key: p.key, entry: p.price, qty: p.qty, fees: p.fees, stop: p.stop, date: p.date }); } catch (e) { return; }
-      if (!o || o.rec === 'NA' || !isF0(o.px)) return; const rid = chat + '|' + p.id, prev = st.posRec[rid];
-      if (prev == null) { st.posRec[rid] = o.rec; return; }
-      if (prev !== o.rec) { ev.push({ id: 'pos:' + rid + ':' + prev + '>' + o.rec + ':' + day, type: 'pos', chat, sym: p.sym, px: o.px, text: M.posChange(p, o, prev) }); st.posRec[rid] = o.rec; } })); }
   ev.forEach(e => { if (!e.text.includes('زمان تولید')) e.text += M.foot(S, e.px != null ? e.px : ((S.assets || []).find(x => x.sym === e.sym) || {}).px, e.st); });
   return ev;
 }
 /* ---------- routing / settings ---------- */
-const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', alerts: 'هشدارها', model: 'اعتبار مدل', data: 'وضعیت داده', pos: 'تغییر توصیهٔ موقعیت‌های من' };
+const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', alerts: 'هشدارها', model: 'اعتبار مدل', data: 'وضعیت داده' };
 function chatCfg(cfg, st, id) { return st.chats[id] || (st.chats[id] = { on: Object.assign({}, cfg.defaults), watch: [] }); }
 function allowed(cfg, st, id) { return (cfg.allowedChatIds || []).map(String).includes(String(id)) || (st.owner != null && String(st.owner) === String(id)); }
-function wants(c, e) { if (e.type === 'pos' ? c.on[e.type] === false : !c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
+function wants(c, e) { if (!c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
 /* many events of one kind in one cycle -> ONE digest message (the full text of each stays available via /asset SYMBOL); opportunity messages stay individual up to 3 */
 const KIND_TITLE = { inv: '🔻 شکست سطح ابطال', chg: '🔄 تغییر وضعیت', lvl: '✏️ تغییر سطوح سیگنال', end: '⚪️ خاتمه/ابطال سیگنال', buy: '🟢 فرصت‌های خرید', sell: '🔴 فرصت‌های فروش/خروج', hit: '🎯 رسیدن به هدف/حد ضرر', model: '🧪 تغییر اعتبار مدل' };
 function digest(pend) {
@@ -94,7 +89,7 @@ async function deliver(cfg, st, events, now) {
   const cut = now - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/buy نماد قیمت تعداد هزینه — ثبت موقعیت من (فقط برای پایش)', '/sell نماد — حذف موقعیت از پایش', '/positions — موقعیت‌های من با توصیهٔ HOLD / SELL / REDUCE / ADD', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/forecast — پیش‌بینی‌های بازه‌ای امروز', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -108,15 +103,10 @@ async function onMessage(cfg, st, S, msg) {
     case '/find': return M.find(S, args);
     case '/menu': return HELP;
     case '/signals': return M.nearList(S, args);
-    case '/portfolio': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
+    case '/forecast': { const L = SG.fcLines(S, 12); return L.length ? '📈 پیش‌بینی‌های بازه‌ای (بازهٔ محتمل ۸۰٪؛ نه پیش‌بینی جهت)\n' + L.join('\n') + '\n\n⚠️ اطلاع‌رسانی است، نه دستور معامله.' : 'پیش‌بینی بازه‌ای در دسترس نیست.'; }
+    case '/issued': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
       return 'سیگنال‌های صادرشده:\n' + L.map(s => (s.open ? '🟢 باز' : '⚪️ بسته (' + ({ stop: 'حد ضرر', ended: 'ابطال/پایان' }[s.closed] || s.closed) + ')') + ' · ' + M.esc(s.sym) + ' · ' + (s.kind === 'sell' ? 'فروش' : 'خرید') + ' · حد ضرر ' + M.num(s.stop) + ' · ' + M.when(s.first) + (s.hit.length ? ' · اهداف رسیده: ' + M.fa(s.hit.map(i => i + 1).join('،')) : '')).join('\n'); }
     case '/asset': { if (!args[0]) return 'نماد را وارد کنید: /asset نماد'; const q = args.join(' ').toUpperCase(); const a = (S.assets || []).find(x => String(x.sym).toUpperCase() === q || String(x.name || '').toUpperCase() === q); return a ? M.asset(a) : 'نماد پیدا نشد.'; }
-    case '/buy': { const s = (args[0] || '').toUpperCase(), n = a => Number(String(a || '').replace(/[,٬]/g, '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))), price = n(args[1]), qty = n(args[2]), fees = n(args[3]) || 0;
-      const a = (S.assets || []).find(x => String(x.sym).toUpperCase() === s); if (!s || !a) return 'نماد پیدا نشد. نمونه: /buy فملی 12500 1000 50000 (نماد، قیمت خرید، تعداد، هزینه‌ها به ریال). برای جستجو: /find متن';
-      if (!(price > 0)) return 'قیمت خرید معتبر نیست. نمونه: /buy ' + s + ' 12500 1000 50000';
-      st.pos = st.pos || {}; const L = st.pos[id] = st.pos[id] || []; const pid = String(Date.now()); L.push({ id: pid, sym: a.sym, key: a.key, price, qty: qty > 0 ? qty : null, fees, date: new Date().toISOString().slice(0, 10) }); return 'ثبت شد: ' + M.esc(a.sym) + ' با قیمت ' + M.num(price) + (qty > 0 ? ' و تعداد ' + M.num(qty) : '') + '\nهر تغییر توصیه (فروش/کاهش/افزودن) به شما اطلاع داده می‌شود. فهرست: /positions'; }
-    case '/sell': { const s = (args[0] || '').toUpperCase(); const L = (st.pos && st.pos[id]) || []; const k = L.findIndex(p => String(p.sym).toUpperCase() === s); if (k < 0) return 'این نماد در موقعیت‌های شما نیست. فهرست: /positions'; const p = L.splice(k, 1)[0]; if (st.posRec) delete st.posRec[id + '|' + p.id]; return 'از فهرست حذف شد: ' + M.esc(p.sym) + ' (این ربات هیچ معامله‌ای انجام نمی‌دهد؛ فقط فهرست پایش را به‌روز می‌کند).'; }
-    case '/positions': { const L = (st.pos && st.pos[id]) || []; const rows = L.map(p => ({ p, o: Hub.unified.position({ asset: p.sym, key: p.key, entry: p.price, qty: p.qty, fees: p.fees, stop: p.stop, date: p.date }) })); return M.posList(rows); }
     case '/status': return M.status(S, st.last);
     case '/settings': return 'اعلان‌ها:\n' + Object.keys(TYPES).map(k => (c.on[k] ? '✅ ' : '⬜️ ') + TYPES[k] + ' (' + k + ')').join('\n') + '\nدارایی‌های پیگیری‌شده: ' + (c.watch.length ? c.watch.join('، ') : 'همه');
     case '/notify': { const k = (args[0] || '').toLowerCase(), v = (args[1] || '').toLowerCase(); if (!TYPES[k] || !['on', 'off'].includes(v)) return 'نمونه: /notify buy off'; c.on[k] = v === 'on'; return TYPES[k] + (c.on[k] ? ' روشن شد.' : ' خاموش شد.'); }
@@ -140,7 +130,7 @@ async function overlayLive(cfg, S) {
 }
 async function cycle(cfg, st, hooks) {
   const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); const S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain);
-  S.live = await overlayLive(cfg, S);
+  S.live = await overlayLive(cfg, S); st.fcLines = SG.fcLines(S, 10);
   const ev = detect(S, st, cfg);
   if (S.live && S.live.ev) ev.push(...S.live.ev.filter(e => { const k = e.id; return !st.liveSeen || st.liveSeen !== k; })); if (S.live && S.live.ev && S.live.ev[0]) st.liveSeen = S.live.ev[0].id; const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
 }

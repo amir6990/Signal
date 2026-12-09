@@ -23,6 +23,10 @@ async function readStores(src) {
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/intel/feed.json'); else { const p = path.resolve(src.dir, 'intel/feed.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
     const J = txt && JSON.parse(txt); out['hub.intelfeed.v1'] = J && Array.isArray(J.items) ? J.items : [];
   } catch (e) { out['hub.intelfeed.v1'] = []; }
+  try {   // optional: the daily range forecasts (forecast ledger); a missing file only means no forecast lines
+    let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/fc-latest.json'); else { const p = path.resolve(src.dir, 'fc-latest.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
+    const J = txt && JSON.parse(txt); out['hub.fclatest.v1'] = J && Array.isArray(J.latest) ? J.latest : [];
+  } catch (e) { out['hub.fclatest.v1'] = []; }
   return out;
 }
 const SHEAD = { dir: process.cwd() };
@@ -42,6 +46,6 @@ function plain(v) {   // one asset as plain data (no functions) — what the mes
 function snapshot(H) {
   const U = H.unified, D = U.datesInfo(), opps = U.opps().map(plain), near = U.near().map(x => Object.assign(plain(x.v), { nearWhy: x.why })), all = U.all();
   const stAt = k => { const v = globalThis.ST && ST[k]; return v && (v.at || v.upd) || null; };
-  return { at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
+  return { fcRanges: (globalThis.ST && globalThis.ST['hub.fclatest.v1']) || [], at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
 }
 module.exports = { refresh, snapshot, plain, isF, load };
