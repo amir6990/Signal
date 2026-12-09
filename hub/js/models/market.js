@@ -402,5 +402,5 @@
     wrap.appendChild(h('h3', { class: 'se', text: 'Paper Trading' })); wrap.appendChild(S.paper.length ? table(['آزمایش', 'استراتژی', 'تاریخ ثبت'], S.paper.map(function (p) { return [p.exp, p.strategy, sh(p.freezeDate)]; })) : emptyState('هیچ استراتژی‌ای در Paper Trading نیست', 'فقط آزمایش «پذیرفته» با تصمیم paper-candidate مجاز به ورود است؛ هیچ سفارش واقعی ارسال نمی‌شود و استفادهٔ عملیاتی تصمیم شماست.'));
     wrap.appendChild(h('h3', { class: 'se', text: 'محدودیت‌های شناخته‌شده' })); S.limits.forEach(function (x) { wrap.appendChild(P('• ' + x, 'small')); }); return wrap; }
   mk('self-improving', 'Self-Improving Trading System', 'سیستم خودبهبوددهندهٔ معاملاتی', 'Persistent research memory: experiments, lessons, decisions, strategy versions and the next-experiment list; acceptance only with independent evidence, paper trading before any use.', [['si1', 'نمای کلی', si1], ['si2', 'استراتژی‌ها', si2], ['si3', 'درس‌ها و آزمایش بعدی', si3]]);
-  Hub.market = { openAsset: openAsset, freshness: freshness };
+  Hub.market = { engineTab: function (ctx) { LAST = ctx; LSIG = UN.sig(); var r = engineTab(ctx); return r && r.el && !r.nodeType ? r : ctx.group([r]); }, openAsset: openAsset, freshness: freshness };
 })(window);

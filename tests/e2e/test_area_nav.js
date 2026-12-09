@@ -40,6 +40,21 @@ const AREAS = ['overview', 'economy', 'opportunities', 'portfolio', 'markets', '
     r = await page.evaluate(() => ({ hash: location.hash, view: document.querySelector('#view').children.length, area: (document.querySelector('.nav-area.active') || { dataset: {} }).dataset.area }));
     check(`old link ${f}#${hash}`, r.hash.slice(1).split('/')[0] === want && r.view > 0 && !errs.length, JSON.stringify(r) + ' ' + errs.join(' | '));
   }
+  // 3b. folded pages: the old ids open inside their new home, and the Opportunities area lists no separate list page
+  for (const [hash, tab, title] of [['opportunities', 'opp', /Trading opportunities centre|مرکز جامع فرصت/], ['model-center', 'overview', /Forecasting Center|مرکز پیش‌بینی/], ['analysis-center/gold', null, /Analysis|تحلیل/]]) {
+    errs = await open(page, 'desk.html', hash, 4000);
+    r = await page.evaluate(() => ({ view: document.querySelector('#view').children.length, text: document.querySelector('#view').innerText.slice(0, 4000) }));
+    check(`folded link #${hash}`, r.view > 0 && title.test(r.text) && !errs.length, errs.join(' | ') + ' ' + r.text.slice(0, 120));
+  }
+  errs = await open(page, 'desk.html', 'area-opportunities', 3000);
+  r = await page.evaluate(() => ({ list: !!document.querySelector('#view .area-more a[href$="#opportunities"]') }));
+  check('opportunities area has one centre', !r.list && !errs.length, JSON.stringify(r));
+  errs = await open(page, 'desk.html', 'area-markets', 3000);
+  r = await page.evaluate(() => ({ detail: [...document.querySelectorAll('#view .area-more a')].filter(a => /analysis-center\//.test(a.getAttribute('href'))).length }));
+  check('markets area lists detailed market views', r.detail === 5 && !errs.length, JSON.stringify(r));
+  errs = await open(page, 'desk.html', 'area-research', 3500);
+  r = await page.evaluate(() => ({ sec: !!document.querySelector('#view [data-provider="forecast-ledger"]'), txt: (document.querySelector('#view [data-provider="forecast-ledger"]') || { innerText: '' }).innerText, prob: /probab|احتمال/i.test((document.querySelector('#view [data-provider="forecast-ledger"]') || { innerText: '' }).innerText) }));
+  check('research shows the forecast-range panel without probabilities', r.sec && /not a direction forecast/.test(r.txt) && !errs.length, JSON.stringify(r).slice(0, 200));
   // 4. Workbench groups hold the corporate-finance tools
   await open(page, 'valuation.html', 'dcf');
   r = await page.evaluate(() => ({ groups: document.querySelectorAll('.nav-grp').length, dcf: !!document.querySelector('.nav-grp .nav-link[data-id="dcf"]'), lbo: !!document.querySelector('.nav-grp .nav-link[data-id="lbo"]'), area: (document.querySelector('.nav-area.active') || { dataset: {} }).dataset.area }));
