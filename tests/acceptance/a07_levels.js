@@ -22,13 +22,18 @@ const R = L.recorder('a07', 'Entry, target, stop and risk calculations');
       if (long) { longs++; if (!(lo <= hi && hi < t1 && t1 <= t2 && t2 <= t3)) bad.push(r.k); } else { shorts++; if (!(s > hi && lo <= hi && t1 < lo && t2 <= t1 && t3 <= t2)) bad.push(r.k); } });
     return { status: bad.length ? 'FAIL' : 'PASS', metric: { longs, shorts, bad: bad.length }, evidence: `${longs} long, ${shorts} short/sell plans; broken geometry: ${bad.slice(0, 10).join(', ') || 'none'}` };
   });
-  await R.check('A07.3', 'published R:R equals (T2 − price) ÷ (price − stop) within 1 % (reward and risk measured from the current price)', () => {
-    const W = P.filter(r => isF(r.lv.rr) && r.px > 0), bad = W.filter(r => { const x = (r.lv.tp[1] - r.px) / (r.px - r.lv.stop); return Math.abs(x - r.lv.rr) / Math.max(1e-9, Math.abs(r.lv.rr)) > 0.01; });
-    return { status: bad.length === 0 ? 'PASS' : bad.length / W.length < 0.01 ? 'PARTIAL' : 'FAIL', metric: `${W.length - bad.length}/${W.length}`,
-      evidence: `${bad.length} mismatches${bad.length ? ': ' + bad.slice(0, 6).map(r => `${r.k} px ${r.px} stop ${r.lv.stop} T2 ${r.lv.tp[1]} rr ${r.lv.rr}`).join('; ') : ''}` };
+  // 2026-12-08 (trade-plan R:R fix): the plan's R:R is measured from the worst fill in the entry zone (top for a long, bottom for a short), not from
+  // the last price — from the last price a quote just above the stop gave ratios such as 1,072. The ratio from the last price is published apart
+  // as lv.rrNow (diagnostic). A plan whose R:R would exceed 20 is withheld (lv.rr null) with the reason in lv.rrBad; withheld plans are counted.
+  const ref = r => { const [lo, hi] = [Math.min(...r.lv.buy), Math.max(...r.lv.buy)]; return r.lv.stop < lo ? hi : lo; };
+  await R.check('A07.3', 'published R:R equals (T2 − entry) ÷ (entry − stop) within 1 %, entry = worst fill in the entry zone (top for a long); a withheld R:R carries its reason', () => {
+    const W = P.filter(r => isF(r.lv.rr)), bad = W.filter(r => { const e = ref(r), x = (r.lv.tp[1] - e) / (e - r.lv.stop); return Math.abs(x - r.lv.rr) / Math.max(1e-9, Math.abs(r.lv.rr)) > 0.01; });
+    const held = P.filter(r => !isF(r.lv.rr)), noWhy = held.filter(r => !(r.lv.rrBad && r.lv.rrBad.why));
+    return { status: bad.length + noWhy.length === 0 ? 'PASS' : (bad.length + noWhy.length) / P.length < 0.01 ? 'PARTIAL' : 'FAIL', metric: { ok: W.length - bad.length, of: W.length, withheld: held.length, withheldNoReason: noWhy.length },
+      evidence: `${bad.length} mismatches${bad.length ? ': ' + bad.slice(0, 6).map(r => `${r.k} zone ${r.lv.buy.map(Math.round).join('–')} stop ${r.lv.stop} T2 ${r.lv.tp[1]} rr ${r.lv.rr}`).join('; ') : ''}; R:R withheld: ${held.length}${held.length ? ' (' + held.slice(0, 6).map(r => r.k + (r.lv.rrBad ? ' ' + r.lv.rrBad.rr : ' no reason')).join(', ') + ')' : ''}` };
   });
-  await R.check('A07.4', 'stop distance is plausible: 0.5 % – 40 % of price (no zero-risk or absurd plans)', () => {
-    const d = P.map(r => ({ k: r.k, x: Math.abs(r.px - r.lv.stop) / r.px })).filter(z => isF(z.x)), bad = d.filter(z => z.x < 0.005 || z.x > 0.4);
+  await R.check('A07.4', 'stop distance is plausible: 0.5 % – 40 % of the entry price (worst fill in the zone; no zero-risk or absurd plans)', () => {
+    const d = P.map(r => { const e = ref(r); return { k: r.k, x: Math.abs(e - r.lv.stop) / e }; }).filter(z => isF(z.x)), bad = d.filter(z => z.x < 0.005 || z.x > 0.4);
     return { status: bad.length === 0 ? 'PASS' : bad.length / d.length < 0.02 ? 'PARTIAL' : 'FAIL', metric: { p10: +L.q(d.map(z => z.x), 0.1).toFixed(3), med: +L.q(d.map(z => z.x), 0.5).toFixed(3), p90: +L.q(d.map(z => z.x), 0.9).toFixed(3) },
       evidence: `stop distance p10/median/p90 = ${[0.1, 0.5, 0.9].map(p => (L.q(d.map(z => z.x), p) * 100).toFixed(1) + '%').join(' / ')}; outside 0.5–40 %: ${bad.length}${bad.length ? ' (' + bad.slice(0, 6).map(z => z.k + ' ' + (z.x * 100).toFixed(1) + '%').join(', ') + ')' : ''}` };
   });
@@ -44,11 +49,11 @@ const R = L.recorder('a07', 'Entry, target, stop and risk calculations');
       evidence: act.length ? `${act.length} actionable, ${bad.length} violate` : `no actionable buy in this snapshot (tiers: ${JSON.stringify(tiers)}) — the rule cannot be exercised on real output; it is a gate check for later snapshots` };
   });
 
-  await R.check('A07.8', 'published R:R is sane (≤ 20) and, for a long plan, the current price is still above the stop', () => {
+  await R.check('A07.8', 'published R:R is sane (≤ 20) and, for a long plan, the current price is still above the stop (else the plan is cancelled: levels withdrawn, kept under lv.cx)', () => {
     const L2 = P.filter(r => r.lv.stop < r.lv.buy[0]);
     const absurd = P.filter(r => isF(r.lv.rr) && Math.abs(r.lv.rr) > 20), below = L2.filter(r => r.px > 0 && r.px <= r.lv.stop);
     return { status: absurd.length + below.length === 0 ? 'PASS' : 'FAIL', metric: { absurdRR: absurd.length, priceBelowStop: below.length },
-      evidence: `R:R > 20: ${absurd.length} (${absurd.sort((a, b) => b.lv.rr - a.lv.rr).slice(0, 5).map(r => `${r.k} rr ${Math.round(r.lv.rr)} px ${r.px} stop ${r.lv.stop}`).join('; ')}); long plans whose price is already at/below the stop: ${below.length} (${below.slice(0, 5).map(r => `${r.k} px ${r.px} stop ${r.lv.stop} zone ${r.lv.buy.map(Math.round).join('–')}`).join('; ')}). Cause: R:R is measured from the last price, not from the entry zone, so a price just above the stop gives a huge ratio.` };
+      evidence: `R:R > 20: ${absurd.length} (${absurd.sort((a, b) => b.lv.rr - a.lv.rr).slice(0, 5).map(r => `${r.k} rr ${Math.round(r.lv.rr)} px ${r.px} stop ${r.lv.stop}`).join('; ')}); long plans whose price is already at/below the stop: ${below.length} (${below.slice(0, 5).map(r => `${r.k} px ${r.px} stop ${r.lv.stop} zone ${r.lv.buy.map(Math.round).join('–')}`).join('; ')}). Cancelled plans (levels withdrawn, lv.cx): ${recs.filter(r => r.lv && r.lv.cx).length}.` };
   });
 
   /* ---------- (b) position sizing formula ---------- */
