@@ -83,11 +83,18 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
   });
   if (process.env.ACC_GH === '1') {
     const since = new Date(L.NOW - 14 * 864e5).toISOString().slice(0, 10);
-    const runs = f => gh(`repos/amir6990/signal/actions/workflows/${f}/runs?per_page=100&created=>=${since}`).workflow_runs || [];
+    const runs = f => { const all = []; for (let p = 1; p <= 20; p++) { const w = gh(`repos/amir6990/signal/actions/workflows/${f}/runs?per_page=100&page=${p}&created=>=${since}`).workflow_runs || []; all.push(...w); if (w.length < 100) break; } return all; };   // paged: the pacer makes more than 100 runs in 14 days
+    const SC = require(path.join(L.REPO, 'scripts/ops/schedule.cjs')), from = L.NOW - 14 * 864e5;
     const exp = { 'cloud-engine.yml': 6 * 14, 'push-alerts.yml': 15 * 12, 'telegram-bot.yml': 6 * 14 };   // telegram-bot: GitHub skips most */10 cron runs, so the contract is one bot run after each cloud-engine run (6 a day, event workflow_run); the cron is a bonus
     for (const [f, e] of Object.entries(exp)) {
       await R9.check('A09.3:' + f, `${f}: scheduled runs actually happen (≥ 50 % of the cron schedule over 14 days) and succeed`, () => {
-        const r = runs(f), ok = r.filter(x => x.conclusion === 'success').length, sched = r.filter(x => x.event === 'schedule' || (f === 'telegram-bot.yml' && x.event === 'workflow_run')).length;
+        const r = runs(f), ok = r.filter(x => x.conclusion === 'success').length;
+        if (SC.TARGETS.includes(f)) {   // cron slots served by a GitHub-cron or pacer run (one run per slot, a late run serves only the slot it falls in); threshold unchanged at 50 %
+          const cron = SC.cronForWorkflow(L.REPO, f), c = SC.coverage(cron, r, from, L.NOW), done = r.filter(x => x.status === 'completed'), okc = done.filter(x => x.conclusion === 'success').length;
+          return { status: c.share >= 0.5 && okc === done.length ? 'PASS' : c.share >= 0.2 ? 'PARTIAL' : 'FAIL', metric: { slots: c.slots, served: c.served, runs: r.length, success: okc, completed: done.length },
+            evidence: `${f}: ${c.served} of ${c.slots} cron slots ('${cron}') in 14 days served by a scheduled or pacer-dispatched run (${(100 * c.share).toFixed(0)} %); ${okc}/${done.length} completed runs succeeded. GitHub drops most scheduled runs; .github/workflows/pacer.yml dispatches the missed slots.` };
+        }
+        const sched = r.filter(x => x.event === 'schedule' || (f === 'telegram-bot.yml' && x.event === 'workflow_run')).length;
         return { status: sched / e >= 0.5 && ok === r.length ? 'PASS' : sched / e >= 0.2 ? 'PARTIAL' : 'FAIL', metric: { runs: r.length, scheduled: sched, expected: e, success: ok },
           evidence: `${f}: ${sched} scheduled runs in 14 days against ≈ ${e} in the cron (${(100 * sched / e).toFixed(0)} %); ${ok}/${r.length} succeeded. GitHub drops scheduled runs under load — the cron is not a delivery guarantee.` };
       });

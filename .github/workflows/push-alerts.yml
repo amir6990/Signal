@@ -1,12 +1,15 @@
 # Trading alerts to the phone when the hub app is closed (Web Push). Approved by the repository owner on 2026-11-17.
 # Hourly on Tehran market days (Saturday–Thursday, 08:17–22:17 Tehran = 04:47–18:47 UTC) and after every published snapshot.
 name: push-alerts
+run-name: "push-alerts${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
   schedule:
     - cron: '47 4-18 * * 0-4,6'
   push:
     paths: ['hub/data/central.json', 'hub/data/tgju.json', 'hub/push/subs.json']
   workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
 permissions:
   contents: write
 concurrency:
