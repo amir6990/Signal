@@ -35,17 +35,12 @@ async function test(n, f) { try { await f(); results.push(['PASS', n]); } catch 
   });
   await test('ledger tab shows the trades; alerts tab shows settings and the Telegram hand-over', async () => {
     await open('my-invest'); await page.click('text=دفتر معاملات'); await page.waitForTimeout(800); let t = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(t.includes(syms[0]) && t.includes('انتقال از فهرست قبلی'));
-    await page.click('text=هشدارها و تلگرام'); await page.waitForTimeout(800); t = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(t.includes('PORTFOLIO_PASSPHRASE') && t.includes('سقف هشدار مهم'));
+    await page.click('text=هشدارها و تلگرام'); await page.waitForTimeout(800); t = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(t.includes('سقف هشدار مهم') && t.includes('چیزی از سبد شما به ربات داده نمی‌شود') && !t.includes('PORTFOLIO_PASSPHRASE'));
     assert.ok(t.includes('وضعیت واقعی تلگرام') && t.includes('تلگرام راه‌اندازی نشده است'), 'with no published status the tab must say plainly that Telegram is not set up');
   });
   await test('alert settings persist across a restart', async () => {
     await page.evaluate(() => Hub.palerts.setSet({ p2cap: 3, types: { macro: false } })); await page.evaluate(() => Hub.util.store.flush()); await open('my-invest');
     const s = await page.evaluate(() => Hub.palerts.state().set); assert.strictEqual(s.p2cap, 3); assert.strictEqual(s.types.macro, false); assert.strictEqual(s.types['pos-stop'], true);
-  });
-  await test('hand-over file is encrypted and decrypts only with the passphrase', async () => {
-    const r = await page.evaluate(async (s0) => { const b = await Hub.portfolio.exportSealed('a long passphrase'); const txt = JSON.stringify(b); let bad = false; try { await Hub.portfolio.unseal(b, 'not the passphrase'); } catch (e) { bad = true; }
-      const o = await Hub.portfolio.unseal(b, 'a long passphrase'); return { leak: txt.includes(s0), bad: bad, n: o.positions.length, set: !!o.set }; }, syms[0]);
-    assert.deepStrictEqual(r, { leak: false, bad: true, n: 2, set: true });
   });
   await test('the shell lists the portfolio provider and the Overview can read its items', async () => {
     const r = await page.evaluate(() => ({ prov: Hub.area.providers('portfolio').map(p => p.id), att: Hub.area.attention(20).items.length >= 0 })); assert.ok(r.prov.includes('portfolio-main')); assert.ok(r.att);

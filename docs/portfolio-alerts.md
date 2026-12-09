@@ -23,4 +23,7 @@ Costs, fees and taxes are not considered anywhere (owner's decision).
 `Hub.portfolio.risk(positions, history, {cash})` and `Hub.palerts.replay(positions, snapshots, opt)` are pure and run in Node.
 
 ## Tests
-`node tests/portfolio/test_portfolio_logic.js` · `node tests/e2e/test_portfolio.js` · `node tests/e2e/test_entry_persistence.js` · `node hub-telegram/test/test-portfolio.js`
+`node tests/portfolio/test_portfolio_logic.js` · `node tests/e2e/test_portfolio.js` · `node tests/e2e/test_entry_persistence.js` · `node hub-telegram/test/test-portfolio.js`## Telegram: signals, not the portfolio (2026-12-09)
+The bot no longer receives holdings, an encrypted file or `PORTFOLIO_PASSPHRASE` (removed on the owner's request: "in the Telegram bot I don't want the portfolio, I want signals"). Portfolio stops, targets and guidance alert inside the app only.
+The bot sends the hub's trade signals: new, changed and ended signals and levels, target and stop hits, invalidation breaks, a daily digest at 13:30 Tehran, quiet hours 23:00–07:00 and dedupe. See `hub-telegram/README.md`.
+Delivery audit: every message carries a "✓ دریافت شد" button; the published `hub/data/alert-status.json` (counts, priorities, times; no chat ids or symbols) feeds the alerts tab, which says exactly what is missing (token, `/start`, bot not run for 12 h, missed alerts).

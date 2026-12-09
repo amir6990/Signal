@@ -2,7 +2,7 @@
 /* Finance Hub Telegram bot — information only. It never trades and never computes a signal of its own:
    Hub data files -> Hub.unified (the same join the app uses) -> event detection + dedupe -> Telegram. */
 const fs = require('fs'), path = require('path'), https = require('https'), http = require('http');
-const feed = require('./hubfeed'), M = require('./messages'), PF = require('./pfbridge'), AU = require('./audit');
+const feed = require('./hubfeed'), M = require('./messages'), AU = require('./audit'), SG = require('./signals');
 const DAY = 864e5;
 
 function loadConfig(file) {
@@ -68,10 +68,10 @@ function detect(S, st, cfg) {
   return ev;
 }
 /* ---------- routing / settings ---------- */
-const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', alerts: 'هشدارها', model: 'اعتبار مدل', data: 'وضعیت داده', pos: 'تغییر توصیهٔ موقعیت‌های من', pf: 'هشدارها و خلاصهٔ روزانهٔ سبد من (فایل رمزشده)' };
+const TYPES = { buy: 'فرصت خرید', sell: 'فرصت فروش/خروج', alerts: 'هشدارها', model: 'اعتبار مدل', data: 'وضعیت داده', pos: 'تغییر توصیهٔ موقعیت‌های من' };
 function chatCfg(cfg, st, id) { return st.chats[id] || (st.chats[id] = { on: Object.assign({}, cfg.defaults), watch: [] }); }
 function allowed(cfg, st, id) { return (cfg.allowedChatIds || []).map(String).includes(String(id)) || (st.owner != null && String(st.owner) === String(id)); }
-function wants(c, e) { if (e.type === 'pos' || e.type === 'pf' ? c.on[e.type] === false : !c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
+function wants(c, e) { if (e.type === 'pos' ? c.on[e.type] === false : !c.on[e.type]) return false; if (c.watch.length && e.sym && (e.type === 'buy' || e.type === 'sell' || e.type === 'alerts')) return c.watch.includes(String(e.sym).toUpperCase()); return true; }
 /* many events of one kind in one cycle -> ONE digest message (the full text of each stays available via /asset SYMBOL); opportunity messages stay individual up to 3 */
 const KIND_TITLE = { inv: '🔻 شکست سطح ابطال', chg: '🔄 تغییر وضعیت', lvl: '✏️ تغییر سطوح سیگنال', end: '⚪️ خاتمه/ابطال سیگنال', buy: '🟢 فرصت‌های خرید', sell: '🔴 فرصت‌های فروش/خروج', hit: '🎯 رسیدن به هدف/حد ضرر', model: '🧪 تغییر اعتبار مدل' };
 function digest(pend) {
@@ -83,25 +83,18 @@ function digest(pend) {
   return out;
 }
 function e0(L) { return L[0]; }
-async function deliver(cfg, st, events) {
-  let sent = 0; const chats = Object.keys(st.chats).filter(id => allowed(cfg, st, id));
-  for (const id of chats) { const pend = events.filter(e => (!e.chat || String(e.chat) === String(id)) && !st.sent[id + '|' + e.id] && wants(chatCfg(cfg, st, id), e));
-    for (const e of digest(pend)) { try { const kind = AU.kindOf(e), want = AU.needsAck({ kind }), r = await send(cfg, id, e.text, want ? ackMarkup((st.auditN || 0) + 1) : null); AU.recordSent(st, { type: e.type, kind, msgId: r && r.message_id }, Date.now()); (e.members || [e.id]).forEach(m => { st.sent[id + '|' + m] = Date.now(); }); sent++; } catch (er) { st.lastErr = er.message; } } }
-  const cut = Date.now() - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
-}
-/* the owner sends the encrypted portfolio file (made in the app); kept only as ciphertext in the bot state */
-async function onDocument(cfg, st, msg) {
-  const id = msg.chat.id, d = msg.document; if (!allowed(cfg, st, id)) return 'دسترسی ندارید.'; if (!/\.json$/i.test(d.file_name || '')) return null;
-  if (d.file_size > 2e6) return 'فایل بزرگ است؛ این فایل سبد نیست.';
-  const f = await api(cfg, 'getFile', { file_id: d.file_id }), url = cfg.apiBase.replace(/\/$/, '') + '/file/bot' + cfg.token + '/' + f.file_path;
-  const txt = await new Promise((res, rej) => { const u = new URL(url), lib = u.protocol === 'https:' ? https : http; lib.get(u, u.protocol === 'https:' ? { agent: require('./proxy').agentFor() } : {}, r => { const b = []; r.on('data', c => b.push(c)); r.on('end', () => r.statusCode === 200 ? res(Buffer.concat(b).toString('utf8')) : rej(new Error('HTTP ' + r.statusCode))); }).on('error', e => rej(new Error(String(e.message).split(cfg.token).join('***')))); });
-  let blob; try { blob = JSON.parse(txt); } catch (e) { return 'این فایل JSON معتبر نیست.'; }
-  const B = await PF.acceptSealed(st, blob, id); st.pfRev = {}; saveState(cfg, st);
-  try { await api(cfg, 'deleteMessage', { chat_id: id, message_id: msg.message_id }); } catch (e) { /* the file stays in the chat if Telegram refuses */ }
-  return '✅ سبد دریافت شد: ' + B.positions.length + ' موقعیت. از چرخهٔ بعدی بررسی می‌شود. فایل از گفتگو پاک شد (در صورت امکان). برای دیدن وضعیت: /mypf';
+async function deliver(cfg, st, events, now) {
+  now = now || Date.now(); let sent = 0; const chats = Object.keys(st.chats).filter(id => allowed(cfg, st, id));
+  const kindOf = e => e.digest && !e.members ? 'digest' : AU.kindOf(e);
+  async function out(id, e) { const kind = kindOf(e), want = AU.needsAck({ kind }), r = await send(cfg, id, e.text, want ? ackMarkup((st.auditN || 0) + 1) : null); AU.recordSent(st, { type: e.type, kind, msgId: r && r.message_id }, Date.now()); sent++; return r; }
+  for (const id of chats) { const pend = events.filter(e => (!e.chat || String(e.chat) === String(id)) && !st.sent[id + '|' + e.id] && wants(chatCfg(cfg, st, id), e)), R = SG.route(cfg, pend, now);
+    R.held.forEach(e => { SG.hold(st, e, now); st.sent[id + '|' + e.id] = now; });   // waits for the daily digest; never sent twice
+    for (const e of digest(R.now)) { try { await out(id, e); (e.members || [e.id]).forEach(m => { st.sent[id + '|' + m] = now; }); } catch (er) { st.lastErr = er.message; } }
+    if (SG.digestDue(cfg, st, now)) { try { const d = SG.digest(st, now); await out(id, Object.assign(d, { pri: undefined })); st.digestDay = SG.teh(now).date; st.dq = []; } catch (er) { st.lastErr = er.message; } } }
+  const cut = now - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/mypf — سبد من (فایل رمزشدهٔ برنامه): توصیه، درجهٔ شواهد و هشدارها', '/buy نماد قیمت تعداد هزینه — ثبت موقعیت من (فقط برای پایش)', '/sell نماد — حذف موقعیت از پایش', '/positions — موقعیت‌های من با توصیهٔ HOLD / SELL / REDUCE / ADD', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/buy نماد قیمت تعداد هزینه — ثبت موقعیت من (فقط برای پایش)', '/sell نماد — حذف موقعیت از پایش', '/positions — موقعیت‌های من با توصیهٔ HOLD / SELL / REDUCE / ADD', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/portfolio — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -124,7 +117,6 @@ async function onMessage(cfg, st, S, msg) {
       st.pos = st.pos || {}; const L = st.pos[id] = st.pos[id] || []; const pid = String(Date.now()); L.push({ id: pid, sym: a.sym, key: a.key, price, qty: qty > 0 ? qty : null, fees, date: new Date().toISOString().slice(0, 10) }); return 'ثبت شد: ' + M.esc(a.sym) + ' با قیمت ' + M.num(price) + (qty > 0 ? ' و تعداد ' + M.num(qty) : '') + '\nهر تغییر توصیه (فروش/کاهش/افزودن) به شما اطلاع داده می‌شود. فهرست: /positions'; }
     case '/sell': { const s = (args[0] || '').toUpperCase(); const L = (st.pos && st.pos[id]) || []; const k = L.findIndex(p => String(p.sym).toUpperCase() === s); if (k < 0) return 'این نماد در موقعیت‌های شما نیست. فهرست: /positions'; const p = L.splice(k, 1)[0]; if (st.posRec) delete st.posRec[id + '|' + p.id]; return 'از فهرست حذف شد: ' + M.esc(p.sym) + ' (این ربات هیچ معامله‌ای انجام نمی‌دهد؛ فقط فهرست پایش را به‌روز می‌کند).'; }
     case '/positions': { const L = (st.pos && st.pos[id]) || []; const rows = L.map(p => ({ p, o: Hub.unified.position({ asset: p.sym, key: p.key, entry: p.price, qty: p.qty, fees: p.fees, stop: p.stop, date: p.date }) })); return M.posList(rows); }
-    case '/mypf': return PF.report(st);
     case '/status': return M.status(S, st.last);
     case '/settings': return 'اعلان‌ها:\n' + Object.keys(TYPES).map(k => (c.on[k] ? '✅ ' : '⬜️ ') + TYPES[k] + ' (' + k + ')').join('\n') + '\nدارایی‌های پیگیری‌شده: ' + (c.watch.length ? c.watch.join('، ') : 'همه');
     case '/notify': { const k = (args[0] || '').toLowerCase(), v = (args[1] || '').toLowerCase(); if (!TYPES[k] || !['on', 'off'].includes(v)) return 'نمونه: /notify buy off'; c.on[k] = v === 'on'; return TYPES[k] + (c.on[k] ? ' روشن شد.' : ' خاموش شد.'); }
@@ -150,8 +142,6 @@ async function cycle(cfg, st, hooks) {
   const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); const S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain);
   S.live = await overlayLive(cfg, S);
   const ev = detect(S, st, cfg);
-  // my portfolio (encrypted file sent by the owner): graded guidance, P1/P2 alerts, daily digest — same code as the app
-  try { const pf = await PF.cycleEvents(H, S, st); pf.ev.forEach(e => { e.chat = st.pfChat; ev.push(e); }); st.last.pfErr = null; } catch (e) { st.last.pfErr = String(e.message).slice(0, 160); }
   if (S.live && S.live.ev) ev.push(...S.live.ev.filter(e => { const k = e.id; return !st.liveSeen || st.liveSeen !== k; })); if (S.live && S.live.ev && S.live.ev[0]) st.liveSeen = S.live.ev[0].id; const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
 }
 /* the owner pressed "✓ received" under an alert: this is the only proof that a person saw it */
@@ -165,13 +155,13 @@ async function onCallback(cfg, st, q) {
 /* publish the audit/status file (no chat ids, symbols or amounts) only when it changed */
 function publishStatus(cfg, st, now) {
   const f = cfg.statusFile || path.resolve(__dirname, '../hub/data/alert-status.json'); let prev = null; try { prev = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* first write */ }
-  const next = AU.status(st, { token: !!cfg.token, passphrase: !!process.env.PORTFOLIO_PASSPHRASE }, now || Date.now()); if (!AU.shouldPublish(prev, next)) return false;
+  const next = AU.status(st, { token: !!cfg.token }, now || Date.now()); if (!AU.shouldPublish(prev, next)) return false;
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(next, null, 1) + '\n'); return true;
 }
 async function pollOnce(cfg, st, S, timeout) {
   const ups = await api(cfg, 'getUpdates', { offset: st.offset || 0, timeout: timeout == null ? 20 : timeout, allowed_updates: ['message', 'callback_query'] });
   for (const u of ups) { st.offset = u.update_id + 1; if (u.callback_query) { await onCallback(cfg, st, u.callback_query); continue; } if (!u.message) continue; let r;
-    if (u.message.document) { try { r = await onDocument(cfg, st, u.message); } catch (e) { r = 'خطا: ' + String(e.message).slice(0, 160); } if (r) { try { await send(cfg, u.message.chat.id, r); } catch (e) { st.lastErr = e.message; } } continue; } try { r = await onMessage(cfg, st, S, u.message); } catch (e) { r = 'خطا: ' + String(e.message).slice(0, 100); } if (r) { try { await send(cfg, u.message.chat.id, r); } catch (e) { st.last.lastErr = e.message; } } }
+try { r = await onMessage(cfg, st, S, u.message); } catch (e) { r = 'خطا: ' + String(e.message).slice(0, 100); } if (r) { try { await send(cfg, u.message.chat.id, r); } catch (e) { st.last.lastErr = e.message; } } }
   saveState(cfg, st); return ups.length;
 }
 async function main() {
@@ -186,5 +176,5 @@ async function main() {
   const run = async () => { try { const r = await cycle(cfg, st); S = r.S; console.log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; console.error('cycle error:', e.message); } lastRun = Date.now(); };
   await run(); for (;;) { try { await pollOnce(cfg, st, S, 20); } catch (e) { console.error('poll error:', e.message); await new Promise(r => setTimeout(r, 5000)); } if (Date.now() - lastRun > cfg.intervalMinutes * 60000) await run(); }
 }
-module.exports = { onCallback, publishStatus, onDocument, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
+module.exports = { onCallback, publishStatus, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
 if (require.main === module) main();

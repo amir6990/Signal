@@ -10,7 +10,7 @@ function load(coreDir) {
   Hub.util.store = store; globalThis.document = { hidden: false, addEventListener() {}, createElement() { return { style: {}, setAttribute() {}, appendChild() {} }; }, body: {} };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   Hub.intel = { feed: () => { const F = ST['hub.intelfeed.v1']; return Array.isArray(F) ? F.filter(x => x && x.asOf && Date.now() - x.asOf < 21 * 864e5) : []; } };   // the bot reads intel/feed.json (built by scripts/intel/feed.mjs); it computes no detector itself
-  for (const m of ['cycles', 'central', 'modellab', 'ammim', 'ammimlab', 'ammimlive', 'unified', 'portfolio', 'posreview', 'palerts']) require(path.resolve(coreDir, m + '.js'));
+  for (const m of ['cycles', 'central', 'modellab', 'ammim', 'ammimlab', 'ammimlive', 'unified']) require(path.resolve(coreDir, m + '.js'));
   return (LOADED = Hub);
 }
 function get(url) { return new Promise((res, rej) => { (url.startsWith('https') ? https : http).get(url, url.startsWith('https') ? { agent: require('./proxy').agentFor() } : {}, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' ' + url)); } const b = []; r.on('data', c => b.push(c)); r.on('end', () => res(Buffer.concat(b).toString('utf8'))); }).on('error', rej); }); }

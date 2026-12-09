@@ -171,21 +171,18 @@
 
   /* ---------- the Telegram channel: is it really set up, and did alerts arrive? (status file published by the bot job, 2026-12-09) ---------- */
   var CH = { file: null, at: 0, err: null, loading: false };
-  function judge(f, now, hasPos) {
-    var P = [], need = !!hasPos;
+  function judge(f, now) {
+    var P = [];
     if (!f || f.schema !== 1) return { state: 'none', problems: ['تلگرام راه‌اندازی نشده است: ربات هنوز هیچ وضعیتی منتشر نکرده (توکن ربات در تنظیمات مخزن نیست یا ربات هنوز اجرا نشده).'], f: null };
     var c = f.configured || {};
     if (!c.token) P.push('توکن ربات (TELEGRAM_BOT_TOKEN) در تنظیمات مخزن ثبت نشده است.');
-    if (!c.owner) P.push('هنوز در تلگرام به ربات پیام /start نفرستاده‌اید؛ تا آن موقع ربات نمی‌داند هشدار را به چه کسی بفرستد.');
-    if (need && !c.passphrase) P.push('رمز سبد (PORTFOLIO_PASSPHRASE) در تنظیمات مخزن ثبت نشده است؛ ربات بدون آن سبد شما را نمی‌خواند.');
-    if (need && c.passphrase && !c.portfolioFile) P.push('فایل رمزشدهٔ سبد را هنوز برای ربات نفرستاده‌اید.');
-    var age = f.lastCycleAt ? now - f.lastCycleAt : null;
-    if (!P.length && (age == null || age > 12 * HR)) P.push('ربات بیش از ۱۲ ساعت است که اجرا نشده (GitHub اجرای زمان‌بندی‌شده را رد می‌کند). هشدارها دیر می‌رسند.');
+    if (!c.owner) P.push('هنوز در تلگرام به ربات پیام /start نفرستاده‌اید؛ تا آن موقع ربات نمی‌داند سیگنال را به چه کسی بفرستد.');
+    var age = f.lastCycleAt ? now - f.lastCycleAt : null, cfgOk = !!(c.token && c.owner);
+    if (cfgOk && (age == null || age > 12 * HR)) P.push('ربات بیش از ۱۲ ساعت است که اجرا نشده (GitHub اجرای زمان‌بندی‌شده را رد می‌کند). سیگنال‌ها دیر می‌رسند.');
     var miss = (f.missed || []).length; if (miss) P.push(miss + ' هشدار مهم ارسال شده ولی تأیید «دریافت شد» نگرفته است.');
-    var cfgOk = !!(c.token && c.owner && (!need || (c.passphrase && c.portfolioFile)));
     return { state: !cfgOk ? 'partial' : (age == null || age > 12 * HR) ? 'stale' : 'ready', problems: P, f: f };
   }
-  function channel() { var hp = false; try { hp = !!(Hub.portfolio && Hub.portfolio.positions && Hub.portfolio.positions().length); } catch (e) { hp = false; } var j = judge(CH.file, Date.now(), hp); j.loaded = CH.at > 0; j.err = CH.err; return j; }
+  function channel() { var j = judge(CH.file, Date.now()); j.loaded = CH.at > 0; j.err = CH.err; return j; }
   function loadChannel(force) {
     if (CH.loading || (!force && Date.now() - CH.at < 10 * 60 * 1000)) return Promise.resolve(channel());
     CH.loading = true; return fetch('data/alert-status.json?t=' + Math.floor(Date.now() / 6e5), { cache: 'no-store' }).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -197,7 +194,7 @@
     var out = [], now = Date.now(), L = lang() === 'en' ? 'en' : 'fa';
     var R = Hub.posreview && Hub.posreview.last && Hub.posreview.last(); if (R) R.rows.forEach(function (r) { if (r.rec === 'SELL' || r.rec === 'REDUCE') out.push({ type: 'position-' + r.rec.toLowerCase(), severity: 1, text: { en: r.h.sym + ': ' + Hub.posreview.RECEN[r.rec] + ' — ' + GR(r.grade, 'en'), fa: r.h.sym + ': ' + (Hub.posreview.REC[r.rec] || r.rec) + ' — شواهد ' + r.grade }, asOf: R.at, staleAfter: 6 * HR, link: '#my-invest' }); else if (r.rec === 'MONITOR') out.push({ type: 'position-monitor', severity: 2, text: { en: r.h.sym + ': monitor — ' + GR(r.grade, 'en'), fa: r.h.sym + ': پایش — شواهد ' + r.grade }, asOf: R.at, staleAfter: 6 * HR, link: '#my-invest' }); });
     load().log.forEach(function (e) { if (e.type === 'digest' || e.how !== 'now' || now - e.at > 864e5 || e.type === 'pos-stop' || e.type === 'pos-invalid') return; out.push({ type: e.type, severity: e.pri === 1 ? 1 : 2, text: { en: e.title.en, fa: e.title.fa }, asOf: e.at, staleAfter: 12 * HR, link: e.link || '#my-invest' }); });
-    var ch = channel(); if (ch.loaded && ch.state !== 'ready' && Hub.portfolio && Hub.portfolio.positions && Hub.portfolio.positions().length) out.push({ type: 'alerts-channel', severity: 2, text: { en: 'Telegram alerts are not fully set up: ' + (ch.state === 'stale' ? 'the bot has not run lately' : 'a setup step is missing'), fa: 'هشدار تلگرام کامل راه‌اندازی نشده: ' + (ch.problems[0] || '').replace(/[.؛].*$/, '') }, asOf: CH.at, staleAfter: 24 * HR, link: '#my-invest' });
+    var ch = channel(); if (ch.loaded && ch.state !== 'ready') out.push({ type: 'alerts-channel', severity: 2, text: { en: 'Telegram signals are not fully set up: ' + (ch.state === 'stale' ? 'the bot has not run lately' : 'a setup step is missing'), fa: 'سیگنال‌های تلگرام کامل راه‌اندازی نشده: ' + (ch.problems[0] || '').replace(/[.؛].*$/, '') }, asOf: CH.at, staleAfter: 24 * HR, link: '#my-invest' });
     return out; }
   function GR(g, l) { var G = Hub.posreview && (l === 'en' ? Hub.posreview.GRADEEN : Hub.posreview.GRADE); return (G && G[g]) || g; }
 
