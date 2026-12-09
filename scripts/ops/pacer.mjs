@@ -29,7 +29,7 @@ async function api(method, p, body) {
   throw new Error(method + ' ' + p + ' failed after 5 tries');
 }
 // newest run that counts toward the schedule (GitHub cron or an earlier pacer dispatch); a manual or push-triggered run does not stand in for a slot
-const lastRunAt = async file => { const j = await api('GET', `/actions/workflows/${file}/runs?per_page=20`); const r = (j.workflow_runs || []).find(S.isScheduledRun); return r ? Date.parse(r.created_at) : 0; };
+const lastRunAt = async file => { const j = await api('GET', `/actions/workflows/${file}/runs?per_page=20`); if (S.LISTENERS.includes(file) && (j.workflow_runs || []).some(x => x.status === 'in_progress' || x.status === 'queued')) return Date.now(); const r = (j.workflow_runs || []).find(S.isScheduledRun); return r ? Date.parse(r.created_at) : 0; };
 const dispatch = async (file, inputs) => dry ? say('DRY dispatch ' + file) : api('POST', `/actions/workflows/${file}/dispatches`, { ref, inputs });
 
 const crons = Object.fromEntries(S.TARGETS.map(f => [f, S.cronForWorkflow(process.cwd(), f)]));

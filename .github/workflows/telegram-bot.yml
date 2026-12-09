@@ -1,33 +1,40 @@
-# Telegram bot in the cloud: no PC, no VPN. Every 30 minutes (kept on time by pacer.yml) GitHub's server (a) runs the live-data collector against TSETMC / TGJU / Iranian & global exchanges,
-# (b) runs the bot once (events + commands), (c) keeps the bot's state in the Actions cache (the repo is public, so no chat ids are committed).
+# Telegram bot in the cloud, as a LISTENER: a button tap or command is answered within seconds (long-poll), not at the next scheduled run.
+# One job stays up ~5.5 h (hub-telegram/bot.js --live): it answers Telegram updates at once and every 30 minutes runs the data/event cycle (live collector -> signals, forecasts, digest, stop/target alerts).
+# It starts the next leg itself (queued by the concurrency group, so the gap is the few seconds of cache save), the pacer and an hourly cron only restart a broken chain.
+# The bot's state lives in the Actions cache (the repo is public, so no chat ids are committed); the public delivery status file hub/data/alert-status.json is committed every ~10 minutes.
 # Repository secrets:  TELEGRAM_BOT_TOKEN  (from @BotFather — the first chat that sends /start becomes the owner).
 name: telegram-bot
 run-name: "telegram-bot${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
   schedule:
-    - cron: '*/30 * * * *'            # every 30 minutes; GitHub drops most cron runs, so pacer.yml dispatches the ones it skipped (scripts/ops/schedule.cjs TARGETS)
-  workflow_run:                       # right after a cloud-engine run that GitHub's cron or a person started. NOT after runs the pacer dispatches with GITHUB_TOKEN: GitHub does not fire workflow_run for those (observed 2026-12-09: three paced cloud-engine runs, no bot run), hence the pacer slots above
-    workflows: ['cloud-engine']
-    types: [completed]
+    - cron: '*/30 * * * *'            # restart only (GitHub drops most of these; pacer.yml dispatches a new leg when none is running)
   workflow_dispatch:
     inputs:
-      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+      via: { description: 'who started it (pacer = restart by pacer.yml, relay = next leg started by the previous leg)', required: false, default: 'manual', type: string }
+      minutes: { description: 'how long this leg listens', required: false, default: '335', type: string }
 permissions:
-  contents: write                   # only to publish hub/data/alert-status.json (counts, priorities, times: no chat ids, symbols or amounts)
-  actions: write
+  contents: write                   # only to publish hub/data/alert-status.json
+  actions: write                    # to start the next leg
 concurrency:
   group: telegram-bot
   cancel-in-progress: false
 jobs:
   bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 350
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      LEG_MINUTES: ${{ inputs.minutes || '335' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
+      - name: remember the start time
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - name: queue the next leg now (it waits in the concurrency group and starts the moment this one ends)
+        if: env.TELEGRAM_BOT_TOKEN != ''
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/telegram-bot.yml/dispatches" -f ref="$GITHUB_REF_NAME" -f 'inputs[via]=relay' || echo "could not queue the next leg (the pacer will restart the bot)"
       - name: restore bot state
         uses: actions/cache/restore@v4
         with:
@@ -38,20 +45,21 @@ jobs:
         run: |
           cd hub-live && (node cloud-main.js > /tmp/collector.log 2>&1 &) ; sleep 75
           curl -s localhost:8791/api/monitor | python3 -c "import json,sys;d=json.load(sys.stdin);print('tracked',d['assets']['tracked'],'byStatus',d['assets']['byStatus'],'market',d['market']);[print(' ',s['id'],s['state'],s.get('lastErr')) for s in d['sources']]" || (echo collector not answering; tail -30 /tmp/collector.log)
-      - name: run the bot once
+      - name: publish the alert status every 10 minutes (background)
         if: env.TELEGRAM_BOT_TOKEN != ''
-        run: cd hub-telegram && node bot.js --once
-      - name: publish the alert status (sent / acknowledged / missed)
+        run: (while true; do sleep 600; bash scripts/ops/publish-status.sh; done > /tmp/publish.log 2>&1 &)
+      - name: listen (answers taps and commands within seconds; data cycle every 30 minutes)
+        if: env.TELEGRAM_BOT_TOKEN != ''
+        run: cd hub-telegram && node bot.js --live="$LEG_MINUTES"
+      - name: publish the alert status (final)
         if: always() && env.TELEGRAM_BOT_TOKEN != ''
-        run: |
-          if [ -n "$(git status --porcelain hub/data/alert-status.json)" ]; then
-            git config user.name "hub-alert-bot"; git config user.email "hub-alert-bot@users.noreply.github.com"
-            git add hub/data/alert-status.json; git commit -qm "alerts: delivery status [skip ci]"
-            for i in 1 2 3 4; do git pull --rebase --autostash -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 6; done
-          fi
+        run: bash scripts/ops/publish-status.sh
       - name: no token yet
         if: env.TELEGRAM_BOT_TOKEN == ''
         run: echo "TELEGRAM_BOT_TOKEN secret is not set - collector check only"
+      - name: a leg that failed at once waits out 5 minutes (no tight failure loop through the queued next leg)
+        if: always()
+        run: d=$(( $(date +%s) - T0 )); if [ "$d" -lt 300 ]; then sleep $((300 - d)); fi
       - name: save bot state
         if: always() && env.TELEGRAM_BOT_TOKEN != ''
         uses: actions/cache/save@v4

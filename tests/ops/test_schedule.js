@@ -50,4 +50,17 @@ t('coverage: one run per slot, late runs serve only the slot they fall in, manua
   const r = S.coverage(c, runs, from, to);
   assert.deepStrictEqual([r.slots, r.served], [6, 3]); assert.strictEqual(r.share, 0.5);
 });
+t('uptime: legs cover time, overlaps count once, failures and cancelled runs do not', () => {
+  const from = U('2026-12-09T00:00Z'), to = U('2026-12-09T12:00Z');
+  const runs = [
+    { status: 'completed', conclusion: 'success', run_started_at: '2026-12-09T00:00:00Z', updated_at: '2026-12-09T05:35:00Z' },
+    { status: 'completed', conclusion: 'success', run_started_at: '2026-12-09T05:30:00Z', updated_at: '2026-12-09T09:00:00Z' },   // 5 min overlap
+    { status: 'completed', conclusion: 'failure', run_started_at: '2026-12-09T09:00:00Z', updated_at: '2026-12-09T10:00:00Z' },
+    { status: 'completed', conclusion: 'cancelled', run_started_at: '2026-12-09T10:00:00Z', updated_at: '2026-12-09T10:00:05Z' },
+    { status: 'in_progress', conclusion: null, run_started_at: '2026-12-09T11:00:00Z', updated_at: '2026-12-09T11:30:00Z' },       // still up: counts until `to`
+  ];
+  const u = S.uptime(runs, from, to);
+  assert.strictEqual(u.covered, (9 * 60 + 60) * 60000); assert.strictEqual(u.runs, 3);
+  assert.strictEqual(S.uptime([], from, to).share, 0);
+});
 console.log(`${n} tests passed`);

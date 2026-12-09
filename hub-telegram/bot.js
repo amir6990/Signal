@@ -154,6 +154,25 @@ async function pollOnce(cfg, st, S, timeout) {
 try { r = await onMessage(cfg, st, S, u.message); } catch (e) { r = 'خطا: ' + String(e.message).slice(0, 100); } if (r) { try { await send(cfg, u.message.chat.id, r); } catch (e) { st.last.lastErr = e.message; } } }
   saveState(cfg, st); return ups.length;
 }
+/* long-running listener: returns after maxMs or when stop() is called. Every tap/command is answered right after Telegram delivers it (long-poll), independent of the slower data cycle. */
+async function live(cfg, st, o) {
+  const log = o.log || (() => {}), t0 = Date.now(), until = t0 + o.maxMs; let S = null, lastCycle = 0, stopped = false, fails = 0, handled = 0, lastPub = 0;
+  const stop = () => { stopped = true; }; process.once('SIGTERM', stop); process.once('SIGINT', stop);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const pub = () => { try { publishStatus(cfg, st); lastPub = Date.now(); } catch (e) { log('status error:', e.message); } };
+  while (!stopped && Date.now() < until) {
+    if (Date.now() - lastCycle >= o.cycleMs) {
+      try { const r = await cycle(cfg, st, o.hooks); S = r.S; log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; log('cycle error:', e.message); }
+      lastCycle = Date.now(); try { saveState(cfg, st); } catch (e) { /* retried next loop */ } pub();
+    }
+    const left = Math.max(1, Math.min(o.pollSeconds, Math.floor((until - Date.now()) / 1000)));
+    try { const n = await pollOnce(cfg, st, S, left); fails = 0; if (n) { handled += n; log(new Date().toISOString(), 'updates handled', n); pub(); } }
+    catch (e) { fails++; log('poll error:', e.message); await wait(e.code === 409 ? 8000 : Math.min(30000, 1000 * Math.pow(2, Math.min(fails, 5))) ); }
+    if (Date.now() - lastPub > 600000) pub();
+  }
+  try { saveState(cfg, st); } catch (e) { /* best effort */ } pub(); log('listener leg ended after', Math.round((Date.now() - t0) / 60000), 'min · updates', handled);
+  return { handled, stopped };
+}
 async function main() {
   const cfg = loadConfig(); if (!cfg.token) { console.error('No bot token: set TELEGRAM_BOT_TOKEN or "token" in config.json (git-ignored).'); process.exit(2); }
   const st = loadState(cfg); let S = null, lastRun = 0;
@@ -163,8 +182,14 @@ async function main() {
     try { saveState(cfg, st); console.log('status file', publishStatus(cfg, st) ? 'updated' : 'unchanged'); } catch (e) { console.error('status error:', e.message); }
     process.exit(0);
   }
+  const liveArg = process.argv.find(a => a.startsWith('--live'));
+  if (liveArg) {   // cloud listener (GitHub Actions): long-poll Telegram so a tap or command is answered in seconds; a data/event cycle every cycleMinutes; exits after maxMinutes (the workflow starts the next leg)
+    const maxMin = Number(liveArg.split('=')[1]) || 330, L = Object.assign({ cycleMinutes: 30, pollSeconds: 25 }, cfg.live || {});
+    process.exitCode = 0; await live(cfg, st, { maxMs: maxMin * 60000, cycleMs: L.cycleMinutes * 60000, pollSeconds: L.pollSeconds, log: console.log });
+    process.exit(0);
+  }
   const run = async () => { try { const r = await cycle(cfg, st); S = r.S; console.log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; console.error('cycle error:', e.message); } lastRun = Date.now(); };
   await run(); for (;;) { try { await pollOnce(cfg, st, S, 20); } catch (e) { console.error('poll error:', e.message); await new Promise(r => setTimeout(r, 5000)); } if (Date.now() - lastRun > cfg.intervalMinutes * 60000) await run(); }
 }
-module.exports = { onCallback, publishStatus, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
+module.exports = { live, onCallback, publishStatus, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
 if (require.main === module) main();

@@ -82,6 +82,13 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   queue.push(U(222, '/opportunities', 99)); await bot.pollOnce(cfg, st, S, 0); ok('stranger cannot read opportunities', sent.every(m => !/فرصت/.test(m.text) || /دسترسی/.test(m.text)));
   bot.saveState(cfg, st); ok('token is not in state.json', fs.readFileSync(cfg.stateFile, 'utf8').indexOf('TESTTOKEN') < 0);
   ok('bot code has no trading calls', !/order|placeTrade|buyNow|sellNow|brokerage/i.test(fs.readFileSync(path.join(__dirname, '../bot.js'), 'utf8')));
+  // --- live listener: a command that arrives while it runs is answered within a second or two; it ends by itself at maxMs
+  { sent.length = 0; const t0 = Date.now(); let seen = 0; const iv = setInterval(() => { if (!seen && sent.length) seen = Date.now() - t0; }, 50);
+    setTimeout(() => queue.push(U(111, '/status', ++id)), 1200);
+    const lr = await bot.live(cfg, st, { maxMs: 4000, cycleMs: 3600000, pollSeconds: 1, hooks, log: () => {} }); clearInterval(iv);
+    ok('live listener ends at maxMs', Date.now() - t0 >= 3500 && Date.now() - t0 < 9000, Date.now() - t0);
+    ok('live listener answered a command that arrived mid-run', lr.handled >= 1 && sent.some(m => /وضعیت سیستم/.test(m.text)), JSON.stringify(sent.map(m => m.text.slice(0, 30))));
+    ok('live listener answer latency is small (poll loop, not a cycle)', seen > 0 && seen < 4000, seen); }
   // --- bad token path: API error does not leak the token
   const bad = Object.assign({}, cfg, { token: 'BAD:TOKENXYZ' }); let em = ''; try { await bot.api(bad, 'getMe', {}); } catch (e) { em = e.message; } ok('wrong token -> clean error, token not echoed', /Not Found/.test(em) && em.indexOf('TOKENXYZ') < 0, em);
   srv.close(); console.log('\n' + pass + ' pass, ' + fail + ' fail'); process.exit(fail ? 1 : 0);
