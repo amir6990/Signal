@@ -342,10 +342,16 @@
       get('backtest-summary.json').catch(function () {
         return null;
       }),
+      get('../fc-latest.json').catch(function () {
+        return null;
+      }),
+      get('../scenario.json').catch(function () {
+        return null;
+      }),
     ])
       .then(function (r) {
         var note = null,
-          b = B.build({ now: now, series: series(), news: r[0], map: r[1], backtest: r[2], weeks: 6, ai: false });
+          b = B.build({ now: now, series: series(), news: r[0], map: r[1], backtest: r[2], forecasts: r[3], scenarios: r[4] && r[4].stores && r[4].stores['hub.scenario.v1'], weeks: 6, ai: false });
         if (!r[1]) note = 'The transmission map could not be loaded, so no interpretations are shown.';
         if (!Object.keys(series()).length) note = 'No market history is stored on this device yet; update the data first (System · Data updates).';
         var draw = function (msg) {

@@ -352,6 +352,36 @@
           ids,
         );
       });
+    /* forecast lines: calibrated ranges from the forecast ledger (fc-latest.json). A range is a statement about where the price is likely to be, never a direction or a probability of rising. */
+    var nF = 0,
+      FL = (o.forecasts && o.forecasts.latest) || [],
+      SC = (o.scenarios && o.scenarios.by) || {};
+    FL.filter(function (f) {
+      return f && f.h === 20 && f.range && f.range.p80 && f.range.p95 && f.asOf;
+    })
+      .sort(function (a, b) {
+        return String(a.asset).localeCompare(String(b.asset));
+      })
+      .forEach(function (f) {
+        var nm = String(f.asset).replace(/^[a-z]+:/, ''),
+          st = SC[f.asset] && SC[f.asset].active,
+          d = ms(f.asOf),
+          fid = E({ id: 'fc:' + f.id, type: 'forecast-ledger', src: 'Forecast ledger (calibrated ranges)', tier: 'A', date: d });
+        nF++;
+        lines.push({
+          kind: 'forecast',
+          ai: false,
+          text: {
+            en:
+              nm + ': 80% of 20-session outcomes are expected between ' + f.range.p80[0] + ' and ' + f.range.p80[1] + ' (95%: ' + f.range.p95[0] + ' to ' + f.range.p95[1] + '), from the close of ' + ymd(f.asOf) +
+              '. This is a range, not a direction. Confirms: ' + (f.confirm || [''])[0] + '. Invalidated if: ' + (f.invalid || [''])[0] + '.' + (st ? ' Current position against the earlier 5-session range: ' + st + '.' : ''),
+            fa:
+              nm + ': ۸۰٪ نتایج ۲۰ جلسهٔ آینده بین ' + f.range.p80[0] + ' و ' + f.range.p80[1] + ' انتظار می‌رود (۹۵٪: ' + f.range.p95[0] + ' تا ' + f.range.p95[1] + ')، از پایانی ' + ymd(f.asOf) +
+              '. این یک بازه است، نه پیش‌بینی جهت.' + (st ? ' جایگاه فعلی نسبت به بازهٔ ۵ جلسهٔ قبل: ' + st + '.' : ''),
+          },
+          evidence: [fid],
+        });
+      });
     lines.push({
       kind: 'assumption',
       ai: false,
@@ -359,11 +389,11 @@
         en:
           'Status: the early-warning detectors failed their pre-registered back-test' +
           (o.backtest ? ' (best result ' + o.backtest.best + ' times the volatility baseline against ' + o.backtest.required + ' required)' : '') +
-          '. They are context flags, not signals. No forecasts are listed: the forecast ledger does not exist yet.',
+          '. They are context flags, not signals. ' + (nF ? nF + ' calibrated range forecasts are listed from the forecast ledger; they carry no direction probability.' : 'No forecasts are listed: the forecast ledger has no current forecast.'),
         fa:
           'وضعیت: آشکارسازهای هشدار زودهنگام آزمون پیش‌ثبت‌شدهٔ خود را نگذراندند' +
           (o.backtest ? ' (بهترین نتیجه ' + o.backtest.best + ' برابر مبنا در برابر ' + o.backtest.required + ' لازم)' : '') +
-          '. این‌ها نشانهٔ زمینه‌اند، نه سیگنال. پیش‌بینی‌ای فهرست نشده است: دفتر پیش‌بینی هنوز ساخته نشده است.',
+          '. این‌ها نشانهٔ زمینه‌اند، نه سیگنال. ' + (nF ? nF + ' پیش‌بینی بازه‌ای کالیبره از دفتر پیش‌بینی فهرست شده؛ احتمال جهت ندارند.' : 'پیش‌بینی‌ای فهرست نشده است: دفتر پیش‌بینی پیش‌بینی جاری ندارد.'),
       },
       evidence: [],
     });
