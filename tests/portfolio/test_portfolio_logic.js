@@ -4,6 +4,8 @@ const path = require('path'), assert = require('assert');
 global.window = global; global.Hub = {};
 for (const f of ['portfolio', 'posreview', 'palerts']) require(path.resolve(__dirname, '../../hub/js/core', f + '.js'));
 const PF = Hub.portfolio, PR = Hub.posreview, PA = Hub.palerts, H = 3600e3, T0 = Date.UTC(2026, 11, 8, 6, 0);   // 09:30 Tehran
+let SCSTORE = null; global.Hub.util = { store: { get: (k, d) => SCSTORE || d, set: (k, v) => { SCSTORE = v; return true; } } };
+require(path.resolve(__dirname, '../../hub/js/core/scorecard.js'));
 const results = []; const test = (n, f) => { try { f(); results.push(['PASS', n]); } catch (e) { results.push(['FAIL', n, e.message]); } };
 
 test('average cost, realized P/L, partial sale keeps history (no costs)', () => {
@@ -64,6 +66,16 @@ test('router: P2 daily cap, quiet hours go to the digest, P1 ignores both, coold
 test('digest: once per Tehran day after the set time, then the queue is empty', () => {
   let S = PA.route([{ id: 'd1', type: 'pos-info', pri: 3, sym: 'X', title: { fa: 't' }, body: { fa: 'b' }, asOf: 1 }], {}, T0).S;
   assert.strictEqual(PA.digest(S, T0), null, '09:30 is before 13:30'); const noon = Date.UTC(2026, 11, 8, 10, 30); let d = PA.digest(S, noon); assert.ok(d && d.items.length === 1); assert.strictEqual(PA.digest(d.S, noon + H), null, 'only once a day');
+});
+test('A08.3 track record of position calls: grades up/down views against the realised return, gross, with the base rate; unscored rows are pending', () => {
+  const row = (dir, ok, h, ret) => ['k', 'S', 'stock', h, dir, ok, ok ? 'ok' : 'nobt', 20260101, 100, ret, ret == null ? 0 : 20260201];
+  SCSTORE = { v: 'sc1', at: 5, items: [row(1, 1, 's', 0.10), row(1, 1, 's', -0.05), row(1, 0, 'm', 0.02), row(-1, 1, 's', -0.04), row(-1, 0, 'm', 0.03), row(-1, 0, 'm', -0.01), row(1, 0, 'l', null), row(0, 0, 's', 0.01)] };
+  const C = Hub.scorecard.calls(); assert.strictEqual(C.rows, 8); assert.strictEqual(C.pending, 1); assert.strictEqual(C.scored, 7); assert.strictEqual(C.calls, 6);   // the flat view is not a call
+  assert.ok(Math.abs(C.base - 4 / 7) < 1e-9, 'base rate = share of ALL scored rows that rose'); assert.strictEqual(C.overall.n, 6); assert.strictEqual(C.overall.right, 4);   // +10, +2(up), -4(down), -1(down) are right
+  const up = C.groups.find(g => g.call === 'HOLD / ADD' && g.grade === 'B' && g.h === 'all'), dn = C.groups.find(g => g.call === 'SELL / REDUCE' && g.grade === 'B' && g.h === 'all');
+  assert.deepStrictEqual([up.n, up.right, dn.n, dn.right], [2, 1, 1, 1]); assert.ok(/نمونهٔ کم/.test(up.verdict), 'fewer than 30 calls never gets a verdict'); assert.ok(up.ci[0] < 0.5 && up.ci[1] > 0.5);
+  assert.strictEqual(C.actionable.n, 3); assert.ok(Math.abs(C.overall.avg - (0.10 - 0.05 + 0.02 + 0.04 - 0.03 + 0.01) / 6) < 1e-9, 'average is gross: no costs');
+  SCSTORE = null; const E = Hub.scorecard.calls(); assert.strictEqual(E.scored, 0); assert.strictEqual(E.base, null);
 });
 (async () => {
   results.forEach(r => console.log(r.join(' | '))); process.exit(results.some(r => r[0] === 'FAIL') ? 1 : 0);

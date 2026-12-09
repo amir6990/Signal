@@ -33,6 +33,11 @@ async function test(n, f) { try { await f(); results.push(['PASS', n]); } catch 
     assert.ok(R.find(r => r.sym === syms[1]).unknown, 'a row without quantity must be marked unknown');
     const txt = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(/درجه [ABC]/.test(txt), 'grade not shown'); assert.ok(txt.includes('میانگین موزون'), 'method note missing');
   });
+  await test('positions tab shows the automatic track record of HOLD/ADD and SELL/REDUCE calls with n, interval and base rate', async () => {
+    await page.evaluate(() => { const row = (dir, ok, h, ret) => ['k', 'S', 'stock', h, dir, ok, ok ? 'ok' : 'nobt', 20260101, 100, ret, 20260201]; Hub.util.store.set('hub.scorecard.v1', { v: 'sc1', at: Date.now(), items: [row(1, 0, 's', 0.1), row(1, 0, 's', -0.05), row(-1, 0, 's', -0.04), row(-1, 1, 's', 0.02)] }); });
+    await open('my-invest'); const txt = await page.evaluate(() => document.querySelector('#view').textContent);
+    assert.ok(txt.includes('کارنامهٔ توصیه‌ها: چه شد') && txt.includes('نگه‌داری / افزایش') && txt.includes('فروش / کاهش') && txt.includes('نرخ پایه') && txt.includes('نمونهٔ کم'), 'track record panel not shown');
+  });
   await test('ledger tab shows the trades; alerts tab shows settings and the Telegram hand-over', async () => {
     await open('my-invest'); await page.click('text=دفتر معاملات'); await page.waitForTimeout(800); let t = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(t.includes(syms[0]) && t.includes('انتقال از فهرست قبلی'));
     await page.click('text=هشدارها و تلگرام'); await page.waitForTimeout(800); t = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(t.includes('سقف هشدار مهم') && t.includes('چیزی از سبد شما به ربات داده نمی‌شود') && !t.includes('PORTFOLIO_PASSPHRASE'));
