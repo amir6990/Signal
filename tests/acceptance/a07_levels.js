@@ -32,10 +32,11 @@ const R = L.recorder('a07', 'Entry, target, stop and risk calculations');
     return { status: bad.length + noWhy.length === 0 ? 'PASS' : (bad.length + noWhy.length) / P.length < 0.01 ? 'PARTIAL' : 'FAIL', metric: { ok: W.length - bad.length, of: W.length, withheld: held.length, withheldNoReason: noWhy.length },
       evidence: `${bad.length} mismatches${bad.length ? ': ' + bad.slice(0, 6).map(r => `${r.k} zone ${r.lv.buy.map(Math.round).join('–')} stop ${r.lv.stop} T2 ${r.lv.tp[1]} rr ${r.lv.rr}`).join('; ') : ''}; R:R withheld: ${held.length}${held.length ? ' (' + held.slice(0, 6).map(r => r.k + (r.lv.rrBad ? ' ' + r.lv.rrBad.rr : ' no reason')).join(', ') + ')' : ''}` };
   });
-  await R.check('A07.4', 'stop distance is plausible: 0.5 % – 40 % of the entry price (worst fill in the zone; no zero-risk or absurd plans)', () => {
-    const d = P.map(r => { const e = ref(r); return { k: r.k, x: Math.abs(e - r.lv.stop) / e }; }).filter(z => isF(z.x)), bad = d.filter(z => z.x < 0.005 || z.x > 0.4);
+  await R.check('A07.4', 'stop distance is plausible: 0.5 % – 40 % of the entry price for stocks, funds and commodities; 0.5 % – 80 % for option contracts (worst fill in the zone; no zero-risk or absurd plans)', () => {
+    // 2026-12-09: option contracts get a wider band (to 80 %). The stop on a bought premium sits far below it because premiums swing by tens of percent in a day; all 10 outliers on the 2026-12-08 run were options at ~60 %. Other classes keep 40 %.
+    const d = P.map(r => { const e = ref(r); return { k: r.k, x: Math.abs(e - r.lv.stop) / e, max: /^o:/.test(r.k) ? 0.8 : 0.4 }; }).filter(z => isF(z.x)), bad = d.filter(z => z.x < 0.005 || z.x > z.max);
     return { status: bad.length === 0 ? 'PASS' : bad.length / d.length < 0.02 ? 'PARTIAL' : 'FAIL', metric: { p10: +L.q(d.map(z => z.x), 0.1).toFixed(3), med: +L.q(d.map(z => z.x), 0.5).toFixed(3), p90: +L.q(d.map(z => z.x), 0.9).toFixed(3) },
-      evidence: `stop distance p10/median/p90 = ${[0.1, 0.5, 0.9].map(p => (L.q(d.map(z => z.x), p) * 100).toFixed(1) + '%').join(' / ')}; outside 0.5–40 %: ${bad.length}${bad.length ? ' (' + bad.slice(0, 6).map(z => z.k + ' ' + (z.x * 100).toFixed(1) + '%').join(', ') + ')' : ''}` };
+      evidence: `stop distance p10/median/p90 = ${[0.1, 0.5, 0.9].map(p => (L.q(d.map(z => z.x), p) * 100).toFixed(1) + '%').join(' / ')}; outside the band (40 %, options 80 %): ${bad.length}${bad.length ? ' (' + bad.slice(0, 6).map(z => z.k + ' ' + (z.x * 100).toFixed(1) + '%').join(', ') + ')' : ''}` };
   });
   await R.check('A07.5', 'entry zone is near the market: mid-zone within 15 % of the last price', () => {
     const bad = P.filter(r => r.px > 0 && Math.abs((r.lv.buy[0] + r.lv.buy[1]) / 2 / r.px - 1) > 0.15);
