@@ -17,6 +17,7 @@ const SNAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/tgju.json'), 'utf8
 const GOLD = SNAP.stores['hub.sig-gold.v1'].data, FX = SNAP.stores['hub.sig-fx.v1'].data;
 function nextDay(d) { const t = new Date(Date.UTC(Math.floor(d / 1e4), Math.floor(d / 100) % 100 - 1, d % 100) + 864e5); return t.getUTCFullYear() * 1e4 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate(); }
 function iso(d) { const s = String(d); return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8); }
+function tehToday() { const t = new Date(Date.now() + 3.5 * 36e5); return t.getUTCFullYear() * 1e4 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate(); }
 function tehNow() { const t = new Date(Date.now() + 3.5 * 36e5); return t.toISOString().slice(0, 19).replace('T', ' ').slice(11); }
 const last = a => a[a.length - 1];
 // the stand-in TGJU board: every series of the snapshot gets a quote 1 % above its last stored close, dated the stored day when that row is
@@ -25,8 +26,9 @@ const PIN = Object.keys(GOLD).find(k => !last(GOLD[k]).live) || null;
 function tgjuBoard(mult) {
   const cur = {}, plan = {};
   [GOLD, FX].forEach(D => Object.keys(D).forEach(k => { const L = last(D[k]); if (!L || !(L.close > 0)) return;
-    const d = k === PIN ? L.date : (L.live ? L.date : nextDay(L.date)), px = +(L.close * mult).toFixed(2);
-    cur[k] = { p: String(px), h: String(px), l: String(px), ts: iso(d) + ' ' + tehNow() }; plan[k] = { date: d, px, was: L }; }));
+    // a provisional row of an earlier day is followed by today's price (Tehran date): its time of day must be later than the stored one
+    const d = k === PIN ? L.date : (L.live ? Math.max(L.date, tehToday()) : nextDay(L.date)), px = +(L.close * mult).toFixed(2);
+    cur[k] = { p: String(px), h: String(px), l: String(px), ts: iso(d) + ' ' + (d === tehToday() ? tehNow() : '12:00:00') }; plan[k] = { date: d, px, was: L }; }));
   return { body: JSON.stringify({ current: cur }), plan };
 }
 
