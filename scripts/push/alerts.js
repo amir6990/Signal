@@ -31,7 +31,7 @@
     cycEarly: ['info', 'چرخهٔ زمانی: هشدار اولیه — نزدیک پنجرهٔ زمانی حساس', 'pre'], cycSerious: ['important', 'چرخهٔ زمانی: هشدار جدی — چند چرخهٔ معتبر همین دارایی هم‌زمان', 'pre'],
     cycConfirmed: ['important', 'چرخهٔ زمانی: هشدار تأییدشده — قیمت هم سناریو را تأیید کرد', 'pre'], cycInvalid: ['info', 'چرخهٔ زمانی: ابطال هشدار', 'info'] };
   // floor / ceiling states of the central record (directive 18 · 2-3); the watchlist (hub.watch.v1) is alerted on every change into one of them
-  var S4FA = { nearFloor: 'نزدیک کف احتمالی (برگشت تأیید نشده)', upConf: 'تأیید برگشت صعودی', nearCeil: 'نزدیک سقف احتمالی', dnConf: 'تأیید برگشت نزولی' };
+  var S4FA = { nearFloor: 'نزدیک کف احتمالی؛ برگشت صعودی هنوز تأیید نشده', upConf: 'برگشت صعودی تأیید شد (از کف یا با شرط ورود خرید)', nearCeil: 'نزدیک سقف احتمالی؛ برگشت نزولی هنوز تأیید نشده', dnConf: 'برگشت نزولی از سقف تأیید شد (پایان احتمالی صعود)' };   // same wording as Hub.oppRank.ST4
   var CLSFA = { stock: 'سهام', fund: 'صندوق', gold: 'طلا و سکه', fx: 'ارز', crypto: 'رمزارز', commodity: 'کالا و انرژی', intl: 'شاخص‌های جهانی', option: 'اختیار معامله' };
   function U() { return Hub.util; }
   function isF(x) { return typeof x === 'number' && isFinite(x); }

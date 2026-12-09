@@ -55,7 +55,44 @@
     return { k: r.cls === 'fund' ? 'funds-other' : 'other', fa: r.cls === 'fund' ? 'سایر صندوق‌ها' : 'سایر صنایع', ok: false, src: 'طبقه‌بندی تأییدنشده' };
   }
 
-  var ST4 = { nearFloor: 'نزدیک کف احتمالی (برگشت تأیید نشده)', upConf: 'تأیید برگشت صعودی', nearCeil: 'نزدیک سقف احتمالی', dnConf: 'تأیید برگشت نزولی', strongUp: 'روند صعودی، هنوز به سقف احتمالی نرسیده', downTrend: 'روند نزولی، کف احتمالی هنوز نزدیک نیست', none: 'بدون وضعیت کف یا سقف' };
+  // floor / ceiling state labels (2026-12-09: written as plain events; «تأیید برگشت نزولی» alone read as a contradiction next to «صعودی»)
+  var ST4 = { nearFloor: 'نزدیک کف احتمالی؛ برگشت صعودی هنوز تأیید نشده', upConf: 'برگشت صعودی تأیید شد (از کف یا با شرط ورود خرید)', nearCeil: 'نزدیک سقف احتمالی؛ برگشت نزولی هنوز تأیید نشده',
+    dnConf: 'برگشت نزولی از سقف تأیید شد (پایان احتمالی صعود)', strongUp: 'روند صعودی؛ هنوز به سقف احتمالی نرسیده', downTrend: 'روند نزولی؛ هنوز به کف احتمالی نرسیده', none: 'نه نزدیک کف احتمالی، نه نزدیک سقف' };
+  /* the «trend / state» cell as full sentences: (1) the trend and which horizons make it, (2) the event at the floor / ceiling with its level,
+     (3) what it means. The trend is read from moving averages (short: close vs a rising SMA20; medium: close > SMA50 > SMA200; long: SMA200
+     rising and close above it) and lags; the floor / ceiling event is the newer fact. Both can be true together: «up trend + confirmed
+     bearish reversal» = the rise reached its probable top and the close fell below the confirmation level — the rise has probably ended. */
+  var HZW = { s: 'کوتاه‌مدت', m: 'میان‌مدت', l: 'بلندمدت' }, VW = { up: 'صعودی', down: 'نزولی' };
+  function digits(x) { if (!isF(x)) return '—'; var a = Math.abs(x), s = a >= 1000 ? Math.round(x).toLocaleString('en-US') : x.toFixed(a < 10 ? 2 : a < 100 ? 1 : 0); return s.replace(/[0-9]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[c]; }).replace(/,/g, '٬').replace('.', '٫'); }
+  function trendKey(r) { var v = r.hzv || {}, u = 0, d = 0; ['s', 'm', 'l'].forEach(function (k) { if (v[k] && v[k].view === 'up') u++; if (v[k] && v[k].view === 'down') d++; });
+    return u >= 2 && !d ? 'up' : d >= 2 && !u ? 'down' : u && d ? 'mixed' : u ? 'up' : d ? 'down' : 'flat'; }   // the same rule as Hub.central.flt.trendOf
+  function trendSentence(r) { var v = r.hzv || {}, k = trendKey(r), parts = ['s', 'm', 'l'].filter(function (h) { return v[h] && v[h].view && v[h].view !== 'none'; }).map(function (h) { return HZW[h] + ' ' + (VW[v[h].view] || 'خنثی'); });
+    var head = { up: 'روند صعودی', down: 'روند نزولی', mixed: 'روند متضاد میان افق‌ها', flat: 'روند خنثی' }[k];
+    return head + (parts.length ? ' (' + parts.join('، ') + ')' : '') + '.'; }
+  function lvOf(r) { return r.L || r.lv || {}; }
+  function stateSentence(r, fmt) { var L = lvOf(r), f = fmt || digits, s4 = r.st4 || r.s4 || 'none', k = trendKey(r);
+    var ceilLv = isF(L.tzConf) ? L.tzConf : isF(L.dnConf) ? L.dnConf : isF(L.dn) ? L.dn : null, floorLv = isF(L.tzConf) ? L.tzConf : null, upLv = isF(L.upConf) ? L.upConf : isF(L.up) ? L.up : null;
+    var z = function (a) { return a && isF(a[0]) && isF(a[1]) ? f(Math.min(a[0], a[1])) + ' تا ' + f(Math.max(a[0], a[1])) : ''; };
+    if (s4 === 'dnConf') return 'رویداد: قیمت به محدودهٔ سقف احتمالی' + (L.ceil ? ' (' + z(L.ceil) + ')' : '') + ' رسید و سپس' + (isF(ceilLv) ? ' زیر سطح تأیید ' + f(ceilLv) : '') + ' بسته شد؛ یعنی برگشت نزولی تأیید شد و صعود احتمالاً تمام شده است.' + (k === 'up' ? ' برچسب «صعودی» از میانگین‌های متحرک است و دیرتر از این رویداد تغییر می‌کند؛ این دو با هم تناقض ندارند.' : '') + ' معنی: برای دارندگان سیگنال خروج یا ذخیرهٔ سود؛ برای غیردارندگان خرید نکنید.';
+    if (s4 === 'upConf') return L.floor ? 'رویداد: قیمت به محدودهٔ کف احتمالی (' + z(L.floor) + ') رسید و سپس' + (isF(floorLv) ? ' بالای سطح تأیید ' + f(floorLv) : '') + ' بسته شد؛ یعنی برگشت صعودی تأیید شد.' + (k === 'down' ? ' برچسب «نزولی» از میانگین‌های متحرک است و دیرتر از این رویداد تغییر می‌کند.' : '')
+      : 'رویداد: شرط ورود خرید برقرار شد' + (isF(upLv) ? ' (بسته‌شدن بالای ' + f(upLv) + ')' : '') + '؛ سیگنال خرید تأییدشده.';
+    if (s4 === 'nearCeil') return 'قیمت نزدیک یا داخل محدودهٔ سقف احتمالی' + (L.ceil ? ' (' + z(L.ceil) + ')' : '') + ' است؛ برگشت نزولی هنوز تأیید نشده' + (isF(ceilLv) ? ' (شرط تأیید: بسته‌شدن زیر ' + f(ceilLv) + ')' : '') + '. معنی: دارندگان ذخیرهٔ سود را بررسی کنند؛ هنوز سیگنال فروش نیست.';
+    if (s4 === 'nearFloor') return 'قیمت نزدیک یا داخل محدودهٔ کف احتمالی' + (L.floor ? ' (' + z(L.floor) + ')' : '') + ' است؛ برگشت صعودی هنوز تأیید نشده' + (isF(floorLv) ? ' (شرط تأیید: بسته‌شدن بالای ' + f(floorLv) + ')' : '') + '. معنی: هنوز سیگنال خرید نیست.';
+    if (s4 === 'strongUp') return 'قیمت هنوز به محدودهٔ سقف احتمالی نرسیده است.';
+    if (s4 === 'downTrend') return 'قیمت هنوز به محدودهٔ کف احتمالی نرسیده است.';
+    return 'قیمت نزدیک کف یا سقف احتمالی نیست.'; }
+  function stateFa(r, fmt) { return trendSentence(r) + ' ' + stateSentence(r, fmt); }
+  // the compact form for table cells (the full sentences stay in the detail box and the cell's tooltip): «روند: …» and «رویداد: …»
+  function stateShort(r, fmt) { var L = lvOf(r), f = fmt || digits, s4 = r.st4 || r.s4 || 'none', v = r.hzv || {}, k = trendKey(r);
+    var hz = ['s', 'm', 'l'].filter(function (h) { return v[h] && v[h].view === k; }).map(function (h) { return HZW[h]; });
+    var tr = 'روند: ' + ({ up: 'صعودی', down: 'نزولی', mixed: 'متضاد میان افق‌ها', flat: 'خنثی' })[k] + (hz.length && (k === 'up' || k === 'down') ? ' (' + hz.join('، ') + ')' : '');
+    var cl = isF(L.tzConf) ? L.tzConf : isF(L.dnConf) ? L.dnConf : isF(L.dn) ? L.dn : null, up = isF(L.upConf) ? L.upConf : isF(L.up) ? L.up : null;
+    var ev = { dnConf: 'برگشت نزولی از سقف تأیید شد' + (isF(cl) ? ' (بسته‌شدن زیر ' + f(cl) + ')' : '') + '؛ صعود احتمالاً تمام شده',
+      upConf: L.floor ? 'برگشت صعودی از کف تأیید شد' + (isF(L.tzConf) ? ' (بسته‌شدن بالای ' + f(L.tzConf) + ')' : '') : 'شرط ورود خرید برقرار شد' + (isF(up) ? ' (بسته‌شدن بالای ' + f(up) + ')' : ''),
+      nearCeil: 'نزدیک سقف احتمالی؛ برگشت نزولی هنوز تأیید نشده' + (isF(cl) ? ' (شرط: بسته‌شدن زیر ' + f(cl) + ')' : ''),
+      nearFloor: 'نزدیک کف احتمالی؛ برگشت صعودی هنوز تأیید نشده' + (isF(L.tzConf) ? ' (شرط: بسته‌شدن بالای ' + f(L.tzConf) + ')' : ''),
+      strongUp: 'هنوز به سقف احتمالی نرسیده', downTrend: 'هنوز به کف احتمالی نرسیده', none: 'نه نزدیک کف، نه نزدیک سقف احتمالی' }[s4] || '—';
+    return tr + ' · رویداد: ' + ev; }
   var EXFA = { analytic: 'فرصت تحلیلی (تأیید نشده)', confirmed: 'فرصت تأییدشده (اجرا محدود است)', executable: 'فرصت قابل اجرا', none: '—' };
   function st4Of(r) {
     var L = r.L || {}, t = r.tzState, up = 0, dn = 0, v = r.hzv || {};
@@ -170,6 +207,6 @@
     return { rows: rows, head: head, rule: 'امتیاز بازار = ۰٫۴ × سهم دارایی‌های با روند میان‌مدت صعودی + ۰٫۴ × میانگین امتیاز سه فرصت برتر ÷ ۱۰۰ + ۰٫۲ × min(۱، تعداد تأییدشده ÷ ۲). قاعدهٔ تجمیع حکم‌های موتور است؛ به‌عنوان استراتژی تخصیص بک‌تست نشده.' };
   }
 
-  Hub.oppRank = { enrich: enrich, grpOf: grpOf, GROUPS: GROUPS, ST4: ST4, EXFA: EXFA, W: W, WFA: WFA, corr: corr, rets: rets, CATFA: {
+  Hub.oppRank = { enrich: enrich, grpOf: grpOf, GROUPS: GROUPS, ST4: ST4, stateFa: stateFa, stateShort: stateShort, trendSentence: trendSentence, stateSentence: stateSentence, EXFA: EXFA, W: W, WFA: WFA, corr: corr, rets: rets, CATFA: {
     all: 'همهٔ اعلان‌ها', buy: 'خرید', sell: 'فروش', scale: 'خرید پله‌ای', hold: 'نگهداری', wait: 'انتظار برای تأیید', tp: 'ذخیرهٔ سود', reduce: 'کاهش موقعیت', close: 'خروج کامل', change: 'تغییر یا ابطال سیگنال', risk: 'هشدار ریسک و حد ضرر' } };
 })(typeof window !== 'undefined' ? window : globalThis);

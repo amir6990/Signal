@@ -388,7 +388,7 @@
     if (isF(r.days)) return r.days <= 20 ? 'S' : r.days <= 60 ? 'M' : 'L';
     if (L.win && L.win.from && L.win.to) { var g = function (d) { return Date.UTC(Math.floor(d / 1e4), Math.floor(d / 100) % 100 - 1, d % 100); }, dd = (g(L.win.to) - Date.now()) / 864e5; return dd <= 28 ? 'S' : dd <= 85 ? 'M' : 'L'; }
     return r.hzc === 'S' ? 'S' : 'M'; }
-  function o0() { return { q: '', mk: 'all', cls: 'all', act: 'all', life: 'active', side: 'all', tr: 'all', hz: 'all', str: 'all', minHit: '', minRR: '', maxDist: '', s4: 'all', exec: 'all', isNew: false, top: false, sort: 'stage' }; }
+  function o0() { return { q: '', mk: 'all', cls: 'all', act: 'all', life: 'active', side: 'all', tr: 'all', hz: 'all', str: 'all', minHit: '', minRR: '', maxDist: '', s4: 'all', exec: 'all', isNew: false, top: false, sort: 'stage', grp: true }; }
   function OF(S) { if (!S.o) S.o = o0(); var d = o0(); Object.keys(d).forEach(function (k) { if (S.o[k] === undefined) S.o[k] = d[k]; }); return S.o; }
   function passO(f, r) { var l = r.life || { k: 'none' };
     if (f.life === 'active' ? !ACTIVE[l.k] : f.life === 'actionable' ? !(l.k === 'confirmed' || l.k === 'progress' || l.k === 'pre') : f.life !== 'all' && l.k !== f.life) return false;
@@ -411,13 +411,19 @@
   function sortO(f, A) { var num = function (fn, asc) { return function (a, b) { var x = fn(a), y = fn(b), bad = asc ? 1e18 : -1e18; x = isF(x) ? x : bad; y = isF(y) ? y : bad; return (asc ? x - y : y - x) || byStage(a, b); }; };
     var K = { stage: byStage, rank: num(function (r) { return r.rank; }, true), rr: num(function (r) { return r.rr; }), hit: num(function (r) { return r.bt && r.bt.hit; }), dist: num(function (r) { var d = distOf(r); return isF(d) ? Math.abs(d) : null; }, true),
       pm: num(function (r) { var u = r.life && r.life.pm && r.life.pm.u; return u && u.p; }), liq: num(function (r) { return r.val20; }), name: function (a, b) { return String(a.sym).localeCompare(String(b.sym), 'fa'); } };
-    return A.sort(K[f.sort] || byStage); }
+    var by = K[f.sort] || byStage;
+    // 2026-12-09 (Amir): confirmed opportunities first, whatever the chosen sort — confirmed buys, then confirmed sells / exits, then the rest;
+    // the chosen sort orders the rows inside each group. Off only when the filter «اول تأییدشده‌ها» is unticked (old saved presets: on).
+    return A.sort(f.grp === false ? by : function (a, b) { return confGrp(a) - confGrp(b) || by(a, b); }); }
+  // 0 = confirmed buy · 1 = confirmed sell / exit · 2 = everything else (in progress, early warning, watch, ended, none)
+  function confGrp(r) { var l = r.life || {}; return l.k !== 'confirmed' ? 2 : l.side === 'sell' ? 1 : 0; }
+  var CGFA = ['سیگنال خرید تأییدشده', 'سیگنال فروش / خروج تأییدشده (برای دارندگان)', 'سایر موارد (تأییدنشده: در حال تحقق، پیش‌آگاهی، تحت پایش، …)'];
   /* the trade plan as every page shows it: buy side (entry zone, stop, targets) or sell side (exit / profit-taking zone at the probable top,
      invalidation of the bearish view instead of a stop, downside targets) — from the record's levels only */
   function planOf(r) { var L = r.L || {}, l = r.life || (r.dec && r.dec.life) || {}, px = isF(r.px) ? r.px : null;
     if (l.side === 'sell') { var dn = (L.ceil && L.tzT && L.tzT.length ? L.tzT : L.dnTp || []).filter(function (v) { return isF(v) && (px == null || v < px); });
       return { side: 'sell', zone: L.ceil || null, zoneFa: 'محدودهٔ خروج / ذخیرهٔ سود', stop: isF(L.inv) ? L.inv : L.ceil ? Math.max(L.ceil[0], L.ceil[1]) : null, stopFa: 'ابطال دید نزولی (بسته‌شدن بالای)', tp: dn.slice(0, 3) }; }
     return { side: 'buy', zone: L.buy || null, zoneFa: 'محدودهٔ ورود', stop: isF(L.stop) ? L.stop : null, stopFa: 'حد ضرر', tp: (L.tp || []).filter(isF).slice(0, 3) }; }
-  var flt = { trendOf: trendOf, strengthOf: strengthOf, pxNow: pxNow, distOf: distOf, hzOf: hzOf, o0: o0, OF: OF, passO: passO, sortO: sortO };
+  var flt = { confGrp: confGrp, CGFA: CGFA, trendOf: trendOf, strengthOf: strengthOf, pxNow: pxNow, distOf: distOf, hzOf: hzOf, o0: o0, OF: OF, passO: passO, sortO: sortO };
   Hub.central = { planRR: planRR, planFix: planFix, RRMAX: RRMAX, planOf: planOf, norm: norm, flt: flt, settle: settle, refresh: refresh, onChange: onChange, announce: announce, tell: tell, A9: A9, A9EN: A9EN, A9O: A9O, SIGFA: SIGFA, HZFA: HZFA, finalOf: finalOf, decision: decision, decisionOf: decisionOf, decided: decided, mranks: mranks, DECVER: DECVER, MKO: MKO, MKFA: MKFA, mkOf: mkOf, ACTIVE: ACTIVE, byStage: byStage, life: life, LIFE: LIFE, LIFEO: LIFEO, pmOf: pmOf, entryNow: entryNow, livePx: livePx, LPX: LPX, trend: trend, trendFa: trendFa, TFA: TFA, CKEY: CKEY, LKEY: LKEY, AKEY: AKEY, CLSFA: CLSFA, aidOf: aidOf, buildMaster: buildMaster, master: master, stamp: stamp, ledger: ledger, asOf: asOf, get: get, rec: rec, present: present, cmp: cmp, list: list, whyNot: whyNot, status: status, statusFa: statusFa, verdictFa: verdictFa, content: content, hashOf: hashOf };
 })(typeof window !== 'undefined' ? window : globalThis);
