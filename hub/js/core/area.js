@@ -25,13 +25,13 @@
     { id: 'economy', n: 2, en: 'Economy', fa: 'اقتصاد', q: 'What is changing in the economy and the world, and what could happen next?', qfa: 'در اقتصاد و جهان چه تغییری رخ می‌دهد و بعد چه ممکن است شود؟', host: 'iran', primary: 'iran-macro',
       tools: ['iran-macro', 'long-view', 'sig-temporal', 'efi'] },
     { id: 'opportunities', n: 3, en: 'Opportunities', fa: 'فرصت‌ها', q: 'What is worth buying now, and how good is the evidence?', qfa: 'اکنون چه چیزی ارزش خرید دارد و شواهدش چقدر محکم است؟', host: 'desk', primary: 'trade-center',
-      tools: ['trade-center', 'opportunities', 'position'] },
+      tools: ['trade-center', 'position'] },
     { id: 'portfolio', n: 4, en: 'Portfolio', fa: 'سبد دارایی', q: 'What should I do with what I hold?', qfa: 'با دارایی‌هایی که دارم چه کنم؟', host: 'desk', primary: 'my-invest',
       tools: ['my-invest'] },
     { id: 'markets', n: 5, en: 'Markets', fa: 'بازارها', q: 'How are the markets and each asset behaving?', qfa: 'بازارها و هر دارایی چگونه رفتار می‌کنند؟', host: 'desk', primary: 'asset',
-      tools: ['asset', 'time-price', 'sig-stocks', 'sig-gold', 'sig-fx', 'sig-options'] },
+      tools: ['asset', 'time-price', 'sig-stocks', 'sig-gold', 'sig-fx', 'sig-options', 'analysis-center/gold', 'analysis-center/fx', 'analysis-center/crypto', 'analysis-center/bourse', 'analysis-center/other'] },
     { id: 'research', n: 6, en: 'Research & Track Record', fa: 'پژوهش و کارنامه', q: 'Can I trust the system, and why?', qfa: 'آیا می‌توانم به سامانه اعتماد کنم و چرا؟', host: 'desk', primary: 'forecast',
-      tools: ['forecast', 'my-invest/score', 'model-lab', 'ammim', 'research', 'self-improving', 'model-center', 'trading-engine', 'rm-trading', 'astro'] }
+      tools: ['forecast', 'my-invest/score', 'model-lab', 'ammim', 'research', 'self-improving', 'trading-engine', 'rm-trading', 'astro'] }
   ];
   var SYSTEM = { id: 'system', n: 0, en: 'System', fa: 'سامانه', q: 'Is the data fresh and the app healthy?', qfa: 'آیا داده تازه است و برنامه سالم کار می‌کند؟', host: 'desk', primary: 'data-center',
     tools: ['data-center', 'market-data', 'live-monitor', 'analysis-center', 'data-sources'] };
@@ -41,10 +41,12 @@
       { id: 'wb-capital', en: 'Capital raising', fa: 'تأمین مالی', mods: ['financing', 'bonds', 'ipo'] }, { id: 'wb-strategy', en: 'Strategy', fa: 'راهبرد', mods: ['strategy'] }] };
   var ALL = AREAS.concat([WORKBENCH, SYSTEM]);
   // archived: not in the menu (Amir, 2026-12-08); reachable from the menu search and the area page's «Also in this area» list
+  var SPECIALIST = { 'model-lab': 1, ammim: 1, research: 1, 'self-improving': 1, 'trading-engine': 1, 'rm-trading': 1 };
   var ARCHIVED = { astro: 'Archived: 0 of 12,642 tests survived the false-discovery-rate correction' };
 
   // short names for the menu (the tools keep their full titles on their own pages)
-  var SHORT = { 'iran-macro': ['Iran macro monitor', 'پایش اقتصاد کلان ایران'], 'long-view': ['Long-term outlook', 'چشم‌انداز بلندمدت'], 'sig-temporal': ['Cycles & time windows', 'چرخه‌ها و پنجره‌های زمانی'],
+  var SHORT = { 'analysis-center/gold': ['Gold & coin: detailed view', 'طلا و سکه: نمای تفصیلی'], 'analysis-center/fx': ['Currencies: detailed view', 'ارز: نمای تفصیلی'], 'analysis-center/crypto': ['Crypto: detailed view', 'رمزارز: نمای تفصیلی'], 'analysis-center/bourse': ['Stock market: detailed view', 'بورس: نمای تفصیلی'], 'analysis-center/other': ['Commodities & others: detailed view', 'کالا و سایر بازارها: نمای تفصیلی'],
+    'iran-macro': ['Iran macro monitor', 'پایش اقتصاد کلان ایران'], 'long-view': ['Long-term outlook', 'چشم‌انداز بلندمدت'], 'sig-temporal': ['Cycles & time windows', 'چرخه‌ها و پنجره‌های زمانی'],
     efi: ['Intelligence reports', 'گزارش‌های هوش اقتصادی'], 'trade-center': ['Opportunities centre', 'مرکز فرصت‌ها'], opportunities: ['All opportunities (list)', 'فهرست همهٔ فرصت‌ها'], position: ['Position sizing', 'اندازهٔ موقعیت'],
     'my-invest': ['My positions', 'موقعیت‌های من'], asset: ['Asset page', 'صفحهٔ دارایی'], 'time-price': ['Time & price scenarios', 'سناریوهای زمان و قیمت'], 'sig-stocks': ['Stock signals', 'سیگنال سهام'],
     'sig-gold': ['Gold & coin signals', 'سیگنال طلا و سکه'], 'sig-fx': ['FX & USDT signals', 'سیگنال ارز و تتر'], 'sig-options': ['Options signals', 'سیگنال اختیار معامله'], forecast: ['Forecasts', 'پیش‌بینی‌ها'],
@@ -70,7 +72,7 @@
     return true; }
   function providers(area) { adopt(); return (PROV[area] || []).slice(); }
   // providers parked on Hub.<module>.area before this file loaded: { area: '<id>', … } or an array of them
-  var ADOPT = ['portfolio', 'efi', 'modelRegistry', 'intel', 'scenario'];
+  var ADOPT = ['portfolio', 'efi', 'modelRegistry', 'intel', 'scenario', 'fcLedgerUI'];
   function adopt() { ADOPT.forEach(function (k) { var m = Hub[k], a = m && m.area; if (!a) return; (Array.isArray(a) ? a : [a]).forEach(function (p) { if (p && p.area && p.id && !(PROV[p.area] || []).some(function (x) { return x.id === p.id; })) provide(p.area, p); }); }); }
 
   /* ---------- «What matters now» ---------- */
@@ -106,12 +108,12 @@
   Object.keys(SHORT).forEach(function (k) { FA[SHORT[k][0]] = SHORT[k][1]; });
   ALL.forEach(function (o) { FA[o.en] = o.fa; if (o.q) FA[o.q] = o.qfa; (o.groups || []).forEach(function (g) { FA[g.en] = g.fa; }); });
   Object.assign(FA, { 'What matters now': 'آنچه اکنون مهم است', 'Nothing needs your attention now.': 'اکنون موردی به توجه شما نیاز ندارد.', 'Also in this area': 'دیگر ابزارهای این بخش',
-    'Find a tool': 'جست‌وجوی ابزار', 'Decision areas': 'بخش‌های تصمیم', 'All areas and tools': 'همهٔ بخش‌ها و ابزارها', 'stale': 'کهنه', 'Archived': 'بایگانی‌شده',
+    'Find a tool': 'جست‌وجوی ابزار', 'Decision areas': 'بخش‌های تصمیم', 'All areas and tools': 'همهٔ بخش‌ها و ابزارها', 'stale': 'کهنه', 'Archived': 'بایگانی‌شده', 'Specialist': 'تخصصی',
     'Decision scorecard': 'کارنامهٔ تصمیم‌ها', 'Data sources & keys': 'منابع داده و کلیدها', 'Open': 'باز کردن', 'more': 'مورد دیگر',
     'Archived: 0 of 12,642 tests survived the false-discovery-rate correction': 'بایگانی‌شده: از ۱۲٬۶۴۲ آزمون هیچ‌کدام پس از اصلاح نرخ کشف کاذب معتبر نماند' });
   function label(o) { return o.en; }
   function question(o) { return o.q; }
   function tx(t) { return t && typeof t === 'object' ? (lang() === 'fa' ? (t.fa || t.en) : (t.en || t.fa)) : String(t || ''); }
 
-  Hub.area = { AREAS: AREAS, SYSTEM: SYSTEM, WORKBENCH: WORKBENCH, ALL: ALL, ARCHIVED: ARCHIVED, short: short, get: get, of: of, provide: provide, providers: providers, attention: attention, label: label, question: question, tx: tx };
+  Hub.area = { AREAS: AREAS, SYSTEM: SYSTEM, WORKBENCH: WORKBENCH, ALL: ALL, ARCHIVED: ARCHIVED, SPECIALIST: SPECIALIST, short: short, get: get, of: of, provide: provide, providers: providers, attention: attention, label: label, question: question, tx: tx };
 })(typeof window !== 'undefined' ? window : globalThis);
