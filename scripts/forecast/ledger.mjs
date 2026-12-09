@@ -40,5 +40,12 @@ const problems = Object.entries(shards).flatMap(([m, sh]) => S.validate(sh).map(
 const latest = {}; for (const f of all()) { const k = f.asset + '|h' + f.h; if (!latest[k] || f.asOf > latest[k].asOf) latest[k] = f; }
 const outcomes = Object.values(shards).flatMap(s => s.outcomes), summary = S.summarise(all(), outcomes);
 const body = { schema: S.SCHEMA, updatedAt: today, forecasts: all().length, graded: outcomes.length, summary, latest: Object.values(latest).filter(f => f.asOf >= today - 7) };
+// 4 · scenario state per asset (feeds alerts and the intel brief). Where the latest close sits against the range published >=5 sessions earlier (h5):
+//     inside p80 -> base, above p80 -> bull, below p80 -> bear, outside p95 -> tail. Probabilities stay null (not validated). ver changes only when the state changes.
+const stateOf = S.state;
+const by = {}; for (const s of series) { const h = s.h, last = h[h.length - 1]; if (last.d < today - 7) continue; const prior = all().filter(f => f.asset === s.key && f.h === 5 && f.asOf <= (h[h.length - 6] || {}).d).sort((a, b) => b.asOf - a.asOf)[0]; if (!prior) continue;
+  const active = stateOf(last.c, prior), side = last.c > prior.px ? 'up' : 'down', l20 = latest[s.key + '|h20'];
+  by[s.key] = { sym: s.key, cls: s.cls, asOf: Date.parse(isoDate(last.d) + 'T00:00:00Z'), active, ver: active + (active === 'base' ? '' : ':' + side), px: last.c, against: prior.id, p: null, status: 'unscorable', range20: l20 ? { p80: l20.range.p80, p95: l20.range.p95, asOf: l20.asOf } : null }; }
+const scen = { version: 1, publishedAt: new Date().toISOString(), by: 'cloud', stores: { 'hub.scenario.v1': { by, at: Date.now() } } };
 console.log(JSON.stringify({ today, added, graded, total: all().length, gradedTotal: outcomes.length, summary }));
-if (!DRY) { for (const [m, sh] of Object.entries(shards)) fs.writeFileSync(path.join(OUT, m + '.json'), JSON.stringify(sh)); fs.writeFileSync(LATEST, JSON.stringify(body)); }
+if (!DRY) { for (const [m, sh] of Object.entries(shards)) fs.writeFileSync(path.join(OUT, m + '.json'), JSON.stringify(sh)); fs.writeFileSync(LATEST, JSON.stringify(body)); fs.writeFileSync(path.join(process.env.DATA_DIR, 'scenario.json'), JSON.stringify(scen)); }

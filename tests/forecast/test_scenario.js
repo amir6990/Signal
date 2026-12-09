@@ -17,4 +17,5 @@ const bad = JSON.parse(JSON.stringify(good)); bad.forecasts[0].scen.base.p = 0.5
 bad.forecasts[0].scen = { base: { p: 0.4 }, bull: { p: 0.3 }, bear: { p: 0.2 }, tail: { p: 0.2 } }; ok(S.validate(bad).indexOf('f0:p-sum') >= 0, 'probabilities must sum to 1');
 const b2 = JSON.parse(JSON.stringify(good)); delete b2.forecasts[0].expires; b2.forecasts[0].invalid = []; const v = S.validate(b2); ok(v.indexOf('f0:expires') >= 0 && v.indexOf('f0:invalid') >= 0, 'expiry and invalidation required');
 const corr = S.correction([].concat(Array(300).fill(0).map((_, i) => 100 + i * 0.1), Array(60).fill(0).map((_, i) => 130 - i * 0.5), [101, 103, 105, 106]), 40); ok(corr.inCorr && corr.pNewLow > 0 && corr.pNewLow < 1, 'correction state returns a probability');
+const rf = { range: { p80: [95, 105], p95: [90, 110] } }; ok(S.state(100, rf) === 'base' && S.state(107, rf) === 'bull' && S.state(93, rf) === 'bear' && S.state(111, rf) === 'tail' && S.state(NaN, rf) === null, 'scenario state follows the published range');
 process.exit(fail ? 1 : 0);

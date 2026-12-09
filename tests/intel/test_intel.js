@@ -57,6 +57,14 @@ t('A04.6 every fact has evidence with tier and date; evidence ids resolve', () =
   b.lines.forEach(l => l.evidence.forEach(i => { const r = b.evidence[i]; assert.ok(r && /^[ABC]$/.test(r.tier) && r.date > 0, 'bad evidence ' + i); if (r.type === 'news') assert.ok(r.url && r.title); }));
   const fake = { lines: [{ kind: 'fact', evidence: ['x'] }, { kind: 'fact', evidence: [] }], evidence: { x: { tier: 'B' } } }; assert.strictEqual(B.unsupportedFacts(fake).length, 2, 'the checker itself must catch missing date and empty evidence');
 });
+t('A05.5 ledger ranges reach the brief as labelled, evidenced forecast lines with no direction probability', () => {
+  const f = { id: 'g|h20|20261209', asset: 'g:coin', h: 20, asOf: 20261209, range: { p80: [90, 110], p95: [80, 120] }, confirm: ['close above 110'], invalid: ['close outside 80 to 120'] };
+  const b = B.build({ now: NOW, series, news, map, weeks: 6, ai: false, forecasts: { latest: [f, Object.assign({}, f, { h: 5 })] }, scenarios: { by: { 'g:coin': { active: 'bull' } } } });
+  const fl = b.lines.filter(l => l.kind === 'forecast'); assert.strictEqual(fl.length, 1, 'only the 20-session range is listed');
+  assert.ok(!fl[0].ai && fl[0].evidence.length === 1 && b.evidence[fl[0].evidence[0]].tier === 'A' && b.evidence[fl[0].evidence[0]].date > 0);
+  assert.ok(/not a direction/.test(fl[0].text.en) && /bull/.test(fl[0].text.en) && !/probab/i.test(fl[0].text.en)); assert.strictEqual(fl[0].probability, undefined);
+  assert.strictEqual(B.unsupportedFacts(b).length, 0);
+});
 t('A04.8 builds with AI off; no forecast lines; an AI line passes only if marked ai:true; detectors stated as unvalidated', () => {
   const b = B.build({ now: NOW, series, news, map, weeks: 6, ai: false, aiLines: [{ ai: true, kind: 'interp', text: { en: 'x', fa: 'x' }, evidence: [] }] });
   assert.strictEqual(b.status.aiOn, false); assert.ok(!b.lines.some(l => l.ai)); assert.ok(!b.lines.some(l => l.kind === 'forecast'));

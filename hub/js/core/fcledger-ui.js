@@ -34,7 +34,15 @@
   }
   function render(el) { var box = h('div', { class: 'fc-ledger' }); el.appendChild(box); draw(box); if (!DOC) load().then(function () { if (document.body.contains(box)) draw(box); });
     var again = function () { if (document.body.contains(box)) draw(box); }; root.addEventListener('hub:lang', again); return function () { root.removeEventListener('hub:lang', again); }; }
+  /* scenario state -> store: data/scenario.json (written by the ledger job) is copied into hub.scenario.v1, the key portfolio alerts already read (palerts.scenarioEvents).
+     This file is its only writer; the key is re-fetchable data, so the backup skips it. Written only when a version changed. */
+  function syncScenario() { if (!root.fetch || !/^https?:$/.test((root.location || {}).protocol || '') || !Hub.util || !Hub.util.store) return Promise.resolve(null);
+    return root.fetch('data/scenario.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
+      var S = j && j.stores && j.stores['hub.scenario.v1']; if (!S || !S.by) return null; var cur = Hub.util.store.get('hub.scenario.v1', null), chg = !cur || !cur.by || Object.keys(S.by).some(function (k) { return !cur.by[k] || cur.by[k].ver !== S.by[k].ver; });
+      if (chg) { var ok = Hub.util.store.set('hub.scenario.v1', { by: S.by, at: Date.now(), src: j.publishedAt }); if (ok === false && Hub.util.errors) Hub.util.errors.log('scenario-sync', 'store write refused'); } return S; })
+      .catch(function (e) { if (Hub.util && Hub.util.errors) Hub.util.errors.log('scenario-sync', e && e.message || String(e)); return null; }); }
+  if (root.document && !root.HUB_HEADLESS) { setTimeout(syncScenario, 4000); setInterval(syncScenario, 30 * 60 * 1000); }
   var P = { area: 'research', id: 'forecast-ledger', order: 30, title: { en: T.en.title, fa: T.fa.title }, render: render };
-  Hub.fcLedgerUI = { render: render, area: P };   // parked for area.js to adopt when this file loads first
+  Hub.fcLedgerUI = { syncScenario: syncScenario, render: render, area: P };   // parked for area.js to adopt when this file loads first
   if (Hub.area && Hub.area.provide) Hub.area.provide('research', P);
 })(typeof window !== 'undefined' ? window : globalThis);

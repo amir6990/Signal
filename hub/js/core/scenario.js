@@ -53,6 +53,8 @@
         if (nn && nn !== 4) P.push(w + 'p-partial'); else if (nn === 4 && Math.abs(ps.reduce(function (a, b) { return a + b; }, 0) - 1) > 0.001) P.push(w + 'p-sum'); else if (!nn && f.status !== 'unscorable') P.push(w + 'status'); }
       if (!f.trigger && !(f.confirm && f.confirm.length)) P.push(w + 'confirm'); if (!f.invalid || !f.invalid.length) P.push(w + 'invalid'); });
     (shard.outcomes || []).forEach(function (o, i) { if (!ids[o.id]) P.push('o' + i + ':orphan'); }); return P; }
-  Hub.scenario = { SCHEMA: SCHEMA, CALIBRATED: CALIBRATED, QS: QS, ewma: ewma, zs: zs, poolQuantiles: poolQuantiles, range: range, correction: correction, gradeOne: gradeOne, grade: grade, summarise: summarise, validate: validate };
+  /* where a close sits against an earlier published range: inside 80% base, above bull, below bear, outside 95% tail */
+  function state(px, f) { var r = f && f.range; if (!r || !isFinite(px)) return null; return px > r.p95[1] || px < r.p95[0] ? 'tail' : px > r.p80[1] ? 'bull' : px < r.p80[0] ? 'bear' : 'base'; }
+  Hub.scenario = { state: state, SCHEMA: SCHEMA, CALIBRATED: CALIBRATED, QS: QS, ewma: ewma, zs: zs, poolQuantiles: poolQuantiles, range: range, correction: correction, gradeOne: gradeOne, grade: grade, summarise: summarise, validate: validate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Hub.scenario;
 })(typeof window !== 'undefined' ? window : globalThis);
