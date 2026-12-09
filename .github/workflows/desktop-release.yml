@@ -85,6 +85,7 @@ jobs:
           set -e
           BODY="Finance Hub ${VER} for Windows (hub cache stamp ${STAMP}, commit ${SHA}). Download FinanceHub-Setup.exe and run it; installed copies update themselves."
           ID=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id 2>/dev/null || true)
+          case "$ID" in (*[!0-9]*|"") ID="";; esac
           if [ -z "$ID" ]; then
             ID=$(gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="Finance Hub desktop (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=true --jq .id)
           else
