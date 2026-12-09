@@ -1,0 +1,29 @@
+# Daily point-in-time EPS log (scripts/archive/eps-vintages.mjs → archive/fundamentals/eps-changes.jsonl). Default branch only.
+name: eps-vintages
+on:
+  schedule:
+    - cron: '40 13 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eps-vintages
+  cancel-in-progress: false
+jobs:
+  log:
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node tests/archive/test_eps_vintages.mjs
+      - run: node scripts/archive/eps-vintages.mjs
+      - name: commit
+        run: |
+          git config user.name "hub-cloud-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add archive/fundamentals
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -q -m "data: EPS changes $(date -u +%Y-%m-%d) [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep $((i * 10)); done

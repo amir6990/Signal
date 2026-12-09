@@ -1,0 +1,2 @@
+# EPS vintages
+`eps-changes.jsonl`: one line `{d, c, s, eps, pe, px}` (date first seen yyyymmdd Tehran, insCode, symbol, EPS, P/E, closing price) written only when a share's EPS as shown in TSETMC's market watch changes. Starts 2026-12-09, so it cannot be used for earlier dates. Values are TSETMC's, unaudited, and show the last reported (often interim) EPS. Full statements (Codal) and the TSE time-series database are not reachable from the cloud; they remain a PC-side source.
