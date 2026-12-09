@@ -1,0 +1,36 @@
+# One-off, survivorship-free price + flow history (scripts/archive/universe-history.mjs): enumerates every share TSETMC knows, including
+# delisted ones, and publishes the history as a release asset (tag universe-history-YYYYMMDD). Nothing is committed.
+# Runs on a push to its own branch (so it can be tested before merge) or by hand.
+name: universe-history
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/delisted-history]
+    paths: [scripts/archive/universe-history.mjs, .github/workflows/universe-history.yml]
+permissions:
+  contents: write
+concurrency:
+  group: universe-history
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node tests/archive/test_universe_history.mjs
+      - name: enumerate and fetch
+        run: node scripts/archive/universe-history.mjs /tmp/uh
+      - name: publish as a release asset
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s /tmp/uh/universe-manifest.json || { echo no output; exit 1; }
+          TAG="universe-history-$(date -u +%Y%m%d)"
+          N=$(node -e "const m=require('/tmp/uh/universe-manifest.json');console.log(m.shares+' shares ('+m.active+' active, '+m.stopped+' stopped), '+m.priceRows+' price rows, '+m.flowRows+' extra flow rows')")
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" -y --cleanup-tag
+          gh release create "$TAG" /tmp/uh/universe.json.gz /tmp/uh/prices-history.jsonl.gz /tmp/uh/flows-extra.jsonl.gz /tmp/uh/universe-manifest.json --target "$GITHUB_SHA" --prerelease \
+            --title "TSETMC universe history incl. delisted $(date -u +%Y-%m-%d)" --notes "Data release, not an app release. $N. Format: scripts/archive/universe-history.mjs."
