@@ -1,0 +1,104 @@
+# Windows installer for the desktop app (hub-desktop, Electron).
+# Every build is published to ONE fixed release, tag «desktop-latest»:
+#   - FinanceHub-Setup.exe   the installer (stable download link)
+#   - latest.yml             what the installed app reads to update itself (electron-updater, generic provider)
+# So the app on Amir's PC follows the hub: a merge that changes hub code -> build-stamp commits the new cache stamp ->
+# this workflow builds with that stamp -> the app finds the new version, downloads it in the background and installs on close.
+# The data-only pre-releases (flows-history-*, universe-history-*) are separate tags and are not touched.
+# Version: 1.1.<run number> (always above the last hand-built 1.0.x); hub/build.json is read, never written here.
+name: desktop-release
+on:
+  workflow_run:
+    workflows: [build-stamp]
+    types: [completed]
+    branches: [claude/iran-stock-signals-excel-guqwon]
+  push:
+    branches: [claude/iran-stock-signals-excel-guqwon]
+    paths: ['hub-desktop/**', 'hub-live/**', '.github/workflows/desktop-release.yml']
+  pull_request:
+    paths: ['hub-desktop/**', '.github/workflows/desktop-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desktop-release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: true
+env:
+  BRANCH: claude/iran-stock-signals-excel-guqwon
+  TAG: desktop-latest
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # after build-stamp: the branch head (it holds the stamp commit), not the commit that started build-stamp
+          ref: ${{ github.event_name == 'workflow_run' && env.BRANCH || '' }}
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: version
+        id: v
+        run: |
+          V="1.1.${{ github.run_number }}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "stamp=$(node -p "require('./hub/build.json').stamp")" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: install
+        working-directory: hub-desktop
+        run: npm install --no-audit --no-fund
+      - name: prepare (hub code without published data, proxy allow-list incl. tse.ir, live collector)
+        working-directory: hub-desktop
+        run: HUB_PUBLIC="$GITHUB_WORKSPACE/hub" node prepare.js
+      - name: check the bundle
+        working-directory: hub-desktop
+        run: |
+          test -f public/app.html && test -f public/js/core/tsedb.js && test ! -e public/data
+          node -e "const a=require('./allow.js'); if(!a.ALLOW.has('webgw.tse.ir')||!a.POST.length) {console.error('tse.ir cross-check missing from allow-list'); process.exit(1)}"
+          node -e "const s=require('../hub/build.json').stamp; const h=require('fs').readFileSync('public/app.html','utf8'); if(!h.includes('?v='+s)) {console.error('app.html does not carry stamp '+s); process.exit(1)}"
+      - name: build installer
+        working-directory: hub-desktop
+        run: npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=${{ steps.v.outputs.version }}
+      - name: list output
+        working-directory: hub-desktop/dist
+        run: ls -la && cat latest.yml
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: FinanceHub-Setup-${{ steps.v.outputs.version }}
+          path: hub-desktop/dist/FinanceHub-Setup.exe
+          retention-days: 7
+      - name: publish to release ${{ env.TAG }}
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VER: ${{ steps.v.outputs.version }}
+          STAMP: ${{ steps.v.outputs.stamp }}
+          SHA: ${{ steps.v.outputs.sha }}
+        working-directory: hub-desktop/dist
+        run: |
+          set -e
+          BODY="Finance Hub ${VER} for Windows (hub cache stamp ${STAMP}, commit ${SHA}). Download FinanceHub-Setup.exe and run it; installed copies update themselves."
+          ID=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id 2>/dev/null || true)
+          if [ -z "$ID" ]; then
+            ID=$(gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="Finance Hub desktop (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=true --jq .id)
+          else
+            gh api -X PATCH "repos/$REPO/releases/$ID" -f name="Finance Hub desktop ${VER} (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=true > /dev/null
+          fi
+          # take latest.yml down first and put it back last: an installed app never reads a latest.yml whose installer is missing or older
+          del() { for old in $(gh api "repos/$REPO/releases/$ID/assets?per_page=100" --jq ".[] | select(.name==\"$1\") | .id"); do gh api -X DELETE "repos/$REPO/releases/assets/$old"; done; }
+          up() { for i in 1 2 3 4; do
+              curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $2" --data-binary @"$1" \
+                "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$1" > /dev/null && return 0
+              sleep $((i*10)); del "$1"
+            done; return 1; }
+          del latest.yml; del FinanceHub-Setup.exe
+          up FinanceHub-Setup.exe application/octet-stream
+          up latest.yml text/yaml
+          gh api "repos/$REPO/releases/$ID/assets" --jq '.[] | "\(.name) \(.size)"'
+          echo "Download: https://github.com/$REPO/releases/download/$TAG/FinanceHub-Setup.exe"
