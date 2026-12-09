@@ -1,10 +1,13 @@
 # Cloud engine: the app's own full update + central / AMMIM engine runs in headless Chromium on GitHub's server (no PC, no VPN),
 # then the refreshed data sets (central, tse, tgju, news, modellab, ammim, research) are committed to hub/data — the Telegram bot and the apps read them from there.
 name: cloud-engine
+run-name: "cloud-engine${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
   schedule:
     - cron: '20 5,7,9,12,16,20 * * *'
   workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
 permissions:
   contents: write
 concurrency:

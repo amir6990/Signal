@@ -1,0 +1,34 @@
+# Pacer: GitHub drops most scheduled runs of this repository (14 days to 2026-12-09: cloud-engine served 11 of ~84 cron slots, push-alerts 22 of ~180,
+# telegram-bot's */10 cron about once a day), so more cron lines would not help. This workflow is a self-relaying chain: each leg sleeps until the
+# next cron slot of cloud-engine.yml / push-alerts.yml, dispatches the ones GitHub's own cron did not start, and before its budget ends dispatches
+# the next leg. It needs no personal token and no outside service: dispatches made with the job's GITHUB_TOKEN are allowed to start runs.
+# The cron below only restarts the chain if it ever breaks; duplicate legs collapse in the concurrency group (the newest pending leg wins).
+# Slots come from the target workflows' own cron lines (scripts/ops/schedule.cjs). Stop it: disable this workflow in the Actions tab.
+name: pacer
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  push:
+    branches: ['claude/iran-stock-signals-excel-guqwon']
+    paths: ['.github/workflows/pacer.yml', 'scripts/ops/**']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: pacer
+  cancel-in-progress: false
+jobs:
+  leg:
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch   # schedule always runs on the default branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "scripts/ops\n.github/workflows" }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/ops/pacer.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PACER_BUDGET_MIN: '340'
