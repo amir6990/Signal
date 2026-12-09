@@ -76,9 +76,16 @@
         Hd.migrated && Hd.migrated.n ? P('فهرست قبلی موقعیت‌ها (' + fa(Hd.migrated.n, 0) + ' مورد) بدون حذف به دفتر معاملات منتقل شد' + (Hd.migrated.verified ? ' و صحت آن بازخوانی و تأیید شد.' : '؛ هنوز تأیید نشده است و فهرست قدیمی دست‌نخورده مانده.'), 'small') : null].filter(Boolean)),
         ctx.panel('ثبت معامله', [P('خرید اول، حد ضرر و هدف را از تصمیم مرکزی می‌گیرد (قابل ویرایش). فروش، سود/زیان تحقق‌یافته را حساب می‌کند و سابقه هرگز پاک نمی‌شود.'), form(say), msg]),
         ctx.panel('موقعیت‌های من (روی نماد بزنید: برنامه، فرضیه و شواهد)', [rows.length ? table(['نماد', 'تعداد', 'میانگین خرید', 'قیمت فعلی', 'ارزش', 'وزن', 'سود/زیان تحقق‌نیافته', 'تحقق‌یافته', 'حد ضرر', 'هدف ۱', 'توصیه و درجهٔ شواهد', 'دلیل'], rows) : empty('موقعیتی ثبت نشده', 'نماد، تاریخ، قیمت و تعداد را وارد کنید. موقعیت‌ها تنها در دفتر معاملات نگه‌داری می‌شوند.')]),
-        det ? detail(det, say) : null, riskPanel(), logPanel()].filter(Boolean);
+        det ? detail(det, say) : null, riskPanel(), logPanel(), recordPanel()].filter(Boolean);
       box.replaceChildren.apply(box, kids);
     }
+    function recordPanel() {
+      var C = Hub.scorecard && Hub.scorecard.calls ? Hub.scorecard.calls() : null; if (!C) return null;
+      var f1 = function (x) { return isF(x) ? fa(x * 100, 0) + '٪' : '—'; }, rows = C.groups.filter(function (g) { return g.h === 'all' || g.n; }).map(function (g) { return [g.callFa, g.grade === 'B' ? 'B (تأییدشده)' : 'C (فقط دید موتور)', g.hFa, fa(g.n, 0), g.n ? f1(g.hit) : '—', g.n && g.ci ? f1(g.ci[0]) + ' تا ' + f1(g.ci[1]) : '—', f1(g.base), g.n ? fa(g.avg * 100, 1) + '٪' : '—', g.verdict]; });
+      return ctx.panel('کارنامهٔ توصیه‌ها: چه شد؟ (خودکار)', [P('هر بار که موتور مرکزی دید «صعودی» (توصیهٔ نگه‌داری/افزایش) یا «نزولی» (فروش/کاهش) می‌دهد ثبت می‌شود و پس از گذشت افق (۱۰، ۴۰ یا ۱۲۰ جلسه) با قیمت واقعی سنجیده می‌شود. نیازی به ورود دستی یا داشتن موقعیت نیست؛ هزینه‌ها لحاظ نمی‌شود.'),
+        P('ثبت‌شده: ' + fa(C.rows, 0) + ' · سنجیده‌شده: ' + fa(C.scored, 0) + ' · در انتظار پایان افق: ' + fa(C.pending, 0) + ' · نرخ پایهٔ صعود قیمت در همهٔ موارد سنجیده‌شده: ' + f1(C.base) + (C.at ? ' · آخرین به‌روزرسانی: ' + when(C.at) : '')),
+        rows.length ? table(['توصیه', 'درجهٔ شواهد', 'افق', 'تعداد', 'درست', 'بازهٔ ۹۵٪', 'نرخ پایه', 'میانگین بازده', 'نتیجه'], rows) : P('هنوز مورد سنجیده‌شده‌ای نیست.'),
+        P('صداقت: «درست» یعنی بازده افق در جهت توصیه بود. در بازار صعودی، توصیهٔ «نگه‌داری» به‌طور اتفاقی هم درست درمی‌آید؛ پس با نرخ پایه مقایسه کنید. نمونه‌های درجهٔ B (دروازهٔ اعتبار) فعلاً بسیار کم‌اند و هیچ نتیجه‌ای از درجهٔ C دستور معامله نیست.', 'small warn-t')]); }
     function riskPanel() {
       var out = h('div', { class: 'stack' }); function show() { var k, rk; try { rk = PF.riskNow(); } catch (e) { out.replaceChildren(P('محاسبهٔ ریسک ممکن نشد: ' + e.message, 'small crit-t')); return; }
         if (!rk.n) { out.replaceChildren(P('موقعیتی با تعداد و قیمت معلوم نیست.')); return; }

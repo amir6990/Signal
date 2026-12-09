@@ -47,6 +47,24 @@
     // earliest and latest scored session, for the reader to see the span
     out.span = sc.length ? [sc.reduce(function (m, r) { return Math.min(m, r[7]); }, 1e9), sc.reduce(function (m, r) { return Math.max(m, r[10]); }, 0)] : null; return out; }
 
-  Hub.scorecard = { KEY: KEY, HD: HD, HFA: HFA, COST: COST, load: load, update: update, summary: summary, stat: stat, wilson: wilson };
+
+  /* TRACK RECORD OF POSITION-STYLE CALLS (2026-12-09). Automatic: it only re-reads the rows above, which the cloud engine writes and scores every build; nothing is entered by hand and no holdings are needed.
+     An «up» view is the call a holder gets as HOLD / ADD; a «down» view is SELL / REDUCE. Graded on the forward return of the horizon, GROSS (no costs, by the owner's decision):
+     HOLD/ADD was right if the price rose; SELL/REDUCE was right if it fell. Reported with n, hit rate, Wilson 95 % interval and the base rate (share of ALL scored rows whose price rose),
+     because in a rising market «up» calls look right by luck. Evidence grade: B = the validity gate approved the view (code «ok»), C = the engine's view only. Grade C is never an instruction. */
+  function calls() {
+    var S = load(), sc = S.items.filter(function (r) { return r[9] != null; }), calls = sc.filter(function (r) { return r[4] !== 0; });
+    var G = function (rows) { var n = rows.length, k = rows.filter(function (r) { return r[4] * r[9] > 0; }).length, ci = wilson(k, n);
+      return { n: n, right: k, hit: n ? k / n : null, ci: ci, avg: n ? rows.reduce(function (a, r) { return a + r[4] * r[9]; }, 0) / n : null }; };
+    var base = sc.length ? sc.filter(function (r) { return r[9] > 0; }).length / sc.length : null;
+    var verdict = function (g, pBase) { if (g.n < 30) return 'نمونهٔ کم (کمتر از ۳۰ مورد)؛ نتیجه‌گیری نمی‌شود'; var ref = pBase == null ? 0.5 : pBase; if (g.ci[0] > ref) return 'بهتر از نرخ پایه'; if (g.ci[1] < ref) return 'بدتر از نرخ پایه'; return 'تفاوت با نرخ پایه ثابت نشده'; };
+    var groups = []; [[1, 'HOLD / ADD', 'نگه‌داری / افزایش'], [-1, 'SELL / REDUCE', 'فروش / کاهش']].forEach(function (c) { [['B', 1], ['C', 0]].forEach(function (g) { ['s', 'm', 'l', 'all'].forEach(function (h) {
+      var rs = calls.filter(function (r) { return r[4] === c[0] && r[5] === g[1] && (h === 'all' || r[3] === h); }), st = G(rs); if (!rs.length && h !== 'all') return;
+      var pb = rs.length ? (c[0] === 1 ? base : base == null ? null : 1 - base) : null;
+      groups.push({ call: c[1], callFa: c[2], grade: g[0], h: h, hFa: h === 'all' ? 'همهٔ افق‌ها' : HFA[h], n: st.n, right: st.right, hit: st.hit, ci: st.ci, avg: st.avg, base: pb, verdict: verdict(st, pb) }); }); }); });
+    return { at: S.at, rows: S.items.length, scored: sc.length, calls: calls.length, pending: S.items.length - sc.length, base: base, overall: G(calls), actionable: G(calls.filter(function (r) { return r[5] === 1; })), groups: groups,
+      span: sc.length ? [sc.reduce(function (m, r) { return Math.min(m, r[7]); }, 1e9), sc.reduce(function (m, r) { return Math.max(m, r[10]); }, 0)] : null, gross: true }; }
+
+  Hub.scorecard = { KEY: KEY, HD: HD, HFA: HFA, COST: COST, load: load, update: update, summary: summary, calls: calls, stat: stat, wilson: wilson };
   if (typeof module !== 'undefined' && module.exports) module.exports = Hub.scorecard;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -51,9 +51,13 @@ const R6 = L.recorder('a06', 'Investment opportunity ranking');
     // a forecast overdue by more than 5 calendar days and still ungraded means the grader is broken (FAIL); none overdue and none graded yet means it simply has not been due (COLLECTING)
     return { status: !wf || late.length ? 'FAIL' : gr > 0 ? 'PASS' : 'COLLECTING', metric: { graded: gr, overdueUngraded: late.length }, evidence: `${gr} outcomes graded; ${late.length} forecasts overdue and ungraded; daily workflow present: ${wf}${gr === 0 && !late.length ? '. COLLECTING: the first forecasts expire 2026-12-16 and are graded by forecast-ledger.yml on its next run' : ''}` };
   });
-  await R5.check('A05.5', 'integrated scenario forecasting (base / upside / downside with probabilities, linked to Economic Intelligence) exists', () => {
-    const has = fs.existsSync(path.join(L.HUB, 'js/core/scenario.js')) || fs.existsSync(path.join(L.HUB, 'js/core/scenarios.js'));
-    return { status: has ? 'PARTIAL' : 'NOTBUILT', evidence: has ? 'module present — needs its own checks' : 'no integrated scenario module; per-asset scenario text exists (Hub.dossier, time-price) but no shared scenario engine (thread "integrated scenario forecasting" is scoping)' };
+  await R5.check('A05.5', 'scenario forecasting (base / bull / bear / tail with confirm and invalidate) is linked to Economic Intelligence: ranges reach the brief, scenario changes reach alerts; probabilities stay null until validated', () => {
+    const rd = f => { try { return fs.readFileSync(path.join(L.HUB, f), 'utf8'); } catch (e) { return ''; } };
+    const checks = { 'scenario module': fs.existsSync(path.join(L.HUB, 'js/core/scenario.js')), 'brief builds forecast lines': /kind: 'forecast'/.test(rd('js/core/intel/brief.js')) && /o\.forecasts/.test(rd('js/core/intel/brief.js')),
+      'brief screen loads the ledger': /fc-latest\.json/.test(rd('js/core/intel.js')), 'scenario state is published': fs.existsSync(path.join(L.HUB, 'data/scenario.json')),
+      'scenario state reaches the store': /hub\.scenario\.v1/.test(rd('js/core/fcledger-ui.js')), 'alerts read scenario changes': /scenarioEvents/.test(rd('js/core/palerts.js')) };
+    const miss = Object.keys(checks).filter(k => !checks[k]);
+    return { status: miss.length ? 'PARTIAL' : 'PASS', metric: Object.keys(checks).length - miss.length, evidence: miss.length ? 'missing: ' + miss.join(', ') : 'all six links present. Direction probabilities are null by design (none validated; approved by Amir 2026-12-08), so the check no longer demands them' };
   });
 
   /* ---------- area 6 ---------- */

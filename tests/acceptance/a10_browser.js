@@ -68,7 +68,8 @@ const PH = {};
     if (pick) { await page.goto(SITE + 'desk.html#my-invest'); await ready(page); await page.waitForTimeout(2500);
       await page.fill('#mi-s', pick.sym); await page.fill('#mi-p', String(Math.round(pick.px))); await page.fill('#mi-q', '10'); await page.click('button:text-is("ثبت موقعیت")'); await page.waitForTimeout(3000);
       row = await page.evaluate((sym) => { const tr = Array.from(document.querySelectorAll('#view tr')).find(t => t.innerText.includes(sym)); return tr ? tr.innerText : ''; }, pick.sym); }
-    PH.a08 = { pick, row };
+    const rec3 = await page.evaluate(() => { const C = Hub.scorecard && Hub.scorecard.calls && Hub.scorecard.calls(); return { shown: /کارنامهٔ توصیه‌ها: چه شد/.test(document.querySelector('#view').innerText), C: C ? { scored: C.scored, calls: C.calls, pending: C.pending, actionable: C.actionable.n, base: C.base, groups: C.groups.length } : null }; });
+    PH.a08 = { pick, row, rec3 };
     await ctx.close();
   }
 
@@ -171,7 +172,12 @@ const PH = {};
       return { status: sym && why && safe ? 'PASS' : sym && (why || safe) ? 'PARTIAL' : 'FAIL', evidence: sym ? `bundled-data position ${sym}: explanation shown ${why}, action limited to MONITOR / NO ACTION ${safe}` : 'no tradable symbol' }; });
     await R.a08.check('A08.2', 'portfolio-level risk on holdings (concentration, correlation, drawdown, VaR on what is actually held) is shown', () => ({ status: /VaR|ارزش در معرض|تمرکز|همبستگی/.test(txt) ? 'PARTIAL' : 'NOTBUILT',
       evidence: 'my-invest judges each position on its own; portfolio risk exists only inside the trading engine for its own simulated book (VaR / stress tests), not for the holdings entered here — portfolio thread is scoping' }));
-    await R.a08.check('A08.3', 'position recommendations are graded against what happened afterwards (track record of HOLD/SELL calls)', () => ({ status: /پیش‌بینی در برابر واقعیت/.test(txt) ? 'PARTIAL' : 'NOTBUILT', evidence: 'a «کارنامه: پیش‌بینی در برابر واقعیت» tab and a change log exist; no graded outcomes yet (see A05.4)' }));
+    const rc = (PH.a08 && PH.a08.rec3 && PH.a08.rec3.C) || null, shownReal = !!(PH.a08 && PH.a08.rec3 && PH.a08.rec3.shown);   // measured in the phone run on the real published data
+    await R.a08.check('A08.3', 'position recommendations are graded against what happened afterwards (automatic track record of HOLD/ADD and SELL/REDUCE calls, shown to the user, no manual step)', () => {
+      const shown = shownReal;
+      if (!rc || !shown) return { status: /پیش‌بینی در برابر واقعیت/.test(txt) ? 'PARTIAL' : 'NOTBUILT', evidence: rc ? 'the grading exists but the track-record panel is not shown on the positions tab' : 'Hub.scorecard.calls is not available' };
+      return { status: rc.scored >= 30 ? 'PASS' : 'PARTIAL', metric: rc,
+        evidence: `${rc.scored} calls graded against the realised forward return (${rc.pending} still running), shown with n, hit rate, Wilson interval and the base rate (${rc.base == null ? 'n/a' : Math.round(rc.base * 100) + ' % of scored rows rose'}); only ${rc.actionable} of them passed the validity gate (grade B), so the record proves the mechanism, not skill` }; });
     await ctx.close();
   }
 
