@@ -80,12 +80,37 @@ function startCollector() {
   coll.on('exit', code => { coll = null; if (quitting) return; collTries = Date.now() - up > 120e3 ? 0 : collTries + 1; if (collTries <= 6) setTimeout(startCollector, Math.min(60e3, 3e3 * collTries)); }); }
 app.on('before-quit', () => { quitting = true; if (coll) try { coll.kill(); } catch (e) { /* ignore */ } });
 
+
+/* automatic updates: every build of the hub (GitHub Actions, desktop-release.yml) is published to the fixed release «desktop-latest».
+   The app checks it 15 s after start and every 6 h, downloads a newer version in the background and installs it when the app closes
+   (or at once, if Amir agrees). No network, a filtered GitHub or an unpacked dev run: the app simply keeps running the version it has. */
+let updReady = null;
+function setupUpdates() {
+  if (!app.isPackaged || process.env.HUB_NO_UPDATE) return;
+  let au; try { au = require('electron-updater').autoUpdater; } catch (e) { if (process.env.HUB_LOG) console.log('[hub] updater missing', e.message); return; }
+  au.autoDownload = true; au.autoInstallOnAppQuit = true; au.disableDifferentialDownload = true;
+  au.logger = process.env.HUB_LOG ? console : null;
+  au.on('error', e => { if (process.env.HUB_LOG) console.log('[hub] update check failed:', e && e.message); });
+  au.on('update-downloaded', info => {
+    if (updReady === info.version) return; updReady = info.version;
+    const w = win && !win.isDestroyed() ? win : null;
+    dialog.showMessageBox(w, { type: 'info', buttons: ['نصب و اجرای دوباره', 'بعداً (هنگام بستن برنامه)'], defaultId: 0, cancelId: 1, title: 'Finance Hub',
+      message: 'نسخهٔ تازهٔ Finance Hub (' + info.version + ') دریافت شد.', detail: 'داده‌ها و تنظیمات شما دست نمی‌خورند. اگر «بعداً» را بزنید، هنگام بستن برنامه نصب می‌شود.' })
+      .then(r => { if (r.response === 0) { quitting = true; setImmediate(() => au.quitAndInstall(true, true)); } }).catch(() => {}); });
+  const check = () => au.checkForUpdates().catch(e => { if (process.env.HUB_LOG) console.log('[hub] update check failed:', e && e.message); });
+  setTimeout(check, 15e3); setInterval(check, 6 * 3600e3);
+  return au; }
+let updater = null;
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(() => {
   protocol.handle('hub', serve);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Finance Hub', submenu: [{ role: 'reload', label: 'بارگذاری دوباره' }, { role: 'toggleDevTools', label: 'ابزار توسعه' }, { type: 'separator' }, { role: 'resetZoom', label: 'اندازهٔ عادی' }, { role: 'zoomIn', label: 'بزرگ‌تر' }, { role: 'zoomOut', label: 'کوچک‌تر' }, { role: 'togglefullscreen', label: 'تمام‌صفحه' }, { type: 'separator' },
+      { label: 'بررسی نسخهٔ تازه', click: () => { if (!updater) return dialog.showMessageBox(win, { type: 'info', title: 'Finance Hub', message: 'به‌روزرسانی خودکار در این نسخه فعال نیست.' });
+        updater.checkForUpdates().then(r => { const v = r && r.updateInfo && r.updateInfo.version; if (!v || v === app.getVersion()) dialog.showMessageBox(win, { type: 'info', title: 'Finance Hub', message: 'این آخرین نسخه است (' + app.getVersion() + ').' }); else dialog.showMessageBox(win, { type: 'info', title: 'Finance Hub', message: 'نسخهٔ ' + v + ' در حال دریافت است؛ پس از دریافت خبر می‌دهیم.' }); })
+          .catch(e => dialog.showMessageBox(win, { type: 'warning', title: 'Finance Hub', message: 'بررسی نسخهٔ تازه ممکن نشد.', detail: String(e && e.message || e).slice(0, 300) })); } },
       { label: 'محل ذخیرهٔ داده‌ها', click: () => shell.openPath(app.getPath('userData')) }, { label: 'درباره', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Finance Hub', message: 'Finance Hub ' + app.getVersion(), detail: 'Electron ' + process.versions.electron + ' · Chromium ' + process.versions.chrome + '\nداده‌ها: ' + app.getPath('userData') }) },
       { type: 'separator' }, { role: 'quit', label: 'خروج' }] }]));
-  startCollector(); createMain(); });
+  startCollector(); createMain(); updater = setupUpdates() || null; });
 app.on('window-all-closed', () => app.quit());

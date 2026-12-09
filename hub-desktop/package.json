@@ -8,12 +8,12 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "node prepare.js && electron-builder --win nsis --x64"
+    "dist": "node prepare.js && electron-builder --win nsis --x64 --publish never"
   },
   "build": {
     "appId": "ir.amir.financehub",
     "productName": "Finance Hub",
-    "artifactName": "FinanceHub-Setup-${version}.${ext}",
+    "artifactName": "FinanceHub-Setup.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -52,12 +52,23 @@
       "deleteAppDataOnUninstall": false,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "runAfterFinish": false
-    }
+      "runAfterFinish": true,
+      "differentialPackage": false
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/amir6990/Signal/releases/download/desktop-latest",
+        "channel": "latest"
+      }
+    ]
   },
   "devDependencies": {
-    "electron": "^37.10.3",
-    "electron-builder": "^26.18.1",
-    "resedit": "^3.1.1"
+    "electron": "37.10.3",
+    "electron-builder": "26.18.0",
+    "resedit": "3.1.1"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }
