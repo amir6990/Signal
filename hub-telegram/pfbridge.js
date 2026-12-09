@@ -50,11 +50,11 @@ async function cycleEvents(H, S, st, now) {
   st.pa.seen = st.pa.seen || {}; if (PA.macroEvents) PA.macroEvents({ rows }).forEach(e => { if (st.pa.seen[e.id]) return; st.pa.seen[e.id] = now; evs.push(e); });
   Object.keys(st.pa.seen).sort((a, b) => st.pa.seen[a] - st.pa.seen[b]).slice(0, Math.max(0, Object.keys(st.pa.seen).length - 300)).forEach(k => { delete st.pa.seen[k]; });
   const r = PA.route(evs, st.pa, now); st.pa = r.S;
-  r.deliver.forEach(e => out.push({ id: 'pf:' + e.id + ':' + Math.floor(now / 864e5), type: 'pf', sym: e.sym, px: e.px, text: PA.text(e, 'fa') }));
+  r.deliver.forEach(e => out.push({ id: 'pf:' + e.id + ':' + Math.floor(now / 864e5), type: 'pf', pri: e.pri, sym: e.sym, px: e.px, text: PA.text(e, 'fa') }));
   const dg = PA.digest(st.pa, now, null);
   if (dg) { st.pa = dg.S; const lines = rows.map(h => '• ' + h.sym + ' — ' + (PR.REC[h.rec] || h.rec) + ' · درجه ' + h.grade + (h.weight != null ? ' · وزن ' + (h.weight * 100).toFixed(1) + '٪' : '') + (h.unrealPct != null ? ' · ' + (h.unrealPct >= 0 ? '+' : '') + (h.unrealPct * 100).toFixed(1) + '٪' : ''));
     const q = dg.items.map(e => '◦ ' + (e.title && e.title.fa) + (e.body && e.body.fa ? ' — ' + String(e.body.fa).slice(0, 110) : ''));
-    out.push({ id: 'pfdig:' + dg.date, type: 'pf', text: '🗓 خلاصهٔ روزانهٔ سبد — ' + dg.date + '\n' + (lines.join('\n') || 'موقعیتی ثبت نشده') + (q.length ? '\n\nمواردی که در طول روز جمع شد:\n' + q.join('\n') : '') + '\n\n⚠️ درجهٔ A = قاعدهٔ شخصی شما، B = مدل تأییدشده، C = شواهد تأییدنشده (فقط پایش). اطلاع‌رسانی است، نه دستور معامله.' }); }
+    out.push({ id: 'pfdig:' + dg.date, type: 'pf', digest: true, text: '🗓 خلاصهٔ روزانهٔ سبد — ' + dg.date + '\n' + (lines.join('\n') || 'موقعیتی ثبت نشده') + (q.length ? '\n\nمواردی که در طول روز جمع شد:\n' + q.join('\n') : '') + '\n\n⚠️ درجهٔ A = قاعدهٔ شخصی شما، B = مدل تأییدشده، C = شواهد تأییدنشده (فقط پایش). اطلاع‌رسانی است، نه دستور معامله.' }); }
   st.pfLast = { at: now, rows: rows.map(h => ({ sym: h.sym, rec: h.rec, grade: h.grade, why: h.why, px: h.px, weight: h.weight, unrealPct: h.unrealPct, stale: h.stale })) };
   return { ev: out, rows };
 }
