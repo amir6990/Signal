@@ -10,7 +10,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: build-stamp-${{ github.ref }}, cancel-in-progress: false }
+concurrency:
+  group: build-stamp-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   stamp:
     runs-on: ubuntu-latest
