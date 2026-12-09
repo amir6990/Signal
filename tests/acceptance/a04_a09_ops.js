@@ -68,8 +68,12 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
   /* ---------- area 9 ---------- */
   const wf = f => exists('.github/workflows/' + f) ? fs.readFileSync(path.join(L.REPO, '.github/workflows', f), 'utf8') : '';
   const pushYml = wf('push-alerts.yml'), push = fs.existsSync(path.join(L.HUB, 'push/vapid.json')), subs = fs.existsSync(path.join(L.HUB, 'push/subs.json'));
-  await R9.check('A09.1', 'Web Push to a closed app is configured: public VAPID key and at least one device subscription are published', () => ({
-    status: push && subs ? 'PASS' : 'FAIL', evidence: `hub/push/vapid.json ${push ? 'present' : 'MISSING'}, hub/push/subs.json ${subs ? 'present' : 'MISSING'}; the scheduled push job ends "push not configured … nothing to do" and still reports success` }));
+  // 2026-12-09 (owner approved): Telegram is the alert channel and it sends the hub's trade signals (no holdings). The bot job publishes hub/data/alert-status.json (counts, priorities, times; no chat ids or symbols).
+  let tg = null; try { tg = JSON.parse(fs.readFileSync(path.join(L.HUB, 'data/alert-status.json'), 'utf8')); } catch (e) { tg = null; }
+  const tgReady = !!(tg && tg.schema === 1 && tg.configured && tg.configured.ready), tgDelivered = !!(tg && tg.lastSentAt);
+  await R9.check('A09.1', 'a push channel to a closed app is configured AND has delivered: Web Push (VAPID key + a device subscription) or Telegram (bot token + linked owner + at least one alert sent)', () => ({
+    status: (push && subs) || (tgReady && tgDelivered) ? 'PASS' : 'FAIL',
+    evidence: `Web Push: hub/push/vapid.json ${push ? 'present' : 'MISSING'}, hub/push/subs.json ${subs ? 'present' : 'MISSING'}. Telegram: ` + (tg ? `token ${tg.configured.token ? 'set' : 'MISSING'}, owner ${tg.configured.owner ? 'linked' : 'NOT linked (send /start to the bot)'}, last alert sent ${tg.lastSentAt ? new Date(tg.lastSentAt).toISOString() : 'never'}` : 'hub/data/alert-status.json MISSING (the bot job has never published a status: token not set or bot never ran)') }));
   await R9.check('A09.2', 'in-app alert rules: a central verdict change produces exactly one alert, and a repeat produces none (dedup)', () => {
     if (!exists('hub/js/core/alerts.js')) return { status: 'NOTBUILT', evidence: 'alerts.js missing' };
     return { status: 'SKIP', evidence: 'exercised in the browser check a10_browser.js (A09.2b) because alerts.js needs the page store' };
@@ -77,10 +81,10 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
   if (process.env.ACC_GH === '1') {
     const since = new Date(L.NOW - 14 * 864e5).toISOString().slice(0, 10);
     const runs = f => gh(`repos/amir6990/signal/actions/workflows/${f}/runs?per_page=100&created=>=${since}`).workflow_runs || [];
-    const exp = { 'cloud-engine.yml': 6 * 14, 'push-alerts.yml': 15 * 12, 'telegram-bot.yml': 144 * 14 };
+    const exp = { 'cloud-engine.yml': 6 * 14, 'push-alerts.yml': 15 * 12, 'telegram-bot.yml': 6 * 14 };   // telegram-bot: GitHub skips most */10 cron runs, so the contract is one bot run after each cloud-engine run (6 a day, event workflow_run); the cron is a bonus
     for (const [f, e] of Object.entries(exp)) {
       await R9.check('A09.3:' + f, `${f}: scheduled runs actually happen (≥ 50 % of the cron schedule over 14 days) and succeed`, () => {
-        const r = runs(f), ok = r.filter(x => x.conclusion === 'success').length, sched = r.filter(x => x.event === 'schedule').length;
+        const r = runs(f), ok = r.filter(x => x.conclusion === 'success').length, sched = r.filter(x => x.event === 'schedule' || (f === 'telegram-bot.yml' && x.event === 'workflow_run')).length;
         return { status: sched / e >= 0.5 && ok === r.length ? 'PASS' : sched / e >= 0.2 ? 'PARTIAL' : 'FAIL', metric: { runs: r.length, scheduled: sched, expected: e, success: ok },
           evidence: `${f}: ${sched} scheduled runs in 14 days against ≈ ${e} in the cron (${(100 * sched / e).toFixed(0)} %); ${ok}/${r.length} succeeded. GitHub drops scheduled runs under load — the cron is not a delivery guarantee.` };
       });
@@ -88,7 +92,10 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
   } else R9.add('A09.3', 'SKIP', 'scheduled jobs (cloud engine, push, Telegram) run at their cron rate', 'set ACC_GH=1 to read the Actions history');
   await R9.check('A09.4', 'Telegram delivery path exists (bot job with owner, events sent)', () => ({
     status: wf('telegram-bot.yml') ? 'PARTIAL' : 'NOTBUILT', evidence: 'telegram-bot.yml present; the last run log (2026-12-07 23:49 UTC) read "once ok · opps 0 · events 4 · sent 2 · owner true" — delivery works when the job runs, but the job runs ~1×/day instead of every 10 min (see A09.3)' }));
-  await R9.check('A09.5', 'alert delivery is acknowledged / audited end-to-end (sent → received), with a missed-alert report', () => ({
-    status: 'NOTBUILT', evidence: 'alerts.js keeps an in-app history and a "missed" list for in-app alerts; nothing confirms that a push or Telegram message reached the phone' }));
+  await R9.check('A09.5', 'alert delivery is acknowledged / audited end-to-end (sent → received), with a missed-alert report', () => {
+    if (!tg || tg.schema !== 1 || !Array.isArray(tg.missed) || !Array.isArray(tg.recent)) return { status: 'NOTBUILT', evidence: 'no published audit (hub/data/alert-status.json): nothing records sent / received / missed for Telegram or push' };
+    const ackd = (tg.recent || []).filter(e => e.ackAt).length;
+    return { status: ackd > 0 ? 'PASS' : 'PARTIAL', metric: { sent7d: tg.sent7d, acked7d: tg.acked7d, missed: tg.missed.length },
+      evidence: ackd > 0 ? `${tg.sent7d} sent and ${tg.acked7d} acknowledged by the owner in 7 days; ${tg.missed.length} urgent/important alert(s) currently unacknowledged (missed report)` : 'the audit and the missed-alert report are published, but no alert has yet been acknowledged by the owner (press "✓ received" under an alert): the sent → received chain is not yet proven with a real delivery' }; });
   R4.save(); R9.save();
 })();

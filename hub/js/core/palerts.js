@@ -168,17 +168,39 @@
     try { if (load().set.sys && root.Notification && Notification.permission === 'granted') new Notification((e.title[L] || e.title.fa), { body: text(e, L), tag: e.id, requireInteraction: e.pri === 1 }); } catch (x) { /* notifications unavailable */ } }
   function setSet(patch) { var S = load(); S.set = Object.assign(S.set, patch || {}); if (patch && patch.types) S.set.types = Object.assign(load().set.types, patch.types); return save(S); }
   function log() { return load().log.slice().reverse(); }
+
+  /* ---------- the Telegram channel: is it really set up, and did alerts arrive? (status file published by the bot job, 2026-12-09) ---------- */
+  var CH = { file: null, at: 0, err: null, loading: false };
+  function judge(f, now) {
+    var P = [];
+    if (!f || f.schema !== 1) return { state: 'none', problems: ['تلگرام راه‌اندازی نشده است: ربات هنوز هیچ وضعیتی منتشر نکرده (توکن ربات در تنظیمات مخزن نیست یا ربات هنوز اجرا نشده).'], f: null };
+    var c = f.configured || {};
+    if (!c.token) P.push('توکن ربات (TELEGRAM_BOT_TOKEN) در تنظیمات مخزن ثبت نشده است.');
+    if (!c.owner) P.push('هنوز در تلگرام به ربات پیام /start نفرستاده‌اید؛ تا آن موقع ربات نمی‌داند سیگنال را به چه کسی بفرستد.');
+    var age = f.lastCycleAt ? now - f.lastCycleAt : null, cfgOk = !!(c.token && c.owner);
+    if (cfgOk && (age == null || age > 12 * HR)) P.push('ربات بیش از ۱۲ ساعت است که اجرا نشده (GitHub اجرای زمان‌بندی‌شده را رد می‌کند). سیگنال‌ها دیر می‌رسند.');
+    var miss = (f.missed || []).length; if (miss) P.push(miss + ' هشدار مهم ارسال شده ولی تأیید «دریافت شد» نگرفته است.');
+    return { state: !cfgOk ? 'partial' : (age == null || age > 12 * HR) ? 'stale' : 'ready', problems: P, f: f };
+  }
+  function channel() { var j = judge(CH.file, Date.now()); j.loaded = CH.at > 0; j.err = CH.err; return j; }
+  function loadChannel(force) {
+    if (CH.loading || (!force && Date.now() - CH.at < 10 * 60 * 1000)) return Promise.resolve(channel());
+    CH.loading = true; return fetch('data/alert-status.json?t=' + Math.floor(Date.now() / 6e5), { cache: 'no-store' }).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { CH.file = j; CH.err = null; }, function (e) { CH.err = String(e && e.message || e); Hub.util && Hub.util.errors && Hub.util.errors.log('palerts', 'alert-status.json not read', { err: CH.err }); })
+      .then(function () { CH.loading = false; CH.at = Date.now(); return channel(); });
+  }
   /* items for the shell's «What matters now»: open P1/P2 events of the last 24 h, plus positions that need an action right now */
   function attention() {
     var out = [], now = Date.now(), L = lang() === 'en' ? 'en' : 'fa';
     var R = Hub.posreview && Hub.posreview.last && Hub.posreview.last(); if (R) R.rows.forEach(function (r) { if (r.rec === 'SELL' || r.rec === 'REDUCE') out.push({ type: 'position-' + r.rec.toLowerCase(), severity: 1, text: { en: r.h.sym + ': ' + Hub.posreview.RECEN[r.rec] + ' — ' + GR(r.grade, 'en'), fa: r.h.sym + ': ' + (Hub.posreview.REC[r.rec] || r.rec) + ' — شواهد ' + r.grade }, asOf: R.at, staleAfter: 6 * HR, link: '#my-invest' }); else if (r.rec === 'MONITOR') out.push({ type: 'position-monitor', severity: 2, text: { en: r.h.sym + ': monitor — ' + GR(r.grade, 'en'), fa: r.h.sym + ': پایش — شواهد ' + r.grade }, asOf: R.at, staleAfter: 6 * HR, link: '#my-invest' }); });
     load().log.forEach(function (e) { if (e.type === 'digest' || e.how !== 'now' || now - e.at > 864e5 || e.type === 'pos-stop' || e.type === 'pos-invalid') return; out.push({ type: e.type, severity: e.pri === 1 ? 1 : 2, text: { en: e.title.en, fa: e.title.fa }, asOf: e.at, staleAfter: 12 * HR, link: e.link || '#my-invest' }); });
+    var ch = channel(); if (ch.loaded && ch.state !== 'ready') out.push({ type: 'alerts-channel', severity: 2, text: { en: 'Telegram signals are not fully set up: ' + (ch.state === 'stale' ? 'the bot has not run lately' : 'a setup step is missing'), fa: 'سیگنال‌های تلگرام کامل راه‌اندازی نشده: ' + (ch.problems[0] || '').replace(/[.؛].*$/, '') }, asOf: CH.at, staleAfter: 24 * HR, link: '#my-invest' });
     return out; }
   function GR(g, l) { var G = Hub.posreview && (l === 'en' ? Hub.posreview.GRADEEN : Hub.posreview.GRADE); return (G && G[g]) || g; }
 
-  Hub.palerts = { macroEvents: macroEvents, KEY: KEY, TYPES: TYPES, defaults: defaults, route: route, digest: digest, digestDue: digestDue, reviewEvents: reviewEvents, replay: replay, text: text, teh: teh, quiet: quiet, tick: tick, setSet: setSet, state: load, log: log, attention: attention, lastDigest: function () { return LASTDIGEST; } };
+  Hub.palerts = { macroEvents: macroEvents, KEY: KEY, TYPES: TYPES, defaults: defaults, route: route, digest: digest, digestDue: digestDue, reviewEvents: reviewEvents, replay: replay, text: text, teh: teh, quiet: quiet, tick: tick, setSet: setSet, state: load, log: log, attention: attention, judge: judge, channel: channel, loadChannel: loadChannel, lastDigest: function () { return LASTDIGEST; } };
   if (Hub.portfolio) Hub.portfolio.replay = replay;
   // run while a page is open: every minute, and shortly after the data changes
   try { if (root.document && !root.HUB_HEADLESS && root.document.addEventListener) { var T = null, ev = function () { clearTimeout(T); T = setTimeout(function () { tick(); }, 4000); }; root.document.addEventListener('hub:store', function (e) { var k = e && e.detail && e.detail.k; if (k === 'hub.central.v1' || k === 'hub.portfolio.v1' || k === 'hub.livepx.v1' || k === 'hub.scenario.v1') ev(); });
-    setTimeout(function () { tick(true); }, 6000); setInterval(function () { if (!root.document.hidden) tick(); }, 60e3); } } catch (e) { /* no DOM */ }
+    setTimeout(function () { tick(true); loadChannel(); }, 6000); setInterval(function () { if (!root.document.hidden) loadChannel(); }, 10 * 60e3); setInterval(function () { if (!root.document.hidden) tick(); }, 60e3); } } catch (e) { /* no DOM */ }
 })(typeof window !== 'undefined' ? window : globalThis);

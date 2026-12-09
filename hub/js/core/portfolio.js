@@ -180,28 +180,13 @@
     return risk(pos, hist, { cash: isF(Hd.cash) ? Hd.cash : 0 });
   }
 
-  /* ---------------- encrypted hand-over to the Telegram bot ----------------
-     The bot runs in the cloud and must know the holdings to alert on stops and targets, but the repository is public. The app therefore writes the
-     holdings (positions, plans, cash, cap and alert settings — no trade history) into one file encrypted with a passphrase the owner chooses
-     (PBKDF2-SHA256 200 000 rounds → AES-256-GCM). The passphrase lives only on the owner's devices and as the repository secret PORTFOLIO_PASSPHRASE. */
-  function b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return (root.btoa || function (x) { return Buffer.from(x, 'binary').toString('base64'); })(s); }
-  function unb64(t) { var s = (root.atob || function (x) { return Buffer.from(x, 'base64').toString('binary'); })(t), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-  function subtle() { var c = root.crypto || (typeof globalThis !== 'undefined' && globalThis.crypto); if (!c || !c.subtle) throw new Error('رمزنگاری در این مرورگر در دسترس نیست'); return c; }
-  function aesKey(pass, salt) { var c = subtle(); return c.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']).then(function (k) { return c.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 200000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }); }
-  function seal(obj, pass) { if (!pass || String(pass).length < 8) return Promise.reject(new Error('رمز عبور دست‌کم ۸ نویسه باشد')); var c = subtle(), salt = c.getRandomValues(new Uint8Array(16)), iv = c.getRandomValues(new Uint8Array(12));
-    return aesKey(String(pass), salt).then(function (k) { return c.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify(obj))); }).then(function (ct) { return { v: 1, alg: 'PBKDF2-SHA256-200000/AES-256-GCM', salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) }; }); }
-  function unseal(blob, pass) { var c = subtle(); return aesKey(String(pass), unb64(blob.salt)).then(function (k) { return c.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, k, unb64(blob.ct)); }).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); }); }
-  /* what the bot receives: holdings and plans (not the trade history) plus the alert settings */
-  function bundle() { var P = state(), set = Hub.palerts && Hub.palerts.state ? Hub.palerts.state().set : null;
-    return { v: 1, at: Date.now(), cash: P.cash, cap: P.cap, set: set, positions: openRows(P).map(function (s) { return { sym: s.sym, key: s.key, qty: s.unknown ? null : s.qty, avg: s.avg, plan: s.plan || {} }; }) }; }
-  function exportSealed(pass) { return seal(bundle(), pass); }
-
+  
   /* ---------------- pure replay hook (acceptance): positions + central snapshots → events ---------------- */
   function replay(positionsIn, snapshots, opt) {
     var PA = Hub.palerts, PR = Hub.posreview; if (!PA || !PA.replay) return []; return PA.replay(positionsIn, snapshots, opt);
   }
 
-  Hub.portfolio = Object.assign(Hub.portfolio || {}, { KEY: KEY, compute: compute, risk: risk, replay: replay, seal: seal, unseal: unseal, bundle: bundle, exportSealed: exportSealed, state: state, addTrade: addTrade, setPlan: setPlan, setCash: setCash, setCap: setCap, engineView: engineView, sync: sync, holdings: holdings, positions: positions, riskNow: riskNow, latestPlan: function (sym) { return latestPlan(read(), sym); }, view: viewOfSym, migrate: function () { return state(); }, jnow: jnow });
+  Hub.portfolio = Object.assign(Hub.portfolio || {}, { KEY: KEY, compute: compute, risk: risk, replay: replay, state: state, addTrade: addTrade, setPlan: setPlan, setCash: setCash, setCap: setCap, engineView: engineView, sync: sync, holdings: holdings, positions: positions, riskNow: riskNow, latestPlan: function (sym) { return latestPlan(read(), sym); }, view: viewOfSym, migrate: function () { return state(); }, jnow: jnow });
 
   // keep the engine's list a faithful derived view whenever the ledger or the engine's own record changes (another page may have saved a stale copy)
   try { if (BROWSER && root.document.addEventListener) root.document.addEventListener('hub:store', function (e) { var k = e && e.detail && e.detail.k; if (READY && (k === KEY || k === ESK)) { try { sync(); } catch (x) { /* ignore */ } } }); } catch (e) { /* no DOM */ }

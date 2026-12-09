@@ -66,8 +66,5 @@ test('digest: once per Tehran day after the set time, then the queue is empty', 
   assert.strictEqual(PA.digest(S, T0), null, '09:30 is before 13:30'); const noon = Date.UTC(2026, 11, 8, 10, 30); let d = PA.digest(S, noon); assert.ok(d && d.items.length === 1); assert.strictEqual(PA.digest(d.S, noon + H), null, 'only once a day');
 });
 (async () => {
-  try { const b = await PF.seal({ positions: [{ sym: 'ZZZ', qty: 7 }] }, 'correct horse'); assert.ok(!JSON.stringify(b).includes('ZZZ')); assert.deepStrictEqual((await PF.unseal(b, 'correct horse')).positions[0].qty, 7);
-    let bad = false; try { await PF.unseal(b, 'wrong passphrase'); } catch (e) { bad = true; } assert.ok(bad, 'wrong passphrase must fail'); results.push(['PASS', 'hand-over file is encrypted (AES-GCM), wrong passphrase fails']); }
-  catch (e) { results.push(['FAIL', 'hand-over file', e.message]); }
   results.forEach(r => console.log(r.join(' | '))); process.exit(results.some(r => r[0] === 'FAIL') ? 1 : 0);
 })();

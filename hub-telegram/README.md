@@ -20,11 +20,9 @@ Nothing is sent while the Hub says the data is stale. Success probability is sho
 ## Not implemented (honest list)
 Support/resistance-break and trend-change alerts beyond the invalidation level; per-target probabilities for targets 2–3; probable realization date; real portfolio (`/portfolio` lists the signals this bot issued, not your holdings).
 
-## My portfolio in Telegram (2026-12-08)
-The app can hand the bot the holdings so it can alert on stops, targets and deterioration while the app is closed.
-1. In the app: *My Investments → Alerts & Telegram → make the encrypted portfolio file* (choose a passphrase of 8+ characters). The file holds positions, plans, cash and alert settings (no trade history), encrypted with AES-256-GCM (PBKDF2, 200 000 rounds).
-2. Add the same passphrase as the repository secret `PORTFOLIO_PASSPHRASE` (Settings → Secrets and variables → Actions). The repository is public: nothing readable is ever committed or cached, only the ciphertext.
-3. Send the file to the bot in the owner chat. The bot checks that it decrypts, keeps only the encrypted copy in its state, and deletes your message if Telegram allows. Send a new file after every important change of the portfolio. `/mypf` shows the current guidance.
-What the bot sends (same code as the app: `Hub.posreview`, `Hub.palerts`): P1 immediately (stop hit, thesis level broken, validated-model sell, stale data on a holding), P2 by day up to the daily cap, a daily digest after 13:30 Tehran. Grade C (unvalidated) evidence can only produce MONITOR. No alert for a price move alone.
-Timeliness: the workflow also runs right after every `cloud-engine` run. GitHub's own scheduler still skips most 10-minute runs, so a stop alert can be hours late; an external scheduler calling the workflow every 10–15 minutes, or a small VPS running `node bot.js`, removes that limit.
-Tests: `node test/test-portfolio.js` (mock Telegram). `test-bot.js` has 3 failures that exist without these changes.
+## Signals, priorities and the delivery audit (2026-12-09)
+The bot sends the hub's own signals. It does not know any holdings and needs no passphrase (the encrypted portfolio hand-over of 2026-12-08 was removed on the owner's request).
+- **P1, always at once:** stop level hit, invalidation level broken. **P2, at once by day, held in quiet hours (23:00–07:00 Tehran):** new buy/sell signal, target reached, signal changed, levels moved, signal ended, stale data. **P3, digest only:** model-validity notes and the rest.
+- **Daily digest** at 13:30 Tehran: open signals plus what was held back. Each event id is sent (or queued) once per chat.
+- Every P1/P2/digest message has a "✓ دریافت شد" button; the press is the acknowledgement. Missed = P1 unacknowledged for 3 h, P2 for 12 h.
+- The job publishes `hub/data/alert-status.json` (counts, priorities, times only) which the app's alerts tab reads. Settings: `signals: { quietFrom, quietTo, digestHour, digestMin }` in config.

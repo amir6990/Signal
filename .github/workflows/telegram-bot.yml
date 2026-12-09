@@ -1,6 +1,6 @@
 # Telegram bot in the cloud: no PC, no VPN. Every 10 minutes GitHub's server (a) runs the live-data collector against TSETMC / TGJU / Iranian & global exchanges,
 # (b) runs the bot once (events + commands), (c) keeps the bot's state in the Actions cache (the repo is public, so no chat ids are committed).
-# Repository secrets:  TELEGRAM_BOT_TOKEN  (from @BotFather — the first chat that sends /start becomes the owner)  and, for portfolio alerts, PORTFOLIO_PASSPHRASE (the passphrase used in the app to encrypt the portfolio file).
+# Repository secrets:  TELEGRAM_BOT_TOKEN  (from @BotFather — the first chat that sends /start becomes the owner).
 name: telegram-bot
 on:
   schedule:
@@ -10,7 +10,7 @@ on:
     types: [completed]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write                   # only to publish hub/data/alert-status.json (counts, priorities, times: no chat ids, symbols or amounts)
   actions: write
 concurrency:
   group: telegram-bot
@@ -37,9 +37,15 @@ jobs:
           curl -s localhost:8791/api/monitor | python3 -c "import json,sys;d=json.load(sys.stdin);print('tracked',d['assets']['tracked'],'byStatus',d['assets']['byStatus'],'market',d['market']);[print(' ',s['id'],s['state'],s.get('lastErr')) for s in d['sources']]" || (echo collector not answering; tail -30 /tmp/collector.log)
       - name: run the bot once
         if: env.TELEGRAM_BOT_TOKEN != ''
-        env:
-          PORTFOLIO_PASSPHRASE: ${{ secrets.PORTFOLIO_PASSPHRASE }}   # decrypts the portfolio file the owner sent (only the encrypted copy is cached; repository is public)
         run: cd hub-telegram && node bot.js --once
+      - name: publish the alert status (sent / acknowledged / missed)
+        if: always() && env.TELEGRAM_BOT_TOKEN != ''
+        run: |
+          if [ -n "$(git status --porcelain hub/data/alert-status.json)" ]; then
+            git config user.name "hub-alert-bot"; git config user.email "hub-alert-bot@users.noreply.github.com"
+            git add hub/data/alert-status.json; git commit -qm "alerts: delivery status [skip ci]"
+            for i in 1 2 3 4; do git pull --rebase --autostash -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 6; done
+          fi
       - name: no token yet
         if: env.TELEGRAM_BOT_TOKEN == ''
         run: echo "TELEGRAM_BOT_TOKEN secret is not set - collector check only"

@@ -52,7 +52,7 @@
   var STRAT_IN = { 'strategy-studio': 'studio', 'rm-strategy': 'rm', 'five-forces': 'ff', kernel: 'kn', 'blue-ocean': 'bo', 'playing-to-win': 'pw' };
   var TRADE_IN = ['market-data', 'sig-stocks', 'sig-gold', 'sig-fx', 'sig-options', 'position', 'rm-trading'];
   // exact duplicates folded into another page (same checklist content)
-  var ALIAS = { 'dash': { id: 'trading-engine', tab: 'dash', key: 'hub.tradingEngine.v1' }, 'buyside-process': { id: 'ma-suite', tab: 's-ib-process', key: 'hub.ma-suite.v1' }, 'sellside-process': { id: 'ma-suite', tab: 's-ib-process', key: 'hub.ma-suite.v1' } };
+  var ALIAS = { 'model-center': { id: 'forecast', tab: 'overview', key: 'hub.forecastUI.v1' }, 'opportunities': { id: 'trade-center', tab: 'opp', key: 'hub.tradeCenter.v1' }, 'dash': { id: 'trading-engine', tab: 'dash', key: 'hub.tradingEngine.v1' }, 'buyside-process': { id: 'ma-suite', tab: 's-ib-process', key: 'hub.ma-suite.v1' }, 'sellside-process': { id: 'ma-suite', tab: 's-ib-process', key: 'hub.ma-suite.v1' } };
   function parentOf(id) {
     if (ALIAS[id]) return ALIAS[id];
     if (STRAT_IN[id]) return { id: 'strategy-engine', tab: 't-' + STRAT_IN[id], key: 'hub.strategyEngine.v1' };
@@ -92,7 +92,7 @@
     if (MOD && MAN()) sharedHere().concat(modOf('data-center') === MOD ? ['data-center'] : []).forEach(function (id) { var t = byId(id); if (t) nav.appendChild(link(id, id === 'data-center' ? 'مرکز به‌روزرسانی داده‌ها' : t.title, null, true)); });
     // module page: only this module (its own tools); the hub and the single-file build keep the system-wide links
     // the desktop application (single shell): the nine-item main menu of directive 36; every other tool stays reachable below it
-    if (root.HUB_APP) { var MAINM = [['market-dash', 'داشبورد بازار', []], ['forecast', 'مرکز پیش‌بینی', []], ['opportunities', 'فرصت‌های معاملاتی', [['trade-center', 'مرکز جامع قبلی (نمای تخصصی)']]], ['my-invest', 'سرمایه‌گذاری‌های من', []],
+    if (root.HUB_APP) { var MAINM = [['market-dash', 'داشبورد بازار', []], ['forecast', 'مرکز پیش‌بینی', []], ['trade-center', 'فرصت‌های معاملاتی', []], ['my-invest', 'سرمایه‌گذاری‌های من', []],
         ['asset', 'تحلیل دارایی', [['sig-stocks', 'سهام و صندوق‌ها'], ['sig-gold', 'طلا و سکه'], ['sig-fx', 'دلار و ارز'], ['long-view', 'بازارهای ایران: سه افق'], ['iran-macro', 'اقتصاد ایران'], ['time-price', 'سناریوهای زمان و قیمت'], ['sig-temporal', 'چرخه‌های زمانی'], ['astro', 'چرخه‌های سیاره‌ای (پژوهشی)'], ['trading-engine', 'تحلیل کامل موتور (سنگین؛ بار اول حدود یک دقیقه)']]],
         ['model-center', 'مرکز مدل‌ها', [['model-lab', 'آزمایشگاه مدل‌ها'], ['ammim', 'مدل اختصاصی هوشمند بازار (AMMIM)'], ['research', 'موتور تحقیق و انتخاب مدل']]],
         ['analysis-center', 'تحلیل و اعتبارسنجی', []], ['data-center', 'مدیریت داده', [['market-data', 'مرکز داده‌های بازار']]], ['data-sources', 'تنظیمات و کلیدها', []]];
@@ -198,7 +198,7 @@
     if (a.id === 'workbench') el.appendChild(workbenchCards());
     var more = a.tools.filter(function (id) { return (id !== a.primary || a.noMount) && toolKnown(id); });
     if (more.length) el.appendChild(h('section', { class: 'panel area-more' }, [h('h2', { text: 'Also in this area' }), h('ul', { class: 'sec-tools' }, more.map(function (id) {
-      return h('li', null, [h('a', { href: toolHref(id), text: shortTitle(id) }), AR.ARCHIVED[id] ? h('span', { class: 'chip', text: 'Archived' }) : null, h('span', { class: 'muted', text: AR.ARCHIVED[id] || toolSummary(id) })]); }))]));
+      return h('li', null, [h('a', { href: toolHref(id), text: shortTitle(id) }), AR.ARCHIVED[id] ? h('span', { class: 'chip', text: 'Archived' }) : AR.SPECIALIST[id] ? h('span', { class: 'chip', text: 'Specialist' }) : null, h('span', { class: 'muted', text: AR.ARCHIVED[id] || toolSummary(id) })]); }))]));
     return { id: a.primary || ('area-' + a.id), unmount: function () { if (t && t.unmount) { try { t.unmount(); } catch (e) { /* ignore */ } } disp.forEach(function (d) { try { d(); } catch (e) { /* ignore */ } }); } };
   }
   function workbenchCards() { var AR = A(), grid = h('section', { class: 'sec-grid', 'aria-label': 'Workbench' });

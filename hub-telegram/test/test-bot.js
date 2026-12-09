@@ -10,7 +10,7 @@ const srv = http.createServer((q, r) => { const b = []; q.on('data', c => b.push
   if (q.url.indexOf('/bot' + TOKEN + '/') !== 0) { r.statusCode = 404; return r.end(JSON.stringify({ ok: false, error_code: 404, description: 'Not Found' })); }
   let res = true; if (m === 'sendMessage') sent.push({ chat: String(p.chat_id), text: p.text }); if (m === 'getUpdates') { res = queue.splice(0); }
   r.end(JSON.stringify({ ok: true, result: res })); }); });
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hubbot-')), cfg0 = { token: TOKEN, allowedChatIds: [], hubCore: path.resolve(__dirname, '../../hub/js/core'), dataSource: { type: 'dir', dir: path.resolve(__dirname, '../../hub/data') }, intervalMinutes: 10, staleDays: 6, stateFile: path.join(dir, 'state.json'), defaults: { buy: true, sell: true, alerts: true, model: true, data: true } };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hubbot-')), cfg0 = { signals: { quietFrom: 0, quietTo: 0, digestHour: 99 }, token: TOKEN, allowedChatIds: [], hubCore: path.resolve(__dirname, '../../hub/js/core'), dataSource: { type: 'dir', dir: path.resolve(__dirname, '../../hub/data') }, intervalMinutes: 10, staleDays: 6, stateFile: path.join(dir, 'state.json'), defaults: { buy: true, sell: true, alerts: true, model: true, data: true } };
 let SC = { stale: false, tweak: null };
 async function refresh(cfg) {   // real Hub data, then re-dated like the app's acceptance fixture so opportunities are current
   const H = await feed.refresh(cfg), S = globalThis.ST, now = Date.now(), t = new Date(), ymd = t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate();

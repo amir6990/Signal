@@ -290,7 +290,8 @@
       AU.map(function (a) { var lg = a.log; return [a.fa + (a.live ? '' : ' (نمونه)'), fa(a.n, 0), a.n ? fa(a.min, 0) + ' / ' + fa(a.med, 0) + ' / ' + fa(a.max, 0) : '—', a.short.length ? fa(a.short.length, 0) + ': ' + a.short.slice(0, 6).join('، ') + (a.short.length > 6 ? ' …' : '') : '—', a.noLong.length ? fa(a.noLong.length, 0) : '—', fa(a.full, 0),
         lg ? fa(lg.kept, 0) + ' سری با تاریخچهٔ قبلی تکمیل شد' + (lg.missing ? '، ' + fa(lg.missing, 0) + ' سری دریافت‌نشده با تاریخچهٔ قبلی ماند' : '') + (lg.unit && lg.unit.length ? '؛ واحد متفاوت (مخلوط نشد): ' + lg.unit.join('، ') : '') + ' — ' + new Date(lg.at).toLocaleString('fa-IR') : '—']; })),
       h('p', { class: 'small muted', text: 'قاعده: داده‌های تازه به انتهای سری اضافه می‌شوند و ردیف رسمی جای ردیف موقت همان روز را می‌گیرد؛ سری‌ای که در یک به‌روزرسانی دریافت نشود یا کوتاه‌تر برگردد، تاریخچهٔ ذخیره‌شده‌اش را حفظ می‌کند. اگر منبع جایگزین واحد دیگری داشته باشد، دو سری مخلوط نمی‌شوند. سقف هر سری ' + fa(Hub.histMerge ? Hub.histMerge.CAP : 3000, 0) + ' ردیف. نیاز موتور: کوتاه و میان‌مدت ' + fa(NE.m, 0) + '، بلندمدت ' + fa(NE.l, 0) + '، اعتبارسنجی کامل ' + fa(NE.full, 0) + ' جلسه. در گوشی، نخستین دریافت هر نماد غیرهسته ' + fa(NE.l, 0) + ' جلسه است و تاریخچهٔ عمیق‌تر از همگام‌سازی کامپیوتر حفظ می‌شود.' })]);
-    return ctx.group([p1, p6, p2, p3, p4, p5, det]);
+    var pOF = Hub.openFresh ? Hub.openFresh.panel() : null;   // prices fetched when the app opened: source and time per series
+    return ctx.group([p1].concat(pOF ? [pOF] : [], [p6, p2, p3, p4, p5, det]));
   }
   var AKEY = 'hub.autoupd.v1';
   // automatic refresh while the hub is open: stale feeds only, never while an update is running

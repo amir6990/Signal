@@ -1280,7 +1280,7 @@
       ['Early warnings', function () { return fa(cnt('pre'), 0); }, function () { return 'تحت پایش: ' + fa(cnt('watch'), 0); }],
       ['In progress', function () { return fa(cnt('progress'), 0); }, function () { return 'خاتمه‌یافته (۷ روز): ' + fa(cnt('ended'), 0); }],
       ['New alerts', function () { var A = Hub.alerts ? Hub.alerts.load() : null; return fa(A ? A.log.filter(function (e) { return e.state === 'new'; }).length : 0, 0); }, function () { var u = U.store.get('hub.updrun.v1', null); return u && u.doneAt ? 'به‌روزرسانی ' + ago(u.doneAt) : 'به‌روزرسانی نشده'; }]]; },
-    tabs: [{ group: 'تصمیم', items: [['sum', 'داشبورد اصلی', W(sumTab)], ['opp', 'همهٔ فرصت‌ها و سیگنال‌ها', W(oppTab)], ['alerts', 'مرکز اعلان‌ها', W(alertsTab)], ['cmp', 'فهرست پایش و مقایسه', W(cmpTab)]] }]
+    tabs: [{ group: 'تصمیم', items: [['sum', 'داشبورد اصلی', W(sumTab)], ['opp', 'همهٔ فرصت‌ها و سیگنال‌ها', W(oppTab)], ['alerts', 'مرکز اعلان‌ها', W(alertsTab)], ['cmp', 'فهرست پایش و مقایسه', W(cmpTab)], ['engine', 'موتور تصمیم', W(function (ctx) { return Hub.market && Hub.market.engineTab ? Hub.market.engineTab(ctx) : ctx.panel('موتور تصمیم', [P('ماژول بازار بارگذاری نشده است.')]); })]] }]
   });
   // directive 28 · 1: everything technical in its own place — the same engine run, the same tab builders, nothing switched off
   TK.define({
