@@ -1,0 +1,38 @@
+# One cache stamp for the whole hub (see scripts/stamp.mjs).
+# Pull requests: check only — every page, manifest.js and sw.js carry the stamp in hub/build.json. PRs never bump it.
+# Default branch: after each push, bump the stamp if anything phones cache under it changed, and commit the result.
+name: build-stamp
+on:
+  pull_request:
+  push:
+    branches: [claude/iran-stock-signals-excel-guqwon]
+    paths: ['hub/js/**', 'hub/css/**', 'hub/vendor/**', 'hub/sw.js', 'hub/*.html', 'hub/build.json', 'scripts/stamp.mjs']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: build-stamp-${{ github.ref }}, cancel-in-progress: false }
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: check (pull request)
+        if: github.event_name == 'pull_request'
+        run: node scripts/stamp.mjs check && node tests/build/test_stamp.mjs
+      - name: bump and commit (default branch)
+        if: github.event_name != 'pull_request'
+        run: |
+          node scripts/stamp.mjs bump --if-changed
+          node scripts/stamp.mjs check
+          git add hub
+          if git diff --cached --quiet; then echo "stamp unchanged"; exit 0; fi
+          git config user.name "hub-build-stamp"; git config user.email "actions@users.noreply.github.com"
+          git commit -m "build: cache stamp $(node -p "require('./hub/build.json').stamp") [skip ci]"
+          for i in 1 2 3 4; do
+            git pull --rebase origin "$GITHUB_REF_NAME" || { git rebase --abort; git reset -q --hard "origin/$GITHUB_REF_NAME"; node scripts/stamp.mjs bump --if-changed; git add hub; git commit -m "build: cache stamp [skip ci]" || exit 0; }
+            git push && exit 0; sleep $((i*5))
+          done
+          exit 1
