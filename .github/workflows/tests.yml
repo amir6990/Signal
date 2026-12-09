@@ -24,7 +24,8 @@ concurrency:
 
 env:
   PLAYWRIGHT_VERSION: '1.63.0'
-  NODE_OPTIONS: '--require ./tests/ci/no-network.js'
+  # preload for test steps only (setting NODE_OPTIONS job-wide would also load it into the actions' own Node)
+  NO_NET: '--require ${{ github.workspace }}/tests/ci/no-network.js'
   TZ: 'UTC'
 
 jobs:
@@ -33,30 +34,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Valuation math (DCF, comps, LBO, Excel)
-        run: node tests/models/test_valuation_math.js
-      - name: Portfolio and alerts logic
-        run: node tests/portfolio/test_portfolio_logic.js
-      - name: Economic intelligence logic
-        run: node tests/intel/test_intel.js
-      - name: Scenario forecasts
-        run: node tests/forecast/test_scenario.js
-      - name: History data integrity
-        run: node tests/data-integrity/test_history_integrity.mjs
-      - name: TSE database client
-        run: node tests/data-integrity/test_tsedb.mjs
-      - name: Flow archive
-        run: node tests/archive/test_flows.mjs
-      - name: Flow backfill
-        run: node tests/archive/test_flows_backfill.mjs
+      - name: Logic tests
+        env:
+          NODE_OPTIONS: ${{ env.NO_NET }}
+        run: |
+          fail=0
+          for t in tests/models/test_valuation_math.js tests/portfolio/test_portfolio_logic.js tests/intel/test_intel.js \
+                   tests/forecast/test_scenario.js tests/data-integrity/test_history_integrity.mjs tests/data-integrity/test_tsedb.mjs \
+                   tests/archive/test_flows.mjs tests/archive/test_flows_backfill.mjs; do
+            echo "::group::$t"
+            if node "$t"; then r=PASS; else r=FAIL; fail=1; echo "::error title=$t::logic test failed"; fi
+            echo "::endgroup::"
+            echo "$r $t" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          exit $fail
       - name: Acceptance quick checks (report only)
         if: always()
         env:
           ACC_OUT: ${{ runner.temp }}/acceptance
+          NODE_OPTIONS: ${{ env.NO_NET }}
         run: |
           for s in a14_maint a07_levels a05_a06_models a03_history; do
             node tests/acceptance/$s.js > "$RUNNER_TEMP/$s.log" 2>&1 || echo "::warning::$s exited with $?"
@@ -65,7 +65,7 @@ jobs:
             grep -E '^(FAIL|PARTIAL|NOTBUILT)' "$RUNNER_TEMP/$s.log" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
           done
           cp "$RUNNER_TEMP"/a*.log "$ACC_OUT"/ 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: acceptance-report
@@ -77,8 +77,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
@@ -107,8 +107,8 @@ jobs:
           - group: every-tool smoke
             tests: tests/e2e/test_smoke_all_tools.js
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: Cache Playwright and its browser
@@ -120,8 +120,6 @@ jobs:
             ${{ runner.temp }}/pw
           key: pw-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
       - name: Install Playwright
-        env:
-          NODE_OPTIONS: ''
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
           [ -d node_modules/playwright ] || npm install --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
@@ -129,6 +127,8 @@ jobs:
           [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ] || npx playwright install chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
       - name: Run
+        env:
+          NODE_OPTIONS: ${{ env.NO_NET }}
         run: |
           fail=0
           for t in ${{ matrix.tests }}; do
