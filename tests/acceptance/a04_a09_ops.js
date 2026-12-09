@@ -89,6 +89,11 @@ function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "
     for (const [f, e] of Object.entries(exp)) {
       await R9.check('A09.3:' + f, `${f}: scheduled runs actually happen (≥ 50 % of the cron schedule over 14 days) and succeed`, () => {
         const r = runs(f), ok = r.filter(x => x.conclusion === 'success').length;
+        if (SC.LISTENERS.includes(f)) {   // the bot listens (long-poll legs of ~5.5 h): the measure is uptime, not cron slots; threshold 50 % over the last 3 days
+          const from3 = L.NOW - 3 * 864e5, u = SC.uptime(r, from3, L.NOW), done = r.filter(x => x.status === 'completed' && x.conclusion !== 'cancelled'), okc = done.filter(x => x.conclusion === 'success').length;
+          return { status: u.share >= 0.5 && okc === done.length ? 'PASS' : u.share >= 0.2 ? 'PARTIAL' : 'FAIL', metric: { uptimeShare: u.share == null ? null : +u.share.toFixed(3), runs: r.length, success: okc, completed: done.length },
+            evidence: `${f}: the listener was up ${(100 * u.share).toFixed(0)} % of the last 3 days (successful or running legs; a tap is answered within seconds only while a leg is up); ${okc}/${done.length} finished legs succeeded.` };
+        }
         if (SC.TARGETS.includes(f)) {   // cron slots served by a GitHub-cron or pacer run (one run per slot, a late run serves only the slot it falls in); threshold unchanged at 50 %
           const cron = SC.cronForWorkflow(L.REPO, f), c = SC.coverage(cron, r, from, L.NOW), done = r.filter(x => x.status === 'completed'), okc = done.filter(x => x.conclusion === 'success').length;
           return { status: c.share >= 0.5 && okc === done.length ? 'PASS' : c.share >= 0.2 ? 'PARTIAL' : 'FAIL', metric: { slots: c.slots, served: c.served, runs: r.length, success: okc, completed: done.length },

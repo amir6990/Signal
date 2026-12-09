@@ -4,6 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 
+const LISTENERS = ['telegram-bot.yml'];   // long-running workflows: a run that is queued or in progress counts as on time for every slot it spans
 const TARGETS = ['cloud-engine.yml', 'push-alerts.yml', 'telegram-bot.yml'];   // telegram-bot.yml is paced too: workflow_run does not fire after a cloud-engine run the pacer dispatched with GITHUB_TOKEN (observed 2026-12-09)
 const PACED_MARK = '· paced';                              // run-name suffix of a run the pacer dispatched (inputs are not visible in the runs API, run-name is)
 
@@ -67,4 +68,12 @@ function due(crons, lastRunAt, now, grace = 45 * 6e4) {
   return out;
 }
 
-module.exports = { TARGETS, PACED_MARK, parseCron, cronOf, cronForWorkflow, slotsBetween, nextSlot, prevSlot, isScheduledRun, coverage, due };
+/** Listener uptime: share of [from, to) covered by successful runs of a long-running workflow (a run covers created_at .. updated_at; a run still in progress covers until `to`).
+ * Overlap between runs counts once. This is the honest cadence measure for telegram-bot.yml, which listens instead of firing on a cron. */
+function uptime(runs, from, to) {
+  const iv = (runs || []).filter(r => r.status !== 'completed' || r.conclusion === 'success').map(r => [Math.max(from, Date.parse(r.run_started_at || r.created_at)), r.status === 'completed' ? Math.min(to, Date.parse(r.updated_at)) : to]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0]);
+  let covered = 0, end = from; for (const [a, b] of iv) { const s = Math.max(a, end); if (b > s) { covered += b - s; end = b; } }
+  return { covered, span: to - from, share: to > from ? covered / (to - from) : null, runs: iv.length };
+}
+
+module.exports = { uptime, LISTENERS, TARGETS, PACED_MARK, parseCron, cronOf, cronForWorkflow, slotsBetween, nextSlot, prevSlot, isScheduledRun, coverage, due };
