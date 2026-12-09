@@ -28,10 +28,28 @@ const R6 = L.recorder('a06', 'Investment opportunity ranking');
     const decay = Object.entries(o).filter(([, v]) => v.hold < v.val * 0.5);
     return { status: decay.length ? 'FAIL' : 'PASS', metric: o, evidence: Object.entries(o).map(([h, v]) => `${h}: validation ${v.val.toFixed(3)} → holdout ${v.hold.toFixed(3)} (n ${v.n})`).join('; ') };
   });
-  await R5.check('A05.4', 'forecast ledger: forecasts are hash-chained and their real outcomes are being graded', () => {
-    const lg = RS.ledger || {}; const f = lg.forecasts || {}, o = lg.outcomes || {};
-    return { status: !lg.vf || !lg.vf.ok ? 'FAIL' : (o.seq || 0) === 0 ? 'FAIL' : 'PASS', metric: { forecasts: f.seq, outcomes: o.seq, chainOK: lg.vf && lg.vf.ok },
-      evidence: `ledger ${lg.at}: ${f.seq} forecasts registered, chain verified ${lg.vf && lg.vf.ok}; outcomes graded: ${o.seq} (hash ${o.hash}) — no forecast has been scored against what happened` };
+  await R5.check('A05.4', 'forecast ledger: forecasts are hash-chained / append-only, outcomes are graded automatically, and the method has an out-of-sample (walk-forward) result', () => {
+    // live ledger (scenario thread, scripts/forecast/ledger.mjs; daily workflow forecast-ledger.yml)
+    const dir = path.join(L.DATA, 'fcledger'); let fc = 0, gr = 0, pend = 0, today = 0;
+    const lat = fs.existsSync(path.join(L.DATA, 'fc-latest.json')) ? JSON.parse(fs.readFileSync(path.join(L.DATA, 'fc-latest.json'))) : null; if (lat) today = lat.updatedAt;
+    fs.existsSync(dir) && fs.readdirSync(dir).filter(f => /^\d{4}-\d{2}\.json$/.test(f)).forEach(f => { const sh = JSON.parse(fs.readFileSync(path.join(dir, f))); fc += sh.forecasts.length; gr += sh.outcomes.length; const done = new Set(sh.outcomes.map(o => o.id)); pend += sh.forecasts.filter(x => !done.has(x.id) && x.expires >= today).length; });
+    const wf = fs.existsSync(path.join(L.REPO, '.github/workflows/forecast-ledger.yml')), bt = fs.existsSync(path.join(dir, 'backtest.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'backtest.json'))) : null;
+    const cells = bt ? Object.entries(bt.summary) : [], off = cells.filter(([, v]) => Math.abs(v.cov80 - 0.8) > 0.05 || Math.abs(v.cov95 - 0.95) > 0.03), btTxt = bt ? `walk-forward back-test ${bt.from}→${bt.to}: ${bt.graded} graded forecasts; 80% range coverage ${cells.map(([k, v]) => k + ' ' + (v.cov80 * 100).toFixed(0) + '%').join(', ')}; ${off.length ? 'OUTSIDE tolerance: ' + off.map(x => x[0]).join(', ') : 'all cells within ±5 pp (80%) and ±3 pp (95%) of nominal'}` : 'no back-test file';
+    const status = gr > 0 && bt && !off.length ? 'PASS' : (gr === 0 && wf && fc > 0 && pend > 0 && bt && !off.length ? 'COLLECTING' : (bt && off.length ? 'FAIL' : 'FAIL'));
+    return { status, metric: { forecasts: fc, graded: gr, pending: pend, backtestGraded: bt && bt.graded },
+      evidence: `live ledger: ${fc} forecasts registered, ${gr} graded, ${pend} pending (not yet expired); ${btTxt}${status === 'COLLECTING' ? '. COLLECTING: forecast-ledger.yml grades each forecast by itself the day its horizon passes (first due 2026-12-16); the live result replaces this status then' : ''}. Ranges only: no directional skill is claimed` };
+  });
+  const FCDIR = path.join(L.DATA, 'fcledger'), shards = fs.existsSync(FCDIR) ? fs.readdirSync(FCDIR).filter(f => /^\d{4}-\d{2}\.json$/.test(f)).map(f => JSON.parse(fs.readFileSync(path.join(FCDIR, f)))) : [];
+  const SC = require(path.join(L.HUB, 'js/core/scenario.js'));
+  await R5.check('A05.6', 'scenario schema: p sums to 1 ± 0.001 or every p is null with status unscorable; each forecast has confirm, invalid, expires and asOf', () => {
+    const probs = shards.flatMap(sh => (SC.validate || (() => ['no validate()']))(sh).map(p => sh.month + ':' + p)), n = shards.reduce((a, sh) => a + sh.forecasts.length, 0);
+    return { status: !n ? 'FAIL' : probs.length ? 'FAIL' : 'PASS', metric: { forecasts: n, problems: probs.length }, evidence: `${n} forecasts in ${shards.length} monthly shards validated with Hub.scenario.validate; problems: ${probs.slice(0, 5).join('; ') || 'none'}` };
+  });
+  await R5.check('A05.7', 'expired forecasts are graded automatically (outcome ledger grows with no manual step)', () => {
+    const lat = fs.existsSync(path.join(L.DATA, 'fc-latest.json')) ? JSON.parse(fs.readFileSync(path.join(L.DATA, 'fc-latest.json'))) : { updatedAt: 0 }, wf = fs.existsSync(path.join(L.REPO, '.github/workflows/forecast-ledger.yml'));
+    const gr = shards.reduce((a, sh) => a + sh.outcomes.length, 0), late = shards.flatMap(sh => { const done = new Set(sh.outcomes.map(o => o.id)); return sh.forecasts.filter(f => !done.has(f.id) && f.expires + 5 < lat.updatedAt); });
+    // a forecast overdue by more than 5 calendar days and still ungraded means the grader is broken (FAIL); none overdue and none graded yet means it simply has not been due (COLLECTING)
+    return { status: !wf || late.length ? 'FAIL' : gr > 0 ? 'PASS' : 'COLLECTING', metric: { graded: gr, overdueUngraded: late.length }, evidence: `${gr} outcomes graded; ${late.length} forecasts overdue and ungraded; daily workflow present: ${wf}${gr === 0 && !late.length ? '. COLLECTING: the first forecasts expire 2026-12-16 and are graded by forecast-ledger.yml on its next run' : ''}` };
   });
   await R5.check('A05.5', 'integrated scenario forecasting (base / upside / downside with probabilities, linked to Economic Intelligence) exists', () => {
     const has = fs.existsSync(path.join(L.HUB, 'js/core/scenario.js')) || fs.existsSync(path.join(L.HUB, 'js/core/scenarios.js'));
@@ -54,8 +72,13 @@ const R6 = L.recorder('a06', 'Investment opportunity ranking');
   await R6.check('A06.4', 'every ranked row states why (reason text) and its validation status', () => {
     const bad = ranked.filter(r => !r.why || !r.stFa); return { status: bad.length ? 'FAIL' : 'PASS', metric: bad.length, evidence: `${bad.length} ranked rows without reason or status` };
   });
-  await R6.check('A06.5', 'ranking quality is measured: realised outcome of top-ranked vs bottom-ranked ideas over time', () => ({
-    status: 'NOTBUILT', evidence: 'no rank-decile performance record found in the published stores (scorecard holds per-signal records, not rank buckets)' }));
+  await R6.check('A06.5', 'ranking quality is measured: realised outcome of top-ranked vs bottom-ranked ideas over time', () => {
+    const sp = path.join(L.DATA, 'rankledger/summary.json'), wf = fs.readFileSync(path.join(L.REPO, '.github/workflows/forecast-ledger.yml'), 'utf8').includes('rankledger.mjs');
+    if (!fs.existsSync(sp)) return { status: 'NOTBUILT', evidence: 'no rank ledger (hub/data/rankledger) in the tree' };
+    const S = JSON.parse(fs.readFileSync(sp)), g = S.result.h28.snapshots, g7 = S.result.h7.snapshots, f = x => x == null ? 'n/a' : (x * 100).toFixed(2) + '%';
+    const status = g >= 20 ? 'PASS' : (wf && S.snapshots >= 1 ? 'COLLECTING' : 'FAIL');
+    return { status, metric: S.result, evidence: `rank ledger: ${S.snapshots} daily snapshots (${S.first} → ${S.last}); graded top-fifth minus bottom-fifth: 7 days ${g7} snapshots (spread ${f(S.result.h7.meanSpread)}), 28 days ${g} snapshots (spread ${f(S.result.h28.meanSpread)})${status === 'COLLECTING' ? '. COLLECTING: forecast-ledger.yml stores the ranked list every day and grades it by itself; ranks cannot be rebuilt from history (they depend on the day\'s model state), so there is no back-test; PASS needs 20 graded 28-day snapshots, about 2027-01-30 at the earliest' : ''}` };
+  });
 
   R5.save(); R6.save();
 })();

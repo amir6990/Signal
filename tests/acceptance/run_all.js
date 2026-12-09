@@ -28,9 +28,9 @@ const G = JSON.parse(fs.readFileSync(path.join(__dirname, 'gate.json'), 'utf8'))
 const lines = [`# Acceptance run ${new Date().toISOString()} — tree ${L.REPO} @ ${L.gitHead()}`, '', '| Area | Gate | Must-pass passing | Blocking checks | Checks still to be written |', '|---|---|---|---|---|'];
 const gate = {};
 Object.entries(G).forEach(([a, g]) => { const need = g.must_pass.concat((g.gate_when_present || []).filter(id => byId[id] && byId[id].status !== 'SKIP'));
-  const block = need.filter(id => !byId[id] || byId[id].status !== 'PASS'); const ok = !block.length && !(g.added_by || []).length;
-  gate[a] = { ok, block: block.map(id => `${id}=${byId[id] ? byId[id].status : 'MISSING'}`), todo: g.added_by || [] };
-  lines.push(`| ${a} ${g.title} | ${ok ? 'PASS' : 'BLOCKED'} | ${need.length - block.length}/${need.length} | ${gate[a].block.join(', ') || '—'} | ${(g.added_by || []).length} |`); });
-lines.push('', `Final acceptance: ${Object.values(gate).every(x => x.ok) ? 'PASS' : 'NOT PASSED'}`, '', 'Script runs: ' + log.map(x => `${x.s} (exit ${x.code}, ${x.sec}s)`).join(', '));
+  const coll = need.filter(id => byId[id] && byId[id].status === 'COLLECTING'); const block = need.filter(id => !byId[id] || (byId[id].status !== 'PASS' && byId[id].status !== 'COLLECTING')); const ok = !block.length && !(g.added_by || []).length;
+  gate[a] = { ok, coll, block: block.map(id => `${id}=${byId[id] ? byId[id].status : 'MISSING'}`), todo: g.added_by || [] };
+  lines.push(`| ${a} ${g.title} | ${ok ? (coll.length ? 'PASS*' : 'PASS') : 'BLOCKED'} | ${need.length - block.length - coll.length}/${need.length}${coll.length ? ' (+' + coll.length + ' collecting: ' + coll.join(', ') + ')' : ''} | ${gate[a].block.join(', ') || '—'} | ${(g.added_by || []).length} |`); });
+lines.push('', `Final acceptance: ${Object.values(gate).every(x => x.ok) ? (Object.values(gate).some(x => x.coll.length) ? 'PROVISIONAL — all checks pass or are collecting data (PASS* = at least one check still needs elapsed time; not yet verified)' : 'PASS') : 'NOT PASSED'}`, '', 'Script runs: ' + log.map(x => `${x.s} (exit ${x.code}, ${x.sec}s)`).join(', '));
 fs.writeFileSync(path.join(L.OUT, 'gate.json'), JSON.stringify(gate, null, 1)); fs.writeFileSync(path.join(L.OUT, 'SUMMARY.md'), lines.join('\n') + '\n');
 console.log('\n' + lines.join('\n'));

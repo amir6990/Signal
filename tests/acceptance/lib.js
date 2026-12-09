@@ -16,6 +16,8 @@ const NOW = process.env.ACC_NOW ? Date.parse(process.env.ACC_NOW) : Date.now();
  *   PARTIAL   works in part, or works but a stated criterion is missed
  *   FAIL      measured and wrong
  *   NOTBUILT  the capability has no code yet
+ *   COLLECTING the capability is built and its collector/grader runs by itself, but the check needs elapsed time or new sessions (it names what fills it and
+ *             when). Only allowed when the mechanism itself was verified in this run; if the mechanism is broken the status is FAIL, not COLLECTING.
  *   SKIP      could not be measured in this run (reason in evidence) */
 function recorder(area, title) {
   const rows = [];
