@@ -24,10 +24,11 @@ jobs:
       - name: enumerate and fetch
         run: node scripts/archive/universe-history.mjs /tmp/uh
       - name: publish as a release asset
-        if: always() && hashFiles('/tmp/uh/universe-manifest.json') != ''
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          test -s /tmp/uh/universe-manifest.json || { echo no output; exit 1; }
           TAG="universe-history-$(date -u +%Y%m%d)"
           N=$(node -e "const m=require('/tmp/uh/universe-manifest.json');console.log(m.shares+' shares ('+m.active+' active, '+m.stopped+' stopped), '+m.priceRows+' price rows, '+m.flowRows+' extra flow rows')")
           gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" -y --cleanup-tag

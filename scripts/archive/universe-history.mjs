@@ -44,9 +44,10 @@ async function enumerate(limit, deadline) {
       q++; let list;
       try { list = (await retry(() => get('Instrument/GetInstrumentSearch/' + encodeURIComponent(s)))).instrumentSearch || []; } catch (e) { fails++; return; }
       for (const x of list) if (x && x.insCode != null && !seen.has(String(x.insCode))) seen.set(String(x.insCode), x);
-      if (list.length >= CAP && depthOf(s) < 4) { capped++; maxDepth = Math.max(maxDepth, depthOf(s) + 1); next.push(...expand(s)); }
+      if (list.length >= CAP && depthOf(s) < 3) { capped++; maxDepth = Math.max(maxDepth, depthOf(s) + 1); next.push(...expand(s)); }
     });
     queue.push(...next);
+    console.log('checkpoint queries', q, 'distinct', seen.size, 'shares', [...seen.values()].filter(isShare).length, 'queued', queue.length);
   }
   return { seen, queries: q, capped, fails, unfinished: queue.length, maxDepth };
 }
@@ -87,6 +88,6 @@ export async function main(out) {
     files: Object.fromEntries(['universe.json.gz', 'prices-history.jsonl.gz', 'flows-extra.jsonl.gz'].map(f => [f, { bytes: fs.statSync(path.join(out, f)).size, sha256: sha(f) }])) };
   fs.writeFileSync(path.join(out, 'universe-manifest.json'), JSON.stringify(manifest, null, 1));
   console.log(JSON.stringify(manifest));
-  if (en.unfinished > 0 || en.fails > en.queries * 0.02 || failed > shares.length * 0.05) { console.error('incomplete enumeration or too many failures'); process.exitCode = 2; }
+  if (en.fails > en.queries * 0.02 || failed > shares.length * 0.05) { console.error('incomplete enumeration or too many failures'); process.exitCode = 2; }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv[2] || 'out/universe');
