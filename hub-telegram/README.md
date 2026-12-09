@@ -26,3 +26,6 @@ The bot sends the hub's own signals. It does not know any holdings and needs no 
 - **Daily digest** at 13:30 Tehran: open signals plus what was held back. Each event id is sent (or queued) once per chat.
 - Every P1/P2/digest message has a "✓ دریافت شد" button; the press is the acknowledgement. Missed = P1 unacknowledged for 3 h, P2 for 12 h.
 - The job publishes `hub/data/alert-status.json` (counts, priorities, times only) which the app's alerts tab reads. Settings: `signals: { quietFrom, quietTo, digestHour, digestMin }` in config.
+
+## Signals and forecasts only (2026-12-09)
+No holdings anywhere in the bot: `/buy`, `/sell`, `/positions`, position-change alerts and the encrypted portfolio hand-over are removed, and old holdings in an existing state file are dropped on load. `/portfolio` is now `/issued` (signals the bot has issued). `/forecast` and the daily digest list the latest range forecasts (`hub/data/fc-latest.json`: volatility-scaled ranges, not a direction call).

@@ -33,6 +33,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aubot-'));
   st.digestDay = null; ok('before 13:30 no digest is sent', (await bot.deliver(cfg, st, [], DAYT)) === 0);
   // a failed send is not recorded as sent
   const before = st.audit.length, bad = Object.assign({}, cfg, { apiBase: 'http://127.0.0.1:1' }); await bot.deliver(bad, st, [{ id: 'stop:fail', type: 'alerts', text: 'x' }], DAYT); ok('an alert that failed to send is not counted as sent', st.audit.length === before);
+  // forecasts: the daily digest carries the latest range forecasts, /forecast lists them
+  { const SG = require('../signals'), S = { assets: [{ key: 'g:ons', name: 'اونس طلا' }], fcRanges: [{ asset: 'g:ons', h: 20, asOf: 1, px: 3700, range: { p80: [3500, 3900] } }, { asset: 'g:ons', h: 5, asOf: 2, px: 3781.5, range: { p80: [3646.4, 3996.2] } }, { asset: 'i:tedpix', h: 5, asOf: 2, px: 4000000, range: { p80: [3900000, 4100000] } }, { asset: 'bad', h: 5 }] };
+    const L = SG.fcLines(S, 10); ok('forecast lines: one per asset, shortest horizon, named, no holdings words', L.length === 2 && /اونس طلا/.test(L[0]) && /5 جلسه/.test(L[0]) && /3,646 تا 3,996/.test(L[0]) && !/موقعیت|سبد/.test(L.join('')), L.join(' | '));
+    const st2 = { sig: {}, dq: [], fcLines: L }; ok('daily digest includes the range forecasts', /پیش‌بینی‌های بازه‌ای/.test(SG.digest(st2, AFTER).text) && /اونس طلا/.test(SG.digest(st2, AFTER).text)); }
   // the owner presses the button of the first alert
   queue.push({ update_id: 5, callback_query: { id: 'cb1', data: 'a:' + st.audit[0].n, message: { chat: { id: 111 }, message_id: st.audit[0].msgId } } });
   await bot.pollOnce(cfg, st, null, 0); ok('pressing the button records the acknowledgement', !!st.audit[0].ackAt && !st.audit[1].ackAt);
