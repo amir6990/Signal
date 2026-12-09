@@ -13,3 +13,10 @@ node tests/e2e/test_open_fresh.js          # opening the app fetches fresh price
 data pull), a draft survives losing focus, add → restart → delete → restart of a position, a clear message for a bad
 entry, and a second open page no longer erases a position added elsewhere.
 node tests/e2e/test_update_no_reload.js     # a new app version never reloads the page under a half-typed entry (~10 s)
+
+## In CI
+
+`.github/workflows/tests.yml` runs these browser tests, the Node logic tests, `tests/test_timeframe.py` and the acceptance
+quick checks (report only) on every pull request and on code pushes to the default branch. Runs are offline:
+`tests/ci/no-network.js` is preloaded and aborts any internet request, then prints the hosts it blocked. To reproduce a CI
+run locally: `NODE_OPTIONS="--require ./tests/ci/no-network.js" node tests/e2e/test_x.js`.
