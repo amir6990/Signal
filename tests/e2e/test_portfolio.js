@@ -36,6 +36,7 @@ async function test(n, f) { try { await f(); results.push(['PASS', n]); } catch 
   await test('ledger tab shows the trades; alerts tab shows settings and the Telegram hand-over', async () => {
     await open('my-invest'); await page.click('text=دفتر معاملات'); await page.waitForTimeout(800); let t = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(t.includes(syms[0]) && t.includes('انتقال از فهرست قبلی'));
     await page.click('text=هشدارها و تلگرام'); await page.waitForTimeout(800); t = await page.evaluate(() => document.querySelector('#view').textContent); assert.ok(t.includes('PORTFOLIO_PASSPHRASE') && t.includes('سقف هشدار مهم'));
+    assert.ok(t.includes('وضعیت واقعی تلگرام') && t.includes('تلگرام راه‌اندازی نشده است'), 'with no published status the tab must say plainly that Telegram is not set up');
   });
   await test('alert settings persist across a restart', async () => {
     await page.evaluate(() => Hub.palerts.setSet({ p2cap: 3, types: { macro: false } })); await page.evaluate(() => Hub.util.store.flush()); await open('my-invest');

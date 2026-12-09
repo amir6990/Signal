@@ -119,11 +119,11 @@
       "must_pass": [
         "A09.1",
         "A09.2b",
-        "A09.3:push-alerts.yml",
+        "A09.3:telegram-bot.yml",
         "A09.5"
       ],
       "report_only": [
-        "A09.3:telegram-bot.yml",
+        "A09.3:push-alerts.yml",
         "A09.3:cloud-engine.yml"
       ],
       "owner": "portfolio / alerts thread"
