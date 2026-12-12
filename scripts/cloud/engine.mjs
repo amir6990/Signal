@@ -63,6 +63,20 @@ const vr = await pg.evaluate(() => { try {
 } catch (e) { return { err: String(e.message || e) }; } });
 log('val-report', JSON.stringify(vr).slice(0, 600));
 if (!DRY && vr && vr.strat) fs.writeFileSync(path.join(OUT, 'val-report.json'), JSON.stringify(vr, null, 1));
+// 2c · trade-level research file (not committed; uploaded as a run artifact): every back-test trade of every rule strategy and the
+// ensemble with its asset, date, result in R and round-trip cost, so history length, sector pooling and a shorter horizon can be
+// measured offline from the engine's own trades.
+const RO = process.env.RESEARCH_OUT || '';
+if (RO) { try {
+  const dump = await pg.evaluate(() => { const TU = Hub.tradeUI, BT = TU && TU._bt ? TU._bt() : null; if (!BT || !BT.strat) return { none: true };
+    const U = Hub.tradeEngine.universe ? Hub.tradeEngine.universe(Hub.tradeEngine.defaults()) : null, meta = {};
+    ((U && U.assets) || []).forEach(a => { meta[a.sym] = [a.cls, a.sector || '', a.cs || '', a.rows ? a.rows.length : 0, a.rows && a.rows.length ? a.rows[0].date || a.rows[0][0] : 0]; });
+    const syms = [], ix = {}, id = s => (ix[s] != null ? ix[s] : (ix[s] = syms.push(s) - 1)), T = [];
+    Object.keys(BT.strat).forEach(key => { Object.keys(BT.strat[key]).forEach(k => { (BT.strat[key][k] || []).forEach(x => { T.push([key, k, id(x.asset), x.d, Math.round(x.r * 1e4) / 1e4, Math.round((x.cr || 0) * 1e4) / 1e4, x.days, x.exit || '', x.rg || '', x.hk || '']); }); }); });
+    return { split: BT.split, syms, meta: syms.map(s => meta[s] || null), cols: ['key', 'strat', 'asset', 'd', 'r', 'cr', 'days', 'exit', 'rg', 'hk'], T }; });
+  fs.mkdirSync(RO, { recursive: true }); fs.writeFileSync(path.join(RO, 'bt-trades.json'), JSON.stringify(dump));
+  log('research trades', dump.none ? 'none' : dump.T.length + ' trades, ' + dump.syms.length + ' assets');
+} catch (e) { log('research trades n/a', String(e.message || e).slice(0, 300)); } }
 // 3 · export the small sets exactly like datasync.build()
 const files = await pg.evaluate(() => { const D = Hub.dataSync, S = Hub.util.store, out = [];
   const live = x => !!x && (x.meta ? (x.meta.asOfTs || x.meta.live !== false) : (x.versions || x.items ? (x.versions || x.items).length > 0 : true));

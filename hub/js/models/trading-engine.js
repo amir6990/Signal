@@ -1755,7 +1755,7 @@
       return { msg: 'ok', data: { R: R, sig: sigNow(S) }, pack: true }; });
     Hub.desktop.register('ammim', function () { return Hub.ammimlive ? Hub.ammimlive.rescore({}) : null; });
   }
-  Hub.tradeUI = { _sig: sigNow, _memoSig: function () { return MEMO && MEMO.sig; }, idleRun: idleRun, whenIdle: whenIdle, idleFor: function () { return document.hidden ? 1e12 : Date.now() - IDLE.last; }, recompute: function (why) { idleRun(why || 'به درخواست شما', true); }, pending: function () { return !!(IDLE.q.length || IDLE.busy); }, sigText: sigText, excel: excel, aiPrompt: aiPrompt, engineNow: engineNow, engineMemo: function () { return MEMO ? MEMO.R.X || MEMO.R : null; }, clearMemo: function () { MEMO = null; } };
+  Hub.tradeUI = { _bt: function () { return BT; }, _sig: sigNow, _memoSig: function () { return MEMO && MEMO.sig; }, idleRun: idleRun, whenIdle: whenIdle, idleFor: function () { return document.hidden ? 1e12 : Date.now() - IDLE.last; }, recompute: function (why) { idleRun(why || 'به درخواست شما', true); }, pending: function () { return !!(IDLE.q.length || IDLE.busy); }, sigText: sigText, excel: excel, aiPrompt: aiPrompt, engineNow: engineNow, engineMemo: function () { return MEMO ? MEMO.R.X || MEMO.R : null; }, clearMemo: function () { MEMO = null; } };
   /* directive 31 · 10: every decision section of the trading centre is a registered consumer of the integrity monitor — what it shows is
      compared field by field with the central record (same run, same version) */
   if (Hub.integrity) (function () { var MX = function () { return MEMO && (MEMO.R.X || MEMO.R); };
