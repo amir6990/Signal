@@ -135,7 +135,7 @@
   function overview() {
     var by = {}; MKT.forEach(function (m) { by[m[0]] = { id: m[0], fa: m[1], n: 0, nOpp: 0, up: 0, down: 0, flat: 0, nofc: 0, risk: null, last: null, stale: 0 }; });
     all().forEach(function (v) { var g = by[v.market]; if (!g) return; g.n++; if (v.opp && v.opp.active && v.tradable) g.nOpp++;
-      var f = v.fc.M || v.fc.S; if (!f || f.state === 'expired') g.nofc++; else g[f.dir || 'flat']++; if (f && f.state !== 'current') g.stale++; if (f && f.d && (!g.last || f.d > g.last)) g.last = f.d; });
+      var f = v.fc.M || v.fc.S; if (!f || f.state === 'expired' || !f.dir) g.nofc++; else g[f.dir]++; if (f && f.state !== 'current') g.stale++; if (f && f.d && (!g.last || f.d > g.last)) g.last = f.d; });
     return MKT.map(function (m) { var g = by[m[0]], tot = g.up + g.down + g.flat; g.dom = !tot ? null : g.up / tot >= 0.55 ? 'up' : g.down / tot >= 0.55 ? 'down' : 'flat'; return g; }).filter(function (g) { return g.n; });
   }
   function modelSummary() {

@@ -34,7 +34,7 @@ function change(a, from, to) { return '🔄 تغییر وضعیت — ' + esc(a.
 function hit(a, what, lvl) { return (what === 'stop' ? '🛑 برخورد به حد ضرر' : '🎯 رسیدن به ' + what) + ' — ' + esc(a.sym) + '\nقیمت: ' + num(a.px) + ' · سطح: ' + num(lvl); }
 function ended(a, why) { return '⚪️ سیگنال خاتمه/ابطال شد — ' + esc(a.sym) + '\n' + esc(why || ''); }
 function market(S) {
-  const L = ['📊 وضعیت بازار — ' + when(S.at)]; (S.overview || []).forEach(m => L.push('• ' + esc(m.fa) + ': ' + fa(m.n) + ' دارایی · فرصت معتبر ' + fa(m.nOpp) + ' · صعودی ' + fa(m.up) + ' / نزولی ' + fa(m.down) + ' / خنثی ' + fa(m.flat)));
+  const L = ['📊 وضعیت بازار — ' + when(S.at)]; (S.overview || []).forEach(m => L.push('• ' + esc(m.fa) + ': ' + fa(m.n) + ' دارایی · فرصت معتبر ' + fa(m.nOpp) + ' · صعودی ' + fa(m.up) + ' / نزولی ' + fa(m.down) + ' / خنثی ' + fa(m.flat) + (m.nofc ? ' · بدون پیش‌بینی جهت ' + fa(m.nofc) : '')));
   const D = S.dates; if (D && D.warn) L.push('⚠️ ' + esc(D.warn)); L.push('فرصت‌های معتبر اکنون: ' + fa(S.opps.length) + ' · نزدیک به فرصت: ' + fa(S.near.length)); return L.join('\n');
 }
 const MKALIAS = { 'بورس': 'bourse', 'صندوق': 'fund', 'ارز': 'fx', 'طلا': 'gold', 'سکه': 'gold', 'رمزارز': 'crypto', 'کالا': 'cmdty', 'جهانی': 'world' };
