@@ -1,19 +1,22 @@
 {
   "name": "finance-hub",
   "productName": "Finance Hub",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "description": "Finance Hub — personal models and Iranian trading desk (desktop)",
   "author": "Amir Darvishi",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "node prepare.js && electron-builder --win nsis --x64 --publish never"
+    "dist": "node prepare.js && electron-builder --win nsis --x64 --publish never",
+    "dist:dir": "node prepare.js && electron-builder --win --x64 --dir --publish never",
+    "pack": "node prepare.js && electron-builder --win --x64 --publish never",
+    "postinstall": "node -e \"require('fs').chmodSync('live-run.js', '755')\""
   },
   "build": {
     "appId": "ir.amir.financehub",
     "productName": "Finance Hub",
-    "artifactName": "FinanceHub-Setup.${ext}",
+    "artifactName": "FinanceHub-Setup-${version}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -23,12 +26,23 @@
       "preload.js",
       "allow.js",
       "live-run.js",
-      "live/**",
-      "public/**",
+      "live/**/*",
+      "public/**/*",
       "build/icon.png",
       "package.json"
     ],
+    "extraFiles": [
+      {
+        "from": "live/config.example.json",
+        "to": "live/config.json",
+        "filter": ["**/*"]
+      }
+    ],
     "asar": true,
+    "asarUnpack": [
+      "live/**/*"
+    ],
+    "compression": "maximum",
     "afterPack": "./afterpack.js",
     "win": {
       "target": [
@@ -40,7 +54,8 @@
         }
       ],
       "icon": "build/icon.ico",
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "verifyUpdateCodeSignature": false
     },
     "nsis": {
       "oneClick": false,
@@ -53,7 +68,12 @@
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "runAfterFinish": true,
-      "differentialPackage": false
+      "differentialPackage": false,
+      "installerHeaderIcon": "build/icon.ico",
+      "installerHeader": "build/installer-header.bmp",
+      "license": "build/license.txt",
+      "displayLanguageSelector": true,
+      "language": "1065"
     },
     "publish": [
       {
