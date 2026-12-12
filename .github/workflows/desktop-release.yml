@@ -67,7 +67,6 @@ jobs:
         working-directory: hub-desktop/dist
         run: ls -la && cat latest.yml
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request'
         with:
           name: FinanceHub-Setup-${{ steps.v.outputs.version }}
           path: hub-desktop/dist/FinanceHub-Setup.exe
