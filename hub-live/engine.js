@@ -46,7 +46,7 @@ class Engine {
     this.h = {};
     this.latestMap = {};
     this.pend = {};
-    this.iran = { open: null, day: null, state: '', at: null };
+    this.iran = { open: null, day: null, state: '', at: null, lastRegime: null };
     this.stats = { rejected: 0, dup: 0, accepted: 0, unmapped: 0, quarantined: 0 };
     this.fallbackOpen = o.fallbackOpen || null;
     this.insCodes = {};
@@ -72,9 +72,35 @@ class Engine {
     return this.h[s] || (this.h[s] = { fails: 0, ok: 0, total: 0, state: 'unknown', lastOk: null, lastErr: null, lastErrAt: null, latency: null, score: 1, mirror: 0, records: 0, rejected: 0 });
   }
 
+  /* ---------- Iran market hours (fallback when tsetmc fails) ---------- */
+  iranMarketHours(now = this.now()) {
+    const d = new Date(now);
+    const hour = d.getUTCHours();
+    const minute = d.getUTCMinutes();
+    const day = d.getUTCDay(); // 0=Sun ... 6=Sat
+    // Iran market: Sat-Wed 06:30-10:30 UTC, Thu 06:30-10:00 UTC
+    if (day >= 1 && day <= 4) { // Mon-Thu
+      const afterOpen = hour > 6 || (hour === 6 && minute >= 30);
+      const beforeClose = hour < 10 || (hour === 10 && minute <= 30);
+      return afterOpen && beforeClose;
+    }
+    if (day === 5) { // Fri
+      const afterOpen = hour > 6 || (hour === 6 && minute >= 30);
+      const beforeClose = hour < 10;
+      return afterOpen && beforeClose;
+    }
+    return false; // Sat-Sun closed
+  }
+
   marketOpen() {
-    if (this.iran.open != null && this.iran.at && this.now() - this.iran.at < 30 * 60e3) return this.iran.open;
-    return this.fallbackOpen ? this.fallbackOpen(this.now()) : null;
+    // 1) Use tsetmc data if fresh (< 30 min)
+    if (this.iran.open != null && this.iran.at && this.now() - this.iran.at < 30 * 60e3) {
+      return this.iran.open;
+    }
+    // 2) Fallback to computed Iran market hours
+    const computed = this.iranMarketHours();
+    if (process.env.HUB_LOG) console.log('[engine] marketOpen fallback:', computed, '(tsetmc data stale/missing)');
+    return computed;
   }
 
   /* ---------- Adaptive polling interval ---------- */
@@ -138,9 +164,13 @@ class Engine {
 
         if (out.meta && out.meta.marketOpen != null && id === 'tsetmc') {
           const was = this.iran.open;
-          this.iran = { open: out.meta.marketOpen, day: out.meta.day, state: out.meta.state, at: this.now() };
+          this.iran = { open: out.meta.marketOpen, day: out.meta.day, state: out.meta.state, at: this.now(), lastRegime: this.iran.lastRegime };
           if (was != null && was !== out.meta.marketOpen) {
             this.store.event('market_state', id, null, { open: out.meta.marketOpen, state: out.meta.state });
+          }
+          // Update last known regime from index
+          if (out.meta.index != null) {
+            this.iran.lastRegime = out.meta.index;
           }
         }
 
@@ -336,6 +366,14 @@ class Engine {
     const prev = this.latestMap[asset];
     const c = best.c;
 
+    // For Iranian stocks: if market closed, use last known regime for market score
+    const iran = /^s:/.test(asset);
+    let marketBias = 0;
+    if (iran && !this.marketOpen() && this.iran.lastRegime != null) {
+      // Use last known index as regime bias
+      marketBias = this.iran.lastRegime > 0 ? 1 : -1;
+    }
+
     const L = {
       asset, sym: c.sym, px: c.px, bid: c.bid, ask: c.ask, basis: c.basis,
       ts: c.ts, recv: c.recv, tsApprox: c.tsApprox, delay: c.delay,
@@ -343,7 +381,8 @@ class Engine {
       flags: c.flags, est: !!c.est,
       alt: others.map(o => ({ source: o.s, px: o.c.px, ts: o.c.ts })),
       conflict, vol: c.vol, high: c.high, low: c.low,
-      upper: c.upper, lower: c.lower, day: c.day || null
+      upper: c.upper, lower: c.lower, day: c.day || null,
+      marketBias // NEW: pass regime bias to scoring
     };
 
     L.status = this.statusOf(L, pol, now);
@@ -427,7 +466,7 @@ class Engine {
 
     return {
       at: now,
-      market: { iranOpen: this.marketOpen(), state: this.iran.state },
+      market: { iranOpen: this.marketOpen(), state: this.iran.state, lastRegime: this.iran.lastRegime },
       assets: {
         tracked: Object.keys(this.latestMap).length,
         universe: this.openAll ? null : this.universe.size,
