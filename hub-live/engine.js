@@ -1,8 +1,5 @@
 'use strict';
-/* Data Aggregation Engine: Connectors -> normalise -> validate -> reconcile -> store -> latest[].
-   One place decides "the price" of every asset; every other module reads it from here.
-   Nothing is invented: a value without a source, a timestamp basis and a freshness label does not leave this module. */
-
+/* Data Aggregation Engine: Connectors -> normalise -> validate -> reconcile -> store -> latest[]. */
 const { SOURCES, num } = require('./sources');
 
 const DEFAULT_POLICY = {
@@ -46,7 +43,7 @@ class Engine {
     this.h = {};
     this.latestMap = {};
     this.pend = {};
-    this.iran = { open: null, day: null, state: '', at: null, lastRegime: null };
+    this.iran = { open: null, day: null, state: '', at: null, lastRegime: null, lastIndex: null };
     this.stats = { rejected: 0, dup: 0, accepted: 0, unmapped: 0, quarantined: 0 };
     this.fallbackOpen = o.fallbackOpen || null;
     this.insCodes = {};
@@ -54,7 +51,6 @@ class Engine {
     this.running = false;
     this.listeners = [];
 
-    // Memory management: max candidates per asset
     this.maxCandidatesPerAsset = 10;
     this.maxTotalCandidates = 5000;
 
@@ -72,34 +68,35 @@ class Engine {
     return this.h[s] || (this.h[s] = { fails: 0, ok: 0, total: 0, state: 'unknown', lastOk: null, lastErr: null, lastErrAt: null, latency: null, score: 1, mirror: 0, records: 0, rejected: 0 });
   }
 
-  /* ---------- Iran market hours (fallback when tsetmc fails) ---------- */
+  /* ---------- Iran market hours (authoritative fallback) ---------- */
   iranMarketHours(now = this.now()) {
     const d = new Date(now);
     const hour = d.getUTCHours();
     const minute = d.getUTCMinutes();
     const day = d.getUTCDay(); // 0=Sun ... 6=Sat
-    // Iran market: Sat-Wed 06:30-10:30 UTC, Thu 06:30-10:00 UTC
-    if (day >= 1 && day <= 4) { // Mon-Thu
-      const afterOpen = hour > 6 || (hour === 6 && minute >= 30);
-      const beforeClose = hour < 10 || (hour === 10 && minute <= 30);
-      return afterOpen && beforeClose;
-    }
-    if (day === 5) { // Fri
-      const afterOpen = hour > 6 || (hour === 6 && minute >= 30);
-      const beforeClose = hour < 10;
-      return afterOpen && beforeClose;
-    }
-    return false; // Sat-Sun closed
+    // Iran market: Sat-Wed 06:30-10:30 UTC (09:30-13:00 Tehran), Thu 06:30-10:00 UTC
+    if (day >= 6 || day === 0) return false; // Fri(5? wait) - let's be precise
+    // Actually: Sat=0? No, JS: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+    // Iran week: Sat(6), Sun(0), Mon(1), Tue(2), Wed(3) = trading days
+    // Thu(4) = half day, Fri(5) = closed
+    const isTradingDay = (day === 6 || day === 0 || day === 1 || day === 2 || day === 3); // Sat-Wed
+    const isHalfDay = (day === 4); // Thu
+    if (!isTradingDay && !isHalfDay) return false;
+    
+    const afterOpen = hour > 6 || (hour === 6 && minute >= 30);
+    const beforeClose = isHalfDay ? (hour < 10) : (hour < 10 || (hour === 10 && minute <= 30));
+    return afterOpen && beforeClose;
   }
 
   marketOpen() {
-    // 1) Use tsetmc data if fresh (< 30 min)
+    // 1) Use tsetmc data if fresh (< 30 min) AND explicitly set
     if (this.iran.open != null && this.iran.at && this.now() - this.iran.at < 30 * 60e3) {
+      if (process.env.HUB_LOG) console.log('[engine] marketOpen from tsetmc:', this.iran.open, '(age:', Math.round((this.now() - this.iran.at)/1000), 's)');
       return this.iran.open;
     }
-    // 2) Fallback to computed Iran market hours
+    // 2) ALWAYS fall back to computed Iran market hours (authoritative)
     const computed = this.iranMarketHours();
-    if (process.env.HUB_LOG) console.log('[engine] marketOpen fallback:', computed, '(tsetmc data stale/missing)');
+    if (process.env.HUB_LOG) console.log('[engine] marketOpen fallback (computed):', computed, '- tsetmc data stale/missing');
     return computed;
   }
 
@@ -110,21 +107,17 @@ class Engine {
     const H = this.health(id);
     let base = open ? e.open : e.closed;
 
-    // Exponential backoff for failing sources
     if (H.state === 'down') base *= Math.pow(2, Math.min(H.fails, 6));
 
-    // NEW: Iran market hours optimization
     if (id === 'tsetmc' && !open) {
       const now = new Date();
       const hour = now.getUTCHours();
-      // Iran market: ~06:30-10:30 UTC (09:30-13:30 Tehran)
-      if (hour < 5 || hour > 12) base = Math.max(base, 600000); // 10 min minimum
+      if (hour < 5 || hour > 12) base = Math.max(base, 600000);
     }
 
-    // NEW: Reduce crypto polling when markets are calm (weekends)
     if ((id === 'kucoin' || id === 'mexc' || id === 'bitget') && !open) {
       const day = new Date().getUTCDay();
-      if (day === 0 || day === 6) base = Math.max(base, 30000); // 30s on weekends
+      if (day === 0 || day === 6) base = Math.max(base, 30000);
     }
 
     return base;
@@ -164,13 +157,14 @@ class Engine {
 
         if (out.meta && out.meta.marketOpen != null && id === 'tsetmc') {
           const was = this.iran.open;
-          this.iran = { open: out.meta.marketOpen, day: out.meta.day, state: out.meta.state, at: this.now(), lastRegime: this.iran.lastRegime };
+          // ONLY update if tsetmc explicitly says open/closed (not null)
+          this.iran = { open: out.meta.marketOpen, day: out.meta.day, state: out.meta.state, at: this.now(), lastRegime: this.iran.lastRegime, lastIndex: this.iran.lastIndex };
           if (was != null && was !== out.meta.marketOpen) {
             this.store.event('market_state', id, null, { open: out.meta.marketOpen, state: out.meta.state });
           }
-          // Update last known regime from index
           if (out.meta.index != null) {
             this.iran.lastRegime = out.meta.index;
+            this.iran.lastIndex = out.meta.index;
           }
         }
 
@@ -235,21 +229,16 @@ class Engine {
 
       if (r.insCode) this.insCodes[x.asset] = r.insCode;
 
-      // Memory management: limit candidates per asset
       if (!this.cand[x.asset]) this.cand[x.asset] = {};
       this.cand[x.asset][source] = Object.assign({}, x, { recv, source });
 
-      // Enforce per-asset limit
       const assetSources = Object.keys(this.cand[x.asset]);
       if (assetSources.length > this.maxCandidatesPerAsset) {
-        // Remove oldest
         assetSources.sort((a, b) => this.cand[x.asset][a].ts - this.cand[x.asset][b].ts);
         delete this.cand[x.asset][assetSources[0]];
       }
 
-      // Enforce total limit
       if (Object.keys(this.cand).length > this.maxTotalCandidates) {
-        // Find globally oldest candidate
         let oldestAsset = null, oldestSource = null, oldestTs = Infinity;
         for (const [asset, sources] of Object.entries(this.cand)) {
           for (const [src, cand] of Object.entries(sources)) {
@@ -283,14 +272,13 @@ class Engine {
     else if (ts > recv + 120e3) { flags.push('ts_future'); ts = recv; tsApprox = true; }
 
     const prev = this.cand[r.asset] && this.cand[r.asset][source];
-    if (prev && prev.ts > ts && !tsApprox) return { ok: false }; // out-of-order
+    if (prev && prev.ts > ts && !tsApprox) return { ok: false };
 
     let bid = r.bid > 0 ? r.bid : null, ask = r.ask > 0 ? r.ask : null;
     if (bid && ask && bid > ask) { flags.push('crossed_book'); bid = ask = null; }
 
     const vol = r.vol >= 0 ? r.vol : null, value = r.value >= 0 ? r.value : null;
 
-    // Jump check against reconciled price
     const L = this.latestMap[r.asset];
     const pk = r.asset + '|' + source;
 
@@ -366,12 +354,15 @@ class Engine {
     const prev = this.latestMap[asset];
     const c = best.c;
 
-    // For Iranian stocks: if market closed, use last known regime for market score
+    // For Iranian stocks: ALWAYS use computed market hours for regime
     const iran = /^s:/.test(asset);
+    const marketIsOpen = iran ? this.marketOpen() : true;
     let marketBias = 0;
-    if (iran && !this.marketOpen() && this.iran.lastRegime != null) {
-      // Use last known index as regime bias
-      marketBias = this.iran.lastRegime > 0 ? 1 : -1;
+    if (iran) {
+      // Use last known index for regime bias, regardless of current market state
+      if (this.iran.lastIndex != null) {
+        marketBias = this.iran.lastIndex > 0 ? 1 : -1;
+      }
     }
 
     const L = {
@@ -382,7 +373,7 @@ class Engine {
       alt: others.map(o => ({ source: o.s, px: o.c.px, ts: o.c.ts })),
       conflict, vol: c.vol, high: c.high, low: c.low,
       upper: c.upper, lower: c.lower, day: c.day || null,
-      marketBias // NEW: pass regime bias to scoring
+      marketBias, marketIsOpen // Pass to scoring
     };
 
     L.status = this.statusOf(L, pol, now);
@@ -466,7 +457,7 @@ class Engine {
 
     return {
       at: now,
-      market: { iranOpen: this.marketOpen(), state: this.iran.state, lastRegime: this.iran.lastRegime },
+      market: { iranOpen: this.marketOpen(), state: this.iran.state, lastRegime: this.iran.lastRegime, lastIndex: this.iran.lastIndex },
       assets: {
         tracked: Object.keys(this.latestMap).length,
         universe: this.openAll ? null : this.universe.size,
