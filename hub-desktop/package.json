@@ -69,9 +69,6 @@
       "uninstallerIcon": "build/icon.ico",
       "runAfterFinish": true,
       "differentialPackage": false,
-      "installerHeaderIcon": "build/icon.ico",
-      "installerHeader": "build/installer-header.bmp",
-      "license": "build/license.txt",
       "displayLanguageSelector": true,
       "language": "1065"
     },
