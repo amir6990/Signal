@@ -9,6 +9,7 @@ const DST = path.join(__dirname, 'public');
 fs.rmSync(DST, { recursive: true, force: true });
 
 // Filter function: exclude unnecessary files for desktop
+// CI passes HUB_PUBLIC="$GITHUB_WORKSPACE/hub" which is the root hub folder containing app.html, js/, css/, etc.
 const shouldCopy = (srcPath) => {
   const rel = path.relative(SRC, srcPath);
 
@@ -16,12 +17,12 @@ const shouldCopy = (srcPath) => {
   if (rel === 'data' || rel.startsWith('data' + path.sep)) return false;
 
   // Exclude PWA-specific files (desktop uses hub:// protocol, no SW needed)
-  if (rel === 'sw.js' || rel === 'workbox-*.js') return false;
+  if (rel === 'sw.js') return false;
   if (rel.startsWith('workbox-')) return false;
 
-  // Exclude PWA manifest and icons (desktop has its own installer icons)
+  // Exclude PWA manifests (desktop has its own installer icons)
   if (rel === 'manifest.webmanifest' || rel === 'manifest.json') return false;
-  if (rel.startsWith('icons' + path.sep)) return false;
+  if (rel.startsWith('manifest-') && rel.endsWith('.webmanifest')) return false;
 
   // Exclude source maps (debug only)
   if (rel.endsWith('.map')) return false;
@@ -35,6 +36,9 @@ const shouldCopy = (srcPath) => {
 
   // Exclude large unused assets
   if (rel.startsWith('assets' + path.sep) && (rel.includes('video') || rel.includes('audio'))) return false;
+
+  // Exclude icon files (desktop uses build/icon.ico)
+  if (rel.startsWith('icon') && (rel.endsWith('.png') || rel.endsWith('.ico'))) return false;
 
   return true;
 };
