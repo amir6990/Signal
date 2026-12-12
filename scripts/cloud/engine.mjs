@@ -44,6 +44,25 @@ log('engine', JSON.stringify(eng));
 // AMMIM: re-score the frozen forecasts on the fresh prices (what the app's background window does after a full update), then the central verdict again
 const am = await pg.evaluate(async () => { try { const AV = Hub.ammimlive; if (!AV || !AV.rescore) return { skip: true }; const r = await Promise.race([AV.rescore({}), new Promise(res => setTimeout(() => res('timeout'), 8 * 60000))]); const TU = Hub.tradeUI; if (TU && TU.engineNow) await TU.engineNow(true); const N = AV.nowRO(); return { ok: !!N, at: N && N.at, n: N ? Object.keys(N.by).length : 0, r: r === 'timeout' ? 'timeout' : 'done' }; } catch (e) { return { err: String(e.message || e) }; } });
 log('ammim', JSON.stringify(am));
+// 2b · validation report (read-only measurement, no rule changes): per market × horizon, every strategy's sample, hit rate, payoff,
+// out-of-sample result, doubled-cost result, drawdown and walk-forward blocks, plus the per-asset gate counts — the evidence for
+// decisions on history length, sector pooling and a shorter horizon. Written to hub/data/val-report.json.
+const vr = await pg.evaluate(() => { try {
+  const S0 = Hub.util.store.get('hub.tradingEngine.v1', null) || {}; let db = null;
+  const seek = (o, d) => { if (db || !o || typeof o !== 'object' || d > 4) return; if (o.strat && o.pools && o.split) { db = o; return; } Object.keys(o).forEach(k => seek(o[k], d + 1)); };
+  seek(S0, 0); if (!db) return { none: true, keys: Object.keys(S0).slice(0, 20) };
+  const r2 = v => typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : v;
+  const pick = (r, ks) => { const o = {}; ks.forEach(k => { if (r[k] !== undefined) o[k] = r[k] && typeof r[k] === 'object' && !Array.isArray(r[k]) ? JSON.parse(JSON.stringify(r[k], (q, v) => r2(v))) : r2(r[k]); }); return o; };
+  const strat = {}; Object.keys(db.strat || {}).forEach(key => { const o = db.strat[key], rows = {};
+    Object.keys(o.rows || {}).forEach(k => { rows[k] = pick(o.rows[k], ['n', 'hit', 'avgR', 'avgW', 'avgL', 'payoff', 'pf', 'mdd', 'mddP', 'c2', 'days', 'turnover', 'years', 'folds', 'oos', 'is', 'byRg', 'recent', 'decay', 'ok', 'fails', 'sens']); });
+    const A = o.assets || {}, ak = Object.keys(A), cnt = { assets: ak.length, ok: 0, nLt5: 0, n5to9: 0, n10to19: 0, n20p: 0, oosOk: 0, bhFail: 0 };
+    ak.forEach(a => { const x = A[a]; if (x.ok) cnt.ok++; const n = x.n || 0; if (n < 5) cnt.nLt5++; else if (n < 10) cnt.n5to9++; else if (n < 20) cnt.n10to19++; else cnt.n20p++; if ((x.on || 0) >= 8) cnt.oosOk++; if (/BH/.test(x.f || '')) cnt.bhFail++; });
+    strat[key] = { sel: o.sel, why: o.why, data: o.data, rows, assetGate: cnt }; });
+  const pools = {}; Object.keys(db.pools || {}).forEach(k => { pools[k] = JSON.parse(JSON.stringify(db.pools[k], (q, v) => r2(v))); });
+  return { at: db.at, asOf: db.asOf, from: db.from, split: db.split, eng: db.eng, ver: db.ver, lite: db.lite, nAssets: db.nAssets, nTrades: db.nTrades, cost: db.cost, minConf: db.minConf, strat, pools };
+} catch (e) { return { err: String(e.message || e) }; } });
+log('val-report', JSON.stringify(vr).slice(0, 600));
+if (!DRY && vr && vr.strat) fs.writeFileSync(path.join(OUT, 'val-report.json'), JSON.stringify(vr, null, 1));
 // 3 · export the small sets exactly like datasync.build()
 const files = await pg.evaluate(() => { const D = Hub.dataSync, S = Hub.util.store, out = [];
   const live = x => !!x && (x.meta ? (x.meta.asOfTs || x.meta.live !== false) : (x.versions || x.items ? (x.versions || x.items).length > 0 : true));
