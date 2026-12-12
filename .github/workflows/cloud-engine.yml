@@ -27,6 +27,10 @@ jobs:
           npx playwright install --with-deps chromium >/dev/null
       - name: run the engine
         run: NODE_PATH=/tmp/pw/node_modules ENGINE_MAX_MIN=30 RESEARCH_OUT=/tmp/research node scripts/cloud/engine.mjs hub
+      - name: research summary from the back-test trades (report only, no setting changed)
+        if: always()
+        run: |
+          if [ -f /tmp/research/bt-trades.json ]; then node scripts/research/pooling.mjs /tmp/research/bt-trades.json hub/data/val-report.json hub/data/research-report.json || echo "research summary failed"; fi
       - name: keep the back-test trades for research (artifact, not committed)
         if: always()
         uses: actions/upload-artifact@v4
