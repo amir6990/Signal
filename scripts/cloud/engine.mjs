@@ -73,7 +73,14 @@ if (RO) { try {
     ((U && U.assets) || []).forEach(a => { meta[a.sym] = [a.cls, a.sector || '', a.cs || '', a.rows ? a.rows.length : 0, a.rows && a.rows.length ? a.rows[0].date || a.rows[0][0] : 0]; });
     const syms = [], ix = {}, id = s => (ix[s] != null ? ix[s] : (ix[s] = syms.push(s) - 1)), T = [];
     Object.keys(BT.strat).forEach(key => { Object.keys(BT.strat[key]).forEach(k => { (BT.strat[key][k] || []).forEach(x => { T.push([key, k, id(x.asset), x.d, Math.round(x.r * 1e4) / 1e4, Math.round((x.cr || 0) * 1e4) / 1e4, x.days, x.exit || '', x.rg || '', x.hk || '']); }); }); });
-    return { split: BT.split, syms, meta: syms.map(s => meta[s] || null), cols: ['key', 'strat', 'asset', 'd', 'r', 'cr', 'days', 'exit', 'rg', 'hk'], T }; });
+    // today's gate per asset and horizon: which checks failed, the plan levels and the strategy that fired — to preview, without changing
+    // anything, which assets a different asset-level rule would let through
+    const G = []; try { const M = TU._memo ? TU._memo() : null, X = M && M.R ? (M.R.X || M.R) : null, K = X && X.decide ? X.decide().desk : null;
+      ((K && K.items) || []).forEach(x => { const hz = x.hzs || {}; ['s', 'm', 'l'].forEach(h => { const g = hz[h]; if (!g) return; const lv = g.lv || {};
+        G.push([x.key, x.sym, x.cls, h, g.view || '', g.code || '', (g.chk || []).filter(q => !q.ok).map(q => q.c).join(','), g.k || '', lv.entry || null, Number.isFinite(lv.stop) ? lv.stop : null, lv.tp || null,
+          Number.isFinite(g.rrNow) ? Math.round(g.rrNow * 100) / 100 : null, g.fired || '', x.last != null ? x.last : null, x.date || null, x.name || '']); }); }); } catch (e) { G.push(['error', String(e.message || e).slice(0, 200)]); }
+    return { split: BT.split, syms, meta: syms.map(s => meta[s] || null), cols: ['key', 'strat', 'asset', 'd', 'r', 'cr', 'days', 'exit', 'rg', 'hk'], T,
+      gcols: ['key', 'sym', 'cls', 'h', 'view', 'code', 'failed', 'strat', 'entry', 'stop', 'tp', 'rrNow', 'fired', 'last', 'date', 'name'], G }; });
   fs.mkdirSync(RO, { recursive: true }); fs.writeFileSync(path.join(RO, 'bt-trades.json'), JSON.stringify(dump));
   log('research trades', dump.none ? 'none' : dump.T.length + ' trades, ' + dump.syms.length + ' assets');
 } catch (e) { log('research trades n/a', String(e.message || e).slice(0, 300)); } }

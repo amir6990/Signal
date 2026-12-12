@@ -127,10 +127,39 @@ Object.keys(groups).forEach(g => { const [cls, h, strat] = g.split('|'); if (sel
     oosByHistory: Object.fromEntries(Object.keys(byLen).map(k => [k, slim(stats(byLen[k]))])) };
 });
 
+// ---------- E · preview of today's gate: what a class-level rule with an asset veto would let through (nothing is changed) ----------
+function posterior(tr) { // partial pooling toward the sector mean, on all trades of one class × horizon × strategy
+  const byS = {}; tr.forEach(t => { (byS[sector(t.a)] = byS[sector(t.a)] || []).push(t); }); const P = {};
+  Object.keys(byS).forEach(s => { const all2 = byS[s].map(t => t.r2), muS = mean(all2), s2 = sdev(all2) ** 2 || 1, as = {}; byS[s].forEach(t => { (as[t.a] = as[t.a] || []).push(t.r2); });
+    const keep = Object.keys(as).filter(a => as[a].length >= 3), means = keep.map(a => mean(as[a])), noise = mean(keep.map(a => s2 / as[a].length));
+    const tau2 = Math.max(1e-4, (means.length >= 3 ? sdev(means) ** 2 : 0) - (Number.isFinite(noise) ? noise : 0));
+    Object.keys(as).forEach(a => { const x = as[a], n = x.length, prec = n / s2 + 1 / tau2, m = (n * mean(x) / s2 + muS / tau2) / prec, sd = Math.sqrt(1 / prec);
+      P[a] = { n, own2: r4(mean(x)), sector: s, sectorN: all2.length, sector2: r4(muS), post: r4(m), lb90: r4(m - 1.2816 * sd) }; });
+    P['sector:' + s] = { n: 0, sector: s, sectorN: all2.length, sector2: r4(muS), post: r4(muS), lb90: r4(muS - 1.2816 * Math.sqrt(tau2)) }; });
+  return P;
+}
+const E_ = { rows: 0, byKey: {}, reasons: {}, candidates: [], current: [] };
+if (D.G && D.G.length && D.gcols) {
+  const GC = D.gcols.reduce((o, c, i) => ((o[c] = i), o), {}), ixSym = {}; SYM.forEach((s, i) => { ixSym[s] = i; });
+  const postBy = {}; const postOf = (cls, h, k) => { const g = cls + '|' + h + '|' + k; if (!postBy[g]) postBy[g] = groups[g] ? posterior(groups[g]) : {}; return postBy[g]; };
+  D.G.forEach(r => { if (r[0] === 'error') { E_.error = r[1]; return; } E_.rows++;
+    const o = Object.fromEntries(D.gcols.map(c => [c, r[GC[c]]])), key = o.cls + '|' + o.h, f = o.failed ? o.failed.split(',') : [];
+    const b = (E_.byKey[key] = E_.byKey[key] || { n: 0, up: 0, ok: 0, onlyAsset: 0, onlyAssetVetoPass: 0, assetAndMore: 0, noAssetFail: 0 }); b.n++;
+    const rs = o.view !== 'up' ? 'view:' + (o.view || 'none') : f.length ? f.join('+') : 'ok'; E_.reasons[key] = E_.reasons[key] || {}; E_.reasons[key][rs] = (E_.reasons[key][rs] || 0) + 1;
+    if (o.view !== 'up') return; b.up++;
+    if (o.code === 'ok') { b.ok++; E_.current.push(o); return; }
+    if (f.length === 1 && f[0] === 'asset') { b.onlyAsset++; const P = o.strat ? postOf(o.cls, o.h, o.strat) : {}, a = ixSym[o.sym], pa = a != null && P[a] ? P[a] : null;
+      const vr = V && V.strat && V.strat[key] && V.strat[key].rows ? V.strat[key].rows[o.strat] : null;
+      const c = Object.assign({}, o, { asset: pa, classOOS: vr && vr.oos ? { n: vr.oos.n, avgR: vr.oos.avgR, hit: vr.oos.hit, pf: vr.oos.pf } : null, classC2: vr ? vr.c2 : null, veto: !pa ? 'no own trades: sector/class only' : pa.lb90 > 0 ? 'pass' : pa.post > 0 ? 'weak' : 'fail' });
+      if (c.veto === 'pass') b.onlyAssetVetoPass++; E_.candidates.push(c); }
+    else if (f.indexOf('asset') >= 0) b.assetAndMore++; else b.noAssetFail++; });
+  E_.candidates.sort((x, y) => ((y.asset ? y.asset.post : -9) - (x.asset ? x.asset.post : -9)) || ((y.rrNow || 0) - (x.rrNow || 0)));
+}
+
 const out = { at: new Date().toISOString(), note: 'research only; no engine setting changed', split, earlierSplit: early, trades: T.length, assets: SYM.length,
   rules: { asset: 'asset trades on or before the decision date: n>=20, double-cost mean>0, BH q=10% (today\'s gate)', assetLoose: 'asset n>=10, double-cost mean>0, no multiple-testing control',
     sector: 'sector trades n>=30, double-cost mean>0, BH q=10% across sectors; every member inherits', sectorVeto: 'sector approved and the asset itself not negative (when it has 5+ trades)',
     shrink: 'partial pooling toward the sector mean; posterior mean>0', shrink90: 'partial pooling; 90% one-sided lower bound>0', all: 'no asset filter: the class strategy on every asset' },
-  C: C_, D: D_, overlap, B: B_ };
+  C: C_, D: D_, overlap, B: B_, E: E_ };
 fs.writeFileSync(OUT, JSON.stringify(out));
-console.log('research report', Object.keys(C_).length, 'C groups,', Object.keys(D_).length, 'D groups,', Object.keys(B_).length, 'B groups');
+console.log('research report', Object.keys(C_).length, 'C groups,', Object.keys(D_).length, 'D groups,', Object.keys(B_).length, 'B groups,', E_.rows, 'gate rows,', E_.candidates.length, 'asset-only candidates');
