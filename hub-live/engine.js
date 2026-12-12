@@ -423,4 +423,87 @@ class Engine {
     const noLive = uni.filter(a => !this.latestMap[a] || ['Stale', 'Offline'].includes(this.latestMap[a].status));
     const backup = Object.keys(this.latestMap).filter(a =>
       this.latestMap[a] && (PRIO[a] || []).length && this.latestMap[a].source !== (PRIO[a] || [])[0]);
-    const conf = Object.keys(this.latestMap).filter(a
+    const conf = Object.keys(this.latestMap).filter(a => this.latestMap[a].conflict);
+
+    return {
+      at: now,
+      market: { iranOpen: this.marketOpen(), state: this.iran.state },
+      assets: {
+        tracked: Object.keys(this.latestMap).length,
+        universe: this.openAll ? null : this.universe.size,
+        byStatus: by,
+        withoutLive: noLive.length,
+        withoutLiveList: noLive.slice(0, 50),
+        onBackup: backup,
+        conflicts: conf.map(a => ({ asset: a, ...this.latestMap[a].conflict })).slice(0, 30),
+        coverage: this.openAll ? null : +(1 - noLive.length / Math.max(1, uni.length)).toFixed(4)
+      },
+      sources: src,
+      stats: this.stats,
+      store: this.store.counts(),
+      events: this.store.events(30),
+      alerts: this.alerts(src, noLive, conf)
+    };
+  }
+
+  alerts(src, noLive, conf) {
+    const A = [];
+    const now = this.now();
+
+    src.forEach(s => {
+      if (s.state === 'down') A.push({ t: 'disconnect', source: s.id, text: s.name + ' قطع است: ' + (s.lastErr || '') });
+      else if (s.ageSec != null && s.ageSec > 600) A.push({ t: 'halt', source: s.id, text: s.name + ': ' + s.ageSec + ' ثانیه بدون دادهٔ جدید' });
+      if (s.latencyMs > 8000) A.push({ t: 'latency', source: s.id, text: s.name + ': تأخیر پاسخ ' + s.latencyMs + 'ms' });
+      if (s.score < 0.7 && s.state !== 'unknown') A.push({ t: 'quality', source: s.id, text: s.name + ': امتیاز کیفیت ' + s.score });
+    });
+
+    if (conf.length) A.push({ t: 'conflict', text: conf.length + ' دارایی با اختلاف قیمت بین منابع' });
+
+    const imp = ['g:geram18', 'g:price_dollar_rl', 'x:btc', 'g:sekee'].filter(a =>
+      this.latestMap[a] == null || ['Stale', 'Offline'].includes(this.latestMap[a].status));
+    if (imp.length) A.push({ t: 'important_missing', text: 'بدون داده زنده: ' + imp.join(', ') });
+
+    return A;
+  }
+
+  /* Status ages with the clock even when nothing arrives */
+  sweep() {
+    const now = this.now();
+    let n = 0;
+    Object.keys(this.latestMap).forEach(a => {
+      const L = this.latestMap[a];
+      const st = this.statusOf(L, this.policy[policyOf(a)], now);
+      if (st !== L.status) {
+        L.status = st;
+        L.statusAt = now;
+        this.store.saveLatest(a, L);
+        this.emit({ type: 'price', asset: a, px: L.px, ts: L.ts, status: st, source: L.source });
+        n++;
+      }
+    });
+    return n;
+  }
+
+  /* ---------- Scheduler ---------- */
+  start() {
+    this.running = true;
+    this.sweepT = setInterval(() => this.sweep(), 5000);
+
+    this.enabled.forEach(id => {
+      const loop = async () => {
+        if (!this.running) return;
+        try { await this.pollSource(id); } catch (e) { this.log('poll error', id, e.message); }
+        if (this.running) this.timers[id] = setTimeout(loop, this.every(id));
+      };
+      this.timers[id] = setTimeout(loop, 50 + Math.random() * 500);
+    });
+  }
+
+  stop() {
+    this.running = false;
+    clearInterval(this.sweepT);
+    Object.values(this.timers).forEach(clearTimeout);
+  }
+}
+
+module.exports = { Engine, DEFAULT_POLICY, policyOf, PRIO, prioOf };
