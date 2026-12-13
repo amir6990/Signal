@@ -72,7 +72,7 @@
   var OPPFA = { confirmed: 'تأییدشده', progress: 'فعال', pre: 'در انتظار تأیید', watch: 'تحت پایش', ended: 'منقضی', none: null };
   function opportunity(key, r) {
     if (!r) return null; var D = C().decision(Object.assign({ key: key }, r), { C: C().get(), noLedger: true }); if (!D) return null;
-    var P = C().present(Object.assign({ key: key }, r)), k = D.stage, act = (k === 'confirmed' || k === 'progress') && r.st !== 'rej' && r.st !== 'exp' && r.st !== 'nodata';   // valid = confirmed or in progress only; pre-alerts and watch are «waiting»
+    var P = C().present(Object.assign({ key: key }, r)), k = D.stage, act = (k === 'confirmed' || k === 'progress') && r.st !== 'rej' && r.st !== 'exp' && r.st !== 'nodata' && D.a9 !== 'none';   // valid = confirmed or in progress only; pre-alerts and watch are «waiting»; a decision of «عدم اقدام» is never an opportunity (2026-12-13: the bot listed «no action» items as trading opportunities)
     var statusFa = k === 'confirmed' ? 'تأییدشده' : k === 'progress' ? 'فعال' : k === 'pre' || k === 'watch' ? 'در انتظار' : k === 'ended' ? 'منقضی' : 'نامعتبر';
     return { active: act, stage: k, statusFa: statusFa, a9: D.a9, a9Fa: D.a9Fa, side: D.life && D.life.side || 'buy', why: D.life && D.life.why || r.why || '', e: D.life && D.life.e || null,
       buy: P.buy, stop: P.stop, tp: P.tp, up: P.up, inv: P.inv, rr: P.rr, conf: P.conf, rank: P.rank, hz: r.hz || null, hzc: r.hzc || 'M', av: (r.hzv && r.hzv[String(r.hzc || 'M').toLowerCase()] || {}).av || null, px: P.px, near: r.near || null, tz: r.tzState || null, p: P, D: D };
@@ -150,13 +150,16 @@
   }
   var AVN = { n: 20, oos: 8 };
   var faN = function (x) { return String(x).replace(/[0-9]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[c]; }); };   // mirrors the asset-level test in tradeengine.js (AV); shown, never applied here
+  /* confirmed structure whose central decision is «عدم اقدام» (e.g. a confirmed sell signal for an asset you do not hold): information for holders, not a trade */
+  function noAct(v) { var o = v && v.opp; return !!(o && (o.stage === 'confirmed' || o.stage === 'progress') && o.a9 === 'none'); }
+  function noActGate(v) { var w = v.opp && v.opp.D && v.opp.D.a9Why; return { code: 'noaction', fa: 'تصمیم مرکزی «عدم اقدام» است' + (w ? ': ' + String(w).slice(0, 140) : '') }; }
   function confirmed() {
     fresh(true); if (CACHE.conf) return CACHE.conf; var CC = CACHE.C, out = [];
     all().forEach(function (v) { var o = v.opp, r = CC && CC.by ? CC.by[v.key] : null; if (!o || !r || !v.tradable || (v.live && v.live.block)) return;
       if (o.stage !== 'confirmed' && o.stage !== 'progress') return;
       if (r.st === 'exp' || r.st === 'nodata' || (r.lv && r.lv.cx) || /^طرح لغو شد/.test(r.why || '')) return;   // plan cancelled (price passed the stop) or expired
       if (v.status && (v.status.code === 'stale' || v.status.code === 'nodata')) return;
-      out.push({ v: v, valid: !!o.active, side: o.side === 'sell' || o.a9 === 'sell' || o.a9 === 'close' || r.sell === 'confirmed' ? 'sell' : 'buy', gate: o.active ? { code: 'ok', fa: 'همهٔ دروازه‌های اعتبار را گذرانده' } : gateOf(r) }); });
+      out.push({ v: v, valid: !!o.active, side: o.side === 'sell' || o.a9 === 'sell' || o.a9 === 'close' || r.sell === 'confirmed' ? 'sell' : 'buy', gate: o.active ? { code: 'ok', fa: 'همهٔ دروازه‌های اعتبار را گذرانده' } : noAct(v) ? noActGate(v) : gateOf(r) }); });
     out.sort(function (a, b) { return (b.valid - a.valid) || C().cmp(a.v.opp.p, b.v.opp.p); });
     CACHE.conf = out; return out;
   }
@@ -164,7 +167,7 @@
   function blockers() {
     fresh(true); if (CACHE.blk) return CACHE.blk; var CC = CACHE.C, by = {}, n = 0, valid = 0, trades = [];
     all().forEach(function (v) { var r = CC && CC.by ? CC.by[v.key] : null; if (!r || !v.tradable) return; n++; if (v.opp && v.opp.active) { valid++; return; }
-      var g = gateOf(r); (by[g.code] = by[g.code] || { code: g.code, n: 0, fa: g.code === 'smallSample' ? 'سابقهٔ خود دارایی برای آزمون مستقل کافی نیست (کمتر از ' + faN(AVN.n) + ' معامله یا ' + faN(AVN.oos) + ' برون‌نمونه)' : g.code === 'other' ? 'سایر شرایط' : g.fa }).n++;
+      var g = noAct(v) ? noActGate(v) : gateOf(r); if (g.code === 'noaction') g = { code: 'noaction', fa: 'ساختار تأییدشده، اما تصمیم مرکزی «عدم اقدام» (مثلاً سیگنال فروش برای دارایی‌ای که ندارید)' }; (by[g.code] = by[g.code] || { code: g.code, n: 0, fa: g.code === 'smallSample' ? 'سابقهٔ خود دارایی برای آزمون مستقل کافی نیست (کمتر از ' + faN(AVN.n) + ' معامله یا ' + faN(AVN.oos) + ' برون‌نمونه)' : g.code === 'other' ? 'سایر شرایط' : g.fa }).n++;
       if (g.n != null) trades.push(g.n); });
     trades.sort(function (a, b) { return a - b; });
     CACHE.blk = { n: n, valid: valid, rows: Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n; }), need: AVN, medTrades: trades.length ? trades[Math.floor(trades.length / 2)] : null, reach: trades.filter(function (x) { return x >= AVN.n; }).length, confirmed: confirmed().length };
