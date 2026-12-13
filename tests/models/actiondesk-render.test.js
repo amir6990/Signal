@@ -24,3 +24,16 @@ const r = rows(); console.log('row1', all(r[0], n => n.tag === 'td').map(t => t.
 console.log('row2', all(r[1], n => n.tag === 'td').map(t => t.textContent).join(' | '));
 r[1].click(); console.log('after click detail:', all(el, cls('dk-detail'))[0].textContent.slice(0, 700));
 chips[2].click(); console.log('after filter', chips[2].textContent, 'rows', rows().length);
+// two lists: strict list is the default view; buy-queue trades are their own view
+const assert = require('assert');
+const nStrict = D.items.filter(i => (i.list || (i.kind === 'buy' ? 'buy' : 'strict')) === 'strict').length, nBuy = D.items.length - nStrict;
+const views = all(el, cls('dk-view'));
+assert.strictEqual(views.length, nBuy ? 2 : 0, 'view switcher shows only when buy-queue trades exist');
+if (nBuy) {
+  const el2 = Hub.actionDesk.tab({ css: () => '#888', chart: () => null }), rows2 = () => all(el2, n => n.tag === 'tr' && all(n, x => x.tag === 'td').length && all(el2, cls('dk-ladder')).some(l => all(l, x => x === n).length));
+  assert.strictEqual(rows2().length, nStrict, 'default view is the strict list');
+  all(el2, cls('dk-view'))[1].click(); assert.strictEqual(rows2().length, nBuy, 'second view lists only the buy-queue trades');
+  assert.ok(all(el2, cls('dk-method'))[0].textContent.length > 20, 'each view explains its rule');
+  all(el2, cls('dk-view'))[0].click(); assert.strictEqual(rows2().length, nStrict, 'back to the strict list');
+  console.log('views ok: strict', nStrict, 'buy', nBuy);
+}

@@ -24,6 +24,9 @@
   function pc(x, d, signed) { if (x == null || !isFinite(x)) return '—'; var s = nf(d == null ? 1 : d).format(Math.abs(x) * 100) + '٪'; return signed ? (x > 0 ? '+' : x < 0 ? '−' : '') + s : (x < 0 ? '−' : '') + s; }
   function px(x) { return x == null || !isFinite(x) ? '—' : num(x, Math.abs(x) < 100 ? 2 : 0); }
   function sign(x) { return x > 0 ? 'pos' : x < 0 ? 'neg' : ''; }
+  // two lists: the strict list (allocation and queue warnings) is the default; buy-queue trades are their own list
+  var VIEWS = [['strict', 'فهرست سخت‌گیرانه', 'اقدام‌های امروز به ترتیب اولویت'], ['buy', 'معامله‌های صف خرید', 'معامله‌های صف خرید به ترتیب امتیاز']];
+  function listOf(it) { return it.list || (it.kind === 'buy' ? 'buy' : 'strict'); }
   function kindOf(it) { return KIND[it.kind] || [it.kind, '']; }
   function inFilt(it, f) { return f === 'all' || it.kind === f || (f === 'risk' && (it.kind === 'exit' || it.kind === 'avoid')); }
 
@@ -95,9 +98,9 @@
       h('p', { class: 'dk-valid', text: it.validation || M.validation || '' })]);
   }
 
-  function ladder(D, f, sel, pick) {
-    var items = D.items.filter(function (it) { return inFilt(it, f); });
-    var all = D.items.map(function (it) { return it.exp; }).filter(function (e) { return e && isFinite(e.lo) && isFinite(e.hi); });
+  function ladder(D, V, f, sel, pick) {
+    var items = V.filter(function (it) { return inFilt(it, f); });
+    var all = V.map(function (it) { return it.exp; }).filter(function (e) { return e && isFinite(e.lo) && isFinite(e.hi); });
     var lo = Math.min(-0.05, Math.min.apply(null, all.map(function (e) { return e.lo; }).concat([0]))), hi = Math.max(0.05, Math.max.apply(null, all.map(function (e) { return e.hi; }).concat([0])));
     var head = ['', 'نماد', 'اقدام', 'ورود', 'حد ضرر', 'افق', 'احتمال', 'بازده خالص مورد انتظار', '', 'امتیاز'];
     var body = items.map(function (it) { var k = kindOf(it), e = it.exp || {};
@@ -143,25 +146,41 @@
   function tab(ctx) {
     var D = data(), wrap = h('div', { class: 'desk', dir: 'rtl' });
     if (!D) { wrap.appendChild(h('section', { class: 'panel' }, [h('h2', { text: 'میز اقدام' }), h('p', { text: 'فهرست امروز هنوز به این دستگاه نرسیده است. از «مرکز به‌روزرسانی» داده‌ها را دریافت کنید.' })])); return wrap; }
-    var f = 'all', sel = D.items[0] || null, main = h('div', { class: 'dk-main' }), side = h('div', { class: 'dk-side' });
-    var counts = {}; D.items.forEach(function (it) { counts[it.kind] = (counts[it.kind] || 0) + 1; });
+    var byView = {}; VIEWS.forEach(function (v) { byView[v[0]] = D.items.filter(function (it) { return listOf(it) === v[0]; }); });
+    var views = VIEWS.filter(function (v) { return v[0] === 'strict' || byView[v[0]].length; });
+    var view = 'strict', f = 'all', sel = byView.strict[0] || null;
+    var main = h('div', { class: 'dk-main' }), side = h('div', { class: 'dk-side' }), counts = {};
+    var countsBox = h('div', { class: 'dk-counts' }), title = h('h2'), chips = h('div', { class: 'dk-filt', role: 'tablist', 'aria-label': 'نوع اقدام' }), method = h('p', { class: 'dk-method muted small' });
     var strip = h('div', { class: 'dk-strip' }, [
       h('div', null, [h('span', { class: 'muted', text: 'فهرست برای ' }), h('strong', { text: D.meta.forDay || '' })]),
-      h('div', null, [h('span', { class: 'muted', text: 'داده تا ' }), h('strong', { text: D.meta.dataThrough || '' })]),
-      h('div', { class: 'dk-counts' }, Object.keys(KIND).filter(function (k) { return counts[k]; }).map(function (k) { return h('span', { class: 'dk-kind ' + KIND[k][1], text: KIND[k][0] + ' ' + num(counts[k]) }); }))]);
-    var chips = h('div', { class: 'dk-filt', role: 'tablist', 'aria-label': 'نوع اقدام' }, FILT.filter(function (x) { return x[0] === 'all' || (x[0] === 'risk' ? counts.exit || counts.avoid : counts[x[0]]); }).map(function (x) { return h('button', { type: 'button', role: 'tab', class: 'chip', dataset: { f: x[0] }, 'aria-selected': x[0] === f ? 'true' : 'false', text: x[1], onclick: function () { f = x[0]; paint(); } }); }));
+      h('div', null, [h('span', { class: 'muted', text: 'داده تا ' }), h('strong', { text: D.meta.dataThrough || '' })]), countsBox]);
+    var switcher = views.length > 1 ? h('div', { class: 'dk-views', role: 'tablist', 'aria-label': 'فهرست' }, views.map(function (v) {
+      return h('button', { type: 'button', role: 'tab', class: 'dk-view', dataset: { v: v[0] }, 'aria-selected': v[0] === view ? 'true' : 'false', onclick: function () { if (view === v[0]) return; view = v[0]; f = 'all'; sel = byView[view][0] || null; build(); } },
+        [h('span', { text: v[1] }), h('span', { class: 'dk-vn', text: num(byView[v[0]].length) })]); })) : null;
     function pick(it) { sel = it; paint(); }
+    function build() {
+      var V = byView[view]; counts = {}; V.forEach(function (it) { counts[it.kind] = (counts[it.kind] || 0) + 1; });
+      U().clear(countsBox); Object.keys(KIND).filter(function (k) { return counts[k]; }).forEach(function (k) { countsBox.appendChild(h('span', { class: 'dk-kind ' + KIND[k][1], text: KIND[k][0] + ' ' + num(counts[k]) })); });
+      title.textContent = (VIEWS.filter(function (v) { return v[0] === view; })[0] || VIEWS[0])[2];
+      U().clear(chips);
+      var kinds = FILT.filter(function (x) { return x[0] === 'all' || (x[0] === 'risk' ? counts.exit || counts.avoid : counts[x[0]]); });
+      if (kinds.length > 2) kinds.forEach(function (x) { chips.appendChild(h('button', { type: 'button', role: 'tab', class: 'chip', dataset: { f: x[0] }, 'aria-selected': x[0] === f ? 'true' : 'false', text: x[1], onclick: function () { f = x[0]; paint(); } })); });
+      method.textContent = (view === 'buy' ? D.meta.methodBuy : D.meta.method) || '';
+      if (switcher) Array.prototype.forEach.call(switcher.children, function (b) { b.setAttribute('aria-selected', b.dataset.v === view ? 'true' : 'false'); });
+      paint();
+    }
     function paint() {
       U().clear(main); U().clear(side);
       Array.prototype.forEach.call(chips.children, function (b) { b.setAttribute('aria-selected', b.dataset.f === f ? 'true' : 'false'); });
-      main.appendChild(ladder(D, f, sel, pick));
+      main.appendChild(ladder(D, byView[view], f, sel, pick));
       if (sel) side.appendChild(detail(ctx, D, sel));
     }
-    paint();
+    build();
     wrap.appendChild(strip);
-    wrap.appendChild(h('div', { class: 'dk-head' }, [h('h2', { text: 'اقدام‌های امروز به ترتیب اولویت' }), chips]));
+    if (switcher) wrap.appendChild(switcher);
+    wrap.appendChild(h('div', { class: 'dk-head' }, [title, chips]));
     wrap.appendChild(h('div', { class: 'dk-grid' }, [main, side]));
-    if (D.meta.method) wrap.appendChild(h('p', { class: 'dk-method muted small', text: D.meta.method }));
+    wrap.appendChild(method);
     wrap.appendChild(h('section', { class: 'panel' }, [h('h2', { text: 'سابقهٔ قاعده‌های فعال' }), modelsTable(D)]));
     wrap.appendChild(h('div', { class: 'dk-two' }, [h('section', { class: 'panel' }, [h('h2', { text: 'دفتر پیش‌بینی زنده' }), logTable(D)]), h('section', { class: 'panel' }, [h('h2', { text: 'نمادهای بدون اقدام و دلیل آن' }), noSigTable(D)])]));
     return wrap;
@@ -171,13 +190,14 @@
   function excel(b) {
     var D = data(); if (!D) return;
     var opt = { rightToLeft: true };
-    var s = b.sheet('میز اقدام', [2, 6, 12, 26, 16, 14, 14, 14, 18, 8, 10, 10, 12, 12, 12, 10, 60, 40, 40, 50, 40], opt);
+    var s = b.sheet('میز اقدام', [2, 16, 6, 12, 26, 16, 14, 14, 14, 18, 8, 10, 10, 12, 12, 12, 10, 60, 40, 40, 50, 40], opt);
     s.title('میز اقدام — اقدام‌های امروز به ترتیب اولویت', 'فهرست برای ' + (D.meta.forDay || '') + ' · داده تا ' + (D.meta.dataThrough || '') + ' · توصیهٔ سرمایه‌گذاری نیست');
-    var H = ['رتبه', 'نماد', 'نام', 'اقدام', 'ورود از', 'ورود تا', 'حد ضرر', 'اهداف', 'افق (جلسه)', 'R/R', 'احتمال', 'بازده مورد انتظار', 'کران پایین', 'کران بالا', 'امتیاز', 'دلیل‌ها', 'تأیید', 'ابطال', 'ریسک‌ها', 'وضعیت اعتبارسنجی'];
+    var H = ['فهرست', 'رتبه', 'نماد', 'نام', 'اقدام', 'ورود از', 'ورود تا', 'حد ضرر', 'اهداف', 'افق (جلسه)', 'R/R', 'احتمال', 'بازده مورد انتظار', 'کران پایین', 'کران بالا', 'امتیاز', 'دلیل‌ها', 'تأیید', 'ابطال', 'ریسک‌ها', 'وضعیت اعتبارسنجی'];
     H.forEach(function (t, i) { s.put(1 + i, 4, t, 'hdr'); });
-    D.items.forEach(function (it, r) { var e = it.exp || {}, y = 5 + r;
-      var v = [it.rank, it.sym || '', it.name || '', it.actFa || kindOf(it)[0], it.entry ? it.entry.lo : null, it.entry ? it.entry.hi : null, it.stop, (it.tgt || []).join(' / '), it.horizon, it.rr, it.prob, e.m, e.lo, e.hi, it.score, (it.why || []).join('؛ '), it.confirm || '', it.invalid || '', (it.risks || []).join('؛ '), it.validation || ''];
-      v.forEach(function (x, i) { var fm = i === 10 || (i >= 11 && i <= 13) ? 'pct' : i === 9 ? 'dec' : typeof x === 'number' ? 'money' : null; s.put(1 + i, y, x == null ? null : x, typeof x === 'number' ? 'calc' : 'wrap', fm); }); });
+    var rowsX = D.items.filter(function (it) { return listOf(it) === 'strict'; }).concat(D.items.filter(function (it) { return listOf(it) === 'buy'; }));
+    rowsX.forEach(function (it, r) { var e = it.exp || {}, y = 5 + r;
+      var v = [listOf(it) === 'buy' ? 'معامله‌های صف خرید' : 'سخت‌گیرانه', it.rank, it.sym || '', it.name || '', it.actFa || kindOf(it)[0], it.entry ? it.entry.lo : null, it.entry ? it.entry.hi : null, it.stop, (it.tgt || []).join(' / '), it.horizon, it.rr, it.prob, e.m, e.lo, e.hi, it.score, (it.why || []).join('؛ '), it.confirm || '', it.invalid || '', (it.risks || []).join('؛ '), it.validation || ''];
+      v.forEach(function (x, i) { var fm = i >= 11 && i <= 14 ? 'pct' : i === 10 ? 'dec' : typeof x === 'number' ? 'money' : null; s.put(1 + i, y, x == null ? null : x, typeof x === 'number' ? 'calc' : 'wrap', fm); }); });
     var m = b.sheet('سابقهٔ قاعده‌ها', [2, 34, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 50], opt);
     m.title('سابقهٔ قاعده‌های فعال (آزمون رو‌به‌جلو، پس از هزینه)', 'هر دوره جداگانه: تعداد سیگنال، درصد موفق، میانگین بازده خالص، بیشترین افت');
     var hh = ['قاعده', 'افق'];
