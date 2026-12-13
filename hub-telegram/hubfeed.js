@@ -45,7 +45,8 @@ function plain(v) {   // one asset as plain data (no functions) — what the mes
 }
 function snapshot(H) {
   const U = H.unified, D = U.datesInfo(), opps = U.opps().map(plain), near = U.near().map(x => Object.assign(plain(x.v), { nearWhy: x.why })), all = U.all();
+  const confirmed = U.confirmed ? U.confirmed().map(x => Object.assign(plain(x.v), { valid: x.valid, side: x.side, gate: x.gate.fa })) : [], blockers = U.blockers ? U.blockers() : null;
   const stAt = k => { const v = globalThis.ST && ST[k]; return v && (v.at || v.upd) || null; };
-  return { fcRanges: (globalThis.ST && globalThis.ST['hub.fclatest.v1']) || [], at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
+  return { fcRanges: (globalThis.ST && globalThis.ST['hub.fclatest.v1']) || [], at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, confirmed, blockers, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
 }
 module.exports = { refresh, snapshot, plain, isF, load };

@@ -89,7 +89,7 @@ async function deliver(cfg, st, events, now) {
   const cut = now - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/forecast — پیش‌بینی‌های بازه‌ای امروز', '/asset نماد — جزئیات یک دارایی', '/signals [فیلتر] [صفحه] — نزدیک به معتبر شدن', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/forecast — پیش‌بینی‌های بازه‌ای امروز', '/asset نماد — جزئیات یک دارایی', '/signals [buy|sell] [فیلتر] [صفحه] — فقط سیگنال‌های تأییدشده (معتبر، سپس تأیید ساختاری با دلیل)', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -102,7 +102,8 @@ async function onMessage(cfg, st, S, msg) {
     case '/opportunities': return M.oppList(S, args);
     case '/find': return M.find(S, args);
     case '/menu': return HELP;
-    case '/signals': return M.nearList(S, args);
+    case '/signals': return M.confList(S, args);
+    case '/near': return M.nearList(S, args);
     case '/forecast': { const L = SG.fcLines(S, 12); return L.length ? '📈 پیش‌بینی‌های بازه‌ای (بازهٔ محتمل ۸۰٪؛ نه پیش‌بینی جهت)\n' + L.join('\n') + '\n\n⚠️ اطلاع‌رسانی است، نه دستور معامله.' : 'پیش‌بینی بازه‌ای در دسترس نیست.'; }
     case '/issued': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
       return 'سیگنال‌های صادرشده:\n' + L.map(s => (s.open ? '🟢 باز' : '⚪️ بسته (' + ({ stop: 'حد ضرر', ended: 'ابطال/پایان' }[s.closed] || s.closed) + ')') + ' · ' + M.esc(s.sym) + ' · ' + (s.kind === 'sell' ? 'فروش' : 'خرید') + ' · حد ضرر ' + M.num(s.stop) + ' · ' + M.when(s.first) + (s.hit.length ? ' · اهداف رسیده: ' + M.fa(s.hit.map(i => i + 1).join('،')) : '')).join('\n'); }

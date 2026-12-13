@@ -108,7 +108,14 @@
     var bar = h('div', { class: 'dirbar', title: g.up + ' صعودی · ' + g.flat + ' خنثی · ' + g.down + ' نزولی' }, [h('i', { class: 'u', style: 'width:' + pu + '%' }), h('i', { class: 'f', style: 'width:' + pf + '%' }), h('i', { class: 'd', style: 'width:' + pd + '%' })]);
     return h('div', { class: 'htile', style: '--i:' + i }, [h('div', { class: 't' }, [h('b', { text: g.fa }), h('span', { text: fa(g.n, 0) + ' دارایی' })]), bar,
       h('div', { class: 'm' }, [h('span', null, [document.createTextNode('▲ '), h('b', { text: fa(g.up, 0) })]), h('span', null, [document.createTextNode('● '), h('b', { text: fa(g.flat, 0) })]), h('span', null, [document.createTextNode('▼ '), h('b', { text: fa(g.down, 0) })]), h('span', null, [document.createTextNode('فرصت '), h('b', { text: fa(g.nOpp, 0) })])]),
-      h('div', { class: 'm' }, [h('span', { text: g.dom ? 'غالب: ' + DIRFA[g.dom] : 'پیش‌بینی جاری ندارد' }), g.nofc ? h('span', { text: fa(g.nofc, 0) + ' بدون پیش‌بینی جاری' }) : null])]); }
+      h('div', { class: 'm' }, [h('span', { text: g.dom ? 'غالب: ' + DIRFA[g.dom] + hzTag(g) : 'دید جهت‌دار معتبر ندارد' }), g.nodir ? h('span', { title: 'برای این دارایی‌ها مدل جهت (رشد/افت) رد شده و فقط سقف/کف و ریسک منتشر می‌شود؛ این «خنثی» نیست', text: fa(g.nodir, 0) + ' بدون مدل جهت' }) : null, g.nofc ? h('span', { text: fa(g.nofc, 0) + ' بدون پیش‌بینی جاری' }) : null])]); }
+  function hzTag(g) { var t = g.hz && g.hz.S && !g.hz.M ? ' (۵ جلسه)' : g.hz && g.hz.M && !g.hz.S ? ' (۲۰ جلسه)' : ''; return t + (g.dirTrial && !g.dirOk ? ' · آزمایشی' : g.dirTrial ? ' · ' + fa(g.dirOk, 0) + ' تأییدشده' : ''); }
+  function blockersEl() { var B = UN.blockers ? UN.blockers() : null; if (!B || !B.n) return null;
+    return h('div', { class: 'small' }, [P('چرا صفر؟ ' + fa(B.n, 0) + ' دارایی قابل‌معامله بررسی شد؛ هر دارایی با اولین دروازه‌ای که رد شده شمرده شده:', 'small')].concat(B.rows.slice(0, 6).map(function (r) { return P('• ' + r.fa + ': ' + fa(r.n, 0), 'small'); }))
+      .concat(B.medTrades != null ? [P('میانهٔ معاملات آزمون‌پذیرِ هر دارایی در تاریخچه: ' + fa(B.medTrades, 0) + ' (لازم: ' + fa(B.need.n, 0) + ')؛ فقط ' + fa(B.reach, 0) + ' دارایی به این حد می‌رسند.', 'small muted')] : [])); }
+  function confirmedEl(ctx) { var L = UN.confirmed ? UN.confirmed().filter(function (x) { return !x.valid; }) : []; if (!L.length) return null;
+    return h('div', null, [h('div', { class: 'sec-h' }, [h('h3', { text: 'تأیید ساختاری — بدون اعتبار آماری مستقل' }), h('small', { text: 'فرصت معتبر نیستند؛ فقط برای اطلاع' })]),
+      table(['نماد', 'جهت', 'وضعیت ساختار', 'دروازهٔ ردشده'], L.map(function (x) { var o = x.v.opp; return [x.v.sym, x.side === 'sell' ? 'فروش/خروج' : 'خرید', (x.side === 'sell' ? 'برگشت نزولی تأییدشده' : 'ساختار خرید تأییدشده'), x.gate.fa]; }))]); }
 
   /* what «زنده / تأخیردار / کهنه-قطع» count: assets that have a live quote source in the collector, by asset class, with the reason per asset */
   function liveBreakdown() {
@@ -147,14 +154,15 @@
         kcard(1, 'پیش‌بینی جاری', curF, 'از ' + fa(trk, 0) + ' دارایی قابل‌معامله', '', ringEl(trk ? curF / trk * 100 : 0, 'var(--accent-2)')),
         kcard(2, 'سلامت داده زنده', lv && lv.connected ? fa(Math.round(okp), 0) + '٪' : '—', lv && lv.connected ? fa(ok, 0) + ' از ' + fa(lv.n, 0) + ' قیمت قابل‌استفاده' : 'جمع‌آوری‌کنندهٔ زنده وصل نیست', lv && lv.connected ? (okp >= 80 ? 'good' : okp >= 50 ? 'warn' : 'crit') : '', lv && lv.connected ? ringEl(okp, okp >= 80 ? 'var(--good)' : okp >= 50 ? 'var(--warn)' : 'var(--crit)') : null),
         kcard(3, 'مدل تأییدشده', ms.n.approved, 'آزمایشی: ' + fa(ms.n.trial, 0)), kcard(4, 'هشدار', al.length, al.length ? 'در جدول هشدارها' : 'هشداری نیست', al.length ? 'warn' : '')]),
-      h('div', { class: 'sec-h' }, [h('h3', { text: 'بازارها' }), h('small', { text: 'جهت پیش‌بینی ۲۰ جلسه‌ای · رنگ به معنی خوب/بد نیست' })]), h('div', { class: 'heat' }, ov.map(heatTile)),
+      h('div', { class: 'sec-h' }, [h('h3', { text: 'بازارها' }), h('small', { text: 'جهت پیش‌بینی ۲۰ جلسه‌ای (اگر مدل جهتِ ۲۰ جلسه رد شده باشد: ۵ جلسه) · «بدون مدل جهت» خنثی نیست · رنگ به معنی خوب/بد نیست' })]), h('div', { class: 'heat' }, ov.map(heatTile)),
       h('div', { class: 'sec-h' }, [h('h3', { text: 'برترین فرصت‌ها' }), h('small', { text: opps.length ? 'روی کارت بزنید تا تحلیل کامل باز شود' : '' })]),
-      opps.length ? h('div', { class: 'ocards' }, opps.slice(0, 6).map(function (v, i) { return oppCard(v, ctx, i); })) : emptyState('NO ACTION — اکنون فرصت معتبری نیست', f0.tone === 'sev-warn' ? f0.cause : 'هیچ دارایی همزمان این‌ها را ندارد: آزمون مستقل خودِ دارایی (Walk-Forward، برون‌نمونه، هزینهٔ دوبرابر)، شرط ورود، حد ضرر و داده‌ٔ تازه. تصمیم نهایی: عدم اقدام.')];
+      opps.length ? h('div', { class: 'ocards' }, opps.slice(0, 6).map(function (v, i) { return oppCard(v, ctx, i); })) : h('div', null, [emptyState('NO ACTION — اکنون فرصت معتبری نیست', f0.tone === 'sev-warn' ? f0.cause : 'هیچ دارایی همزمان این‌ها را ندارد: آزمون مستقل خودِ دارایی (Walk-Forward، برون‌نمونه، هزینهٔ دوبرابر)، شرط ورود، حد ضرر و داده‌ٔ تازه. تصمیم نهایی: عدم اقدام.'), blockersEl()])];
+    var cfe = confirmedEl(ctx); if (cfe) vis.push(cfe);
     if (near.length) { vis.push(h('div', { class: 'sec-h' }, [h('h3', { text: 'نزدیک به فرصت' }), h('small', { text: 'هنوز معتبر نیستند' })]), h('div', { class: 'ocards' }, near.slice(0, 4).map(function (x, i) { var v = x.v; return v.opp && ladder(v) ? oppCard(v, ctx, i) : null; }).filter(Boolean))); }
     // 1 market overview
-    secs.push(ctx.panel('۱ · نمای کلی بازارها', [table(['بازار', 'دارایی', 'پیش‌بینی غالب (۲۰ جلسه)', 'فرصت معتبر', 'بدون پیش‌بینی جاری', 'آخرین داده'],
-      ov.map(function (g) { return [g.fa, fa(g.n, 0), g.dom ? DIRFA[g.dom] + ' (' + fa(g.up, 0) + ' صعودی · ' + fa(g.down, 0) + ' نزولی · ' + fa(g.flat, 0) + ' خنثی)' : 'پیش‌بینی جاری ندارد', fa(g.nOpp, 0), fa(g.nofc, 0), g.last ? sh(g.last) : '—']; })),
-      P('«پیش‌بینی غالب» جهت بیشتر دارایی‌های آن بازار است و دستور معامله نیست. پیش‌بینی منقضی‌شده جاری حساب نمی‌شود.', 'small muted')]));
+    secs.push(ctx.panel('۱ · نمای کلی بازارها', [table(['بازار', 'دارایی', 'پیش‌بینی غالب', 'بدون مدل جهت', 'فرصت معتبر', 'تأیید ساختاری', 'بدون پیش‌بینی جاری', 'آخرین داده'],
+      ov.map(function (g) { return [g.fa, fa(g.n, 0), g.dom ? DIRFA[g.dom] + hzTag(g) + ' (' + fa(g.up, 0) + ' صعودی · ' + fa(g.down, 0) + ' نزولی · ' + fa(g.flat, 0) + ' خنثی)' : 'دید جهت‌دار معتبر ندارد', fa(g.nodir || 0, 0), fa(g.nOpp, 0), fa(g.nConf || 0, 0), fa(g.nofc, 0), g.last ? sh(g.last) : '—']; })),
+      P('«پیش‌بینی غالب» جهت بیشتر دارایی‌های آن بازار است و دستور معامله نیست. «بدون مدل جهت» یعنی مدل جهت برای آن گروه و افق در آزمون رد شده و فقط سقف/کف و ریسک منتشر می‌شود — این «خنثی» نیست. «تأیید ساختاری» یعنی ساختار قیمت تأیید شده ولی دارایی آزمون مستقل اعتبار را نگذرانده؛ فرصت معتبر نیست.', 'small muted')]));
     // 2 valid opportunities
     var top = opps.slice(0, 10), none;
     if (!top.length) { var f = freshness(); none = [P('در حال حاضر فرصت معاملاتی معتبری وجود ندارد.', 'h5'), P('علت: ' + (f.tone === 'sev-warn' ? f.cause : 'هیچ دارایی همزمان شرایط ورود، حد ضرر و نسبت سود به ریسک را ندارد؛ سیگنال ساختگی تولید نمی‌شود.') + (f.action ? ' اقدام: ' + f.action : ''))]; }
