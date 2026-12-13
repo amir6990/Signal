@@ -1,0 +1,57 @@
+# Screenshots of the real hub pages for a look review (scripts/ui/screens.js), on pull requests that change the look.
+# Report only: the PNGs are kept as the run's "screens" artifact for 14 days; nothing is committed or published.
+name: screens
+
+on:
+  pull_request:
+    paths:
+      - 'design/**'
+      - 'hub/css/**'
+      - 'hub/vendor/fonts/**'
+      - 'scripts/ui/**'
+      - '.github/workflows/screens.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLAYWRIGHT_VERSION: '1.63.0'
+  TZ: 'Asia/Tehran'
+
+jobs:
+  screens:
+    name: Screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Cache Playwright and its browser
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ${{ runner.temp }}/pw
+          key: pw-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+      - name: Install Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          [ -d node_modules/playwright ] || npm install --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+          npx playwright install-deps chromium
+          [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ] || npx playwright install chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Take the screenshots
+        run: node scripts/ui/screens.js screens | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: screens
+          path: screens/
+          retention-days: 14
