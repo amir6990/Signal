@@ -25,7 +25,7 @@ jobs:
         shell: bash   # explicit bash = -eo pipefail, so a failing check piped into tee still fails the step
     env:
       GH_TOKEN: ${{ github.token }}
-      W: ${{ runner.temp }}/desk
+      W: /tmp/desk
       TZ: UTC
     steps:
       - uses: actions/checkout@v5
@@ -56,7 +56,7 @@ jobs:
           exit $rc
       - name: rebuild the scores and the calibration (fixed pipeline)
         if: steps.data.outputs.skip != '1'
-        working-directory: ${{ runner.temp }}/desk
+        working-directory: /tmp/desk
         run: |
           python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/scores.py" new.npz scores.npz | tee scores.log
           python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/calib.py" new.npz scores.npz calib.npz calib.json | tee calib.log
@@ -65,7 +65,7 @@ jobs:
         run: python3 -I scripts/desk/check.py model "$W/scores.log" scripts/desk/lock.json "$W/new.npz" | tee "$W/check-model.json"
       - name: build the desk
         if: steps.data.outputs.skip != '1'
-        working-directory: ${{ runner.temp }}/desk
+        working-directory: /tmp/desk
         run: |
           cp "$GITHUB_WORKSPACE/hub/data/desk-forecast-log.csv" out/forecast_log.csv; cp out/forecast_log.csv log-before.csv
           BOTH=1 DATAR="$GITHUB_WORKSPACE/hub/data/" python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/deskbuild.py" new.npz out | tee desk.log
