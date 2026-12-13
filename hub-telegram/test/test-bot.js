@@ -100,6 +100,13 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
     ok('live listener ends at maxMs', Date.now() - t0 >= 3500 && Date.now() - t0 < 9000, Date.now() - t0);
     ok('live listener answered a command that arrived mid-run', lr.handled >= 1 && sent.some(m => /وضعیت سیستم/.test(m.text)), JSON.stringify(sent.map(m => m.text.slice(0, 30))));
     ok('live listener answer latency is small (poll loop, not a cycle)', seen > 0 && seen < 4000, seen); }
+  // --- daily desk job: a failed day keeps the old desk and the summary says why; a passed day says nothing extra
+  { const H2 = await feed.refresh(cfg), asOf = ST['hub.actiondesk.v1'].meta.asOf;
+    ST['hub.deskstatus.v1'] = { ok: false, at: '2026-12-14T12:00:00Z', code: 'coverage', deskAsOf: asOf, fa: 'میز اقدام امروز منتشر نشد: تعداد نمادهای معامله‌شده کمتر از معمول بود.' };
+    const S2 = feed.snapshot(H2); ok('failed daily job is shown with the old desk', M.deskSummary(S2).some(l => /منتشر نشد/.test(l)));
+    ST['hub.deskstatus.v1'] = { ok: true, at: '2026-12-14T12:00:00Z', deskAsOf: asOf }; ok('passed daily job adds no warning', !M.deskSummary(feed.snapshot(H2)).some(l => /منتشر نشد/.test(l)));
+    ST['hub.deskstatus.v1'] = { ok: false, code: 'fetch', deskAsOf: '2026-01-01', fa: 'میز اقدام امروز منتشر نشد: x' }; ok('an old failure about another desk is not shown', !M.deskSummary(feed.snapshot(H2)).some(l => /منتشر نشد/.test(l)));
+    delete ST['hub.deskstatus.v1']; }
   // --- bad token path: API error does not leak the token
   const bad = Object.assign({}, cfg, { token: 'BAD:TOKENXYZ' }); let em = ''; try { await bot.api(bad, 'getMe', {}); } catch (e) { em = e.message; } ok('wrong token -> clean error, token not echoed', /Not Found/.test(em) && em.indexOf('TOKENXYZ') < 0, em);
   srv.close(); console.log('\n' + pass + ' pass, ' + fail + ' fail'); process.exit(fail ? 1 : 0);

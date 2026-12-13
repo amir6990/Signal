@@ -116,7 +116,9 @@ function deskItem(S, args) {
 function deskSummary(S) {
   const K = S.desk; if (!K) return ['میز اقدام: در دسترس نیست'];
   const k = K.kinds || {}, L = ['📋 میز اقدام (داده تا ' + esc(K.dataThrough || '—') + ')', '• فهرست سخت‌گیرانه: ' + fa(K.strict.length) + ' مورد' + (k.alloc ? ' — سبد ' + fa(k.alloc) : '') + (k.sq ? ' · هشدار صف فروش ' + fa(k.sq) : '') + (k.bq ? ' · هشدار صف خرید ' + fa(k.bq) : '') + ' → /opportunities', '• معامله‌های صف خرید: ' + fa(K.buy.length) + ' نماد → /trades', '• بدون قاعدهٔ فعال امروز: ' + fa(K.noSig) + ' نماد'];
-  const age = deskAge(S); if (age) L.push(age); return L;
+  const age = deskAge(S); if (age) L.push(age);
+  if (K.job && K.job.ok === false && K.job.deskAsOf === K.asOf) L.push('⚠️ ' + esc(K.job.fa));
+  return L;
 }
 
 const REC = { HOLD: 'نگهداری (HOLD)', SELL: 'فروش (SELL)', REDUCE: 'کاهش (REDUCE)', ADD: 'افزودن (ADD)', NA: 'عدم اقدام (NO ACTION)' };
