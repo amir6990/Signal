@@ -10,6 +10,7 @@
  *                           → a small JSON-safe summary (numbers only; the published file hub/data/symta.json holds one per symbol)
  *   book(snap)              live order book of one instrument from Hub.data.tse.session().by[insCode] → summary (desktop only)
  *   pe(info)                P/E from Hub.data.tse.quote() (TSETMC's estimatedEPS field) → summary
+ *                           (extra.codal, from Hub.codal on the computer, adds the trailing-twelve-month P/E from Codal statements)
  *   lines(T, extra)         the summary as sections of Persian rows [{h, rows:[[label, value, tone]], note}] — one wording for both apps
  *
  * Methods (fixed, no fitted parameter):
@@ -188,9 +189,16 @@
       ['صف', K.queue === 'buy' ? 'صف خرید در سقف مجاز روز' : K.queue === 'sell' ? 'صف فروش در کف مجاز روز' : 'صف نیست', K.queue === 'buy' ? 'pos' : K.queue === 'sell' ? 'neg' : ''],
       ['دامنهٔ مجاز روز', num(K.dn) + ' تا ' + num(K.up)]], note: 'لحظهٔ دریافت از TSETMC' + (X.bookAt ? ': ' + X.bookAt : '') + '.' });
     else S.push({ h: 'دفتر سفارش در برابر تابلو', rows: isF(T.lastGap) ? [['آخرین معامله در برابر قیمت پایانی (پایان جلسه)', pc(T.lastGap, 2, true), tone(T.lastGap)]] : [], note: X.bookWhy || 'دفتر سفارش زنده فقط در برنامهٔ رایانه (از TSETMC روی رایانهٔ شما) نشان داده می‌شود.' });
-    var E = X.pe;
-    S.push({ h: 'ارزش‌گذاری (P/E)', rows: E && E.pe ? [['P/E بر پایهٔ EPS برآوردی', num(E.pe, 1) + ' — EPS برآوردی ثبت‌شده در TSETMC: ' + num(E.eps, 0) + ' ریال'], E.sector ? ['P/E گروه', num(E.sector, 1)] : null].filter(Boolean) : [],
-      note: (E && E.pe ? '' : (X.peWhy || 'P/E بر پایهٔ EPS برآوردی TSETMC فقط در برنامهٔ رایانه گرفته می‌شود.') + ' ') + 'P/E دوازده‌ماههٔ اخیر (TTM) به صورت‌های مالی کدال نیاز دارد و ماژول کدال هنوز ساخته نشده است.' });
+    var E = X.pe, Q = X.codal && X.codal.eps, qpx = (E && E.price) || T.px, qpe = Q && qpx > 0 && Q.ttm > 0 ? qpx / Q.ttm : null, VR = [];
+    if (E && E.pe) VR.push(['P/E بر پایهٔ EPS برآوردی', num(E.pe, 1) + ' — EPS برآوردی ثبت‌شده در TSETMC: ' + num(E.eps, 0) + ' ریال']);
+    if (Q) { VR.push(['P/E چهار فصل اخیر (کدال)', qpe ? num(qpe, 1) : 'معنادار نیست: سود ۱۲ ماه اخیر منفی یا صفر است', qpe ? '' : 'neg']);
+      VR.push(['EPS چهار فصل اخیر', num(Q.ttm, 0) + ' ریال (' + Q.how + ')', tone(Q.ttm)]); }
+    if (E && E.sector) VR.push(['P/E گروه', num(E.sector, 1)]);
+    var vn = [];
+    if (!(E && E.pe)) vn.push(X.peWhy || 'P/E بر پایهٔ EPS برآوردی TSETMC فقط در برنامهٔ رایانه گرفته می‌شود.');
+    if (Q) vn.push('EPS چهار فصل از «' + Q.title + '» در کدال، دورهٔ ' + num(Q.months, 0) + ' ماهه منتهی به ' + Q.end + (Q.cons ? '، تلفیقی' : '') + (Q.audited ? '، حسابرسی‌شده' : '، حسابرسی‌نشده') + '؛ P/E با ' + (E && E.price ? 'قیمت لحظه‌ای TSETMC' : 'آخرین قیمت پایانی') + '. اگر میان این دوره‌ها افزایش سرمایه شده باشد، EPS دوره‌ها بر تعداد سهام متفاوت است و این جمع آن را تعدیل نمی‌کند.');
+    else vn.push(X.codalWhy || 'P/E دوازده‌ماههٔ اخیر (TTM) از صورت‌های مالی کدال فقط در برنامهٔ رایانه گرفته می‌شود.');
+    S.push({ h: 'ارزش‌گذاری (P/E)', rows: VR, note: vn.join(' ') });
     return S; }
 
   // individual net inflow per session, last 20 sessions (billion rial): bars up = net buying by individuals, down = net selling

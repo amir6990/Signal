@@ -86,9 +86,13 @@
     TA.lines(T, X).forEach(function (sec) { var ch = null;
       if (sec.h === 'قدرت خریدار و ورود پول') { var svg = TA.flowSVG(T); if (svg) { ch = h('figure', { class: 'dk-ta-chart' }, [h('figcaption', { class: 'muted small', text: 'ورود (سبز) و خروج (قرمز) خالص پول حقیقی در ۲۰ جلسهٔ اخیر، میلیارد ریال' })]); ch.insertAdjacentHTML('afterbegin', svg); } }
       box.appendChild(h('section', { class: 'dk-ta-sec' }, [h('h5', { text: sec.h }), sec.rows.length ? fieldGrid(sec.rows) : null, ch, sec.note ? h('p', { class: 'muted small', text: sec.note }) : null])); });
+    var CL = X.codal && X.codal.letters;   // the company's latest announcements, read from Codal on this computer
+    if (CL && CL.length) box.appendChild(h('section', { class: 'dk-ta-sec' }, [h('h5', { text: 'اطلاعیه‌های اخیر کدال' }),
+      h('ul', { class: 'dk-ta-letters' }, CL.slice(0, 6).map(function (L) { return h('li', null, [L.url ? h('a', { href: L.url, target: '_blank', rel: 'noopener', text: L.title }) : document.createTextNode(L.title), h('span', { class: 'muted small', text: ' ' + L.t })]); })),
+      h('p', { class: 'muted small', text: 'از کدال روی همین رایانه' + (X.codal.at ? '، ' + new Date(X.codal.at).toLocaleString('fa-IR') : '') + '.' })]));
   }
   function taLive(sym, box) {
-    var TS = Hub.data && Hub.data.tse, X = LIVE[sym] = LIVE[sym] || {}; if (!TS || !TS.session || X.busy || (X.at && Date.now() - X.at < 90000)) return;
+    var TS = Hub.data && Hub.data.tse, X = LIVE[sym] = LIVE[sym] || {}; taCodal(sym, box); if (!TS || !TS.session || X.busy || (X.at && Date.now() - X.at < 90000)) return;
     X.busy = 1; X.bookWhy = 'در حال دریافت دفتر سفارش از TSETMC…'; taBody(box, sym);
     TS.session().then(function (s) { var code = null; Object.keys(s.by || {}).some(function (k) { if (s.by[k].sym === sym) { code = k; return true; } return false; });
       if (!code) throw new Error('نماد در دیده‌بان امروز TSETMC پیدا نشد');
@@ -96,6 +100,16 @@
       return TS.quote(code).then(function (q) { X.pe = Hub.symta.pe(q); X.peWhy = X.pe && X.pe.pe ? null : 'TSETMC برای این نماد EPS برآوردی نداد.'; }, function (e) { X.peWhy = 'P/E از TSETMC گرفته نشد: ' + (e && e.message || e) + '.'; }); })
       .catch(function (e) { X.book = null; X.bookWhy = 'TSETMC روی این رایانه در دسترس نبود: ' + (e && e.message || e); })
       .then(function () { X.busy = 0; X.at = Date.now(); if (box.isConnected) taBody(box, sym); });
+  }
+  // Codal (announcements and trailing-twelve-month EPS) from this computer; cached 12 hours in hub.codal.v1
+  function taCodal(sym, box) {
+    var C = Hub.codal, X = LIVE[sym]; if (!C || X.codalBusy) return;
+    var E = C.cached(sym); if (E) { X.codal = E; X.codalWhy = E.eps ? null : 'P/E چهار فصل اخیر از کدال: ' + (E.why || 'صورت مالی خوانده نشد') + '.'; }
+    if (E && Date.now() - E.at < 12 * 36e5) { if (box.isConnected) taBody(box, sym); return; }
+    X.codalBusy = 1; if (!E) X.codalWhy = 'در حال گرفتن صورت مالی از کدال…';
+    C.get(sym).then(function (r) { X.codal = r; X.codalWhy = r.eps ? null : 'P/E چهار فصل اخیر از کدال: ' + (r.why || 'صورت مالی خوانده نشد') + '.'; },
+      function (e) { if (!X.codal) X.codalWhy = 'کدال روی این رایانه در دسترس نبود: ' + (e && e.message || e) + '.'; })
+      .then(function () { X.codalBusy = 0; if (box.isConnected) taBody(box, sym); });
   }
   function taSection(it) { if (!it.sym || it.kind === 'alloc') return null;
     var box = h('div', { class: 'dk-ta-body' }), det = h('details', { class: 'dk-ta' }, [h('summary', { text: 'تحلیل تکنیکال' }), box]);
