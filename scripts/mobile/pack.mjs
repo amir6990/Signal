@@ -10,6 +10,9 @@
  *   px       per symbol on the desk (trades, warnings and no-signal names): closes aligned to cal (null = no trade)
  *   q        per symbol: last session's [last price, change vs previous close, traded value (rial), live flag]
  *   names    per symbol: [company name, sector]
+ *   ent      per symbol on the desk's buy list: the last 15 sessions as [date, high, low, yesterday's close, close, live]
+ *            so the phone can check the entry day itself (a one-price day at the upper limit = a full buy queue, no entry)
+ *   snap     when the newest stock snapshot was taken: {date, time, open, asOf} (a mid-session snapshot is not the close)
  *   mkt      dollar, tether, Emami coin, 18k gold, ounce: last N daily closes and the latest value with its date
  * Nothing here is a model output: prices only, copied from the published files. No setting, weight or threshold is read.
  *
@@ -58,7 +61,8 @@ export function build() {
   const names = {}, head = tail.head || base.head, watch = head && head.stores && head.stores['hub.sigstocks.v1'] && head.stores['hub.sigstocks.v1'].watch;
   for (const w of watch || []) if (w && w.symbol && want.has(w.symbol)) names[w.symbol] = [w.name || '', w.sector || w.csName || ''];
 
-  const px = {}, q = {}; let missing = 0;
+  const px = {}, q = {}, ent = {}; let missing = 0;
+  const buySyms = new Set(D.items.filter((it) => it.kind === 'buy').map((it) => it.sym)), tailCal = cal.slice(-15);
   for (const sym of want) {
     const m = all[sym]; if (!m || !m.size) { missing++; continue; }
     const row = cal.map((d) => { const r = m.get(d); return r ? (r.close > 0 ? r.close : r.last) : null; });
@@ -67,6 +71,7 @@ export function build() {
     const ds = [...m.keys()].sort((a, b) => a - b), last = m.get(ds[ds.length - 1]), prevClose = last.yclose > 0 ? last.yclose : (ds.length > 1 ? m.get(ds[ds.length - 2]).close : null);
     const p = last.last > 0 ? last.last : last.close;
     q[sym] = [p, prevClose > 0 ? +(p / prevClose - 1).toFixed(5) : null, last.val || null, last.live ? 1 : 0, ds[ds.length - 1]];
+    if (buySyms.has(sym)) ent[sym] = tailCal.map((d) => m.get(d)).filter(Boolean).map((r) => [r.date, r.high || null, r.low || null, r.yclose || null, r.close > 0 ? r.close : (r.last || null), r.live ? 1 : 0]);
   }
 
   // gold, coin, FX: TGJU daily closes
@@ -81,11 +86,13 @@ export function build() {
   }
 
   const ixl = idx.get(cal[cal.length - 1]), ixp = idx.get(cal[cal.length - 2]);
+  const hm = (head && head.stores && head.stores['hub.sigstocks.v1'] && head.stores['hub.sigstocks.v1'].meta) || {}, ses = hm.session || {};
+  const snap = { date: ses.date || null, time: ses.time || null, open: !!ses.open, asOf: hm.asOf || null };
   return {
     version: 1, builtAt: new Date().toISOString(), sessions: cal.length,
     src: { desk: deskF.publishedAt || null, deskAsOf: (D.meta || {}).asOf || null, stocks: (tail.head || {}).publishedAt || null, base: (base.head || {}).publishedAt || null, tgju: (tg || {}).publishedAt || null },
     cal, idx: { c: cal.map((d) => (idx.get(d) || {}).close || null), last: ixl && ixl.close, chg: ixl && ixp ? +(ixl.close / ixp.close - 1).toFixed(5) : null, live: !!(ixl && ixl.live) },
-    names, px, q, mkt, missing
+    names, px, q, ent, snap, mkt, missing
   };
 }
 

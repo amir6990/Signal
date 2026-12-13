@@ -18,12 +18,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const $ = s => w.docume
 let fail = 0; const ok = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' :: ' + (x || '').slice(0, 300))); if (!c) fail++; };
 async function settle() { for (let i = 0; i < 60; i++) { await sleep(100); if (!$('#view .boot')) break; } await sleep(150); }
 await settle();
-const routes = ['#/', '#/desk', '#/desk?l=strict', '#/s/' + encodeURIComponent('گشان'), '#/s/' + encodeURIComponent('فولاد'), '#/s/' + encodeURIComponent('سبد سه‌بخشی'), '#/search?q=' + encodeURIComponent('فو'), '#/search', '#/record?m=BQ10_hi'];
+const routes = ['#/market', '#/warn', '#/prev', '#/prev?f=out', '#/nosig', '#/desk?l=buy', '#/desk', '#/desk?l=strict', '#/s/' + encodeURIComponent('گشان'), '#/s/' + encodeURIComponent('فولاد'), '#/s/' + encodeURIComponent('سبد سه‌بخشی'), '#/search?q=' + encodeURIComponent('فو'), '#/search', '#/record?m=BQ10_hi'];
 for (const r of routes) { w.location.hash = r; await sleep(50); await settle(); const h = $('#view').innerHTML;
   ok('route ' + decodeURIComponent(r) + ' (' + h.length + ' chars)', h.length > 300 && !/نمایش ممکن نشد|داده نرسید/.test(h), h.slice(0, 400)); }
 w.location.hash = '#/s/' + encodeURIComponent('گشان'); await sleep(50); await settle();
 ok('technical analysis section on the symbol page (when data/symta.json exists)', !fs.existsSync(path.join(HUB, 'data/symta.json')) || /تحلیل تکنیکال/.test($('#view').innerHTML));
 ok('buy item shows entry band and stop/target', /بازهٔ ورود/.test($('#view').innerHTML) && /حد ضرر/.test($('#view').innerHTML));
+ok('buy item shows its sell-queue risk', /خطر صف فروش/.test($('#view').textContent));
+const stale = /پیگیری پیشنهاد/.test($('#view').textContent);
+if (stale) ok('a past entry is checked against that day, not written as a future condition', /پیگیری پیشنهاد/.test($('#view').textContent) && !/زمان ورود این پیشنهاد/.test($('#view').textContent) && !/^تأیید$/m.test($('#view').innerText || ''), $('#view').textContent.slice(0, 400));
 w.document.querySelector('[data-codal]').click(); await sleep(9500); ok('codal failure explained', /در دسترس/.test($('#codal').textContent), $('#codal').textContent);
 ok('home has status banner', true);
 w.location.hash = '#/'; await settle();
@@ -33,7 +36,25 @@ ok('[hidden] always hides (the sheet backdrop no longer blocks taps)', /\[hidden
 ok('no amber in the Midnight look', !/#c8a15a|#8a6a2a/i.test(css));
 ok('page cannot scroll sideways', /html,body\{[^}]*overflow-x:hidden/.test(css));
 const home = $('#view').textContent;
+ok('nothing invalid on home: no "no valid list" explanation', !/فهرست معتبری نیست|منتشر نشد|آخرین فهرست/.test(home), home.slice(0, 300));
+ok('home holds orders only: no market strip, tiles, follow-up card or no-signal count', !$('#view .strip') && !$('#view .hero') && !/پیگیری فهرست|بدون سیگنال/.test(home), home.slice(0, 300));
+ok('home is either orders or the one empty line', /دستور (خرید|فروش)|هشدار صف فروش/.test(home) || home.trim() === 'الان دستور اجرایی معتبری نیست.', home.slice(0, 300));
+w.document.querySelector('#more').click(); await sleep(50);
+ok('secondary pages reachable from the menu', ['#/market', '#/prev', '#/nosig', '#/record'].every(h => w.document.querySelector('#sheet a[href="' + h + '"]')));
+w.document.querySelector('#sheet a[href="#/nosig"]').click(); await sleep(50); ok('menu link closes the sheet', w.document.querySelector('#sheet').hidden);
+ok('no "expired" badge and no guarantee wording', !/زمانش گذشته/.test(home) && !/تضمین سود نیست/.test(home), home.slice(0, 300));
+ok('three-part basket moved off the main screen', !/سبد سه‌بخشی/.test(home));
+const tilePage = $('.hero') ? home : (w.location.hash = '#/prev', await settle(), $('#view').textContent);
+const links = [...w.document.querySelectorAll('.hero > a')].map(a => a.getAttribute('href'));
+ok('summary tiles are links to their lists', links.length === 3 && links.every(Boolean) && links.includes('#/nosig'), JSON.stringify(links));
+for (const href of links) { w.location.hash = href; await settle(); ok('tile ' + href + ' opens a list', w.document.querySelectorAll('#view .row').length > 0 || /موردی نیست|معتبری نیست|تمام شده/.test($('#view').textContent), $('#view').textContent.slice(0, 200)); }
+w.location.hash = '#/prev?f=all'; await settle();
+const prevTxt = $('#view').textContent;
+ok('previous list counts entered vs queued', /صف خرید/.test(prevTxt) && w.document.querySelectorAll('#view .row').length > 100, prevTxt.slice(0, 300));
+w.location.hash = '#/record?m=BQ10_hi'; await settle();
+ok('basket explained in plain words on the record page', /یک‌سوم در طلای ۱۸ عیار/.test($('#view').textContent));
+w.location.hash = '#/'; await settle();
 ok('no "next session" wording left on home', !/پایانی\s+جلسه\S*\s+بعد|جلسه\S*\s+پس\s+از\s+[۰-۹]/.test(home), home.slice(0, 300));
-ok('rule average labelled once, not as a per-symbol forecast', /میانگین تاریخی/.test(home) && !/بازده مورد انتظار/.test(home));
+ok('rule average labelled once, not as a per-symbol forecast', /میانگین تاریخی/.test(home + prevTxt) && !/بازده مورد انتظار/.test(home + prevTxt));
 console.log('home text sample:', $('#view').textContent.replace(/\s+/g, ' ').slice(0, 300));
 console.log(fail ? fail + ' failed' : 'all passed'); process.exit(fail ? 1 : 0);
