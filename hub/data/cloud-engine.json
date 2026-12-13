@@ -1,8 +1,8 @@
 {
- "at": "2026-12-13T05:28:46.983Z",
+ "at": "2026-12-13T07:26:35.045Z",
  "update": {
   "why": "done",
-  "ms": 366178
+  "ms": 228123
  },
  "engine": {
   "ok": true,
@@ -10,11 +10,13 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1797139701991,
+  "at": 1797146751479,
   "n": 737,
   "r": "done"
  },
  "pulled": [
+  "hub.news.v1",
+  "hub.modellab.v1",
   "hub.central.v1",
   "hub.learn.v1",
   "hub.missed.v1",
@@ -23,12 +25,10 @@
   "hub.sigoptions.v1",
   "hub.sigtemporal.v1",
   "hub.longview.v1",
-  "hub.news.v1",
   "hub.sig-gold.v1",
   "hub.sig-fx.v1",
   "hub.sigglobal.v1",
   "hub.research.v1",
-  "hub.modellab.v1",
   "hub.ammim.v1",
   "hub.ammimnow.v1",
   "hub.sigstocks.v1"
@@ -41,14 +41,27 @@
    "within5": 1134
   },
   "after": {
-   "n": 1676,
-   "max": 20261212,
-   "atMax": 1104,
-   "within5": 1134
+   "n": 1677,
+   "max": 20261213,
+   "atMax": 1031,
+   "within5": 1129
   },
   "tail": {
-   "published": false,
-   "why": "not-advanced"
+   "published": true,
+   "shards": 3,
+   "last": 20261213,
+   "tail": 40,
+   "sinceBase": 2,
+   "base": {
+    "publishedAt": "2026-12-09T07:25:49.363Z",
+    "shards": 17,
+    "last": 20261209
+   },
+   "baseStale": false,
+   "baseRepub": {
+    "done": false,
+    "why": "not-due"
+   }
   }
  },
  "files": [
