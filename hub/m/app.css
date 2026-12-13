@@ -123,10 +123,14 @@ details.card[open] summary::after{content:"－"}
 /* round 3: tracking the previous list */
 a.card.go{display:block;color:inherit;text-decoration:none}
 a.card.go:active{opacity:.85}
-.card details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
-.card details summary{list-style:none;cursor:pointer;color:var(--accent)}
-.card details summary::-webkit-details-marker{display:none}
-.card details summary::after{content:"＋";float:left;color:var(--muted)}
-.card details[open] summary::after{content:"－"}
+.card details.orig{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.card details.orig summary{list-style:none;cursor:pointer;color:var(--accent)}
+.card details.orig summary::-webkit-details-marker{display:none}
+.card details.orig summary::after{content:"＋";float:left;color:var(--muted)}
+.card details.orig[open] summary::after{content:"－"}
 .empty a{display:inline-block;margin-top:8px}
 .stamp{padding:2px 2px 8px}
+.ta>summary.h3{cursor:pointer;margin:0;list-style-position:inside}
+.ta[open]>summary.h3{margin-bottom:8px}
+.ta .h3{margin-top:10px}
+.ta-chart svg{width:100%;height:auto;display:block}

@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var BASE = new URL('../data/', location.href).href;
-  var VERSION = '3';
+  var VERSION = '4';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var view = $('#view'), title = $('#title'), back = $('#back'), tabs = $('#tabs'), sheet = $('#sheet');
 
@@ -133,7 +133,7 @@
   }
 
   /* ---------- data ---------- */
-  var D = { desk: null, status: null, mob: null, codal: null, at: 0, err: {} };
+  var D = { desk: null, status: null, mob: null, codal: null, ta: null, at: 0, err: {} };
   function getJSON(name) {
     return fetch(BASE + name + '?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' }).then(function (r) {
       if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
@@ -147,7 +147,8 @@
       one('actiondesk.json', function (j) { D.desk = j && j.stores && j.stores['hub.actiondesk.v1'] || null; }),
       one('desk-status.json', function (j) { D.status = j && typeof j.ok === 'boolean' ? j : null; }),
       one('mobile.json', function (j) { D.mob = j && j.version ? j : null; }),
-      one('codal.json', function (j) { D.codal = j && j.stores && j.stores['hub.codal.v1'] || null; })
+      one('codal.json', function (j) { D.codal = j && j.stores && j.stores['hub.codal.v1'] || null; }),
+      one('symta.json', function (j) { D.ta = j && j.stores && j.stores['hub.symta.v1'] || null; })
     ]).then(function () { D.at = Date.now(); loading = null; return D; }, function (e) { loading = null; throw e; });
     return loading;
   }
@@ -381,7 +382,7 @@
     if (['entered', 'tradeLive', 'wait', 'nodata'].indexOf(c.st) >= 0) kv.push(['موعد خروج', 'قیمت پایانی ' + esc(dayLbl(c.exit)) + '، ' + fa(c.H) + ' جلسه پس از ورود', 'w']);
     kv.push(['خطر صف فروش', sq.html, 'w']);
     h += '<div class="kv">' + kv.map(function (k) { return '<div class="' + (k[2] || '') + '"><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join('') + '</div>';
-    h += '<details><summary class="h3">پیشنهاد اصلی و دلیل‌ها</summary><div class="kv"><div><span>بازهٔ ورود</span><b>' + rng(i.entry.lo, i.entry.hi) + '</b></div><div><span>احتمال صف خرید در ۵ جلسه</span><b><bdi class="num">' + pct(i.prob, 0) + '</bdi></b></div>' +
+    h += '<details class="orig"><summary class="h3">پیشنهاد اصلی و دلیل‌ها</summary><div class="kv"><div><span>بازهٔ ورود</span><b>' + rng(i.entry.lo, i.entry.hi) + '</b></div><div><span>احتمال صف خرید در ۵ جلسه</span><b><bdi class="num">' + pct(i.prob, 0) + '</bdi></b></div>' +
       (i.exp ? '<div class="w"><span>میانگین تاریخی قاعده (نه پیش‌بینی این سهم)</span><b><bdi class="num ' + tone(i.exp.m) + '">' + pct(i.exp.m, 1, true) + '</bdi> <span class="muted small">دامنه <bdi class="num">' + pct(i.exp.lo, 0, true) + '</bdi> تا <bdi class="num">' + pct(i.exp.hi, 0, true) + '</bdi></span></b></div>' : '') + '</div>';
     if (i.why && i.why.length) h += '<ul class="why">' + i.why.map(function (w) { return '<li>' + esc(when(w)) + '</li>'; }).join('') + '</ul>';
     if (i.risks && i.risks.length) h += '<div class="h3" style="margin-top:10px">ریسک‌ها</div><ul class="why">' + i.risks.map(function (w) { return '<li>' + esc(when(w)) + '</li>'; }).join('') + '</ul>';
@@ -403,8 +404,22 @@
     }
     if (its.length) h += its.map(itemCard).join('');
     else h += '<div class="card"><div class="h3">امروز سیگنال معتبری ندارد</div><p class="small" style="margin:0">' + esc(noSigWhy(sym) || 'این نماد در میز امروز نیامده است.') + '</p></div>';
+    if (!alloc) h += taHTML(sym);
     if (!alloc) h += '<div class="sec"><span>اطلاعیه‌های کدال</span></div><div class="card" id="codal">' + codalHTML(sym) + '</div>';
     return h;
+  }
+  /* technical analysis (Hub.symta, data/symta.json): descriptive, collapsed below the orders; the live order book and P/E are desktop-only */
+  function taHTML(sym) {
+    var TA = window.Hub && window.Hub.symta, T = D.ta && D.ta.by && D.ta.by[sym];
+    if (!TA || !T) return '';
+    var TONE = { pos: 'good', neg: 'crit' }, svg = TA.flowSVG(T);
+    var body = '<p class="note">' + esc(TA.NOTE) + '</p>' + TA.lines(T, {}).map(function (sec) {
+      return '<div class="h3">' + esc(sec.h) + '</div>' + (sec.rows.length ? '<div class="kv">' + sec.rows.map(function (r) {
+        return '<div><span>' + esc(r[0]) + '</span><b class="' + (TONE[r[2]] || '') + '">' + esc(r[1]) + '</b></div>'; }).join('') + '</div>' : '') +
+        (sec.h === 'قدرت خریدار و ورود پول' && svg ? '<div class="ta-chart">' + svg + '</div><p class="note">ورود (سبز) و خروج (قرمز) خالص پول حقیقی در ۲۰ جلسهٔ اخیر، میلیارد ریال</p>' : '') +
+        (sec.note ? '<p class="note">' + esc(sec.note) + '</p>' : '');
+    }).join('');
+    return '<details class="card ta"><summary class="h3">تحلیل تکنیکال</summary>' + body + '</details>';
   }
 
   function search(q) {
