@@ -23,7 +23,7 @@ for (const r of routes) { w.location.hash = r; await sleep(50); await settle(); 
 w.location.hash = '#/s/' + encodeURIComponent('گشان'); await sleep(50); await settle();
 ok('buy item shows entry band and stop/target', /بازهٔ ورود/.test($('#view').innerHTML) && /حد ضرر/.test($('#view').innerHTML));
 ok('buy item shows its sell-queue risk', /خطر صف فروش/.test($('#view').textContent));
-const stale = /هنوز فهرست خرید معتبری نیست/.test($('#view').textContent) || /پیگیری پیشنهاد/.test($('#view').textContent);
+const stale = /پیگیری پیشنهاد/.test($('#view').textContent);
 if (stale) ok('a past entry is checked against that day, not written as a future condition', /پیگیری پیشنهاد/.test($('#view').textContent) && !/زمان ورود این پیشنهاد/.test($('#view').textContent) && !/^تأیید$/m.test($('#view').innerText || ''), $('#view').textContent.slice(0, 400));
 w.document.querySelector('[data-codal]').click(); await sleep(9500); ok('codal failure explained', /در دسترس/.test($('#codal').textContent), $('#codal').textContent);
 ok('home has status banner', true);
@@ -34,6 +34,7 @@ ok('[hidden] always hides (the sheet backdrop no longer blocks taps)', /\[hidden
 ok('no amber in the Midnight look', !/#c8a15a|#8a6a2a/i.test(css));
 ok('page cannot scroll sideways', /html,body\{[^}]*overflow-x:hidden/.test(css));
 const home = $('#view').textContent;
+ok('nothing invalid on home: no "no valid list" explanation', !/معتبری نیست|منتشر نشد/.test(home), home.slice(0, 300));
 ok('no "expired" badge and no guarantee wording', !/زمانش گذشته/.test(home) && !/تضمین سود نیست/.test(home), home.slice(0, 300));
 ok('three-part basket moved off the main screen', !/سبد سه‌بخشی/.test(home));
 const tilePage = $('.hero') ? home : (w.location.hash = '#/prev', await settle(), $('#view').textContent);

@@ -129,3 +129,4 @@ a.card.go:active{opacity:.85}
 .card details summary::after{content:"＋";float:left;color:var(--muted)}
 .card details[open] summary::after{content:"－"}
 .empty a{display:inline-block;margin-top:8px}
+.stamp{padding:2px 2px 8px}

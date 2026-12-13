@@ -195,14 +195,15 @@
   function failWhy(s) {   // the job's own Persian reason, without the repeated "not published" and the raw Gregorian date
     return String(s && (s.fa || s.why) || '').replace(/^میز اقدام امروز منتشر نشد:\s*/, '').replace(/میز قبلی \(\d{4}-\d{2}-\d{2}\) سر جایش است\.?/, '').trim();
   }
+  function builtAt() {   // when the last valid desk was built, Tehran time
+    var ts = D.desk && D.desk.meta && D.desk.meta.asOfTs; if (!ts) return '';
+    try { return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts)); } catch (e) { return ''; }
+  }
   function statusBanner() {
     var s = D.status, t = timing();
     if (!D.desk) return '<div class="banner"><i class="dot"></i><div><b>میز اقدام در دسترس نیست</b>' + esc(D.err['actiondesk.json'] || 'فایل میز هنوز منتشر نشده است.') + '</div></div>';
     var fail = s && !s.ok ? '<div class="small muted">آخرین اجرای روزانه منتشر نشد' + (failWhy(s) ? ': ' + esc(failWhy(s)) : '') + ' (' + ago(s.at) + ')</div>' : '';
-    if (t && t.passed) { var nx = sessionsAfter(t.day, 1)[0], cov = /\((\d{8}), (\d+)\)\] \(usual about (\d+)\)/.exec(s && s.why || '');
-      var why = s && !s.ok ? (cov ? 'فهرست تازه منتشر نشد، چون دادهٔ پایانی ' + esc(dayName(+cov[1])) + ' فقط برای <bdi class="num">' + fa(cov[2]) + '</bdi> نماد رسید (معمولاً حدود <bdi class="num">' + fa(cov[3]) + '</bdi>).' : 'فهرست تازه منتشر نشد' + (failWhy(s) ? ': ' + esc(failWhy(s)) : '.')) : 'فهرست تازه هنوز ساخته نشده است.';
-      return '<div class="banner"><i class="dot"></i><div><b>برای ' + esc(dayLbl(nx)) + ' هنوز فهرست خرید معتبری نیست</b>' + why + ' فهرست تازه با تاریخ خودش همین‌جا می‌آید. فهرست قبلی برای ' + esc(t.label) + ' بود و دیگر اقدام تازه نیست.' +
-        (s && !s.ok ? '<div class="small muted">آخرین اجرا: ' + ago(s.at) + '</div>' : '') + '</div></div>'; }
+    if (t && t.passed) return '<div class="small muted stamp">آخرین فهرست معتبر: دادهٔ ' + esc(dayName(t.from)) + (builtAt() ? ' · ساخته‌شده ' + builtAt() : '') + '</div>';   // nothing invalid is shown, only when the data was last updated
     if (s && !s.ok) return '<div class="banner"><i class="dot"></i><div><b>فهرست تازه منتشر نشد؛ فهرست قبلی هنوز معتبر است</b>' + esc(deskDayLine()) + fail + '</div></div>';
     return '<div class="banner ok"><i class="dot"></i><div><b>' + (t && t.today ? 'فهرست امروز' : 'فهرست جلسهٔ ' + esc(t ? t.label : '')) + '</b>' + esc(deskDayLine()) + (s ? '<div class="small muted">آخرین اجرا: ' + ago(s.at) + '</div>' : '') + '</div></div>';
   }
@@ -313,7 +314,7 @@
     var h = statusBanner();
     h += '<div class="seg"><button data-l="buy" class="' + (L === 'buy' ? 'on' : '') + '">معامله‌های خرید</button><button data-l="strict" class="' + (L === 'strict' ? 'on' : '') + '">هشدارها و سبد</button></div>';
     if (kinds.length) h += '<div class="chips">' + kinds.map(function (k) { return '<button class="chip ' + (deskState.k === k ? 'on' : '') + '" data-k="' + k + '">' + (k === 'all' ? 'همه' : KIND[k]) + '</button>'; }).join('') + '</div>';
-    if (L === 'buy' && old) h += '<div class="card empty">برای ' + esc(dayLbl(sessionsAfter(t.day, 1)[0])) + ' هنوز فهرست خرید معتبری نیست.<br><a class="acc" href="#/prev">پیگیری فهرست قبلی (' + esc(t.label) + ')</a></div>';
+    if (L === 'buy' && old) h += '<a class="card go" href="#/prev"><div class="h3">پیگیری فهرست ' + esc(t.label) + '</div><div class="small acc">ورود، بازده تا الان، موعد خروج و خطر صف فروش هر سهم</div></a>';
     else if (L === 'strict' && w && !w.open) h += '<div class="card empty">این هشدارها تا ' + esc(dayName(w.end.d)) + ' بودند و تمام شده‌اند. هشدار تازه با فهرست تازه می‌آید.</div>';
     else {
       if (L === 'buy' && arr.length) h += ruleNote(arr);
