@@ -33,12 +33,57 @@ const updrun = await pg.evaluate(() => { try { const R = Hub.util.store.get('hub
 log('updrun', JSON.stringify(updrun).slice(0, 1500));
 // per-source fetch failures: the reason text (cloud logs were silent about WHY a source failed)
 try { const fl = await pg.evaluate(() => { const L = Hub.util.store.get('hub.feedlog.v1', null) || {}, o = {}; Object.keys(L).forEach(k => { if (L[k] && L[k].ok === false) o[k] = String(L[k].msg || '').slice(0, 300); }); return o; }); log('fetch failures', JSON.stringify(fl).slice(0, 1500)); } catch (e) { log('fetchlog n/a'); }
+/* partial failures: a feed that «updated» can still have lost a whole stage (e.g. the TSETMC market-watch session), which
+   keeps the old prices silently; print every feed's message and failure count, and the latest logged errors, so a run log shows why */
+try { const fp = await pg.evaluate(() => { const L = Hub.util.store.get('hub.feedlog.v1', null) || {}, o = {}; Object.keys(L).forEach(k => { const x = L[k] || {}; if (x.msg || x.fail) o[k] = { ok: x.ok, fail: x.fail || 0, msg: String(x.msg || '').slice(0, 600) }; }); return o; }); log('feed messages', JSON.stringify(fp).slice(0, 4000)); } catch (e) { log('feed messages n/a'); }
+try { const sp = await pg.evaluate(() => Hub.data.tse && Hub.data.tse.session ? Promise.race([Hub.data.tse.session(true).then(x => ({ ok: true, date: x && x.date, time: x && x.time, rows: x && x.rows ? x.rows.length : undefined }), e => ({ ok: false, err: String(e && e.message || e).slice(0, 600) })), new Promise(r => setTimeout(() => r({ ok: false, err: 'probe timeout 90s' }), 90000))]) : { ok: false, err: 'no tse.session' }); log('market-watch probe', JSON.stringify(sp)); } catch (e) { log('market-watch probe n/a', String(e.message || e).slice(0, 300)); }
+try { const el = await pg.evaluate(() => (Hub.util.errors && Hub.util.errors.list ? Hub.util.errors.list() : []).slice(-15).map(x => ({ at: new Date(x.at).toISOString(), src: x.src, msg: x.msg }))); log('logged errors', JSON.stringify(el).slice(0, 4000)); } catch (e) { log('logged errors n/a'); }
 const stkAfter = await STK(); log('stocks after', JSON.stringify(stkAfter));
 const eng = await pg.evaluate(async () => { try { const TU = Hub.tradeUI; const R = TU && TU.engineNow ? await TU.engineNow(true) : null; return { ok: !!(R && R.X), sample: !!(R && R.X && R.X.sample) }; } catch (e) { return { err: String(e.message || e) }; } });
 log('engine', JSON.stringify(eng));
 // AMMIM: re-score the frozen forecasts on the fresh prices (what the app's background window does after a full update), then the central verdict again
 const am = await pg.evaluate(async () => { try { const AV = Hub.ammimlive; if (!AV || !AV.rescore) return { skip: true }; const r = await Promise.race([AV.rescore({}), new Promise(res => setTimeout(() => res('timeout'), 8 * 60000))]); const TU = Hub.tradeUI; if (TU && TU.engineNow) await TU.engineNow(true); const N = AV.nowRO(); return { ok: !!N, at: N && N.at, n: N ? Object.keys(N.by).length : 0, r: r === 'timeout' ? 'timeout' : 'done' }; } catch (e) { return { err: String(e.message || e) }; } });
 log('ammim', JSON.stringify(am));
+// 2b · validation report (read-only measurement, no rule changes): per market × horizon, every strategy's sample, hit rate, payoff,
+// out-of-sample result, doubled-cost result, drawdown and walk-forward blocks, plus the per-asset gate counts — the evidence for
+// decisions on history length, sector pooling and a shorter horizon. Written to hub/data/val-report.json.
+const vr = await pg.evaluate(() => { try {
+  const S0 = Hub.util.store.get('hub.tradingEngine.v1', null) || {}; let db = null;
+  const seek = (o, d) => { if (db || !o || typeof o !== 'object' || d > 4) return; if (o.strat && o.pools && o.split) { db = o; return; } Object.keys(o).forEach(k => seek(o[k], d + 1)); };
+  seek(S0, 0); if (!db) return { none: true, keys: Object.keys(S0).slice(0, 20) };
+  const r2 = v => typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : v;
+  const pick = (r, ks) => { const o = {}; ks.forEach(k => { if (r[k] !== undefined) o[k] = r[k] && typeof r[k] === 'object' && !Array.isArray(r[k]) ? JSON.parse(JSON.stringify(r[k], (q, v) => r2(v))) : r2(r[k]); }); return o; };
+  const strat = {}; Object.keys(db.strat || {}).forEach(key => { const o = db.strat[key], rows = {};
+    Object.keys(o.rows || {}).forEach(k => { rows[k] = pick(o.rows[k], ['n', 'hit', 'avgR', 'avgW', 'avgL', 'payoff', 'pf', 'mdd', 'mddP', 'c2', 'days', 'turnover', 'years', 'folds', 'oos', 'is', 'byRg', 'recent', 'decay', 'ok', 'fails', 'sens']); });
+    const A = o.assets || {}, ak = Object.keys(A), cnt = { assets: ak.length, ok: 0, nLt5: 0, n5to9: 0, n10to19: 0, n20p: 0, oosOk: 0, bhFail: 0 };
+    ak.forEach(a => { const x = A[a]; if (x.ok) cnt.ok++; const n = x.n || 0; if (n < 5) cnt.nLt5++; else if (n < 10) cnt.n5to9++; else if (n < 20) cnt.n10to19++; else cnt.n20p++; if ((x.on || 0) >= 8) cnt.oosOk++; if (/BH/.test(x.f || '')) cnt.bhFail++; });
+    strat[key] = { sel: o.sel, why: o.why, data: o.data, rows, assetGate: cnt }; });
+  const pools = {}; Object.keys(db.pools || {}).forEach(k => { pools[k] = JSON.parse(JSON.stringify(db.pools[k], (q, v) => r2(v))); });
+  return { at: db.at, asOf: db.asOf, from: db.from, split: db.split, eng: db.eng, ver: db.ver, lite: db.lite, nAssets: db.nAssets, nTrades: db.nTrades, cost: db.cost, minConf: db.minConf, strat, pools };
+} catch (e) { return { err: String(e.message || e) }; } });
+log('val-report', JSON.stringify(vr).slice(0, 600));
+if (!DRY && vr && vr.strat) fs.writeFileSync(path.join(OUT, 'val-report.json'), JSON.stringify(vr, null, 1));
+// 2c · trade-level research file (not committed; uploaded as a run artifact): every back-test trade of every rule strategy and the
+// ensemble with its asset, date, result in R and round-trip cost, so history length, sector pooling and a shorter horizon can be
+// measured offline from the engine's own trades.
+const RO = process.env.RESEARCH_OUT || '';
+if (RO) { try {
+  const dump = await pg.evaluate(() => { const TU = Hub.tradeUI, BT = TU && TU._bt ? TU._bt() : null; if (!BT || !BT.strat) return { none: true };
+    const U = Hub.tradeEngine.universe ? Hub.tradeEngine.universe(Hub.tradeEngine.defaults()) : null, meta = {};
+    ((U && U.assets) || []).forEach(a => { meta[a.sym] = [a.cls, a.sector || '', a.cs || '', a.rows ? a.rows.length : 0, a.rows && a.rows.length ? a.rows[0].date || a.rows[0][0] : 0]; });
+    const syms = [], ix = {}, id = s => (ix[s] != null ? ix[s] : (ix[s] = syms.push(s) - 1)), T = [];
+    Object.keys(BT.strat).forEach(key => { Object.keys(BT.strat[key]).forEach(k => { (BT.strat[key][k] || []).forEach(x => { T.push([key, k, id(x.asset), x.d, Math.round(x.r * 1e4) / 1e4, Math.round((x.cr || 0) * 1e4) / 1e4, x.days, x.exit || '', x.rg || '', x.hk || '']); }); }); });
+    // today's gate per asset and horizon: which checks failed, the plan levels and the strategy that fired — to preview, without changing
+    // anything, which assets a different asset-level rule would let through
+    const G = []; try { const M = TU._memo ? TU._memo() : null, X = M && M.R ? (M.R.X || M.R) : null, K = X && X.decide ? X.decide().desk : null;
+      ((K && K.items) || []).forEach(x => { const hz = x.hzs || {}; ['s', 'm', 'l'].forEach(h => { const g = hz[h]; if (!g) return; const lv = g.lv || {};
+        G.push([x.key, x.sym, x.cls, h, g.view || '', g.code || '', (g.chk || []).filter(q => !q.ok).map(q => q.c).join(','), g.k || '', lv.entry || null, Number.isFinite(lv.stop) ? lv.stop : null, lv.tp || null,
+          Number.isFinite(g.rrNow) ? Math.round(g.rrNow * 100) / 100 : null, g.fired || '', x.last != null ? x.last : null, x.date || null, x.name || '']); }); }); } catch (e) { G.push(['error', String(e.message || e).slice(0, 200)]); }
+    return { split: BT.split, syms, meta: syms.map(s => meta[s] || null), cols: ['key', 'strat', 'asset', 'd', 'r', 'cr', 'days', 'exit', 'rg', 'hk'], T,
+      gcols: ['key', 'sym', 'cls', 'h', 'view', 'code', 'failed', 'strat', 'entry', 'stop', 'tp', 'rrNow', 'fired', 'last', 'date', 'name'], G }; });
+  fs.mkdirSync(RO, { recursive: true }); fs.writeFileSync(path.join(RO, 'bt-trades.json'), JSON.stringify(dump));
+  log('research trades', dump.none ? 'none' : dump.T.length + ' trades, ' + dump.syms.length + ' assets');
+} catch (e) { log('research trades n/a', String(e.message || e).slice(0, 300)); } }
 // 3 · export the small sets exactly like datasync.build()
 const files = await pg.evaluate(() => { const D = Hub.dataSync, S = Hub.util.store, out = [];
   const live = x => !!x && (x.meta ? (x.meta.asOfTs || x.meta.live !== false) : (x.versions || x.items ? (x.versions || x.items).length > 0 : true));

@@ -42,7 +42,7 @@ function market(S) {
     L.push('• ' + esc(m.fa) + ': ' + fa(m.n) + ' دارایی · فرصت معتبر ' + fa(m.nOpp) + (m.nConf ? ' · تأیید ساختاری ' + fa(m.nConf) : '') + ' · ' + (d ? 'صعودی ' + fa(m.up) + ' / نزولی ' + fa(m.down) + ' / خنثی ' + fa(m.flat) + hzTag(m) : 'دید جهت‌دار معتبر ندارد') + (m.nodir ? ' · بدون مدل جهت ' + fa(m.nodir) : '') + (m.nofc ? ' · بدون پیش‌بینی جاری ' + fa(m.nofc) : '')); });
   L.push('«بدون مدل جهت» خنثی نیست: مدل جهت برای آن گروه و افق در آزمون رد شده و فقط سقف/کف و ریسک منتشر می‌شود.');
   const D = S.dates; if (D && D.warn) L.push('⚠️ ' + esc(D.warn));
-  L.push('فرصت‌های معتبر اکنون: ' + fa(S.opps.length) + ' · تأییدشده‌ها (/signals): ' + fa((S.confirmed || []).length)); return L.join('\n');
+  L.push('فرصت‌های معتبر اکنون: ' + fa(S.opps.length) + ' · تأییدشده‌ها (/signals): ' + fa((S.confirmed || []).length) + ' · نزدیک به فرصت: ' + fa((S.near || []).length)); return L.join('\n');
 }
 const MKALIAS = { 'بورس': 'bourse', 'صندوق': 'fund', 'ارز': 'fx', 'طلا': 'gold', 'سکه': 'gold', 'رمزارز': 'crypto', 'کالا': 'cmdty', 'جهانی': 'world' };
 function parseArgs(args) { const o = { page: 1, q: [] }; (args || []).forEach(t => { const x = String(t).trim(), l = x.toLowerCase(); if (/^\d+$/.test(x)) o.page = Math.max(1, +x); else if (l === 'buy' || x === 'خرید') o.side = 'buy'; else if (l === 'sell' || x === 'فروش') o.side = 'sell'; else if (MK[l]) o.market = l; else if (MKALIAS[x]) o.market = MKALIAS[x]; else o.q.push(x); }); o.q = o.q.join(' ').toUpperCase(); return o; }

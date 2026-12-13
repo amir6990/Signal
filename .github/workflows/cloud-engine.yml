@@ -26,7 +26,15 @@ jobs:
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
           npx playwright install --with-deps chromium >/dev/null
       - name: run the engine
-        run: NODE_PATH=/tmp/pw/node_modules ENGINE_MAX_MIN=30 node scripts/cloud/engine.mjs hub
+        run: NODE_PATH=/tmp/pw/node_modules ENGINE_MAX_MIN=30 RESEARCH_OUT=/tmp/research node scripts/cloud/engine.mjs hub
+      - name: research summary from the back-test trades (report only, no setting changed)
+        if: always()
+        run: |
+          if [ -f /tmp/research/bt-trades.json ]; then node scripts/research/pooling.mjs /tmp/research/bt-trades.json hub/data/val-report.json hub/data/research-report.json || echo "research summary failed"; fi
+      - name: keep the back-test trades for research (artifact, not committed)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: bt-trades, path: /tmp/research/, retention-days: 30, if-no-files-found: ignore }
       - name: commit refreshed data
         run: |
           git config user.name "hub-cloud-engine"; git config user.email "actions@users.noreply.github.com"

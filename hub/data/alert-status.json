@@ -1,30 +1,119 @@
 {
  "schema": 1,
  "channel": "telegram",
- "at": 1796833536011,
+ "at": 1797119374861,
  "configured": {
   "token": true,
   "owner": true,
   "ready": true
  },
  "content": "signals",
- "lastDigestDay": "2026-12-09",
- "lastCycleAt": 1796833536008,
- "lastSentAt": 1796833536008,
- "lastAckAt": null,
- "sent24h": 5,
- "acked24h": 0,
- "sent7d": 5,
- "acked7d": 0,
+ "lastDigestDay": "2026-12-12",
+ "lastCycleAt": 1797118170902,
+ "lastSentAt": 1797075959908,
+ "lastAckAt": 1797072373637,
+ "sent24h": 4,
+ "acked24h": 1,
+ "sent7d": 13,
+ "acked7d": 1,
  "byKind": {
   "P1": 0,
-  "P2": 4,
+  "P2": 9,
   "P3": 0,
-  "digest": 1,
+  "digest": 4,
   "info": 0
  },
- "missed": [],
+ "missed": [
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1796792701526
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1796792701708
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1796792701893
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1796792702065
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1796894139463
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1796960195560
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1797055761726
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1797075959908
+  }
+ ],
  "recent": [
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1797075959908,
+   "ackAt": null
+  },
+  {
+   "type": "sell",
+   "kind": "P2",
+   "sentAt": 1797072071564,
+   "ackAt": 1797072373637
+  },
+  {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1797070259835,
+   "ackAt": null
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1797055761726,
+   "ackAt": null
+  },
+  {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1796983993717,
+   "ackAt": null
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1796960195560,
+   "ackAt": null
+  },
+  {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1796897759415,
+   "ackAt": null
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1796894139463,
+   "ackAt": null
+  },
   {
    "type": "alerts",
    "kind": "digest",
