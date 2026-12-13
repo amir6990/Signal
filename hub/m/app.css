@@ -48,7 +48,9 @@ main{display:block;padding:calc(var(--sat) + 60px) 12px calc(var(--sab) + 84px);
 .tile .c{font-size:12px;font-weight:700}
 .tile svg{width:100%;height:32px;margin-top:4px}
 .hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
-.hero div{background:var(--panel2);padding:9px 4px;text-align:center}
+.hero>*{background:var(--panel2);padding:9px 4px;text-align:center;display:block;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.hero>a:active{background:var(--panel3,var(--line))}
+.hero>a span::after{content:" ›";color:var(--accent)}
 .hero b{display:block;font-size:21px;line-height:1.3}
 .hero span{font-size:11.5px;color:var(--muted)}
 .list{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:10px}
@@ -117,3 +119,13 @@ details.card[open] summary::after{content:"－"}
 .letter:last-child{border-bottom:0}
 .letter span{display:block;font-size:11.5px;color:var(--muted)}
 .fade{animation:fd .2s}
+
+/* round 3: tracking the previous list */
+a.card.go{display:block;color:inherit;text-decoration:none}
+a.card.go:active{opacity:.85}
+.card details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.card details summary{list-style:none;cursor:pointer;color:var(--accent)}
+.card details summary::-webkit-details-marker{display:none}
+.card details summary::after{content:"＋";float:left;color:var(--muted)}
+.card details[open] summary::after{content:"－"}
+.empty a{display:inline-block;margin-top:8px}

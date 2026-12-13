@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var BASE = new URL('../data/', location.href).href;
-  var VERSION = '2';
+  var VERSION = '3';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var view = $('#view'), title = $('#title'), back = $('#back'), tabs = $('#tabs'), sheet = $('#sheet');
 
@@ -62,6 +62,74 @@
   function deskDayLine() {
     var t = timing(); if (!t) return '';
     return 'داده تا ' + dayName(t.from) + ' · ورود با قیمت پایانی ' + t.label + (t.est ? ' (اگر تعطیل نباشد)' : '');
+  }
+
+  /* the trading sessions after a day: the market calendar first, then Saturday to Wednesday as an estimate */
+  function sessionsAfter(from, n) {
+    var cal = (D.mob && D.mob.cal || []).filter(function (x) { return x > from; }).sort(), out = [], k;
+    for (k = 0; k < cal.length && out.length < n; k++) out.push({ d: cal[k], est: false });
+    var d = ymdDate(out.length ? out[out.length - 1].d : from);
+    while (out.length < n) { d = new Date(d.getTime() + 864e5); if ([4, 5].indexOf(d.getUTCDay()) < 0) out.push({ d: +d.toISOString().slice(0, 10).replace(/-/g, ''), est: true }); }
+    return out;
+  }
+  function dayLbl(x) { return x ? dayName(x.d) + (x.est ? ' (اگر تعطیل نباشد)' : '') : ''; }
+  function snap() { return D.mob && D.mob.snap || {}; }
+  /* a price taken while the market was open, when the session is already over: not the close */
+  function oldLive(date) { var n = tehranNow(); return date < n.day || n.min >= 12 * 60 + 30; }
+
+  /* ---------- the entry day, checked with its own prices ----------
+   * The buy rule enters at the entry day's close only if the share is not in a full buy queue that day.
+   * A full buy queue = one price all day (high == low) at the upper daily limit, the research's own test (scripts/desk/queue.py).
+   * The limit is read from the desk's entry band (close x (1 +- limit)). A snapshot taken during the session is only
+   * "so far": it says what was seen at that hour, never the close. */
+  function entryCheck(i) {
+    var t = timing(); if (!t || i.kind !== 'buy' || !i.entry) return null;
+    var H = i.horizon || 10, rows = D.mob && D.mob.ent && D.mob.ent[i.sym] || [], r = null, last = null, k, sn = snap();
+    for (k = 0; k < rows.length; k++) { if (rows[k][0] === t.day) r = rows[k]; if (rows[k][0] >= t.day && !rows[k][5]) last = rows[k]; }
+    var c = { day: t.day, label: t.label, exit: sessionsAfter(t.day, H)[H - 1], H: H, time: sn.time || '' };
+    if (!r) { c.st = !t.passed ? 'wait' : sn.date && sn.date >= t.day ? 'notraded' : 'nodata'; return c; }
+    var hi = r[1], lo = r[2], yc = r[3], lim = yc > 0 ? i.entry.hi / yc - 1 : 0.03;
+    var lock = hi > 0 && hi === lo && yc > 0 && hi / yc - 1 >= lim - 0.003;
+    c.live = !!r[5]; c.hi = hi;
+    if (c.live) c.st = lock ? 'lockLive' : 'tradeLive';
+    else if (lock) c.st = 'locked';
+    else { c.st = 'entered'; c.px = r[4]; if (last && last[0] > t.day && last[4] > 0 && c.px > 0) { c.ret = last[4] / c.px - 1; c.retDay = last[0]; } }
+    return c;
+  }
+  var ENTRY = {   // [short label, badge class, group]
+    wait: ['هنوز وقت ورود است', 'buy', 'na'], nodata: ['دادهٔ روز ورود نرسیده', 'old', 'na'], notraded: ['معامله نداشت', '', 'na'],
+    lockLive: ['در صف خرید بود', '', 'out'], tradeLive: ['معامله می‌شد', 'buy', 'in'], locked: ['صف خرید ماند؛ ورود نشد', '', 'out'], entered: ['ورود انجام شد', 'buy', 'in'] };
+  function entryLong(c) {
+    if (!c) return '';
+    var L = esc(c.label), T = c.time ? 'تا ساعت <bdi class="num">' + fa(c.time) + '</bdi> ' + L + ' (آخرین دادهٔ رسیده)' : L;
+    switch (c.st) {
+      case 'wait': return 'ورود با قیمت پایانی ' + L + ' است، فقط اگر تا پایان بازار صف خرید نشود.';
+      case 'nodata': return 'دادهٔ ' + L + ' هنوز نرسیده است؛ هنوز نمی‌دانم این سهم صف خرید شد یا نه.';
+      case 'notraded': return (c.time ? 'تا ساعت <bdi class="num">' + fa(c.time) + '</bdi> ' : '') + 'این سهم ' + L + ' معامله‌ای نداشت (شاید نمادش بسته بود)، پس ورودی انجام نشده است.';
+      case 'lockLive': return T + ' این سهم یک‌قیمتی در سقف مجاز (<bdi class="num">' + num(c.hi) + '</bdi>) بود، یعنی صف خرید. اگر تا پایان بازار همین‌طور مانده باشد، طبق قاعده ورود انجام نشده است. قیمت پایانی این روز هنوز نرسیده.';
+      case 'tradeLive': return T + ' این سهم صف خرید نبود و معامله می‌شد، پس ورود ممکن بوده است. قیمت پایانی این روز هنوز نرسیده، پس قیمت ورود و نتیجه هنوز معلوم نیست.';
+      case 'locked': return 'این سهم ' + L + ' تا پایان بازار صف خرید ماند؛ طبق قاعده ورود انجام نشده است.';
+      case 'entered': return 'ورود با قیمت پایانی ' + L + ': <bdi class="num">' + num(c.px) + '</bdi>.' + (typeof c.ret === 'number' ? ' تا پایان ' + esc(dayName(c.retDay)) + ' بازده پیش از هزینه: <bdi class="num ' + tone(c.ret) + '">' + pct(c.ret, 1, true) + '</bdi>.' : ' هنوز جلسه‌ای پس از ورود ثبت نشده است.');
+    }
+    return '';
+  }
+  /* sell-queue warning for a buy: the desk's calibrated sell-queue model (QW_dn, 5 sessions). The desk lists a symbol
+   * only when it crosses the model's tested warning level; a buy without that warning is below it. */
+  function sqOf(sym) { var a = items(); for (var k = 0; k < a.length; k++) if (a[k].sym === sym && a[k].kind === 'sq') return a[k]; return null; }
+  function sqWindow() { var t = timing(); if (!t) return null; var e = sessionsAfter(t.from, 5)[4], n = tehranNow(); return { end: e, open: n.day < e.d || (n.day === e.d && n.min < 12 * 60 + 30) }; }
+  function sqText(sym) {
+    var s = sqOf(sym), w = sqWindow(), till = w ? ' تا ' + esc(dayName(w.end.d)) : '';
+    if (!s) return { hot: false, html: 'احتمال صف فروش' + till + ' زیر آستانهٔ هشدار است.' };
+    return { hot: true, p: s.prob, html: '<b class="crit">احتمال صف فروش در ۵ جلسه <bdi class="num">' + pct(s.prob, 0) + '</bdi></b>' + (typeof s.prob1 === 'number' ? '، در جلسهٔ اول <bdi class="num">' + pct(s.prob1, 0) + '</bdi>' : '') + (till ? '؛' + till : '') +
+      '؛ بالای آستانهٔ هشدار. اگر این سهم را دارید، ممکن است چند جلسه نتوانید بفروشید. خروج زودتر از موعد در آزمون سنجیده نشده است؛ تصمیمش با شماست.' };
+  }
+  function riskLine() {
+    var b = items().filter(function (i) { return i.kind === 'buy'; })[0], mo = b && D.desk.models && D.desk.models[b.model], e = mo && mo.eras && mo.eras.y1400;
+    return '<p class="note">این فهرست سود را تضمین نمی‌کند' + (e ? '؛ از ۱۴۰۰، <bdi class="num">' + pct(1 - e.hit, 0) + '</bdi> معامله‌های این قاعده زیان داده‌اند' : '') + '.</p>';
+  }
+  function tiles(prevMode) {
+    var it = items(), nb = it.filter(function (i) { return i.kind === 'buy'; }).length, ns = it.filter(function (i) { return i.list === 'strict' && i.kind !== 'alloc'; }).length, nn = (D.desk && D.desk.noSig || []).length;
+    return '<div class="hero"><a href="' + (prevMode ? '#/prev' : '#/desk?l=buy') + '"><b>' + fa(nb) + '</b><span>معاملهٔ خرید</span></a><a href="#/desk?l=strict"><b>' + fa(ns) + '</b><span>هشدار صف</span></a><a href="#/nosig"><b>' + fa(nn) + '</b><span>بدون سیگنال</span></a></div>';
   }
 
   /* ---------- data ---------- */
@@ -131,8 +199,10 @@
     var s = D.status, t = timing();
     if (!D.desk) return '<div class="banner"><i class="dot"></i><div><b>میز اقدام در دسترس نیست</b>' + esc(D.err['actiondesk.json'] || 'فایل میز هنوز منتشر نشده است.') + '</div></div>';
     var fail = s && !s.ok ? '<div class="small muted">آخرین اجرای روزانه منتشر نشد' + (failWhy(s) ? ': ' + esc(failWhy(s)) : '') + ' (' + ago(s.at) + ')</div>' : '';
-    if (t && t.passed) return '<div class="banner"><i class="dot"></i><div><b>زمان ورود این فهرست گذشته است</b>این فهرست برای خرید با قیمت پایانی ' + esc(t.label) +
-      ' بود و آن جلسه تمام شده است. قاعده‌ها فقط برای همان روز آزموده شده‌اند، پس برای جلسه‌های بعد معتبر نیست. فهرست تازه تاریخ خودش را نشان می‌دهد.' + fail + '</div></div>';
+    if (t && t.passed) { var nx = sessionsAfter(t.day, 1)[0], cov = /\((\d{8}), (\d+)\)\] \(usual about (\d+)\)/.exec(s && s.why || '');
+      var why = s && !s.ok ? (cov ? 'فهرست تازه منتشر نشد، چون دادهٔ پایانی ' + esc(dayName(+cov[1])) + ' فقط برای <bdi class="num">' + fa(cov[2]) + '</bdi> نماد رسید (معمولاً حدود <bdi class="num">' + fa(cov[3]) + '</bdi>).' : 'فهرست تازه منتشر نشد' + (failWhy(s) ? ': ' + esc(failWhy(s)) : '.')) : 'فهرست تازه هنوز ساخته نشده است.';
+      return '<div class="banner"><i class="dot"></i><div><b>برای ' + esc(dayLbl(nx)) + ' هنوز فهرست خرید معتبری نیست</b>' + why + ' فهرست تازه با تاریخ خودش همین‌جا می‌آید. فهرست قبلی برای ' + esc(t.label) + ' بود و دیگر اقدام تازه نیست.' +
+        (s && !s.ok ? '<div class="small muted">آخرین اجرا: ' + ago(s.at) + '</div>' : '') + '</div></div>'; }
     if (s && !s.ok) return '<div class="banner"><i class="dot"></i><div><b>فهرست تازه منتشر نشد؛ فهرست قبلی هنوز معتبر است</b>' + esc(deskDayLine()) + fail + '</div></div>';
     return '<div class="banner ok"><i class="dot"></i><div><b>' + (t && t.today ? 'فهرست امروز' : 'فهرست جلسهٔ ' + esc(t ? t.label : '')) + '</b>' + esc(deskDayLine()) + (s ? '<div class="small muted">آخرین اجرا: ' + ago(s.at) + '</div>' : '') + '</div></div>';
   }
@@ -149,15 +219,15 @@
   /* One row per desk item. Every figure here is the symbol's own (its entry range, its last price, its probability);
    * the rule's historical average is shared by every row of that rule, so it is shown once above the list, not per row. */
   function row(i) {
-    var q = quote(i.sym), t = timing(), past = t && t.passed && i.kind === 'buy', sub;   // queue warnings cover several sessions, so only the buy entries expire
+    var q = quote(i.sym), sub, hot = i.kind === 'buy' && sqOf(i.sym);
     if (i.kind === 'buy' && i.entry) sub = 'ورود ' + rng(i.entry.lo, i.entry.hi) + ' · فروش ' + fa(i.horizon || '') + ' جلسه بعد';
     else if (i.kind === 'alloc') sub = esc(i.name || '');
     else sub = esc(nameOf(i.sym) || when(i.actFa) || '');
     var right = '';
     if (i.kind === 'buy') { if (q) right = '<b><bdi class="num">' + num(q.last) + '</bdi></b><span class="' + tone(q.chg) + '"><bdi class="num">' + pct(q.chg, 1, true) + '</bdi></span>'; }
     else if (typeof i.prob === 'number') right = '<b><bdi class="num">' + pct(i.prob, 0) + '</bdi></b><span>احتمال در ' + fa(i.horizon || '') + ' جلسه</span>';
-    return '<a class="row' + (past ? ' past' : '') + '" href="#/s/' + encodeURIComponent(i.sym) + '"><span class="rank">' + fa(i.rank || '·') + '</span><span class="m"><span class="t"><bdi>' + esc(i.sym) +
-      '</bdi> <span class="badge ' + i.kind + '">' + KIND[i.kind] + '</span>' + (past ? '<span class="badge old">زمانش گذشته</span>' : '') + '</span><span class="s">' + sub + '</span></span><span class="e">' + right + '</span></a>';
+    return '<a class="row" href="#/s/' + encodeURIComponent(i.sym) + '"><span class="rank">' + fa(i.rank || '·') + '</span><span class="m"><span class="t"><bdi>' + esc(i.sym) +
+      '</bdi> <span class="badge ' + i.kind + '">' + KIND[i.kind] + '</span>' + (hot ? '<span class="badge sq">خطر صف فروش</span>' : '') + '</span><span class="s">' + sub + '</span></span><span class="e">' + right + '</span></a>';
   }
   /* the buy rule's shared history, said once and labelled as the rule's average, not a forecast for each symbol */
   function ruleNote(arr) {
@@ -165,12 +235,13 @@
     var mo = D.desk && D.desk.models && D.desk.models[b.model], e = mo && mo.eras && mo.eras.y1400, t = timing();
     return '<div class="rule">همهٔ این معامله‌ها از یک قاعده‌اند. میانگین تاریخی خالص قاعده <b><bdi class="num">' + pct(b.exp.m, 1, true) + '</bdi></b> در ' + fa(b.horizon) + ' جلسه است' +
       (e ? ' و از ۱۴۰۰ در <bdi class="num">' + pct(e.hit, 0) + '</bdi> موارد سود داده' : '') + '؛ این عدد پیش‌بینی هر سهم نیست.' +
-      (t ? '<br>ورود: قیمت پایانی <b>' + esc(t.label) + '</b>' + (t.est ? ' (اگر تعطیل نباشد)' : '') + '، فقط اگر آن روز صف خرید نشد.' : '') + '</div>';
+      (t ? (t.passed ? '<br>ورود قیمت پایانی <b>' + esc(t.label) + '</b> بود، فقط برای سهمی که آن روز صف خرید نشد.' : '<br>ورود: قیمت پایانی <b>' + esc(t.label) + '</b>' + (t.est ? ' (اگر تعطیل نباشد)' : '') + '، فقط اگر تا پایان آن روز صف خرید نشود.') : '') + '</div>';
   }
   function list(arr, empty) { return arr.length ? '<div class="list">' + arr.map(row).join('') + '</div>' : '<div class="card empty">' + esc(empty) + '</div>'; }
   function allocCard(a) {
     if (!a) return '';
-    return '<div class="card"><div class="h3">' + esc(a.sym) + ' <span class="badge alloc">سبد</span></div><div class="muted small">' + esc(a.name || '') + '</div>' +
+    return '<div class="card" id="alloc"><div class="h3">' + esc(a.sym) + ' <span class="badge alloc">معیار مقایسه</span></div>' +
+      '<p class="small" style="margin:4px 0 0;line-height:1.9">یعنی پول را سه قسمت مساوی کنید: یک‌سوم در صندوق شاخصی بورس، یک‌سوم در طلای ۱۸ عیار و یک‌سوم در دلار آزاد. هر ۲۰ جلسهٔ بورس (حدود یک ماه) دوباره هر قسمت را به یک‌سوم برگردانید. این پیشنهاد معامله نیست؛ خط پایه‌ای است که قاعده‌های خرید باید از آن بهتر باشند.</p>' +
       '<div class="kv" style="margin-top:10px">' + (a.weights || []).map(function (w) { return '<div><span>' + esc(w[0]) + '</span><b><bdi class="num">' + pct(w[1], 0) + '</bdi></b></div>'; }).join('') +
       (a.exp ? '<div><span>میانگین تاریخی ' + fa(a.horizon) + ' جلسه</span><b class="' + tone(a.exp.m) + '"><bdi class="num">' + pct(a.exp.m, 1, true) + '</bdi></b></div>' : '') + '</div>' +
       '<div class="small">' + esc(when(a.when)) + '</div><a class="btn ghost" href="#/s/' + encodeURIComponent(a.sym) + '">جزئیات و ریسک‌ها</a></div>';
@@ -179,29 +250,77 @@
   /* ---------- pages ---------- */
   function home() {
     var it = items(), buy = it.filter(function (i) { return i.list === 'buy'; }).sort(byRank), strict = it.filter(function (i) { return i.list === 'strict' && i.kind !== 'alloc'; }).sort(byRank);
-    var alloc = it.filter(function (i) { return i.kind === 'alloc'; })[0], m = D.desk && D.desk.meta;
     var h = statusBanner() + marketStrip();
-    var t = timing(), old = t && t.passed;
-    h += '<div class="hero"><div><b>' + fa(buy.length) + '</b><span>معاملهٔ خرید</span></div><div><b>' + fa(strict.length) + '</b><span>هشدار صف</span></div><div><b>' + fa((D.desk && D.desk.noSig || []).length) + '</b><span>بدون سیگنال</span></div></div>';
-    h += '<div class="sec"><span>' + (old ? 'معامله‌های فهرست قبلی' : t && !t.today ? 'معامله‌ها برای ' + esc(t.label) : 'معامله‌های امروز') + '</span><a href="#/desk">همه (' + fa(buy.length) + ')</a></div>' + (buy.length ? ruleNote(buy) : '') + list(buy.slice(0, 6), 'هیچ معاملهٔ خرید آزموده‌شده‌ای در این فهرست نیست.');
-    if (alloc) h += '<div class="sec"><span>سبد پایه</span></div>' + allocCard(alloc);
-    if (strict.length) h += '<div class="sec"><span>هشدارهای صف</span><a href="#/desk?l=strict">همه (' + fa(strict.length) + ')</a></div>' + list(strict.slice(0, 4), '');
-    h += '<p class="note">این فهرست فقط قاعده‌هایی را نشان می‌دهد که در آزمون رو‌به‌جلو و پس از هزینه معتبر ماندند. هیچ‌کدام تضمین سود نیست؛ اندازهٔ هر معامله با شماست.</p>';
-    return h;
+    var t = timing(), old = t && t.passed, w = sqWindow();
+    if (!old) {
+      h += tiles(false);
+      h += '<div class="sec"><span>' + (t && !t.today ? 'معامله‌ها برای ' + esc(t.label) : 'معامله‌های امروز') + '</span><a href="#/desk?l=buy">همه (' + fa(buy.length) + ')</a></div>' + (buy.length ? ruleNote(buy) : '') + list(buy.slice(0, 6), 'هیچ معاملهٔ خرید آزموده‌شده‌ای در این فهرست نیست.');
+    } else if (buy.length) h += prevCard(buy);
+    if (strict.length && w && w.open) h += '<div class="sec"><span>هشدارهای صف تا ' + esc(dayName(w.end.d)) + '</span><a href="#/desk?l=strict">همه (' + fa(strict.length) + ')</a></div>' + list(strict.slice(0, 4), '');
+    return h + (buy.length && !old ? riskLine() : '');
   }
   function byRank(a, b) { return (a.rank || 999) - (b.rank || 999); }
+  /* the previous list, kept only to follow what happened: how many entered, how many stayed in a buy queue */
+  function prevCount(buy) { var n = { in: 0, out: 0, na: 0 }; buy.forEach(function (i) { var c = entryCheck(i); n[c ? ENTRY[c.st][2] : 'na']++; }); return n; }
+  function prevCard(buy) {
+    var t = timing(), n = prevCount(buy), sn = snap(), lv = buy.some(function (i) { var c = entryCheck(i); return c && c.live; });
+    return '<div class="sec"><span>فهرست قبلی</span></div><a class="card go" href="#/prev"><div class="h3">پیگیری فهرست ' + esc(t.label) + '</div><div class="small muted" style="line-height:1.9">' +
+      '<bdi class="num">' + fa(n.in) + '</bdi> سهم معامله ' + (lv ? 'می‌شد' : 'شد') + '، <bdi class="num">' + fa(n.out) + '</bdi> سهم در صف خرید ' + (lv ? 'بود' : 'ماند') + (n.na ? '، <bdi class="num">' + fa(n.na) + '</bdi> سهم معامله‌ای نداشت یا داده‌اش نرسید' : '') +
+      (lv && sn.time ? ' (تا ساعت <bdi class="num">' + fa(sn.time) + '</bdi>؛ قیمت پایانی هنوز نرسیده)' : '') + '.</div><div class="small acc" style="margin-top:6px">ورود، بازده تا الان، موعد خروج و خطر صف فروش هر سهم</div></a>';
+  }
+  var prevState = { f: 'all' };
+  function prev(q) {
+    if (q.f) prevState.f = q.f;
+    var t = timing(), buy = items().filter(function (i) { return i.kind === 'buy'; }).sort(byRank);
+    if (!t || !buy.length) return '<div class="card empty">فهرست قبلی‌ای برای پیگیری نیست.</div>';
+    var n = prevCount(buy), F = prevState.f, sn = snap();
+    var h = '<p class="note">فهرستی که با دادهٔ ' + esc(dayName(t.from)) + ' ساخته شد و ورودش قیمت پایانی ' + esc(t.label) + ' بود. این صفحه فقط برای پیگیری است، نه اقدام تازه.</p>';
+    h += tiles(true);
+    h += '<div class="chips">' + [['all', 'همه', buy.length], ['in', 'معامله ' + (n.in && buy.some(function (i) { var c = entryCheck(i); return c && c.st === 'tradeLive'; }) ? 'می‌شد' : 'شد'), n.in], ['out', 'صف خرید', n.out], ['na', 'بی‌داده یا بی‌معامله', n.na]].filter(function (c) { return c[0] === 'all' || c[2]; })
+      .map(function (c) { return '<button class="chip ' + (F === c[0] ? 'on' : '') + '" data-f="' + c[0] + '">' + c[1] + ' (' + fa(c[2]) + ')</button>'; }).join('') + '</div>';
+    h += ruleNote(buy);
+    var arr = buy.filter(function (i) { var c = entryCheck(i); return F === 'all' || (c ? ENTRY[c.st][2] : 'na') === F; });
+    h += arr.length ? '<div class="list">' + arr.map(prevRow).join('') + '</div>' : '<div class="card empty">موردی نیست.</div>';
+    if (sn.time && sn.date === t.day) h += '<p class="note">قیمت‌های ' + esc(t.label) + ' تا ساعت <bdi class="num">' + fa(sn.time) + '</bdi> رسیده‌اند؛ هر وقت قیمت پایانی برسد، این صفحه خودش به‌روز می‌شود.</p>';
+    return h;
+  }
+  function prevRow(i) {
+    var c = entryCheck(i), e = ENTRY[c.st], q = quote(i.sym), hot = sqOf(i.sym), sub = '';
+    if (c.st === 'entered') sub = 'ورود <bdi class="num">' + num(c.px) + '</bdi>' + (typeof c.ret === 'number' ? ' · تا الان <bdi class="num ' + tone(c.ret) + '">' + pct(c.ret, 1, true) + '</bdi>' : '') + ' · خروج ' + esc(dayName(c.exit.d));
+    else if (c.st === 'tradeLive') sub = 'قیمت پایانی هنوز نرسیده · خروج ' + esc(dayName(c.exit.d));
+    else if (c.st === 'lockLive') sub = 'تا ساعت <bdi class="num">' + fa(c.time) + '</bdi> یک‌قیمتی در سقف';
+    else sub = esc(e[0]);
+    return '<a class="row" href="#/s/' + encodeURIComponent(i.sym) + '"><span class="rank">' + fa(i.rank || '·') + '</span><span class="m"><span class="t"><bdi>' + esc(i.sym) + '</bdi> <span class="badge ' + e[1] + '">' + e[0] + '</span>' +
+      (hot ? '<span class="badge sq">خطر صف فروش</span>' : '') + '</span><span class="s">' + sub + '</span></span><span class="e">' + (q ? '<b><bdi class="num">' + num(q.last) + '</bdi></b><span class="' + tone(q.chg) + '"><bdi class="num">' + pct(q.chg, 1, true) + '</bdi></span>' : '') + '</span></a>';
+  }
+  function prevWire() { view.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { prevState.f = b.dataset.f; history.replaceState(null, '', '#/prev?f=' + b.dataset.f); route(); }; }); }
+  function nosig() {
+    var n = (D.desk && D.desk.noSig || []).slice().sort(function (a, b) { return a.sym < b.sym ? -1 : 1; }), t = timing();
+    if (!n.length) return '<div class="card empty">همهٔ نمادها در فهرست بودند.</div>';
+    return '<p class="note">نمادهایی که با دادهٔ ' + esc(t ? dayName(t.from) : '') + ' هیچ قاعدهٔ آزموده‌شده‌ای برایشان فعال نبود، با دلیل هر کدام.</p><div class="list">' + n.map(function (r) {
+      var q = quote(r.sym);
+      return '<a class="row" href="#/s/' + encodeURIComponent(r.sym) + '"><span class="rank">·</span><span class="m"><span class="t"><bdi>' + esc(r.sym) + '</bdi></span><span class="s">' + esc(r.why) + '</span></span><span class="e">' +
+        (q ? '<b><bdi class="num">' + num(q.last) + '</bdi></b><span class="' + tone(q.chg) + '"><bdi class="num">' + pct(q.chg, 1, true) + '</bdi></span>' : '') + '</span></a>';
+    }).join('') + '</div>';
+  }
   var deskState = { l: 'buy', k: 'all' };
   function desk(q) {
-    if (q.l) deskState.l = q.l;
-    var it = items(), L = deskState.l, m = D.desk && D.desk.meta || {};
-    var arr = it.filter(function (i) { return i.list === L; }).sort(byRank);
-    var kinds = L === 'strict' ? ['all', 'bq', 'sq', 'alloc'] : [];
+    if (q.l) deskState.l = q.l; if (q.k) deskState.k = q.k;
+    var it = items(), L = deskState.l, m = D.desk && D.desk.meta || {}, t = timing(), old = t && t.passed, w = sqWindow();
+    var arr = it.filter(function (i) { return i.list === L && i.kind !== 'alloc'; }).sort(byRank);
+    var kinds = L === 'strict' ? ['all', 'sq', 'bq'] : [];
     if (L === 'strict' && deskState.k !== 'all') arr = arr.filter(function (i) { return i.kind === deskState.k; });
     var h = statusBanner();
     h += '<div class="seg"><button data-l="buy" class="' + (L === 'buy' ? 'on' : '') + '">معامله‌های خرید</button><button data-l="strict" class="' + (L === 'strict' ? 'on' : '') + '">هشدارها و سبد</button></div>';
     if (kinds.length) h += '<div class="chips">' + kinds.map(function (k) { return '<button class="chip ' + (deskState.k === k ? 'on' : '') + '" data-k="' + k + '">' + (k === 'all' ? 'همه' : KIND[k]) + '</button>'; }).join('') + '</div>';
-    if (L === 'buy' && arr.length) h += ruleNote(arr);
-    h += list(arr, L === 'buy' ? 'هیچ معاملهٔ خرید آزموده‌شده‌ای در این فهرست نیست.' : 'هشداری فعال نیست.');
+    if (L === 'buy' && old) h += '<div class="card empty">برای ' + esc(dayLbl(sessionsAfter(t.day, 1)[0])) + ' هنوز فهرست خرید معتبری نیست.<br><a class="acc" href="#/prev">پیگیری فهرست قبلی (' + esc(t.label) + ')</a></div>';
+    else if (L === 'strict' && w && !w.open) h += '<div class="card empty">این هشدارها تا ' + esc(dayName(w.end.d)) + ' بودند و تمام شده‌اند. هشدار تازه با فهرست تازه می‌آید.</div>';
+    else {
+      if (L === 'buy' && arr.length) h += ruleNote(arr);
+      if (L === 'strict' && w) h += '<p class="note">احتمال‌ها برای ۵ جلسه پس از ' + esc(dayName(t.from)) + '، یعنی تا ' + esc(dayLbl(w.end)) + '.</p>';
+      h += list(arr, L === 'buy' ? 'هیچ معاملهٔ خرید آزموده‌شده‌ای در این فهرست نیست.' : 'هشداری فعال نیست.');
+      if (L === 'buy' && arr.length) h += riskLine();
+    }
     h += '<details class="card"><summary class="h3">روش این فهرست</summary><div class="small" style="line-height:1.9">' + esc(when(L === 'buy' ? m.methodBuy || m.method : m.method)) + '</div></details>';
     return h;
   }
@@ -212,11 +331,12 @@
 
   function itemCard(i) {
     var mo = D.desk && D.desk.models && D.desk.models[i.model], h = '<div class="card">';
-    var tt = timing();
-    if (tt && tt.passed && i.kind === 'buy') h += '<div class="status mid"><i></i><span>زمان ورود این پیشنهاد (' + esc(tt.label) + ') گذشته است.</span></div>';
+    var tt = timing(), c = entryCheck(i), past = c && tt.passed;
+    if (past) return trackCard(i, c, mo);
     h += '<div class="h3">' + esc(when(i.actFa) || KIND[i.kind]) + ' <span class="badge ' + i.kind + '">' + KIND[i.kind] + '</span>' + (i.rank ? ' <span class="muted small">رتبهٔ ' + fa(i.rank) + ' در فهرست ' + (i.list === 'buy' ? 'خرید' : 'هشدار') + '</span>' : '') + '</div>';
     var kv = [];
     if (i.entry) kv.push(['زمان ورود', esc(when(i.entry.when) || '—'), 'w'], ['بازهٔ ورود', rng(i.entry.lo, i.entry.hi)]);
+    if (i.kind === 'buy') { var sqt = sqText(i.sym); kv.push(['خطر صف فروش', sqt.html, 'w']); }
     if (i.kind === 'buy') kv.push(['حد ضرر', i.stop ? '<bdi class="num">' + num(i.stop) + '</bdi>' : 'آزموده نشده؛ خروج زمانی'], ['هدف', i.tgt && i.tgt.length ? i.tgt.map(function (t) { return '<bdi class="num">' + num(t) + '</bdi>'; }).join('، ') : 'خروج پس از ' + fa(i.horizon) + ' جلسه']);
     kv.push(['افق', fa(i.horizon || '—') + ' جلسه']);
     if (typeof i.prob === 'number') kv.push(['احتمال (واسنجی‌شده)', '<bdi class="num">' + pct(i.prob, 0) + '</bdi>' + (typeof i.prob1 === 'number' ? ' · ' + esc(when('جلسهٔ بعد')) + ' <bdi class="num">' + pct(i.prob1, 0) + '</bdi>' : '')]);
@@ -230,10 +350,27 @@
     h += '<div class="kv">' + kv.map(function (k) { return '<div class="' + (k[2] || '') + '"><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join('') + '</div>';
     if (i.weights) h += '<div class="kv">' + i.weights.map(function (w) { return '<div><span>' + esc(w[0]) + '</span><b><bdi class="num">' + pct(w[1], 0) + '</bdi></b></div>'; }).join('') + '</div>' + (i.when ? '<p class="small">' + esc(when(i.when)) + '</p>' : '');
     if (i.why && i.why.length) h += '<div class="h3">چرا</div><ul class="why">' + i.why.map(function (w) { return '<li>' + esc(when(w)) + '</li>'; }).join('') + '</ul>';
-    if (i.confirm) h += '<div class="h3" style="margin-top:10px">تأیید</div><p class="small" style="margin:0">' + esc(when(i.confirm)) + '</p>';
+    if (c) h += '<div class="h3" style="margin-top:10px">شرط ورود</div><p class="small" style="margin:0">' + entryLong(c) + '</p>';
+    else if (i.confirm) h += '<div class="h3" style="margin-top:10px">تأیید</div><p class="small" style="margin:0">' + esc(when(i.confirm)) + '</p>';
     if (i.invalid) h += '<div class="h3" style="margin-top:10px">ابطال</div><p class="small" style="margin:0">' + esc(when(i.invalid)) + '</p>';
     if (i.risks && i.risks.length) h += '<div class="h3" style="margin-top:10px">ریسک‌ها</div><ul class="why">' + i.risks.map(function (w) { return '<li>' + esc(when(w)) + '</li>'; }).join('') + '</ul>';
     h += '<p class="note" style="margin-bottom:0">اعتبارسنجی: ' + esc(i.validation || '—') + (mo ? '<br>قاعده: <a class="acc" href="#/record?m=' + encodeURIComponent(i.model) + '">' + esc(mo.nameFa) + '</a>' : '') + '</p>';
+    return h + '</div>';
+  }
+  /* a buy whose entry day is over: what actually happened that day, then the original proposal folded away */
+  function trackCard(i, c, mo) {
+    var e = ENTRY[c.st], sq = sqText(i.sym), h = '<div class="card"><div class="h3">پیگیری پیشنهاد ' + esc(c.label) + ' <span class="badge ' + e[1] + '">' + e[0] + '</span></div>';
+    h += '<p class="small" style="margin:6px 0 10px;line-height:1.9">' + entryLong(c) + '</p>';
+    var kv = [];
+    if (c.st === 'entered') kv.push(['قیمت ورود', '<bdi class="num">' + num(c.px) + '</bdi>'], ['بازده تا الان (پیش از هزینه)', typeof c.ret === 'number' ? '<bdi class="num ' + tone(c.ret) + '">' + pct(c.ret, 1, true) + '</bdi>' : '—']);
+    if (['entered', 'tradeLive', 'wait', 'nodata'].indexOf(c.st) >= 0) kv.push(['موعد خروج', 'قیمت پایانی ' + esc(dayLbl(c.exit)) + '، ' + fa(c.H) + ' جلسه پس از ورود', 'w']);
+    kv.push(['خطر صف فروش', sq.html, 'w']);
+    h += '<div class="kv">' + kv.map(function (k) { return '<div class="' + (k[2] || '') + '"><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join('') + '</div>';
+    h += '<details><summary class="h3">پیشنهاد اصلی و دلیل‌ها</summary><div class="kv"><div><span>بازهٔ ورود</span><b>' + rng(i.entry.lo, i.entry.hi) + '</b></div><div><span>احتمال صف خرید در ۵ جلسه</span><b><bdi class="num">' + pct(i.prob, 0) + '</bdi></b></div>' +
+      (i.exp ? '<div class="w"><span>میانگین تاریخی قاعده (نه پیش‌بینی این سهم)</span><b><bdi class="num ' + tone(i.exp.m) + '">' + pct(i.exp.m, 1, true) + '</bdi> <span class="muted small">دامنه <bdi class="num">' + pct(i.exp.lo, 0, true) + '</bdi> تا <bdi class="num">' + pct(i.exp.hi, 0, true) + '</bdi></span></b></div>' : '') + '</div>';
+    if (i.why && i.why.length) h += '<ul class="why">' + i.why.map(function (w) { return '<li>' + esc(when(w)) + '</li>'; }).join('') + '</ul>';
+    if (i.risks && i.risks.length) h += '<div class="h3" style="margin-top:10px">ریسک‌ها</div><ul class="why">' + i.risks.map(function (w) { return '<li>' + esc(when(w)) + '</li>'; }).join('') + '</ul>';
+    h += '<p class="note" style="margin-bottom:0">اعتبارسنجی: ' + esc(i.validation || '—') + (mo ? '<br>قاعده: <a class="acc" href="#/record?m=' + encodeURIComponent(i.model) + '">' + esc(mo.nameFa) + '</a>' : '') + '</p></details>';
     return h + '</div>';
   }
   function symbol(sym) {
@@ -242,9 +379,11 @@
     var h = '';
     if (!alloc) {
       h += '<div class="muted small">' + esc(nameOf(sym)) + (sectorOf(sym) ? ' · ' + esc(sectorOf(sym)) : '') + '</div>';
-      if (q) h += '<div class="px"><b><bdi class="num">' + num(q.last) + '</bdi></b><span class="' + tone(q.chg) + '"><bdi class="num">' + pct(q.chg, 2, true) + '</bdi></span><span class="muted small">' + (q.live ? 'حین بازار · ' : 'پایانی · ') + jd(q.date) + '</span></div>';
-      var buy = its.filter(function (i) { return i.entry; })[0];
-      h += '<div class="card" style="padding:8px 6px">' + priceChart(M && M.px && M.px[sym], M && M.cal, buy && buy.entry) + '</div>';
+      var sn = snap(), stale = q && q.live && oldLive(q.date);
+      if (q) h += '<div class="px"><b><bdi class="num">' + num(q.last) + '</bdi></b><span class="' + tone(q.chg) + '"><bdi class="num">' + pct(q.chg, 2, true) + '</bdi></span><span class="muted small">' +
+        (stale ? 'آخرین قیمت رسیده، ساعت <bdi class="num">' + fa(sn.time || '') + '</bdi> ' + esc(dayName(q.date)) + '؛ پایانی هنوز نرسیده' : q.live ? 'حین بازار · ' + esc(dayName(q.date)) : 'پایانی · ' + esc(dayName(q.date))) + '</span></div>';
+      var buy = its.filter(function (i) { return i.entry; })[0], tb = timing();
+      h += '<div class="card" style="padding:8px 6px">' + priceChart(M && M.px && M.px[sym], M && M.cal, buy && !(tb && tb.passed) ? buy.entry : null) + '</div>';
       if (q) h += '<div class="kv"><div><span>ارزش معاملات</span><b>' + big(q.val) + '</b></div><div><span>تاریخ داده</span><b>' + jd(q.date) + '</b></div></div>';
     }
     if (its.length) h += its.map(itemCard).join('');
@@ -291,6 +430,8 @@
       if (m.validation) h += '<p class="note" style="margin-bottom:0">' + esc(m.validation) + '</p>';
       h += '</div>';
     });
+    var al = items().filter(function (i) { return i.kind === 'alloc'; })[0];
+    if (al) h += '<div class="sec"><span>معیار مقایسه</span></div>' + allocCard(al);
     var log = (D.desk && D.desk.log || []).slice(-40).reverse();
     if (log.length) {
       var done = (D.desk.log || []).filter(function (l) { return l.outcome != null; });
@@ -361,19 +502,20 @@
   /* ---------- router ---------- */
   function parse() { var h = location.hash.replace(/^#/, '') || '/', i = h.indexOf('?'), p = i >= 0 ? h.slice(0, i) : h, q = {};
     if (i >= 0) h.slice(i + 1).split('&').forEach(function (kv) { var a = kv.split('='); if (a[0]) q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ''); }); return { p: p, q: q }; }
-  var TITLES = { '/': 'امروز', '/desk': 'میز اقدام', '/search': 'جست‌وجو', '/record': 'سابقهٔ قاعده‌ها' };
+  var TITLES = { '/': 'امروز', '/desk': 'میز اقدام', '/search': 'جست‌وجو', '/record': 'سابقهٔ قاعده‌ها', '/prev': 'پیگیری فهرست قبلی', '/nosig': 'بدون سیگنال' };
   function route() {
     var r = parse(), sm = /^\/s\/(.+)$/.exec(r.p), tab = sm ? '' : r.p === '/' ? 'home' : r.p.slice(1);
     tabs.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
-    back.hidden = !sm; title.textContent = sm ? decodeURIComponent(sm[1]) : TITLES[r.p] || 'فایننس هاب';
+    var sub = sm || r.p === '/prev' || r.p === '/nosig';
+    back.hidden = !sub; title.textContent = sm ? decodeURIComponent(sm[1]) : TITLES[r.p] || 'فایننس هاب';
     if (!D.at) view.innerHTML = '<div class="boot"><div class="spin"></div></div>';
     load().then(function () {
       var h;
       try {
-        if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else h = home();
+        if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else if (r.p === '/prev') h = prev(r.q); else if (r.p === '/nosig') h = nosig(); else h = home();
       } catch (e) { h = '<div class="card"><div class="h3">نمایش ممکن نشد</div><p class="small">' + esc(e.message) + '</p></div>'; }
       view.innerHTML = '<div class="fade">' + h + '</div>';
-      if (r.p === '/desk') deskWire(); if (r.p === '/search') searchWire(); if (sm) { var c = $('#codal'); if (c) c.dataset.sym = decodeURIComponent(sm[1]); wireCodal(); }
+      if (r.p === '/desk') deskWire(); if (r.p === '/prev') prevWire(); if (r.p === '/search') searchWire(); if (sm) { var c = $('#codal'); if (c) c.dataset.sym = decodeURIComponent(sm[1]); wireCodal(); }
       if (r.q.m) { var el = document.getElementById('m-' + r.q.m); if (el) el.scrollIntoView({ block: 'start' }); } else if (!r.q.keep) window.scrollTo(0, 0);
     }, function (e) { view.innerHTML = '<div class="card"><div class="h3">داده نرسید</div><p class="small">' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">دوباره</button></div>'; });
   }
