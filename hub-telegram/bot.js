@@ -27,7 +27,7 @@ function api(cfg, method, params) {
   });
 }
 const ackMarkup = n => ({ inline_keyboard: [[{ text: '✓ دریافت شد', callback_data: 'a:' + n }]] });
-const MENU = { keyboard: [[{ text: '/opportunities' }, { text: '/signals' }], [{ text: '/find' }, { text: '/status' }], [{ text: '/market' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: '/opportunities' }, { text: '/trades' }], [{ text: '/signals' }], [{ text: '/find' }, { text: '/status' }], [{ text: '/market' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
 async function send(cfg, chat, text, markup) {
   const t = text.length > 4000 ? text.slice(0, 3990) + '…' : text;
   for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: markup || MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
@@ -56,6 +56,9 @@ function detect(S, st, cfg) {
   (S.alerts || []).forEach(al => { ev.push({ id: 'al:' + al.t + ':' + al.at, type: 'model', text: '🧪 ' + M.esc(al.fa) }); });
   // invalidation-level break on valid signals / near-opportunities (the level comes from the Hub decision record)
   S.opps.concat(S.near).forEach(a => { const o = a.opp; if (!o || !o.active || !Array.isArray(o.buy) || typeof o.inv !== 'number' || typeof a.px !== 'number' || !fresh) return; const sell = isExit(o), broken = sell ? (o.inv >= o.buy[1] && a.px >= o.inv) : (o.inv <= o.buy[0] && a.px <= o.inv); if (broken) ev.push({ id: 'inv:' + a.key + ':' + (S.dates && S.dates.lastData), type: 'alerts', sym: a.sym, text: '🔻 شکست سطح ابطال — ' + M.esc(a.sym) + '\nقیمت: ' + M.num(a.px) + ' · سطح: ' + M.num(o.inv) }); });
+  // 3b) Action desk: one message when a new desk is published (the same lists, ranking and fields as the app's «میز اقدام» tab)
+  const K = S.desk; if (K && K.asOf && (K.strict.length || K.buy.length)) { const top = (L, n) => L.slice(0, n).map(x => M.deskRow(x)).join('\n');
+    ev.push({ id: 'desk:' + K.asOf, type: 'buy', text: ['📋 میز اقدام به‌روز شد — داده تا ' + M.esc(K.dataThrough || K.asOf)].concat(M.deskSummary(S).slice(1), ['', 'سرِ فهرست سخت‌گیرانه:', top(K.strict, 5)], K.buy.length ? ['', 'سرِ معامله‌های صف خرید:', top(K.buy, 5)] : [], ['', 'همهٔ موارد: /opportunities · /trades · جزئیات: /desk نماد', '⚠️ اطلاع‌رسانی است، نه دستور معامله.']).join('\n') }); }
   // 4) model validity / data health
   const ms = JSON.stringify(S.models && (S.models.n || S.models.counts || S.models)); if (st.last.models && st.last.models !== ms) ev.push({ id: 'mdl:' + now, type: 'model', text: '🧪 وضعیت اعتبار مدل‌ها تغییر کرد\n' + M.esc(ms).slice(0, 600) }); st.last.models = ms;
   const D = S.dates; if (D && (D.stale || D.needRetest)) ev.push({ id: 'data:' + (D.stale ? 'stale' : 'retest') + ':' + D.lastData, type: 'data', text: '🗄 ' + (D.stale ? 'داده کهنه است' : 'مدل‌ها پس از دادهٔ جدید بازآزمایی نشده‌اند') + '\n' + M.esc(D.fa || '') + (D.warn ? '\n' + M.esc(D.warn) : '') });
@@ -89,7 +92,7 @@ async function deliver(cfg, st, events, now) {
   const cut = now - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [buy|sell] [بورس|صندوق|ارز|طلا|رمزارز] [نماد] [صفحه] — فرصت‌های معتبر (با فیلتر و صفحه‌بندی)', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/forecast — پیش‌بینی‌های بازه‌ای امروز', '/asset نماد — جزئیات یک دارایی', '/signals [buy|sell] [فیلتر] [صفحه] — فقط سیگنال‌های تأییدشده (معتبر، سپس تأیید ساختاری با دلیل)', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [نماد] [صفحه] — میز اقدام: فهرست سخت‌گیرانه (همان فهرست اپ، به ترتیب رتبه)', '/trades [نماد] [صفحه] — میز اقدام: معامله‌های صف خرید', '/desk نماد — جزئیات، دلیل، تأیید/ابطال و ریسک‌های یک مورد میز اقدام', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/forecast — پیش‌بینی‌های بازه‌ای امروز', '/asset نماد — جزئیات یک دارایی', '/signals [buy|sell] [فیلتر] [صفحه] — فقط سیگنال‌های تأییدشده (معتبر، سپس تأیید ساختاری با دلیل)', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -99,7 +102,9 @@ async function onMessage(cfg, st, S, msg) {
   switch (cmd) {
     case '/help': return HELP;
     case '/market': return M.market(S);
-    case '/opportunities': return M.oppList(S, args);
+    case '/opportunities': return S.desk ? M.deskList(S, args, 'strict') : M.oppList(S, args);
+    case '/trades': return M.deskList(S, args, 'buy');
+    case '/desk': return M.deskItem(S, args);
     case '/find': return M.find(S, args);
     case '/menu': return HELP;
     case '/signals': return M.confList(S, args);

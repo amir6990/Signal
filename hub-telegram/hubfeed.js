@@ -23,6 +23,10 @@ async function readStores(src) {
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/intel/feed.json'); else { const p = path.resolve(src.dir, 'intel/feed.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
     const J = txt && JSON.parse(txt); out['hub.intelfeed.v1'] = J && Array.isArray(J.items) ? J.items : [];
   } catch (e) { out['hub.intelfeed.v1'] = []; }
+  try {   // optional: the Action desk (built by the research pipeline: walk-forward, after cost) — the SAME file the app's «میز اقدام» tab reads
+    let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/actiondesk.json'); else { const p = path.resolve(src.dir, 'actiondesk.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
+    const J = txt && JSON.parse(txt), D = J && J.stores && J.stores['hub.actiondesk.v1']; if (D) { out['hub.actiondesk.v1'] = D; FILEMETA.actiondesk = { at: J.publishedAt || (D.meta && D.meta.asOfTs) || null, by: J.by || 'pc' }; }
+  } catch (e) { /* a missing or broken desk file only means no desk lines */ }
   try {   // optional: the daily range forecasts (forecast ledger); a missing file only means no forecast lines
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/fc-latest.json'); else { const p = path.resolve(src.dir, 'fc-latest.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
     const J = txt && JSON.parse(txt); out['hub.fclatest.v1'] = J && Array.isArray(J.latest) ? J.latest : [];
@@ -43,10 +47,17 @@ function plain(v) {   // one asset as plain data (no functions) — what the mes
     opp: o ? { active: o.active, stage: o.stage, statusFa: o.statusFa, side: o.side, a9: o.a9, a9Fa: o.a9Fa, buy: o.buy, stop: o.stop, tp: o.tp || [], rr: o.rr, inv: o.inv, up: o.up, hzc: o.hzc, hz: o.hz, px: o.px, why: o.why, sid: p && p.sigId || (v.key + '@' + (p && p.date || '')), created: p && p.created, upd: p && p.updAt,
       probTarget: am && am.p && am.p.T5 ? am.p.T5[0] : null, ev: am && isF(am.ev) ? am.ev : null, bt: o.D && o.D.bt || null, src: v.src || null, date: p && p.date } : null };
 }
+/* the Action desk as plain data: the strict list (default) and the buy-queue trades, each in its own rank order */
+function desk() {
+  const D = globalThis.ST && ST['hub.actiondesk.v1']; if (!D || !Array.isArray(D.items)) return null; const m = D.meta || {};
+  const by = l => D.items.filter(x => (x.list || 'strict') === l).sort((a, b) => (a.rank || 0) - (b.rank || 0));
+  const strict = by('strict'), buy = by('buy'), kinds = {}; strict.forEach(x => { kinds[x.kind] = (kinds[x.kind] || 0) + 1; });
+  return { asOf: m.asOf || null, dataThrough: m.dataThrough || null, forDay: m.forDay || null, builtAt: m.asOfTs || null, method: m.method || '', methodBuy: m.methodBuy || '', strict, buy, kinds, noSig: (D.noSig || []).length, models: Object.keys(D.models || {}).length };
+}
 function snapshot(H) {
   const U = H.unified, D = U.datesInfo(), opps = U.opps().map(plain), near = U.near().map(x => Object.assign(plain(x.v), { nearWhy: x.why })), all = U.all();
   const confirmed = U.confirmed ? U.confirmed().map(x => Object.assign(plain(x.v), { valid: x.valid, side: x.side, gate: x.gate.fa })) : [], blockers = U.blockers ? U.blockers() : null;
   const stAt = k => { const v = globalThis.ST && ST[k]; return v && (v.at || v.upd) || null; };
-  return { fcRanges: (globalThis.ST && globalThis.ST['hub.fclatest.v1']) || [], at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, confirmed, blockers, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
+  return { desk: desk(), fcRanges: (globalThis.ST && globalThis.ST['hub.fclatest.v1']) || [], at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, confirmed, blockers, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
 }
-module.exports = { refresh, snapshot, plain, isF, load };
+module.exports = { refresh, snapshot, plain, isF, load, desk };

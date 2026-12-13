@@ -38,11 +38,12 @@ function hzTag(m) { const h = m.hz || {}; const t = h.S && !h.M ? ' (۵ جلسه
 function blockerLines(S, k) { const B = S.blockers; if (!B || !B.rows) return []; const L = ['علت (هر دارایی با اولین دروازه‌ای که رد شده):'].concat(B.rows.slice(0, k || 4).map(r => '• ' + esc(r.fa) + ': ' + fa(r.n)));
   if (B.medTrades != null) L.push('میانهٔ معاملات آزمون‌پذیرِ هر دارایی در تاریخچه ' + fa(B.medTrades) + ' است و ' + fa(B.need.n) + ' لازم است؛ فقط ' + fa(B.reach) + ' دارایی به این حد می‌رسند.'); return L; }
 function market(S) {
-  const L = ['📊 وضعیت بازار — ' + when(S.at)]; (S.overview || []).forEach(m => { const d = (m.up || 0) + (m.down || 0) + (m.flat || 0);
-    L.push('• ' + esc(m.fa) + ': ' + fa(m.n) + ' دارایی · فرصت معتبر ' + fa(m.nOpp) + (m.nConf ? ' · تأیید ساختاری ' + fa(m.nConf) : '') + ' · ' + (d ? 'صعودی ' + fa(m.up) + ' / نزولی ' + fa(m.down) + ' / خنثی ' + fa(m.flat) + hzTag(m) : 'دید جهت‌دار معتبر ندارد') + (m.nodir ? ' · بدون مدل جهت ' + fa(m.nodir) : '') + (m.nofc ? ' · بدون پیش‌بینی جاری ' + fa(m.nofc) : '')); });
+  const L = ['📊 وضعیت بازار — ' + when(S.at)].concat(deskSummary(S), ['', '🧭 نمای جهت مدل‌های Hub (آزمایشی تا وقتی مدل تأیید نشده؛ دستور معامله نیست):']); (S.overview || []).forEach(m => { const d = (m.up || 0) + (m.down || 0) + (m.flat || 0);
+    L.push('• ' + esc(m.fa) + ': ' + fa(m.n) + ' دارایی' + (m.nConf ? ' · تأیید ساختاری ' + fa(m.nConf) : '') + ' · ' + (d ? 'صعودی ' + fa(m.up) + ' / نزولی ' + fa(m.down) + ' / خنثی ' + fa(m.flat) + hzTag(m) : 'دید جهت‌دار معتبر ندارد') + (m.nodir ? ' · بدون مدل جهت ' + fa(m.nodir) : '') + (m.nofc ? ' · بدون پیش‌بینی جاری ' + fa(m.nofc) : '')); });
   L.push('«بدون مدل جهت» خنثی نیست: مدل جهت برای آن گروه و افق در آزمون رد شده و فقط سقف/کف و ریسک منتشر می‌شود.');
   const D = S.dates; if (D && D.warn) L.push('⚠️ ' + esc(D.warn));
-  L.push('فرصت‌های معتبر اکنون: ' + fa(S.opps.length) + ' · تأییدشده‌ها (/signals): ' + fa((S.confirmed || []).length) + ' · نزدیک به فرصت: ' + fa((S.near || []).length)); return L.join('\n');
+  const nr = S.near || [], nEntry = nr.filter(a => /ورود|تأیید/.test(a.nearWhy || '')).length;
+  L.push('تأییدشده‌های ساختاری (/signals): ' + fa((S.confirmed || []).length) + (S.opps.length ? ' · فرصت معتبر موتور جهت: ' + fa(S.opps.length) : '') + ' · نزدیک محدودهٔ ورود: ' + fa(nEntry) + ' · نزدیک سقف/کف احتمالی (فرصت نیست): ' + fa(nr.length - nEntry)); return L.join('\n');
 }
 const MKALIAS = { 'بورس': 'bourse', 'صندوق': 'fund', 'ارز': 'fx', 'طلا': 'gold', 'سکه': 'gold', 'رمزارز': 'crypto', 'کالا': 'cmdty', 'جهانی': 'world' };
 function parseArgs(args) { const o = { page: 1, q: [] }; (args || []).forEach(t => { const x = String(t).trim(), l = x.toLowerCase(); if (/^\d+$/.test(x)) o.page = Math.max(1, +x); else if (l === 'buy' || x === 'خرید') o.side = 'buy'; else if (l === 'sell' || x === 'فروش') o.side = 'sell'; else if (MK[l]) o.market = l; else if (MKALIAS[x]) o.market = MKALIAS[x]; else o.q.push(x); }); o.q = o.q.join(' ').toUpperCase(); return o; }
@@ -64,15 +65,59 @@ function asset(a) {
   if (a.opp) { L.push('— فرصت: ' + esc(a.opp.statusFa)); if (a.opp.active) L.push(...levels(a.opp)); } else L.push('فرصت معاملاتی: وجود ندارد.'); return L.join('\n');
 }
 function fresh(S) {
-  const L = ['🕒 زمان آخرین به‌روزرسانی منابع'], F = S.files || {}, nm = { central: 'حکم مرکزی و سیگنال‌ها', ammim: 'پیش‌بینی‌های AMMIM', research: 'تحقیق و اعتبارسنجی', modellab: 'آزمایشگاه مدل' };
+  const L = ['🕒 زمان آخرین به‌روزرسانی منابع'], F = S.files || {}, nm = { actiondesk: 'میز اقدام', central: 'حکم مرکزی و سیگنال‌ها', ammim: 'پیش‌بینی‌های AMMIM', research: 'تحقیق و اعتبارسنجی', modellab: 'آزمایشگاه مدل' };
   Object.keys(F).forEach(k => L.push('• ' + (nm[k] || k) + ': ' + when(F[k].at) + (F[k].by === 'cloud' ? ' (موتور ابری)' : ' (رایانه)')));
   if (S.stamps) { if (S.stamps.central) L.push('• محاسبهٔ حکم مرکزی: ' + when(S.stamps.central)); if (S.stamps.ammimNow) L.push('• محاسبهٔ پیش‌بینی جاری: ' + when(S.stamps.ammimNow)); }
   if (S.live && S.live.sources) S.live.sources.forEach(s => L.push('• داده زنده — ' + esc(s.name || s.id) + ': ' + (s.lastOk ? when(s.lastOk) : '—') + ' (' + esc(s.state) + ')')); else L.push('• داده زنده: جمع‌آورنده در این چرخه پاسخ نداد');
   return L.join('\n');
 }
 function status(S, st) {
-  const D = S.dates, L = ['🩺 وضعیت سیستم', D ? esc(D.fa) : 'تاریخ‌ها نامشخص']; if (D && D.warn) L.push('⚠️ ' + esc(D.warn)); L.push('دارایی‌های تحت پوشش: ' + fa(S.n) + ' · فرصت معتبر: ' + fa(S.opps.length)); L.push('مدل‌ها: ' + (S.models ? esc(JSON.stringify(S.models.n || S.models.counts || {})) : '—'));
+  const D = S.dates, L = ['🩺 وضعیت سیستم', D ? esc(D.fa) : 'تاریخ‌ها نامشخص']; if (D && D.warn) L.push('⚠️ ' + esc(D.warn)); L.push('دارایی‌های تحت پوشش: ' + fa(S.n)); deskSummary(S).forEach(x => L.push(x));
+  const mn = S.models && (S.models.n || S.models.counts) || {}; L.push('مدل‌های جهت موتور Hub: تأییدشده ' + fa(mn.approved || 0) + ' · آزمایشی ' + fa(mn.trial || 0) + ' · بدون مدل ' + fa(mn.none || 0) + ' · کهنه ' + fa(mn.stale || 0) + ' · بدون داده ' + fa(mn.nodata || 0) + ' (مدل آزمایشی پیش‌بینی می‌دهد، اما فرصت معتبر نمی‌سازد)');
+  if (S.desk) L.push('قاعده‌های آزموده‌شدهٔ میز اقدام: ' + fa(S.desk.models));
   L.push('تعارض‌های یکپارچگی: ' + fa((S.check || []).length)); if (st) L.push('آخرین چرخهٔ ربات: ' + when(st.lastCycle) + (st.lastErr ? ' · خطا: ' + esc(st.lastErr) : '')); L.push(''); L.push(fresh(S)); return L.join('\n');
 }
+/* ---------- Action desk (the same file and order as the app's «میز اقدام» tab) ----------
+   strict list = rules positive walk-forward after cost in all three periods (pre-1400, 1400 onward, last 12 months); buy-queue trades = their own tab.
+   Nothing here is computed: levels, horizons, ranges and reasons are the desk's own fields. Untested levels are said to be untested, never filled in. */
+const KINDFA = { alloc: 'تخصیص', sq: 'هشدار صف فروش', bq: 'هشدار صف خرید', buy: 'معاملهٔ صف خرید' };
+const deskIcon = x => x.kind === 'sq' ? '🔴' : x.kind === 'buy' ? '🟢' : x.kind === 'alloc' ? '🔷' : '🟡';
+function deskAge(S) { const K = S.desk, d = S.dates && S.dates.lastData; if (!K || !K.asOf || !d) return null; const a = +K.asOf.replace(/-/g, ''), b = +String(d).replace(/-/g, ''); return b > a ? '⚠️ این فهرست بر قیمت پایانی ' + esc(K.dataThrough || K.asOf) + ' ساخته شده؛ جلسه‌های بعد از آن هنوز در آن نیست.' : null; }
+function deskRow(x) {
+  const L = [fa(x.rank) + '. ' + deskIcon(x) + ' ' + esc(x.sym) + ' · ' + esc(x.actFa || KINDFA[x.kind] || '')];
+  if (x.kind === 'alloc') { L.push('   وزن‌ها: ' + (x.weights || []).map(w => esc(w[0]) + ' ' + pc(w[1])).join('، ') + ' · ' + esc(x.when || '')); }
+  if (x.entry) L.push('   ورود: ' + num(x.entry.lo) + '–' + num(x.entry.hi) + ' (' + esc(x.entry.when || '') + ')');
+  if (x.kind === 'buy') L.push('   خروج: زمانی پس از ' + fa(x.horizon) + ' جلسه · حد ضرر و هدف قیمتی: آزموده نشده، تعیین نمی‌شود');
+  else if (isF(x.horizon)) L.push('   افق: ' + fa(x.horizon) + ' جلسه');
+  if (x.exp && isF(x.exp.m)) L.push('   بازده خالص مورد انتظار: ' + pc(x.exp.m, 1) + ' (دامنهٔ ۱۰ تا ۹۰ درصد: ' + pc(x.exp.lo, 1) + ' تا ' + pc(x.exp.hi, 1) + ')' + (isF(x.rr) ? ' · R/R ' + fa(x.rr.toFixed(1)) : ''));
+  else if (isF(x.prob)) L.push('   احتمال واسنجی‌شده: ' + pc(x.prob) + ' در ' + fa(x.horizon) + ' جلسه' + (isF(x.prob1) ? ' · جلسهٔ بعد ' + pc(x.prob1) : ''));
+  return L.join('\n');
+}
+function deskList(S, args, which) {
+  const K = S.desk; if (!K) return 'میز اقدام در دسترس نیست (فایل actiondesk.json منتشر نشده است).';
+  const o = parseArgs(args), buy = which === 'buy', all = buy ? K.buy : K.strict, L = all.filter(x => (!o.q || String(x.sym).toUpperCase().includes(o.q) || String(x.name || '').toUpperCase().includes(o.q)) && (!o.side || (o.side === 'sell') === (x.kind === 'sq')));
+  const head = buy ? 'معامله‌های صف خرید' : 'فهرست سخت‌گیرانه', cmd = buy ? '/trades' : '/opportunities';
+  if (!L.length) return all.length ? 'با این فیلتر موردی نیست.' : buy ? 'امروز هیچ معاملهٔ صف خریدی شرط ورود ندارد.' : 'امروز هیچ قاعدهٔ آزموده‌شده‌ای فعال نیست.';
+  const n = Math.ceil(L.length / 8), p = Math.min(o.page, n), rows = L.slice((p - 1) * 8, p * 8).map(deskRow), T = [];
+  T.push('📋 میز اقدام — ' + head + ' — ' + fa(L.length) + ' مورد · صفحهٔ ' + fa(p) + ' از ' + fa(n)); T.push('داده تا: ' + esc(K.dataThrough || '—') + ' · برای: ' + esc(K.forDay || '—'));
+  const age = deskAge(S); if (age) T.push(age);
+  if (!buy && p === 1) T.push('ترتیب: سبد، سپس هشدارهای صف فروش و صف خرید به احتمال واسنجی‌شده. هشدار صف دستور معامله نیست.');
+  if (buy && p === 1) T.push('قاعده: ' + esc(K.methodBuy).slice(0, 420));
+  T.push(''); T.push(rows.join('\n')); if (p < n) T.push('\nصفحهٔ بعد: ' + cmd + ' ' + fa(p + 1)); if (p > 1) T.push('صفحهٔ قبل: ' + cmd + ' ' + fa(p - 1));
+  T.push(buy ? 'فهرست سخت‌گیرانه: /opportunities' : 'معامله‌های صف خرید: /trades'); T.push('جزئیات و دلیل هر مورد: /desk نماد'); T.push('⚠️ اطلاع‌رسانی است، نه دستور معامله؛ تضمین سود وجود ندارد.'); return T.join('\n');
+}
+function deskItem(S, args) {
+  const K = S.desk; if (!K) return 'میز اقدام در دسترس نیست.'; const q = (args || []).join(' ').trim().toUpperCase(); if (!q) return 'نمونه: /desk فملی';
+  const L = K.strict.concat(K.buy).filter(x => String(x.sym).toUpperCase() === q); if (!L.length) return 'این نماد امروز در میز اقدام نیست (هیچ قاعدهٔ آزموده‌شده‌ای برای آن فعال نیست).';
+  return L.map(x => { const T = [deskIcon(x) + ' ' + esc(x.sym) + (x.name ? ' (' + esc(x.name) + ')' : '') + ' — ' + (x.list === 'buy' ? 'معامله‌های صف خرید' : 'فهرست سخت‌گیرانه') + '، رتبهٔ ' + fa(x.rank), 'اقدام: ' + esc(x.actFa || KINDFA[x.kind] || '')].concat(deskRow(x).split('\n').slice(1).map(l => l.trim()));
+    (x.why || []).forEach(w => T.push('• ' + esc(w))); if (x.confirm) T.push('تأیید: ' + esc(x.confirm)); if (x.invalid) T.push('ابطال: ' + esc(x.invalid)); (x.risks || []).forEach(r => T.push('ریسک: ' + esc(r))); if (x.validation) T.push('اعتبارسنجی: ' + esc(x.validation));
+    T.push('داده تا: ' + esc(K.dataThrough || '—')); return T.join('\n'); }).join('\n\n') + '\n\n⚠️ اطلاع‌رسانی است، نه دستور معامله.';
+}
+function deskSummary(S) {
+  const K = S.desk; if (!K) return ['میز اقدام: در دسترس نیست'];
+  const k = K.kinds || {}, L = ['📋 میز اقدام (داده تا ' + esc(K.dataThrough || '—') + ')', '• فهرست سخت‌گیرانه: ' + fa(K.strict.length) + ' مورد' + (k.alloc ? ' — سبد ' + fa(k.alloc) : '') + (k.sq ? ' · هشدار صف فروش ' + fa(k.sq) : '') + (k.bq ? ' · هشدار صف خرید ' + fa(k.bq) : '') + ' → /opportunities', '• معامله‌های صف خرید: ' + fa(K.buy.length) + ' نماد → /trades', '• بدون قاعدهٔ فعال امروز: ' + fa(K.noSig) + ' نماد'];
+  const age = deskAge(S); if (age) L.push(age); return L;
+}
+
 const REC = { HOLD: 'نگهداری (HOLD)', SELL: 'فروش (SELL)', REDUCE: 'کاهش (REDUCE)', ADD: 'افزودن (ADD)', NA: 'عدم اقدام (NO ACTION)' };
-module.exports = { REC, nearList, confList, blockerLines, find, parseArgs, opp, levelChange, foot, fresh, HZN, change, hit, ended, market, oppList, asset, status, esc, isExit, when, shamsi, num, pc, fa };
+module.exports = { deskList, deskItem, deskSummary, deskRow, deskAge, KINDFA, REC, nearList, confList, blockerLines, find, parseArgs, opp, levelChange, foot, fresh, HZN, change, hit, ended, market, oppList, asset, status, esc, isExit, when, shamsi, num, pc, fa };
