@@ -209,7 +209,7 @@
   /* the computer (not served): result stores the computer does not build itself (model lab, AMMIM) are taken from the published snapshot
      when missing or older here — once per opening, a few seconds after start */
   function seedResults() { if (served()) return Promise.resolve(null); var got = [];
-    return Promise.all(['ammim', 'modellab', 'research', 'actiondesk'].map(function (name) { return fetchSnap(name).then(function (j) { Object.keys((j && j.stores) || {}).forEach(function (k) { var S = j.stores[k], L = get(k, null); if (live(S) && (!live(L) || ts(L) < ts(S))) { put(k, S); got.push(k); } }); }, function () { /* offline */ }); }))
+    return Promise.all(['ammim', 'modellab', 'research', 'actiondesk', 'symta'].map(function (name) { return fetchSnap(name).then(function (j) { Object.keys((j && j.stores) || {}).forEach(function (k) { var S = j.stores[k], L = get(k, null); if (live(S) && (!live(L) || ts(L) < ts(S))) { put(k, S); got.push(k); } }); }, function () { /* offline */ }); }))
       .then(function () { if (got.length) { try { root.dispatchEvent(new Event('hub:data-updated')); } catch (e) { /* ignore */ } } return got; }); }
   if (root.document && !served() && !(Hub.desktop && Hub.desktop.engine)) setTimeout(function () { seedResults(); }, 6000);
   /* desktop application, first start (empty store): take the published snapshot once, so the app opens with data instead of an empty desk */

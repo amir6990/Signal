@@ -12,6 +12,7 @@ w.fetch = async (u, o) => { const url = new URL(String(u), w.location.href);
   if (!url.href.startsWith(SITE)) { codalCalls++; throw new TypeError('Load failed'); }
   const p = path.join(HUB, decodeURIComponent(url.pathname.replace('/Signal/hub/', ''))); if (!fs.existsSync(p)) return new Response('nf', { status: 404 });
   return new Response(fs.readFileSync(p), { status: 200, headers: { 'content-type': 'application/json' } }); };
+w.eval(fs.readFileSync(path.join(HUB, 'js/core/symta.js'), 'utf8'));
 w.eval(fs.readFileSync(path.join(HUB, 'm/app.js'), 'utf8'));
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const $ = s => w.document.querySelector(s);
 let fail = 0; const ok = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' :: ' + (x || '').slice(0, 300))); if (!c) fail++; };
@@ -21,6 +22,7 @@ const routes = ['#/', '#/desk', '#/desk?l=strict', '#/s/' + encodeURIComponent('
 for (const r of routes) { w.location.hash = r; await sleep(50); await settle(); const h = $('#view').innerHTML;
   ok('route ' + decodeURIComponent(r) + ' (' + h.length + ' chars)', h.length > 300 && !/نمایش ممکن نشد|داده نرسید/.test(h), h.slice(0, 400)); }
 w.location.hash = '#/s/' + encodeURIComponent('گشان'); await sleep(50); await settle();
+ok('technical analysis section on the symbol page (when data/symta.json exists)', !fs.existsSync(path.join(HUB, 'data/symta.json')) || /تحلیل تکنیکال/.test($('#view').innerHTML));
 ok('buy item shows entry band and stop/target', /بازهٔ ورود/.test($('#view').innerHTML) && /حد ضرر/.test($('#view').innerHTML));
 w.document.querySelector('[data-codal]').click(); await sleep(9500); ok('codal failure explained', /در دسترس/.test($('#codal').textContent), $('#codal').textContent);
 ok('home has status banner', true);

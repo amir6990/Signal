@@ -73,6 +73,36 @@
     return box;
   }
 
+  /* ---------- technical analysis of the selected symbol (Hub.symta): descriptive, below the plan, opened on demand ----------
+     The published summary (store hub.symta.v1, file data/symta.json) gives Fibonacci, Ichimoku, floor / ceiling, time windows and
+     money flow; when the section is opened on this computer, the live order book and TSETMC's P/E are fetched for the one symbol. */
+  var TAOPEN = false, LIVE = {};
+  function taStore() { var S = U() && U().store ? U().store.get('hub.symta.v1', null) : null; return S && S.by ? S : null; }
+  function taBody(box, sym) {
+    var TA = Hub.symta, S = taStore(), T = S && S.by[sym], X = LIVE[sym] || {}; U().clear(box);
+    if (!TA) { box.appendChild(h('p', { class: 'muted small', text: 'ماژول تحلیل تکنیکال بارگذاری نشده است.' })); return; }
+    if (!T) { box.appendChild(h('p', { class: 'muted small', text: S ? 'برای این نماد در بستهٔ تحلیل تکنیکال داده‌ای نیست.' : 'بستهٔ تحلیل تکنیکال هنوز به این دستگاه نرسیده است؛ چند ثانیه پس از باز شدن برنامه از سایت گرفته می‌شود.' })); return; }
+    box.appendChild(h('p', { class: 'dk-ta-note', text: TA.NOTE }));
+    TA.lines(T, X).forEach(function (sec) { var ch = null;
+      if (sec.h === 'قدرت خریدار و ورود پول') { var svg = TA.flowSVG(T); if (svg) { ch = h('figure', { class: 'dk-ta-chart' }, [h('figcaption', { class: 'muted small', text: 'ورود (سبز) و خروج (قرمز) خالص پول حقیقی در ۲۰ جلسهٔ اخیر، میلیارد ریال' })]); ch.insertAdjacentHTML('afterbegin', svg); } }
+      box.appendChild(h('section', { class: 'dk-ta-sec' }, [h('h5', { text: sec.h }), sec.rows.length ? fieldGrid(sec.rows) : null, ch, sec.note ? h('p', { class: 'muted small', text: sec.note }) : null])); });
+  }
+  function taLive(sym, box) {
+    var TS = Hub.data && Hub.data.tse, X = LIVE[sym] = LIVE[sym] || {}; if (!TS || !TS.session || X.busy || (X.at && Date.now() - X.at < 90000)) return;
+    X.busy = 1; X.bookWhy = 'در حال دریافت دفتر سفارش از TSETMC…'; taBody(box, sym);
+    TS.session().then(function (s) { var code = null; Object.keys(s.by || {}).some(function (k) { if (s.by[k].sym === sym) { code = k; return true; } return false; });
+      if (!code) throw new Error('نماد در دیده‌بان امروز TSETMC پیدا نشد');
+      X.book = Hub.symta.book(s.by[code]); X.bookAt = [s.stateFa, s.time].filter(Boolean).join(' · '); X.bookWhy = X.book ? null : 'دفتر سفارش این نماد در پاسخ TSETMC نبود.';
+      return TS.quote(code).then(function (q) { X.pe = Hub.symta.pe(q); X.peWhy = X.pe && X.pe.pe ? null : 'TSETMC برای این نماد EPS برآوردی نداد.'; }, function (e) { X.peWhy = 'P/E از TSETMC گرفته نشد: ' + (e && e.message || e) + '.'; }); })
+      .catch(function (e) { X.book = null; X.bookWhy = 'TSETMC روی این رایانه در دسترس نبود: ' + (e && e.message || e); })
+      .then(function () { X.busy = 0; X.at = Date.now(); if (box.isConnected) taBody(box, sym); });
+  }
+  function taSection(it) { if (!it.sym || it.kind === 'alloc') return null;
+    var box = h('div', { class: 'dk-ta-body' }), det = h('details', { class: 'dk-ta' }, [h('summary', { text: 'تحلیل تکنیکال' }), box]);
+    det.addEventListener('toggle', function () { TAOPEN = det.open; if (det.open) { taBody(box, it.sym); taLive(it.sym, box); } });
+    if (TAOPEN) { det.open = true; taBody(box, it.sym); setTimeout(function () { taLive(it.sym, box); }, 0); }
+    return det; }
+
   function detail(ctx, D, it) {
     var M = (D.models || {})[it.model] || {}, k = kindOf(it), e = it.exp || {};
     var plan = it.kind === 'alloc' ? [
@@ -93,6 +123,7 @@
       it.why && it.why.length ? h('section', null, [h('h4', { text: 'دلیل‌ها' }), list(it.why)]) : null,
       it.confirm || it.invalid ? h('div', { class: 'dk-two' }, [it.confirm ? h('section', null, [h('h4', { text: 'تأیید' }), h('p', { text: it.confirm })]) : null, it.invalid ? h('section', null, [h('h4', { text: 'ابطال' }), h('p', { text: it.invalid })]) : null]) : null,
       it.risks && it.risks.length ? h('section', null, [h('h4', { text: 'ریسک‌ها' }), list(it.risks, 'risk')]) : null,
+      taSection(it),
       h('section', { class: 'dk-track' }, [h('h4', { text: 'سابقهٔ این قاعده' }), h('p', { class: 'muted small', text: (M.nameFa || it.model || '') + (M.what ? ' · ' + M.what : '') }), eraTable(M), M.calib ? calibChart(ctx, M) : equityChart(ctx, M),
         M.stop ? h('p', { class: 'dk-stopwhen', text: 'نشانهٔ از کار افتادن: ' + M.stop }) : null]),
       h('p', { class: 'dk-valid', text: it.validation || M.validation || '' })]);
