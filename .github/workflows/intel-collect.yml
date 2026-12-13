@@ -13,17 +13,22 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
+    env:
+      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
+      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
+        run: node scripts/seal/seal.mjs open
       - run: node scripts/intel/collect.mjs
       - name: build the alert feed (read by the Telegram bot)
         run: node scripts/intel/feed.mjs
       - name: commit
         run: |
           git config user.name "hub-intel-bot"; git config user.email "actions@users.noreply.github.com"
+          node scripts/seal/seal.mjs close
           git add hub/data/intel
           git commit -qm "intel: evidence archive $(date -u +%FT%TZ) [skip ci]" || exit 0
           for i in 1 2 3 4; do git pull --rebase -q && git push -q && exit 0; sleep $((i*10)); done; exit 1

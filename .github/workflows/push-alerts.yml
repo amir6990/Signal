@@ -18,12 +18,16 @@ concurrency:
 jobs:
   push:
     runs-on: ubuntu-latest
+    env:
+      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
+        run: node scripts/seal/seal.mjs open
       - run: npm install --no-save web-push@3.6.7
       - run: node scripts/push/push-alerts.mjs
         env:

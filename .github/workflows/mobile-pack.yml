@@ -1,0 +1,44 @@
+# The iPhone app's small price file (hub/data/mobile.json): prices only, copied from the published snapshots.
+# Rebuilt after every cloud-engine or desk-daily run, and every three hours as a fallback. Data only: no code, model,
+# weight or threshold is touched. See scripts/mobile/pack.mjs.
+name: mobile-pack
+on:
+  workflow_run:
+    workflows: [cloud-engine, desk-daily]
+    types: [completed]
+  schedule:
+    - cron: '50 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mobile-pack
+  cancel-in-progress: false
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    env:
+      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
+        run: node scripts/seal/seal.mjs open
+      - name: build the pack
+        run: node scripts/mobile/pack.mjs
+      - name: commit it if the prices changed
+        run: |
+          # builtAt alone changing is not a change
+          if git diff --quiet -I'"builtAt"' -- hub/data/mobile.json 2>/dev/null && git ls-files --error-unmatch hub/data/mobile.json >/dev/null 2>&1; then
+            node -e "const f='hub/data/mobile.json',a=JSON.parse(require('child_process').execSync('git show HEAD:'+f)),b=JSON.parse(require('fs').readFileSync(f));delete a.builtAt;delete b.builtAt;process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" && { echo "prices unchanged"; git checkout -- hub/data/mobile.json; exit 0; }
+          fi
+          git config user.name "hub-mobile-pack"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/seal/seal.mjs close
+          git add hub/data/mobile.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "data: mobile pack [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin claude/iran-stock-signals-excel-guqwon && git push -q && break || sleep 5; done

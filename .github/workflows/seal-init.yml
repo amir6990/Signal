@@ -1,0 +1,34 @@
+# One-time switch of hub/data to sealed (encrypted) files. Run by hand once, after the secret
+# HUB_DATA_PASSPHRASE is saved in Settings > Secrets and variables > Actions.
+# Writes hub/data/seal.json (public salt + check value, no secret) and seals every private file in one commit.
+# Public price files (stocks*.json), alert-status.json and cloud-probe.json stay plain: see hub/js/core/seal.js.
+# Running it again after the switch only reports "already sealed" and commits nothing.
+name: seal-init
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hub-data-seal
+  cancel-in-progress: false
+jobs:
+  seal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: seal the private data
+        run: |
+          if [ -f hub/data/seal.json ]; then node scripts/seal/seal.mjs check && echo "already sealed: nothing to do"; exit 0; fi
+          node scripts/seal/seal.mjs init
+          node scripts/seal/seal.mjs check
+      - name: publish
+        run: |
+          git config user.name "hub-seal"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data
+          git commit -q -m "data: seal the private hub data [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done

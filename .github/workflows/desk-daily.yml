@@ -38,12 +38,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       W: /tmp/desk
       TZ: UTC
+      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: '3.13' }
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
+      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
+        run: node scripts/seal/seal.mjs open
       - run: pip install -r scripts/desk/requirements.txt
       - name: load the stored panel (or build it once from the universe-history release)
         run: |
@@ -94,6 +97,7 @@ jobs:
         run: |
           node scripts/desk/status.mjs ok "$W" > hub/data/desk-status.json
           git config user.name "hub-desk-daily"; git config user.email "actions@users.noreply.github.com"
+          node scripts/seal/seal.mjs close
           git add hub/data/actiondesk.json hub/data/desk-forecast-log.csv hub/data/desk-status.json
           node scripts/desk/status.mjs guard
           git commit -q -m "data: daily Action desk $(python3 -c "import json;print(json.load(open('$W/check-data.json'))['new'][-1])") [skip ci]"
@@ -105,7 +109,9 @@ jobs:
         if: failure()
         run: |
           git checkout -- hub/data 2>/dev/null || true
+          node scripts/seal/seal.mjs open || true
           node scripts/desk/status.mjs fail "$W" > hub/data/desk-status.json
+          node scripts/seal/seal.mjs close
           git config user.name "hub-desk-daily"; git config user.email "actions@users.noreply.github.com"
           git add hub/data/desk-status.json
           node scripts/desk/status.mjs guard

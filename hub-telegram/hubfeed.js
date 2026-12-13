@@ -15,25 +15,36 @@ function load(coreDir) {
 }
 function get(url) { return new Promise((res, rej) => { (url.startsWith('https') ? https : http).get(url, url.startsWith('https') ? { agent: require('./proxy').agentFor() } : {}, r => { if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode + ' ' + url)); } const b = []; r.on('data', c => b.push(c)); r.on('end', () => res(Buffer.concat(b).toString('utf8'))); }).on('error', rej); }); }
 let FILEMETA = {};
+/* private data: the published model outputs are sealed (hub/js/core/seal.js); the bot opens them in memory with the
+   repository secret HUB_DATA_PASSPHRASE. Plain files (before the switch, and the price shards) pass through unchanged. */
+const Seal = require('../hub/js/core/seal.js');
+let SEALKEY = null;
+async function unseal(txt, src) {
+  if (!txt || !Seal.looksSealed(txt)) return txt;
+  if (!SEALKEY) { const pass = process.env.HUB_DATA_PASSPHRASE; if (!pass) throw new Error('sealed Hub data but HUB_DATA_PASSPHRASE is not set');
+    const P = JSON.parse(src.type === 'url' ? await get(src.url.replace(/\/$/, '') + '/seal.json') : fs.readFileSync(path.resolve(src.dir, 'seal.json'), 'utf8'));
+    const k = await Seal.derive(pass, P); await Seal.verify(P, k); SEALKEY = k; }
+  return Seal.open(JSON.parse(txt), SEALKEY);
+}
 async function readStores(src) {
   const out = {}; FILEMETA = {};
   for (const f of FILES) { let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/' + f); else { const p = path.resolve(src.dir, f); if (!fs.existsSync(p)) continue; txt = fs.readFileSync(p, 'utf8'); }
-    const J = JSON.parse(txt); FILEMETA[f.replace('.json', '')] = { at: J.publishedAt || null, by: J.by || 'pc' }; Object.assign(out, J.stores || {}); }
+    const J = JSON.parse(await unseal(txt, src)); FILEMETA[f.replace('.json', '')] = { at: J.publishedAt || null, by: J.by || 'pc' }; Object.assign(out, J.stores || {}); }
   try {   // optional: the Economic Intelligence feed (a missing or broken file only means no intelligence items)
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/intel/feed.json'); else { const p = path.resolve(src.dir, 'intel/feed.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
-    const J = txt && JSON.parse(txt); out['hub.intelfeed.v1'] = J && Array.isArray(J.items) ? J.items : [];
+    const J = txt && JSON.parse(await unseal(txt, src)); out['hub.intelfeed.v1'] = J && Array.isArray(J.items) ? J.items : [];
   } catch (e) { out['hub.intelfeed.v1'] = []; }
   try {   // optional: the Action desk (built by the research pipeline: walk-forward, after cost) — the SAME file the app's «میز اقدام» tab reads
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/actiondesk.json'); else { const p = path.resolve(src.dir, 'actiondesk.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
-    const J = txt && JSON.parse(txt), D = J && J.stores && J.stores['hub.actiondesk.v1']; if (D) { out['hub.actiondesk.v1'] = D; FILEMETA.actiondesk = { at: J.publishedAt || (D.meta && D.meta.asOfTs) || null, by: J.by || 'pc' }; }
+    const J = txt && JSON.parse(await unseal(txt, src)), D = J && J.stores && J.stores['hub.actiondesk.v1']; if (D) { out['hub.actiondesk.v1'] = D; FILEMETA.actiondesk = { at: J.publishedAt || (D.meta && D.meta.asOfTs) || null, by: J.by || 'pc' }; }
   } catch (e) { /* a missing or broken desk file only means no desk lines */ }
   try {   // optional: the daily desk job's status (desk-status.json); says why there is no new desk on a day its checks failed
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/desk-status.json'); else { const p = path.resolve(src.dir, 'desk-status.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
-    const J = txt && JSON.parse(txt); if (J && typeof J.ok === 'boolean') out['hub.deskstatus.v1'] = J;
+    const J = txt && JSON.parse(await unseal(txt, src)); if (J && typeof J.ok === 'boolean') out['hub.deskstatus.v1'] = J;
   } catch (e) { /* no status file = nothing to say */ }
   try {   // optional: the daily range forecasts (forecast ledger); a missing file only means no forecast lines
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/fc-latest.json'); else { const p = path.resolve(src.dir, 'fc-latest.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
-    const J = txt && JSON.parse(txt); out['hub.fclatest.v1'] = J && Array.isArray(J.latest) ? J.latest : [];
+    const J = txt && JSON.parse(await unseal(txt, src)); out['hub.fclatest.v1'] = J && Array.isArray(J.latest) ? J.latest : [];
   } catch (e) { out['hub.fclatest.v1'] = []; }
   return out;
 }

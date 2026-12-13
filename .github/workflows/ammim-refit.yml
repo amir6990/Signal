@@ -24,8 +24,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: hub/data/ammim.json
+          sparse-checkout: |
+            hub/data/ammim.json
+            hub/data/seal.json
+            hub/js/core/seal.js
+            scripts/seal/seal.mjs
           sparse-checkout-cone-mode: false
+      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
+        run: node scripts/seal/seal.mjs open
+        env:
+          HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
       - id: d
         name: is a refit due (last refit >= 28 days ago, or started by hand)?
         run: |
@@ -64,6 +72,8 @@ jobs:
     needs: [due, fam]
     if: ${{ always() && needs.due.outputs.run == 'true' && (needs.fam.result == 'success' || inputs.reuse_run != '') }}
     runs-on: ubuntu-latest
+    env:
+      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 120
     concurrency:
       group: cloud-engine
@@ -72,6 +82,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
+      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
+        run: node scripts/seal/seal.mjs open
       - uses: actions/download-artifact@v4
         if: ${{ inputs.reuse_run == '' }}
         with:
@@ -94,6 +106,7 @@ jobs:
       - name: commit
         run: |
           git config user.name "hub-ammim-refit"; git config user.email "actions@users.noreply.github.com"
+          node scripts/seal/seal.mjs close
           git add hub/data/ammim.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "data: AMMIM refit (new version) $(date -u +%FT%TZ)"
