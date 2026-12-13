@@ -1615,19 +1615,19 @@
     summary: 'One engine over all trading data: market regime, 23 voting models in one ensemble, standard actionable signals (entry, stop, three targets, R:R, size, confidence, horizon, reasons, invalidation, Iran execution notes), portfolio construction, position monitoring, VaR and stress tests, out-of-sample back-test, six test scenarios, report and Excel.',
     sample: sample, blank: sample, run: toolRun, scenarios: false,
     eyebrow: function () { return 'Trading · Intelligent signals'; }, heading: function () { return 'معامله‌گری و سیگنال‌های هوشمند'; }, filename: function () { return 'Trading_signals'; },
-    xlsx: function (S, R) { var b = Hub.xl.book(root.ExcelJS, 'Trading'); R.X.journal = S.j || []; excel(b, R.X, ensure(S)); return b.wb; },
+    xlsx: function (S, R) { var b = Hub.xl.book(root.ExcelJS, 'Trading'); if (Hub.actionDesk && Hub.actionDesk.data()) Hub.actionDesk.excel(b); R.X.journal = S.j || []; excel(b, R.X, ensure(S)); return b.wb; },
     kpis: function (ctx) { var X = function () { return ctx.R.X; }; return [
       ['Mode', function () { return X().mode.fa.split(' (')[0]; }, function () { return 'خروجی: زبانهٔ «خروجی حالت انتخابی»'; }],
       ['Buy signals', function () { return fa(X().counts.long, 0); }, function () { return 'قوی ' + fa(X().counts.strong, 0) + ' · بستن ' + fa(X().counts.close, 0); }],
       ['Index regime', function () { return X().market ? TE.REG[X().market.rg] : '—'; }, function () { var v = (X().idxv || [])[0], e = v && v.trx && v.trx.s; return 'شاخص کل بورس (میان‌مدت: ADX ≥ ۲۰ و قیمت بالای میانگین ۵۰ روزهٔ رو به بالا)' + (e && e.sub ? ' — کوتاه‌مدت ' + e.fa + ': ' + e.subTxt : ''); }],
       ['Portfolio', function () { return fa(X().pf.pick.length, 0) + ' خرید · ' + fa(X().pf.watch.length, 0) + ' انتظار'; }, function () { return 'ریسک کل ' + pct(X().pf.heat, 2) + ' · نقد ' + pct(X().pf.cash, 0); }],
       ['Account risk', function () { return X().risk.state.split(/[:(]/)[0].trim(); }, function () { return isFinite(X().risk.dd) ? 'افت ' + pct(X().risk.dd, 1) : 'سرمایه را وارد کنید'; }]]; },
-    tabs: [{ group: 'Intelligent trading', items: [['dash', 'داشبورد', dashTab], ['opp', 'فرصت‌ها و اجرا (همان فهرست مرکزی)', oppExecTab], ['run', 'اجرا، تنظیمات و داده', runTab], ['plan', 'خروجی حالت انتخابی', planTab], ['sig', 'سیگنال‌ها', sigTab], ['mk', 'بازارها و موتور مرکزی', mkTab], ['pf', 'ساخت سبد', pfTab], ['pos', 'پایش موقعیت‌ها', posTab], ['risk', 'مدیریت ریسک', riskTab], ['models', 'بانک مدل‌ها', modelsTab], ['bt', 'بک‌تست', btTab], ['learn', 'یادگیری و بازبینی', learnTab], ['scen', 'سناریوهای آزمون', scenTab], ['report', 'گزارش', reportTab]] },
+    tabs: [{ group: 'Intelligent trading', items: [['desk', 'میز اقدام', deskTab], ['dash', 'داشبورد', dashTab], ['opp', 'فرصت‌ها و اجرا (همان فهرست مرکزی)', oppExecTab], ['run', 'اجرا، تنظیمات و داده', runTab], ['plan', 'خروجی حالت انتخابی', planTab], ['sig', 'سیگنال‌ها', sigTab], ['mk', 'بازارها و موتور مرکزی', mkTab], ['pf', 'ساخت سبد', pfTab], ['pos', 'پایش موقعیت‌ها', posTab], ['risk', 'مدیریت ریسک', riskTab], ['models', 'بانک مدل‌ها', modelsTab], ['bt', 'بک‌تست', btTab], ['learn', 'یادگیری و بازبینی', learnTab], ['scen', 'سناریوهای آزمون', scenTab], ['report', 'گزارش', reportTab]] },
       { group: 'Trading tools', items: TOOLS.map(function (t) { return ['t-' + t[0], t[1], TK.embedTab(t[0], NOTE)]; }) }]
   };
   // phone: the light viewer (central record of the computer) unless the full engine was asked for in this session
   if (viewerMode()) TK.define(Object.assign({}, TEDEF, { run: function () { return viewR() || { X: { viewer: true, n: 0 }, checks: [] }; }, kpis: function () { return []; },
-    tabs: [{ group: 'Intelligent trading', items: [['phone', 'نمای سبک گوشی', phoneTab]] }] }));
+    tabs: [{ group: 'Intelligent trading', items: [['desk', 'میز اقدام', deskTab], ['phone', 'نمای سبک گوشی', phoneTab]] }] }));
   else if (Hub.desktop && Hub.desktop.ui) {   // desktop: while the full result is on its way the page shows a short panel instead of tabs that need it
     var pendPanel = function (ctx) { var X = ctx.R && ctx.R.X || {}, sec = X.since ? Math.round((Date.now() - X.since) / 1000) : 0;
       return ctx.group([ctx.panel('تحلیل کامل موتور', [h('p', { 'data-notr': '1', text: X.err ? 'محاسبه در پنجرهٔ پس‌زمینه ناموفق بود: ' + X.err : 'تحلیل کامل همهٔ دارایی‌ها در پنجرهٔ پس‌زمینه در حال محاسبه است' + (sec ? ' (' + fa(sec, 0) + ' ثانیه)' : '') + '. برنامه قفل نمی‌شود؛ می‌توانید به بخش‌های دیگر بروید. نتیجه خودکار همین‌جا نمایش داده می‌شود.' }),
@@ -1648,6 +1648,7 @@
     var cnt = { long: 0, strong: 0, close: 0 }; ks.forEach(function (k) { if (by[k].tier === 'ok') cnt.long++; });
     return { X: { viewer: true, central: C, centralSaved: C, E: ensure(S0), zmap: {}, cards: [], list: [], n: ks.length, sample: false, counts: cnt, idxv: [], ixf: null, consistency: null, learn: {} }, checks: [] }; }
   function goFull() { try { sessionStorage.setItem('hub.fullEngine', '1'); } catch (e) { /* private mode */ } location.reload(); }
+  function deskTab(ctx) { return { el: Hub.actionDesk ? Hub.actionDesk.tab(ctx) : h('p', { class: 'muted', text: 'میز اقدام بارگذاری نشد.' }) }; }
   function phoneTab(ctx) { return { el: phoneView(ctx) }; }
   function phoneView(ctx) {
     var C = U.store.get('hub.central.v1', null), D = Hub.dataSync, snap = D && D.lastPull ? D.lastPull() : null;
