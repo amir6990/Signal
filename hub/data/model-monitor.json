@@ -1,0 +1,69 @@
+{
+ "version": 1,
+ "asOf": 20261213,
+ "champion": "c0-20261213",
+ "window": {
+  "start": 20260913,
+  "end": 20261205,
+  "sessions": 60
+ },
+ "age": {
+  "sinceRefit": 106,
+  "sinceMap": 220,
+  "lastRefit": 20260713,
+  "lastMap": 20260101
+ },
+ "auc_up5": {
+  "recent": 0.6337,
+  "usualLow": 0.6759,
+  "median": 0.7431
+ },
+ "auc_dn5": {
+  "recent": 0.6898,
+  "usualLow": 0.7426,
+  "median": 0.8225
+ },
+ "cal_up5": {
+  "n": 8291,
+  "sessions": 60,
+  "pred": 0.2544,
+  "obs": 0.3963,
+  "z": 7.11
+ },
+ "cal_dn5": {
+  "n": 3922,
+  "sessions": 47,
+  "pred": 0.1849,
+  "obs": 0.1451,
+  "z": -1.2
+ },
+ "bq10": {
+  "days": 55,
+  "trades": 3988,
+  "meanPerDay": 0.0538
+ },
+ "triggers": [
+  {
+   "code": "auc-up5",
+   "why": "up5 ranking AUC 0.634 is below its usual low (0.676)"
+  },
+  {
+   "code": "auc-dn5",
+   "why": "dn5 ranking AUC 0.690 is below its usual low (0.743)"
+  },
+  {
+   "code": "cal-up5",
+   "why": "up5 odds >= 20%: predicted 25.4%, observed 39.6% (z 7.11)"
+  }
+ ],
+ "TRIG": {
+  "auc_pct": 10,
+  "cal_z": 3.0,
+  "cal_min_rows": 200,
+  "max_age": 240,
+  "min_gap": 10
+ },
+ "retest": true,
+ "startRetest": true,
+ "lastRetest": 20261213
+}
