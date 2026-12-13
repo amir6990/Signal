@@ -1,17 +1,41 @@
 {
  "version": 1,
- "at": "2026-12-13T15:30:30.535Z",
- "ok": false,
- "deskAsOf": "2026-12-12",
- "run": "https://github.com/amir6990/Signal/actions/runs/49127442483",
+ "at": "2026-12-13T18:50:15.523Z",
+ "ok": true,
+ "deskAsOf": "2026-12-13",
+ "run": "https://github.com/amir6990/Signal/actions/runs/49147748178",
  "checks": [
   {
-   "ok": false,
-   "code": "coverage",
-   "why": "too few names on [(20261213, 287)] (usual about 783)"
+   "ok": true,
+   "code": "ok",
+   "why": "appended sessions [20261209, 20261212, 20261213]",
+   "new": [
+    20261209,
+    20261212,
+    20261213
+   ],
+   "names": [
+    789,
+    783,
+    778
+   ],
+   "usual": 783
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "live champion c0-20261213: 36 refits, 17 probability maps"
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "desk 2026-12-13: 345 items, 344 log rows added",
+   "kinds": {
+    "buy": 134,
+    "alloc": 1,
+    "sq": 4,
+    "bq": 206
+   }
   }
- ],
- "code": "coverage",
- "why": "too few names on [(20261213, 287)] (usual about 783)",
- "fa": "میز اقدام امروز منتشر نشد: تعداد نمادهای معامله‌شده کمتر از معمول بود. میز قبلی (2026-12-12) سر جایش است."
+ ]
 }
