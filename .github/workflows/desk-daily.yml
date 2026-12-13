@@ -9,7 +9,12 @@
 name: desk-daily
 on:
   schedule:
-    - cron: '30 11 * * 0,1,2,3,6'   # 15:00 Tehran, Saturday to Wednesday (TSETMC closes 12:30; final prices are out by then)
+    # 07:00 and 08:00 Tehran, Sunday to Thursday: the morning after each Saturday-to-Wednesday session, before the 09:00 open.
+    # Not the same evening: on 2026-12-13 TSETMC's per-share daily lists held that day's row for only 249 of ~780 traded names
+    # at 18:47 Tehran and 287 at 19:00, so an evening run would stop on the coverage check. The second slot is a retry; after a
+    # publish it finds no new session and ends without changing anything.
+    - cron: '30 3 * * 0,1,2,3,4'
+    - cron: '30 4 * * 0,1,2,3,4'
   workflow_dispatch:
 permissions:
   contents: write
