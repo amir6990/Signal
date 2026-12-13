@@ -1,0 +1,102 @@
+# Daily Action desk (Amir said yes on 2026-12-13): each trading day after the Tehran close, fetch the day's prices from TSETMC,
+# rebuild the Action desk with the fixed pipeline in scripts/desk, run the validation tests, and publish only if every test passes.
+# Publishing = one data-only commit (hub/data/actiondesk.json, hub/data/desk-forecast-log.csv, hub/data/desk-status.json) to the
+# default branch, which the app and the Telegram bot read. If any test fails, the desk is left as it was and only
+# hub/data/desk-status.json is committed with the reason, so the app and the bot can say why there is no new desk.
+# Models, weights, thresholds and strategy never change here: scripts/desk/lock.json lists the model refits and calibration
+# years Amir has seen, and the job stops when the pipeline would add one. Changing the pipeline or lock.json needs a pull request.
+# State (the price panel, ~50 MB) lives in the release "desk-state"; the first run builds it from the universe-history release.
+name: desk-daily
+on:
+  schedule:
+    - cron: '30 11 * * 0,1,2,3,6'   # 15:00 Tehran, Saturday to Wednesday (TSETMC closes 12:30; final prices are out by then)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desk-daily
+  cancel-in-progress: false
+jobs:
+  desk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash   # explicit bash = -eo pipefail, so a failing check piped into tee still fails the step
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: ${{ runner.temp }}/desk
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: pip install -r scripts/desk/requirements.txt
+      - name: load the stored panel (or build it once from the universe-history release)
+        run: |
+          mkdir -p "$W/out" "$W/rec"
+          if gh release download desk-state -p panel.npz -D "$W" 2>/dev/null; then echo "panel from desk-state"; else
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.tag_name | startswith("universe-history-"))][0].tag_name')
+            echo "building the panel from $TAG"
+            gh release download "$TAG" -p prices-history.jsonl.gz -p universe.json.gz -D "$W/uh"
+            python3 -I scripts/desk/panel.py "$W/uh/prices-history.jsonl.gz" "$W/uh/universe.json.gz" "$W/panel.npz"
+          fi
+          python3 -I scripts/desk/run/state.py "$W/panel.npz" > "$W/state.json"
+          python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('panel through', s['last'], s['sessions'], 'sessions;', len(s['codes']), 'names to fetch')" "$W/state.json"
+      - name: fetch the latest sessions from TSETMC
+        run: node scripts/desk/fetch-recent.mjs "$W/state.json" "$W/rec" 30
+      - name: append them and check the data
+        id: data
+        run: |
+          python3 -I scripts/desk/run/extend.py "$W/panel.npz" "$W/rec/px" "$W/new.npz"
+          set +e; python3 -I scripts/desk/check.py data "$W/panel.npz" "$W/new.npz" "$W/rec/fetch-report.json" | tee "$W/check-data.json"; rc=${PIPESTATUS[0]}; set -e
+          if [ "$rc" = 3 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "No new session: nothing to publish."; exit 0; fi
+          exit $rc
+      - name: rebuild the scores and the calibration (fixed pipeline)
+        if: steps.data.outputs.skip != '1'
+        working-directory: ${{ runner.temp }}/desk
+        run: |
+          python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/scores.py" new.npz scores.npz | tee scores.log
+          python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/calib.py" new.npz scores.npz calib.npz calib.json | tee calib.log
+      - name: check that no model, weight or calibration changed
+        if: steps.data.outputs.skip != '1'
+        run: python3 -I scripts/desk/check.py model "$W/scores.log" scripts/desk/lock.json "$W/new.npz" | tee "$W/check-model.json"
+      - name: build the desk
+        if: steps.data.outputs.skip != '1'
+        working-directory: ${{ runner.temp }}/desk
+        run: |
+          cp "$GITHUB_WORKSPACE/hub/data/desk-forecast-log.csv" out/forecast_log.csv; cp out/forecast_log.csv log-before.csv
+          BOTH=1 DATAR="$GITHUB_WORKSPACE/hub/data/" python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/deskbuild.py" new.npz out | tee desk.log
+          python3 -I "$GITHUB_WORKSPACE/scripts/desk/check.py" out out/actiondesk.json new.npz log-before.csv out/forecast_log.csv | tee check-out.json
+          cp out/actiondesk.json "$GITHUB_WORKSPACE/hub/data/actiondesk.json"; cp out/forecast_log.csv "$GITHUB_WORKSPACE/hub/data/desk-forecast-log.csv"
+      - name: run the app and bot tests on the new desk
+        if: steps.data.outputs.skip != '1'
+        run: |
+          node tests/models/actiondesk-render.test.js
+          node tests/models/actiondesk-xlsx.test.js
+          node scripts/desk/test-bot-desk.mjs
+          git checkout -- hub/data/alert-status.json 2>/dev/null || true
+      - name: publish (data only)
+        if: steps.data.outputs.skip != '1'
+        run: |
+          node scripts/desk/status.mjs ok "$W" > hub/data/desk-status.json
+          git config user.name "hub-desk-daily"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data/actiondesk.json hub/data/desk-forecast-log.csv hub/data/desk-status.json
+          node scripts/desk/status.mjs guard
+          git commit -q -m "data: daily Action desk $(python3 -c "import json;print(json.load(open('$W/check-data.json'))['new'][-1])") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          gh release view desk-state >/dev/null 2>&1 || gh release create desk-state --title "desk-state" --notes "Price panel used by the daily Action desk job. Data only; not an app release." --latest=false
+          mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz"
+          gh release upload desk-state "$W/upload/panel.npz" --clobber
+      - name: on failure, keep the old desk and record why
+        if: failure()
+        run: |
+          git checkout -- hub/data 2>/dev/null || true
+          node scripts/desk/status.mjs fail "$W" > hub/data/desk-status.json
+          git config user.name "hub-desk-daily"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data/desk-status.json
+          node scripts/desk/status.mjs guard
+          git commit -q -m "data: daily Action desk not published $(date -u +%F) [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done

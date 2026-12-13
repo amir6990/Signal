@@ -1,0 +1,23 @@
+// Daily desk job: hub/data/desk-status.json (what the app and the bot show about today's desk) and the publish guard.
+// Usage: node status.mjs ok <workdir> | node status.mjs fail <workdir> | node status.mjs guard
+import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process';
+const [, , mode, W] = process.argv;
+const ALLOWED = new Set(['hub/data/actiondesk.json', 'hub/data/desk-forecast-log.csv', 'hub/data/desk-status.json']);
+if (mode === 'guard') {   // the job may only ever commit these data files
+  const files = execSync('git diff --cached --name-only', { encoding: 'utf8' }).split('\n').filter(Boolean), bad = files.filter(f => !ALLOWED.has(f));
+  if (bad.length) { console.error('refusing to publish files outside the desk data: ' + bad.join(', ')); process.exit(1); }
+  console.log('publishing only: ' + (files.join(', ') || '(nothing)')); process.exit(0);
+}
+const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(W, f), 'utf8').trim().split('\n').pop()); } catch (e) { return null; } };
+const FA = { 'no-overview': 'تی‌اس‌ای‌تی‌ام‌سی تاریخ آخرین جلسه را اعلام نکرد', fetch: 'قیمت بخشی از نمادها دریافت نشد', 'missing-session': 'جلسهٔ تازه اعلام شد ولی قیمت‌هایش نرسید',
+  'session-mismatch': 'تاریخ قیمت‌ها با آخرین جلسهٔ بازار نمی‌خواند', coverage: 'تعداد نمادهای معامله‌شده کمتر از معمول بود', future: 'تاریخ نادرست در داده', dates: 'ترتیب تاریخ‌ها نادرست بود',
+  'history-changed': 'دادهٔ گذشته هنگام افزودن روز تازه تغییر کرد', 'names-changed': 'فهرست نمادها تغییر کرد', 'refit-due': 'نوبت بازآموزی مدل رسیده؛ بدون تأیید شما انجام نمی‌شود',
+  'refit-mismatch': 'تاریخ‌های بازآموزی مدل با فهرست تأییدشده نمی‌خواند', 'calibration-due': 'سال تازهٔ کالیبراسیون رسیده؛ بدون تأیید شما انجام نمی‌شود',
+  'desk-shape': 'ساختار فایل میز اقدام نادرست بود', 'desk-date': 'تاریخ میز اقدام با داده نمی‌خواند', 'item-shape': 'بعضی ردیف‌های میز ناقص بودند', ranks: 'رتبه‌بندی فهرست نادرست بود', 'log-rewritten': 'ثبت پیش‌بینی‌ها ردیف‌های قبلی را از دست داد' };
+const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null;
+let lastDesk = null; try { lastDesk = JSON.parse(fs.readFileSync('hub/data/actiondesk.json', 'utf8')).stores['hub.actiondesk.v1'].meta.asOf; } catch (e) {}
+const checks = ['check-data.json', 'check-model.json', 'check-out.json'].map(rd).filter(Boolean);
+const out = { version: 1, at: new Date().toISOString(), ok: mode === 'ok', deskAsOf: lastDesk, run, checks };
+if (mode === 'fail') { const f = checks.find(c => !c.ok); out.code = f ? f.code : 'step-failed'; out.why = f ? f.why : 'a step of the job failed before its checks ran';
+  out.fa = 'میز اقدام امروز منتشر نشد: ' + (f && FA[f.code] || 'یکی از مرحله‌های ساخت خطا داد') + '. میز قبلی (' + (lastDesk || '—') + ') سر جایش است.'; }
+process.stdout.write(JSON.stringify(out, null, 1) + '\n');
