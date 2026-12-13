@@ -16,15 +16,11 @@ concurrency:
 jobs:
   engine:
     runs-on: ubuntu-latest
-    env:
-      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
-        run: node scripts/seal/seal.mjs open
       - name: install headless Chromium
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
@@ -42,7 +38,6 @@ jobs:
       - name: commit refreshed data
         run: |
           git config user.name "hub-cloud-engine"; git config user.email "actions@users.noreply.github.com"
-          node scripts/seal/seal.mjs close
           git add hub/data/*.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "data: cloud engine snapshot $(date -u +%FT%TZ)"

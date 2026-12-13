@@ -13,15 +13,11 @@ concurrency:
 jobs:
   ledger:
     runs-on: ubuntu-latest
-    env:
-      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
-        run: node scripts/seal/seal.mjs open
       - run: node tests/forecast/test_scenario.js
       - run: node scripts/forecast/ledger.mjs
       - name: walk-forward back-test and ranking ledger
@@ -31,7 +27,6 @@ jobs:
       - name: commit ledger
         run: |
           git config user.name "hub-forecast-ledger"; git config user.email "actions@users.noreply.github.com"
-          node scripts/seal/seal.mjs close
           git add hub/data/fcledger hub/data/fc-latest.json hub/data/rankledger
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "forecast ledger $(date -u +%FT%TZ) [skip ci]"

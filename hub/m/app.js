@@ -5,7 +5,6 @@
  *   desk-status.json  today's desk job: published, or why not (the previous desk stays)
  *   mobile.json       light market pack for the phone (scripts/mobile/pack.mjs): index, prices, names, dollar/gold/coin
  *   codal.json        optional: Codal letters published by the desktop app (store hub.codal.v1)
- * Private files arrive sealed; ../js/core/seal.js opens them once the passphrase was entered on this phone (asked once).
  * Nothing here invents a signal: a symbol shows a recommendation only if the desk lists it, and otherwise the desk's reason.
  */
 (function () {
@@ -14,7 +13,6 @@
   var VERSION = '1';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var view = $('#view'), title = $('#title'), back = $('#back'), tabs = $('#tabs'), sheet = $('#sheet');
-  var Seal = window.HubSeal; if (Seal) Seal.ui = false;
 
   /* ---------- formatting (Persian digits, rials, percentages, Jalali dates) ---------- */
   var FD = '۰۱۲۳۴۵۶۷۸۹';
@@ -284,21 +282,6 @@
   function paintCodal(sym) { var c = $('#codal'); if (c && c.dataset.sym === sym) { c.innerHTML = codalHTML(sym); wireCodal(); } }
   function wireCodal() { view.querySelectorAll('[data-codal]').forEach(function (b) { b.onclick = function () { codalRun(b.dataset.codal); }; }); }
 
-  /* ---------- lock (the passphrase is the one saved in GitHub as HUB_DATA_PASSPHRASE; it stays on this phone) ---------- */
-  var locked = false;
-  function lockPage() {
-    locked = true; tabs.hidden = true; back.hidden = true; title.textContent = 'فایننس هاب';
-    view.innerHTML = '<form class="lock fade" id="lockf"><img src="icons/icon-192.png" alt=""><div class="h3" style="font-size:18px">رمز داده‌ها</div>' +
-      '<div class="small muted">داده‌های شما رمزدار منتشر می‌شوند. همان رمزی را وارد کنید که در GitHub با نام HUB_DATA_PASSPHRASE ذخیره کرده‌اید. فقط یک بار روی این گوشی لازم است.</div>' +
-      '<input id="pw" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><div id="pwm" class="small" style="min-height:24px;margin-top:6px"></div>' +
-      '<button class="btn" id="pwb">باز کردن</button></form>';
-    var f = $('#lockf'), inp = $('#pw'), msg = $('#pwm'), b = $('#pwb');
-    f.onsubmit = function (ev) { ev.preventDefault(); if (!inp.value) return; b.disabled = true; msg.className = 'small muted'; msg.textContent = 'در حال بررسی…';
-      Seal.unlock(inp.value, BASE).then(function (ok) { if (ok) { locked = false; tabs.hidden = false; inp.value = ''; D.at = 0; route(); return; } msg.className = 'small crit'; msg.textContent = 'رمز درست نیست.'; b.disabled = false; inp.select(); },
-        function (e) { msg.className = 'small crit'; msg.textContent = 'بررسی ممکن نشد: ' + (e && e.message || e); b.disabled = false; }); };
-  }
-  window.addEventListener('hubseal:locked', function () { lockPage(); });
-
   /* ---------- sheet: more ---------- */
   function standalone() { return window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; }
   function openSheet() {
@@ -308,12 +291,10 @@
       '<div><span>میز اقدام</span><b>' + esc(m ? jd(m.asOf) : '—') + '</b></div><div><span>اجرای روزانه</span><b>' + (s ? (s.ok ? '<span class="good">موفق</span>' : '<span class="warn">منتشر نشد</span>') + ' · ' + ago(s.at) : '—') + '</b></div>' +
       '<div><span>بستهٔ بازار</span><b>' + (D.mob ? ago(D.mob.builtAt) : 'هنوز منتشر نشده') + '</b></div><div><span>کدال از رایانه</span><b>' + (D.codal ? ago(D.codal.at) : '—') + '</b></div></div>' +
       '<button class="btn" id="rf">تازه‌سازی</button></div>';
-    h += '<div class="card"><div class="h3">رمز داده‌ها</div><p class="small muted" style="margin:0">رمز فقط روی همین گوشی نگه داشته می‌شود. اگر رمز را در GitHub عوض کردید، اینجا دوباره وارد کنید.</p><button class="btn ghost" id="fg">قفل کردن و ورود دوباره</button></div>';
     h += '<a class="btn ghost" href="../app.html">باز کردن هاب کامل</a><p class="note" style="text-align:center">نسخهٔ ' + fa(VERSION) + '</p></div>';
     sheet.innerHTML = h; sheet.hidden = false;
     sheet.onclick = function (e) { if (e.target === sheet) closeSheet(); };
     $('#rf', sheet).onclick = function () { closeSheet(); refresh(); };
-    $('#fg', sheet).onclick = function () { closeSheet(); Seal && Seal.forget().then(function () { D = { desk: null, status: null, mob: null, codal: null, at: 0, err: {} }; lockPage(); }); };
   }
   function closeSheet() { sheet.hidden = true; sheet.innerHTML = ''; }
   $('#more').onclick = openSheet;
@@ -324,12 +305,12 @@
     if (i >= 0) h.slice(i + 1).split('&').forEach(function (kv) { var a = kv.split('='); if (a[0]) q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ''); }); return { p: p, q: q }; }
   var TITLES = { '/': 'امروز', '/desk': 'میز اقدام', '/search': 'جست‌وجو', '/record': 'سابقهٔ قاعده‌ها' };
   function route() {
-    if (locked) return; var r = parse(), sm = /^\/s\/(.+)$/.exec(r.p), tab = sm ? '' : r.p === '/' ? 'home' : r.p.slice(1);
+    var r = parse(), sm = /^\/s\/(.+)$/.exec(r.p), tab = sm ? '' : r.p === '/' ? 'home' : r.p.slice(1);
     tabs.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
     back.hidden = !sm; title.textContent = sm ? decodeURIComponent(sm[1]) : TITLES[r.p] || 'فایننس هاب';
     if (!D.at) view.innerHTML = '<div class="boot"><div class="spin"></div></div>';
     load().then(function () {
-      if (locked) return; var h;
+      var h;
       try {
         if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else h = home();
       } catch (e) { h = '<div class="card"><div class="h3">نمایش ممکن نشد</div><p class="small">' + esc(e.message) + '</p></div>'; }
@@ -340,7 +321,7 @@
   }
   function refresh() { D.at = 0; route(); }
   window.addEventListener('hashchange', route);
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && D.at && Date.now() - D.at > 5 * 6e4 && !locked) refresh(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && D.at && Date.now() - D.at > 5 * 6e4) refresh(); });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   route();

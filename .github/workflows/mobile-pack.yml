@@ -17,16 +17,12 @@ concurrency:
 jobs:
   pack:
     runs-on: ubuntu-latest
-    env:
-      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with: { ref: claude/iran-stock-signals-excel-guqwon }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
-        run: node scripts/seal/seal.mjs open
       - name: build the pack
         run: node scripts/mobile/pack.mjs
       - name: commit it if the prices changed
@@ -37,7 +33,6 @@ jobs:
           fi
           git config user.name "hub-mobile-pack"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          node scripts/seal/seal.mjs close
           git add hub/data/mobile.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -q -m "data: mobile pack [skip ci]"

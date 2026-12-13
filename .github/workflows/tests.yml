@@ -32,16 +32,12 @@ jobs:
   logic:
     name: Logic tests (Node) + acceptance report
     runs-on: ubuntu-latest
-    env:
-      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
-        run: node scripts/seal/seal.mjs open
       - name: Logic tests
         env:
           NODE_OPTIONS: ${{ env.NO_NET }}
@@ -50,7 +46,7 @@ jobs:
           for t in tests/models/test_valuation_math.js tests/portfolio/test_portfolio_logic.js tests/intel/test_intel.js \
                    tests/forecast/test_scenario.js tests/data-integrity/test_history_integrity.mjs tests/data-integrity/test_tsedb.mjs \
                    tests/archive/test_flows.mjs tests/archive/test_flows_backfill.mjs tests/ops/test_schedule.js tests/models/test_opp_labels.js tests/models/test_confirmed_honest.js \
-                   scripts/desk/test-bot-desk.mjs tests/seal/test_seal.mjs; do
+                   scripts/desk/test-bot-desk.mjs; do
             echo "::group::$t"
             if node "$t"; then r=PASS; else r=FAIL; fail=1; echo "::error title=$t::logic test failed"; fi
             echo "::endgroup::"
@@ -96,8 +92,6 @@ jobs:
   browser:
     name: Browser tests (${{ matrix.group }})
     runs-on: ubuntu-latest
-    env:
-      HUB_DATA_PASSPHRASE: ${{ secrets.HUB_DATA_PASSPHRASE }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -120,8 +114,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: open the private data (sealed files under hub/data, see hub/js/core/seal.js)
-        run: node scripts/seal/seal.mjs open
       - name: Cache Playwright and its browser
         id: pw-cache
         uses: actions/cache@v4

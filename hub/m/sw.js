@@ -1,9 +1,9 @@
 /* Finance Hub · iPhone web app service worker.
  * App files: served from the cache, refreshed in the background (new version on the next opening).
- * Data (../data/*): network first, the last copy when offline. Private files stay sealed in the cache; the page opens them.
+ * Data (../data/*): network first, the last copy when offline.
  * Push (once switched on): every push shows a notification, as iOS requires; a tap opens the Action desk. */
 const V = 'hubm-1';
-const SHELL = ['./', './index.html', './app.js?v=1', './app.css?v=1', '../js/core/seal.js?v=1', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const SHELL = ['./', './index.html', './app.js?v=1', './app.css?v=1', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('hubm-') && k !== V && k !== V + '-data').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

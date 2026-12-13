@@ -155,22 +155,13 @@
     var c = cfg(); if (!c.token) return Promise.reject(new Error('توکن GitHub وارد نشده است'));
     return commitFiles([{ name: 'widget', content: JSON.stringify(W, round) }]).then(function (info) { put(KEY + '.wpub', info); return info; });
   }
-  /* private data (hub/js/core/seal.js): once the repo has hub/data/seal.json, every private file is published encrypted with the key
-     made from the passphrase (asked once on this device, the same one saved in GitHub as HUB_DATA_PASSPHRASE). Price files stay plain.
-     The repo itself is asked (not the site, which lags a minute), and a failed check stops the publish rather than send plain data. */
-  function sealKey(c) {
-    var S = root.HubSeal; if (!S) return Promise.resolve(null);
-    return gh(c, '/contents/' + c.dir.replace(/\/$/, '') + '/seal.json?ref=' + encodeURIComponent(c.branch)).then(function () { return S.needKey(c.site.replace(/\/?$/, '/') + 'data/'); },
-      function (e) { if (e.status === 404) return null; throw e; });
-  }
-  function sealed(f, k) { var S = root.HubSeal; return k && S.sealable(f.name + '.json') ? S.closeText(f.content, k, 'json') : Promise.resolve(f.content); }
   // head: the commit just made by this run (the next part builds on it — no re-read, no stale cache); retried on a race with another commit
   function commitFiles(files, head0) {
     var c = cfg(), refPath = '/git/refs/heads/' + c.branch.split('/').map(encodeURIComponent).join('/');
     var ref = '/git/ref/heads/' + c.branch.split('/').map(encodeURIComponent).join('/');
     var blobs = null;   // uploaded once; a retry only rebuilds the tree and the commit
-    var upload = function () { if (blobs) return Promise.resolve(blobs); var out = [], chain = sealKey(c);
-      files.forEach(function (f) { chain = chain.then(function (k) { return sealed(f, k).then(function (txt) { return gh(c, '/git/blobs', 'POST', { content: txt, encoding: 'utf-8' }); }).then(function (b) { out.push({ path: c.dir.replace(/\/$/, '') + '/' + f.name + '.json', mode: '100644', type: 'blob', sha: b.sha }); return k; }); }); });
+    var upload = function () { if (blobs) return Promise.resolve(blobs); var out = [], chain = Promise.resolve();
+      files.forEach(function (f) { chain = chain.then(function () { return gh(c, '/git/blobs', 'POST', { content: f.content, encoding: 'utf-8' }).then(function (b) { out.push({ path: c.dir.replace(/\/$/, '') + '/' + f.name + '.json', mode: '100644', type: 'blob', sha: b.sha }); }); }); });
       return chain.then(function () { blobs = out; return out; }); };
     var attempt = function (n, head) {
       return (head ? Promise.resolve(head) : gh(c, ref).then(function (r) { return r.object.sha; })).then(function (h) {
