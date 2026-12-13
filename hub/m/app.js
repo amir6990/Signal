@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var BASE = new URL('../data/', location.href).href;
-  var VERSION = '4';
+  var VERSION = '5';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var view = $('#view'), title = $('#title'), back = $('#back'), tabs = $('#tabs'), sheet = $('#sheet');
 
@@ -257,8 +257,11 @@
   function home() {
     var it = items(), buy = it.filter(function (i) { return i.kind === 'buy'; }).sort(byRank), t = timing(), old = t && t.passed, h = '', ad = actDay(), w = sqWindow();
     if (t && !old && buy.length) {
-      h += '<div class="sec"><span>دستور خرید · ' + esc(t.label) + '</span><a href="#/desk?l=buy">همه (' + fa(buy.length) + ')</a></div>' +
-        '<div class="rule">خرید با قیمت پایانی <b>' + esc(dayLbl({ d: t.day, est: t.est })) + '</b>، فقط اگر تا پایان بازار صف خرید نشود؛ فروش با قیمت پایانی ' + fa(buy[0].horizon || 10) + ' جلسه بعد.</div>' + list(buy.slice(0, 8), '');
+      var hz = buy[0].horizon || 10, out = sessionsAfter(t.day, hz)[hz - 1], tm = sessionsAfter(tehranNow().day, 1)[0].d;
+      var whenW = t.today ? 'امروز' : (t.day === tm ? 'فردا' : ''), dayW = dayName(t.day);
+      h += '<div class="sec"><span>' + (whenW ? 'خرید ' + whenW + ' · ' : 'دستور خرید · ') + esc(dayW) + '</span><a href="#/desk?l=buy">همه (' + fa(buy.length) + ')</a></div>' +
+        '<div class="rule">این سهم‌ها را <b>' + (whenW ? whenW + '، ' : '') + esc(dayW) + '</b> بخرید: در طول جلسه و بهتر است نزدیک پایان بازار، با قیمتی داخل بازهٔ «ورود» هر سهم. سهمی را که صف خرید شده نخرید.' +
+        '<br>فروش: ' + fa(hz) + ' جلسه بعد از خرید' + (out ? '، حدود <b>' + esc(dayName(out.d)) + '</b>' : '') + '.</div>' + list(buy.slice(0, 8), '');
     }
     if (t && old) {
       var held = buy.map(function (i) { return { i: i, c: entryCheck(i) }; }).filter(function (x) { return x.c && (x.c.st === 'entered' || x.c.st === 'tradeLive'); });
@@ -267,8 +270,9 @@
       if (sell.length) h += '<div class="sec"><span>دستور فروش · ' + esc(dayName(ad)) + '</span></div><div class="rule">اگر این سهم‌ها را با فهرست ' + esc(t.label) + ' خریده‌اید، با قیمت پایانی ' + esc(dayName(ad)) + ' بفروشید.</div>' + list(sell.map(function (x) { return x.i; }), '');
       if (warn.length) h += '<div class="sec"><span>هشدار صف فروش تا ' + esc(dayName(w.end.d)) + '</span></div><div class="rule">اگر این سهم‌ها را با فهرست ' + esc(t.label) + ' خریده‌اید، احتمال صف فروش بالای آستانهٔ هشدار است و ممکن است چند جلسه نتوانید بفروشید.</div>' + list(warn.map(function (x) { return sqOf(x.i.sym); }), '');
     }
-    if (!h) return '<div class="card empty">الان دستور اجرایی معتبری نیست.</div>';
-    return h + riskLine();
+    var top = marketStrip();
+    if (!h) return top + '<div class="card empty">الان دستور اجرایی معتبری نیست.</div>';
+    return top + h + riskLine();
   }
   function market() { var m = marketStrip(); return m || '<div class="card empty">دادهٔ بازار نرسیده است.</div>'; }
   function warnPage() {   // buy-queue warnings: information, not an order
