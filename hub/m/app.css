@@ -117,3 +117,7 @@ details.card[open] summary::after{content:"－"}
 .letter:last-child{border-bottom:0}
 .letter span{display:block;font-size:11.5px;color:var(--muted)}
 .fade{animation:fd .2s}
+.ta>summary.h3{cursor:pointer;margin:0;list-style-position:inside}
+.ta[open]>summary.h3{margin-bottom:8px}
+.ta .h3{margin-top:10px}
+.ta-chart svg{width:100%;height:auto;display:block}
