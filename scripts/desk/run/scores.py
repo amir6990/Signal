@@ -1,9 +1,11 @@
 """scores.py: point-in-time daily scores for the executable-rule tests (research only).
 - rank20: ridge (lambda 10) forecast of the 20-session return, same features/target/purge as replay.py, refit every 120 sessions.
 - pdn5: queue.py's sell-lock model (any full sell lock in the next 5 sessions), refit every 120 sessions.
-Both refit on a fixed calendar from 2009-01-01; each day's score uses only models fitted on data that had closed before it.
+Refit dates: env SCORES_LOCK=lock.json -> its "refits" list (the live champion; the last fit stays in use until a new refit is
+promoted); without it, every 120 sessions from 2009-01-01 (the research default). Each day's score uses only models fitted on
+data that had closed before it.
 Usage: python3 -I scores.py panel.npz out.npz"""
-import sys, os, numpy as np
+import sys, os, json, numpy as np
 PANEL, OUTF = sys.argv[1], sys.argv[2]
 qsrc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'queue.py')).read().split('T0 = int(np.searchsorted')[0]
 qsrc = qsrc.replace("PANEL, OUTF = sys.argv[1], sys.argv[2]", "")
@@ -15,8 +17,12 @@ fwd20 = np.vstack([LTRf[H2:] - LTRf[:-H2], np.full((H2, N), np.nan)]); zt20 = fw
 T0 = int(np.searchsorted(dates, 20090101)); REF = 120; rng = np.random.default_rng(7)
 rank20 = np.full((T, N), np.nan, np.float32); pdn5 = np.full((T, N), np.nan, np.float32); pdn1 = np.full((T, N), np.nan, np.float32); pup5 = np.full((T, N), np.nan, np.float32); pup1 = np.full((T, N), np.nan, np.float32)
 tdates = np.arange(260, T, 5)
+_lock = os.environ.get('SCORES_LOCK')
+REFAT = set(int(x) for x in json.load(open(_lock))['refits']) if _lock else None
+if REFAT is not None: assert int(dates[T0]) in REFAT, 'the first refit must be the first session of 2009'
+def due(t): return (int(dates[t]) in REFAT) if REFAT is not None else (t - T0) % REF == 0
 for t in range(T0, T):
-    if (t - T0) % REF == 0:
+    if due(t):
         cut = t - H2 - 5; Xs, ys = [], []
         for s in tdates[tdates <= cut]:
             js = np.where(liq[s] & np.isfinite(zt20[s]))[0]

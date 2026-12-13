@@ -3,8 +3,9 @@
 # Publishing = one data-only commit (hub/data/actiondesk.json, hub/data/desk-forecast-log.csv, hub/data/desk-status.json) to the
 # default branch, which the app and the Telegram bot read. If any test fails, the desk is left as it was and only
 # hub/data/desk-status.json is committed with the reason, so the app and the bot can say why there is no new desk.
-# Models, weights, thresholds and strategy never change here: scripts/desk/lock.json lists the model refits and calibration
-# years Amir has seen, and the job stops when the pipeline would add one. Changing the pipeline or lock.json needs a pull request.
+# Models, weights, thresholds and strategy never change here: the job rebuilds exactly the live champion named in
+# scripts/desk/lock.json (its refit dates and probability-map dates). Models change only through model-learn.yml, which promotes a
+# challenger after pre-registered out-of-sample tests and can roll it back (scripts/desk/learn.py, Amir's rule of 2026-12-13).
 # State (the price panel, ~50 MB) lives in the release "desk-state"; the first run builds it from the universe-history release.
 name: desk-daily
 run-name: "desk-daily${{ inputs.via == 'pacer' && ' · paced' || '' }}"
@@ -24,6 +25,7 @@ on:
       via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
 permissions:
   contents: write
+  actions: write   # to start model-learn.yml when the monitor asks for a retest
 concurrency:
   group: desk-daily
   cancel-in-progress: false
@@ -69,11 +71,12 @@ jobs:
         if: steps.data.outputs.skip != '1'
         working-directory: /tmp/desk
         run: |
+          export SCORES_LOCK="$GITHUB_WORKSPACE/scripts/desk/lock.json" CALIB_LOCK="$GITHUB_WORKSPACE/scripts/desk/lock.json"
           python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/scores.py" new.npz scores.npz | tee scores.log
           python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/calib.py" new.npz scores.npz calib.npz calib.json | tee calib.log
-      - name: check that no model, weight or calibration changed
+      - name: check that the rebuild used the live champion model (lock.json)
         if: steps.data.outputs.skip != '1'
-        run: python3 -I scripts/desk/check.py model "$W/scores.log" scripts/desk/lock.json "$W/new.npz" | tee "$W/check-model.json"
+        run: python3 -I scripts/desk/check.py model "$W/scores.log" scripts/desk/lock.json "$W/calib.json" | tee "$W/check-model.json"
       - name: build the desk
         if: steps.data.outputs.skip != '1'
         working-directory: /tmp/desk
@@ -89,18 +92,33 @@ jobs:
           node tests/models/actiondesk-xlsx.test.js
           node scripts/desk/test-bot-desk.mjs
           git checkout -- hub/data/alert-status.json 2>/dev/null || true
+      - name: check the live model's health (monitor.py; never blocks the desk)
+        id: monitor
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          python3 -I scripts/desk/monitor.py "$W/new.npz" "$W/scores.npz" "$W/calib.npz" scripts/desk/lock.json hub/data/model-monitor.json > "$W/monitor.log"
+          python3 -c "import json;m=json.load(open('hub/data/model-monitor.json'));print('triggers:', [t['code'] for t in m['triggers']] or 'none');print('start=' + ('1' if m['startRetest'] else '0'))" | tee -a "$GITHUB_OUTPUT"
       - name: publish (data only)
         if: steps.data.outputs.skip != '1'
         run: |
           node scripts/desk/status.mjs ok "$W" > hub/data/desk-status.json
           git config user.name "hub-desk-daily"; git config user.email "actions@users.noreply.github.com"
           git add hub/data/actiondesk.json hub/data/desk-forecast-log.csv hub/data/desk-status.json
+          git add hub/data/model-monitor.json 2>/dev/null || true
           node scripts/desk/status.mjs guard
           git commit -q -m "data: daily Action desk $(python3 -c "import json;print(json.load(open('$W/check-data.json'))['new'][-1])") [skip ci]"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
           gh release view desk-state >/dev/null 2>&1 || gh release create desk-state --title "desk-state" --notes "Price panel used by the daily Action desk job. Data only; not an app release." --latest=false
           mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz"
           gh release upload desk-state "$W/upload/panel.npz" --clobber
+      - name: start a model retest when the monitor asks for one (model-learn.yml)
+        if: steps.data.outputs.skip != '1' && steps.monitor.outputs.start == '1'
+        continue-on-error: true
+        run: |
+          cp "$W/scores.npz" "$W/upload/champion-scores.npz"; cp "$W/calib.npz" "$W/upload/champion-calib.npz"
+          gh release upload desk-state "$W/upload/champion-scores.npz" "$W/upload/champion-calib.npz" --clobber
+          gh workflow run model-learn.yml --ref "$GITHUB_REF_NAME"
       - name: on failure, keep the old desk and record why
         if: failure()
         run: |

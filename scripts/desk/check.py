@@ -3,7 +3,7 @@
 These are data-quality and safety checks only: none of them looks at, filters or ranks signals.
 
   data  old.npz new.npz fetch-report.json   new session appended, matches TSETMC's latest session, enough names traded
-  model scores.log lock.json new.npz        no model refit and no new calibration year beyond what Amir approved (lock.json)
+  model scores.log lock.json calib.json     the rebuild used exactly the live champion's refits and probability maps (lock.json)
   out   actiondesk.json new.npz log_before.csv log_after.csv   desk file shape, date, forecast log only grew"""
 import sys, json, csv, datetime as dt, numpy as np
 def done(ok, code, why, **kw):
@@ -31,13 +31,13 @@ if mode == 'data':
     if low: done(False, 'coverage', 'too few names on %s (usual about %d)' % (low, base))
     done(True, 'ok', 'appended sessions %s' % new, new=new, names=[int(c) for c in cnt[len(da):]], usual=base)
 if mode == 'model':
+    # The daily job never changes a model: it must reproduce the live champion named in lock.json. Only learn.py, through the
+    # promotion tests, writes lock.json.
     refits = [int(l.split()[1]) for l in open(sys.argv[2], encoding='utf-8') if l.startswith('refit ')]
-    lock = json.load(open(sys.argv[3])); Z = np.load(sys.argv[4], allow_pickle=True); yr = int(Z['dates'][-1]) // 10000
-    extra = [d for d in refits if d not in lock['refits']]
-    if extra: done(False, 'refit-due', 'the scheduled model refit on %s would change model weights; it needs Amir\'s yes first' % extra)
-    if refits != lock['refits']: done(False, 'refit-mismatch', 'the model refit dates differ from the approved list')
-    if yr > lock['calibThroughYear']: done(False, 'calibration-due', 'a new calibration year (%d) would change the probability map; it needs Amir\'s yes first' % yr)
-    done(True, 'ok', 'same %d refits as approved, calibration year %d' % (len(refits), yr))
+    lock = json.load(open(sys.argv[3])); cal = json.load(open(sys.argv[4]))
+    if refits != [int(x) for x in lock['refits']]: done(False, 'refit-mismatch', 'the model refit dates differ from the live champion')
+    if [int(x) for x in cal.get('calibAt', [])] != [int(x) for x in lock['calibAt']]: done(False, 'calib-mismatch', 'the probability maps differ from the live champion')
+    done(True, 'ok', 'live champion %s: %d refits, %d probability maps' % (lock.get('champion', '?'), len(refits), len(lock['calibAt'])))
 if mode == 'out':
     J = json.load(open(sys.argv[2], encoding='utf-8')); Z = np.load(sys.argv[3], allow_pickle=True); d = int(Z['dates'][-1])
     D = (J.get('stores') or {}).get('hub.actiondesk.v1')

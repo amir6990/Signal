@@ -30,11 +30,12 @@ Zc = dict(Zn); Zc['ret'] = Zn['ret'].copy(); Zc['ret'][3, :] = 0.5; chg = os.pat
 rc, j = run('data', old, chg, report(D[24])); ok('history rewritten -> stop', rc == 1 and j['code'] == 'history-changed', j)
 fut = [today + 1] if today % 100 < 28 else [today + 100 - today % 100 + 1]; Zf = panel(os.path.join(T, 'f.npz'), D[:24] + fut, seed=1)
 rc, j = run('data', old, os.path.join(T, 'f.npz'), report(fut[0])); ok('session dated in the future -> stop', rc == 1 and j['code'] == 'future', j)
-# model gate
-lock = os.path.join(T, 'lock.json'); json.dump(dict(refits=[20090103, 20260713], calibThroughYear=2026), open(lock, 'w')); lg = os.path.join(T, 'scores.log')
-open(lg, 'w').write('refit 20090103\nrefit 20260713\ndone\n'); rc, j = run('model', lg, lock, new); ok('same refits, same year -> pass', rc == 0, j)
-open(lg, 'w').write('refit 20090103\nrefit 20260713\nrefit 20270105\ndone\n'); rc, j = run('model', lg, lock, new); ok('a new refit -> stop for Amir', rc == 1 and j['code'] == 'refit-due', j)
-panel(os.path.join(T, 'y.npz'), D[:24] + [20270103]); open(lg, 'w').write('refit 20090103\nrefit 20260713\n'); rc, j = run('model', lg, lock, os.path.join(T, 'y.npz')); ok('a new calibration year -> stop for Amir', rc == 1 and j['code'] == 'calibration-due', j)
+# model gate: the rebuild must use exactly the live champion (lock.json); a new calendar year alone changes nothing
+lock = os.path.join(T, 'lock.json'); json.dump(dict(champion='c0', refits=[20090103, 20260713], calibAt=[20250101, 20260101]), open(lock, 'w')); lg = os.path.join(T, 'scores.log')
+cj = os.path.join(T, 'calib.json'); json.dump(dict(calibAt=[20250101, 20260101]), open(cj, 'w'))
+open(lg, 'w').write('refit 20090103\nrefit 20260713\ndone\n'); rc, j = run('model', lg, lock, cj); ok('same refits and maps as the champion -> pass', rc == 0, j)
+open(lg, 'w').write('refit 20090103\nrefit 20260713\nrefit 20270105\ndone\n'); rc, j = run('model', lg, lock, cj); ok('a refit the champion does not have -> stop', rc == 1 and j['code'] == 'refit-mismatch', j)
+open(lg, 'w').write('refit 20090103\nrefit 20260713\n'); json.dump(dict(calibAt=[20250101, 20260101, 20270101]), open(cj, 'w')); rc, j = run('model', lg, lock, cj); ok('a probability map the champion does not have -> stop', rc == 1 and j['code'] == 'calib-mismatch', j)
 # output gate
 def desk(path, asof, items):
     json.dump(dict(stores={'hub.actiondesk.v1': dict(meta=dict(asOf=asof), items=items)}), open(path, 'w'))
