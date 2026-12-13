@@ -21,5 +21,7 @@ let lastDesk = null; try { lastDesk = JSON.parse(fs.readFileSync('hub/data/actio
 const checks = ['check-data.json', 'check-model.json', 'check-out.json'].map(rd).filter(Boolean);
 const out = { version: 1, at: new Date().toISOString(), ok: mode === 'ok', deskAsOf: lastDesk, run, checks };
 if (mode === 'fail') { const f = checks.find(c => !c.ok); out.code = f ? f.code : 'step-failed'; out.why = f ? f.why : 'a step of the job failed before its checks ran';
-  out.fa = 'میز اقدام امروز منتشر نشد: ' + (f && FA[f.code] || 'یکی از مرحله‌های ساخت خطا داد') + '. میز قبلی (' + (lastDesk || '—') + ') سر جایش است.'; }
+  out.fa = 'میز اقدام امروز منتشر نشد: ' + (f && FA[f.code] || 'یکی از مرحله‌های ساخت خطا داد') + '. میز قبلی (' + (lastDesk || '—') + ') سر جایش است.';
+  // short data is usually TSETMC still filling the day's lists after the close: the next slot (evening or morning) retries by itself
+  if (out.code === 'coverage' || out.code === 'missing-session') out.fa += ' دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند.'; }
 process.stdout.write(JSON.stringify(out, null, 1) + '\n');
