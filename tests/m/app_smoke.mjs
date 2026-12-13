@@ -24,5 +24,14 @@ w.location.hash = '#/s/' + encodeURIComponent('گشان'); await sleep(50); awai
 ok('buy item shows entry band and stop/target', /بازهٔ ورود/.test($('#view').innerHTML) && /حد ضرر/.test($('#view').innerHTML));
 w.document.querySelector('[data-codal]').click(); await sleep(9500); ok('codal failure explained', /در دسترس/.test($('#codal').textContent), $('#codal').textContent);
 ok('home has status banner', true);
-w.location.hash = '#/'; await settle(); console.log('home text sample:', $('#view').textContent.replace(/\s+/g, ' ').slice(0, 300));
+w.location.hash = '#/'; await settle();
+// iPhone fixes (2026-12-13): the hidden sheet must not cover the page, no amber, real dates instead of "the next session"
+const css = fs.readFileSync(path.join(HUB, 'm/app.css'), 'utf8');
+ok('[hidden] always hides (the sheet backdrop no longer blocks taps)', /\[hidden\]\{display:none!important\}/.test(css));
+ok('no amber in the Midnight look', !/#c8a15a|#8a6a2a/i.test(css));
+ok('page cannot scroll sideways', /html,body\{[^}]*overflow-x:hidden/.test(css));
+const home = $('#view').textContent;
+ok('no "next session" wording left on home', !/پایانی\s+جلسه\S*\s+بعد|جلسه\S*\s+پس\s+از\s+[۰-۹]/.test(home), home.slice(0, 300));
+ok('rule average labelled once, not as a per-symbol forecast', /میانگین تاریخی/.test(home) && !/بازده مورد انتظار/.test(home));
+console.log('home text sample:', $('#view').textContent.replace(/\s+/g, ' ').slice(0, 300));
 console.log(fail ? fail + ' failed' : 'all passed'); process.exit(fail ? 1 : 0);
