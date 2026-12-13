@@ -203,7 +203,7 @@
     var s = D.status, t = timing();
     if (!D.desk) return '<div class="banner"><i class="dot"></i><div><b>میز اقدام در دسترس نیست</b>' + esc(D.err['actiondesk.json'] || 'فایل میز هنوز منتشر نشده است.') + '</div></div>';
     var fail = s && !s.ok ? '<div class="small muted">آخرین اجرای روزانه منتشر نشد' + (failWhy(s) ? ': ' + esc(failWhy(s)) : '') + ' (' + ago(s.at) + ')</div>' : '';
-    if (t && t.passed) return '<div class="small muted stamp">آخرین فهرست معتبر: دادهٔ ' + esc(dayName(t.from)) + (builtAt() ? ' · ساخته‌شده ' + builtAt() : '') + '</div>';   // nothing invalid is shown, only when the data was last updated
+    if (t && t.passed) return '';   // nothing invalid is shown, only when the data was last updated
     if (s && !s.ok) return '<div class="banner"><i class="dot"></i><div><b>فهرست تازه منتشر نشد؛ فهرست قبلی هنوز معتبر است</b>' + esc(deskDayLine()) + fail + '</div></div>';
     return '<div class="banner ok"><i class="dot"></i><div><b>' + (t && t.today ? 'فهرست امروز' : 'فهرست جلسهٔ ' + esc(t ? t.label : '')) + '</b>' + esc(deskDayLine()) + (s ? '<div class="small muted">آخرین اجرا: ' + ago(s.at) + '</div>' : '') + '</div></div>';
   }
@@ -249,16 +249,30 @@
   }
 
   /* ---------- pages ---------- */
+  /* the next session on which an order can still be carried out: today before the close, else the next trading day */
+  function actDay() { var n = tehranNow(), wd = ymdDate(n.day).getUTCDay(); return (n.min < 12 * 60 + 30 && [4, 5].indexOf(wd) < 0) ? n.day : sessionsAfter(n.day, 1)[0].d; }
+  /* home = executable orders only: valid buys for the next session, sells due, and sell-queue warnings on positions
+   * the list may have opened. Nothing informational; with no valid order it says only that. */
   function home() {
-    var it = items(), buy = it.filter(function (i) { return i.list === 'buy'; }).sort(byRank), strict = it.filter(function (i) { return i.list === 'strict' && i.kind !== 'alloc'; }).sort(byRank);
-    var h = statusBanner() + marketStrip();
-    var t = timing(), old = t && t.passed, w = sqWindow();
-    if (!old) {
-      h += tiles(false);
-      h += '<div class="sec"><span>' + (t && !t.today ? 'معامله‌ها برای ' + esc(t.label) : 'معامله‌های امروز') + '</span><a href="#/desk?l=buy">همه (' + fa(buy.length) + ')</a></div>' + (buy.length ? ruleNote(buy) : '') + list(buy.slice(0, 6), 'هیچ معاملهٔ خرید آزموده‌شده‌ای در این فهرست نیست.');
-    } else if (buy.length) h += prevCard(buy);
-    if (strict.length && w && w.open) h += '<div class="sec"><span>هشدارهای صف تا ' + esc(dayName(w.end.d)) + '</span><a href="#/desk?l=strict">همه (' + fa(strict.length) + ')</a></div>' + list(strict.slice(0, 4), '');
-    return h + (buy.length && !old ? riskLine() : '');
+    var it = items(), buy = it.filter(function (i) { return i.kind === 'buy'; }).sort(byRank), t = timing(), old = t && t.passed, h = '', ad = actDay(), w = sqWindow();
+    if (t && !old && buy.length) {
+      h += '<div class="sec"><span>دستور خرید · ' + esc(t.label) + '</span><a href="#/desk?l=buy">همه (' + fa(buy.length) + ')</a></div>' +
+        '<div class="rule">خرید با قیمت پایانی <b>' + esc(dayLbl({ d: t.day, est: t.est })) + '</b>، فقط اگر تا پایان بازار صف خرید نشود؛ فروش با قیمت پایانی ' + fa(buy[0].horizon || 10) + ' جلسه بعد.</div>' + list(buy.slice(0, 8), '');
+    }
+    if (t && old) {
+      var held = buy.map(function (i) { return { i: i, c: entryCheck(i) }; }).filter(function (x) { return x.c && (x.c.st === 'entered' || x.c.st === 'tradeLive'); });
+      var sell = held.filter(function (x) { return x.c.exit && x.c.exit.d === ad; });
+      var warn = w && w.open ? held.filter(function (x) { return sqOf(x.i.sym); }) : [];
+      if (sell.length) h += '<div class="sec"><span>دستور فروش · ' + esc(dayName(ad)) + '</span></div><div class="rule">اگر این سهم‌ها را با فهرست ' + esc(t.label) + ' خریده‌اید، با قیمت پایانی ' + esc(dayName(ad)) + ' بفروشید.</div>' + list(sell.map(function (x) { return x.i; }), '');
+      if (warn.length) h += '<div class="sec"><span>هشدار صف فروش تا ' + esc(dayName(w.end.d)) + '</span></div><div class="rule">اگر این سهم‌ها را با فهرست ' + esc(t.label) + ' خریده‌اید، احتمال صف فروش بالای آستانهٔ هشدار است و ممکن است چند جلسه نتوانید بفروشید.</div>' + list(warn.map(function (x) { return sqOf(x.i.sym); }), '');
+    }
+    if (!h) return '<div class="card empty">الان دستور اجرایی معتبری نیست.</div>';
+    return h + riskLine();
+  }
+  function market() { var m = marketStrip(); return m || '<div class="card empty">دادهٔ بازار نرسیده است.</div>'; }
+  function warnPage() {   // buy-queue warnings: information, not an order
+    var a = items().filter(function (i) { return i.kind === 'bq'; }).sort(byRank);
+    return '<p class="note">احتمال صف خرید در ۵ جلسه. این‌ها اطلاع‌اند، نه دستور خرید.</p>' + list(a, 'هشداری نیست.');
   }
   function byRank(a, b) { return (a.rank || 999) - (b.rank || 999); }
   /* the previous list, kept only to follow what happened: how many entered, how many stayed in a buy queue */
@@ -309,12 +323,12 @@
     if (q.l) deskState.l = q.l; if (q.k) deskState.k = q.k;
     var it = items(), L = deskState.l, m = D.desk && D.desk.meta || {}, t = timing(), old = t && t.passed, w = sqWindow();
     var arr = it.filter(function (i) { return i.list === L && i.kind !== 'alloc'; }).sort(byRank);
-    var kinds = L === 'strict' ? ['all', 'sq', 'bq'] : [];
-    if (L === 'strict' && deskState.k !== 'all') arr = arr.filter(function (i) { return i.kind === deskState.k; });
+    var kinds = [];
+    if (L === 'strict') arr = arr.filter(function (i) { return i.kind === 'sq'; });
     var h = statusBanner();
-    h += '<div class="seg"><button data-l="buy" class="' + (L === 'buy' ? 'on' : '') + '">معامله‌های خرید</button><button data-l="strict" class="' + (L === 'strict' ? 'on' : '') + '">هشدارها و سبد</button></div>';
+    h += '<div class="seg"><button data-l="buy" class="' + (L === 'buy' ? 'on' : '') + '">معامله‌های خرید</button><button data-l="strict" class="' + (L === 'strict' ? 'on' : '') + '">هشدار صف فروش</button></div>';
     if (kinds.length) h += '<div class="chips">' + kinds.map(function (k) { return '<button class="chip ' + (deskState.k === k ? 'on' : '') + '" data-k="' + k + '">' + (k === 'all' ? 'همه' : KIND[k]) + '</button>'; }).join('') + '</div>';
-    if (L === 'buy' && old) h += '<a class="card go" href="#/prev"><div class="h3">پیگیری فهرست ' + esc(t.label) + '</div><div class="small acc">ورود، بازده تا الان، موعد خروج و خطر صف فروش هر سهم</div></a>';
+    if (L === 'buy' && old) h += '<div class="card empty">دستور خرید معتبری نیست.</div>';
     else if (L === 'strict' && w && !w.open) h += '<div class="card empty">این هشدارها تا ' + esc(dayName(w.end.d)) + ' بودند و تمام شده‌اند. هشدار تازه با فهرست تازه می‌آید.</div>';
     else {
       if (L === 'buy' && arr.length) h += ruleNote(arr);
@@ -487,6 +501,8 @@
   function openSheet() {
     var s = D.status, m = D.desk && D.desk.meta, h = '<div><div class="grab"></div>';
     if (!standalone()) h += '<div class="card"><div class="h3">نصب روی صفحهٔ اصلی</div><ol class="small" style="margin:0;padding-right:18px;line-height:2"><li>در سافاری دکمهٔ اشتراک‌گذاری (مربع با فلش) را بزنید.</li><li>«Add to Home Screen» را بزنید.</li><li>از آیکون «فایننس هاب» باز کنید؛ تمام‌صفحه و بدون نوار سافاری.</li></ol></div>';
+    h += '<div class="card"><div class="h3">گزارش‌ها</div><div class="list">' + [['#/market', 'بازار امروز'], ['#/prev', 'پیگیری فهرست قبلی'], ['#/nosig', 'نمادهای بدون سیگنال و دلیلشان'], ['#/warn', 'هشدار صف خرید'], ['#/record', 'سابقهٔ قاعده‌ها و سبد مقایسه']].map(function (x) {
+      return '<a class="row" data-go href="' + x[0] + '"><span class="m"><span class="t">' + x[1] + '</span></span></a>'; }).join('') + '</div></div>';
     h += '<div class="card"><div class="h3">داده‌ها</div><div class="kv" style="margin:0">' +
       '<div><span>دادهٔ میز اقدام تا</span><b>' + esc(m ? dayName(ymdNum(m.asOf)) || jd(m.asOf) : '—') + '</b></div><div><span>اجرای روزانه</span><b>' + (s ? (s.ok ? '<span class="good">موفق</span>' : '<span class="warn">منتشر نشد</span>') + ' · ' + ago(s.at) : '—') + '</b></div>' +
       '<div><span>بستهٔ بازار</span><b>' + (D.mob ? ago(D.mob.builtAt) : 'هنوز منتشر نشده') + '</b></div><div><span>کدال از رایانه</span><b>' + (D.codal ? ago(D.codal.at) : '—') + '</b></div></div>' +
@@ -495,6 +511,7 @@
     sheet.innerHTML = h; sheet.hidden = false;
     sheet.onclick = function (e) { if (e.target === sheet) closeSheet(); };
     $('#rf', sheet).onclick = function () { closeSheet(); refresh(); };
+    sheet.querySelectorAll('[data-go]').forEach(function (a) { a.onclick = function () { closeSheet(); }; });
   }
   function closeSheet() { sheet.hidden = true; sheet.innerHTML = ''; }
   $('#more').onclick = openSheet;
@@ -503,17 +520,17 @@
   /* ---------- router ---------- */
   function parse() { var h = location.hash.replace(/^#/, '') || '/', i = h.indexOf('?'), p = i >= 0 ? h.slice(0, i) : h, q = {};
     if (i >= 0) h.slice(i + 1).split('&').forEach(function (kv) { var a = kv.split('='); if (a[0]) q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ''); }); return { p: p, q: q }; }
-  var TITLES = { '/': 'امروز', '/desk': 'میز اقدام', '/search': 'جست‌وجو', '/record': 'سابقهٔ قاعده‌ها', '/prev': 'پیگیری فهرست قبلی', '/nosig': 'بدون سیگنال' };
+  var TITLES = { '/': 'امروز', '/desk': 'میز اقدام', '/search': 'جست‌وجو', '/record': 'سابقهٔ قاعده‌ها', '/prev': 'پیگیری فهرست قبلی', '/nosig': 'بدون سیگنال', '/market': 'بازار', '/warn': 'هشدار صف خرید' };
   function route() {
     var r = parse(), sm = /^\/s\/(.+)$/.exec(r.p), tab = sm ? '' : r.p === '/' ? 'home' : r.p.slice(1);
     tabs.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
-    var sub = sm || r.p === '/prev' || r.p === '/nosig';
+    var sub = sm || ['/prev', '/nosig', '/market', '/warn'].indexOf(r.p) >= 0;
     back.hidden = !sub; title.textContent = sm ? decodeURIComponent(sm[1]) : TITLES[r.p] || 'فایننس هاب';
     if (!D.at) view.innerHTML = '<div class="boot"><div class="spin"></div></div>';
     load().then(function () {
       var h;
       try {
-        if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else if (r.p === '/prev') h = prev(r.q); else if (r.p === '/nosig') h = nosig(); else h = home();
+        if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else if (r.p === '/prev') h = prev(r.q); else if (r.p === '/nosig') h = nosig(); else if (r.p === '/market') h = market(); else if (r.p === '/warn') h = warnPage(); else h = home();
       } catch (e) { h = '<div class="card"><div class="h3">نمایش ممکن نشد</div><p class="small">' + esc(e.message) + '</p></div>'; }
       view.innerHTML = '<div class="fade">' + h + '</div>';
       if (r.p === '/desk') deskWire(); if (r.p === '/prev') prevWire(); if (r.p === '/search') searchWire(); if (sm) { var c = $('#codal'); if (c) c.dataset.sym = decodeURIComponent(sm[1]); wireCodal(); }
