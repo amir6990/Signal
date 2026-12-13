@@ -1,17 +1,17 @@
 {
  "version": 1,
- "at": "2026-12-13T15:23:18.230Z",
+ "at": "2026-12-13T15:30:30.535Z",
  "ok": false,
  "deskAsOf": "2026-12-12",
- "run": "https://github.com/amir6990/Signal/actions/runs/49126657021",
+ "run": "https://github.com/amir6990/Signal/actions/runs/49127442483",
  "checks": [
   {
    "ok": false,
    "code": "coverage",
-   "why": "too few names on [(20261213, 249)] (usual about 783)"
+   "why": "too few names on [(20261213, 287)] (usual about 783)"
   }
  ],
  "code": "coverage",
- "why": "too few names on [(20261213, 249)] (usual about 783)",
+ "why": "too few names on [(20261213, 287)] (usual about 783)",
  "fa": "میز اقدام امروز منتشر نشد: تعداد نمادهای معامله‌شده کمتر از معمول بود. میز قبلی (2026-12-12) سر جایش است."
 }
