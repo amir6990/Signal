@@ -21,7 +21,10 @@ LOCK = os.environ.get('CALIB_LOCK')
 AT = [int(x) for x in json.load(open(LOCK))['calibAt']] if LOCK else [Yr * 10000 + 101 for Yr in range(2010, int(yr[-1]) + 1)]
 assert AT == sorted(AT) and len(set(AT)) == len(AT), 'calibAt must be strictly increasing'
 out = {}; rep = {'calibAt': AT}; rng = np.random.default_rng(3)
-for raw, yk, ok in (('pdn5', 'Yd5', 'cdn5'), ('pdn1', 'Yd1', 'cdn1'), ('pup5', 'Yu5', 'cup5'), ('pup1', 'Yu1', 'cup1')):
+# Subsampling: maps dated up to LEGACY_THROUGH draw from the original shared stream (so the published desk is reproduced exactly);
+# later maps get their own stream per (map date, odds), so adding a map never changes the maps before it.
+LEGACY_THROUGH = 20260101
+for ki, (raw, yk, ok) in enumerate((('pdn5', 'Yd5', 'cdn5'), ('pdn1', 'Yd1', 'cdn1'), ('pup5', 'Yu5', 'cup5'), ('pup1', 'Yu1', 'cup1'))):
     P = S[raw]; Y = S[yk]; Cc = np.full(P.shape, np.nan, np.float32)
     m = np.isfinite(P) & cand; ti, ji = np.where(m); x = lg(P[ti, ji]); y = Y[ti, ji].astype(float); valid = ti < T - 6
     for k, D in enumerate(AT):
@@ -29,7 +32,7 @@ for raw, yk, ok in (('pdn5', 'Yd5', 'cdn5'), ('pdn1', 'Yd1', 'cdn1'), ('pup5', '
         start = int(np.searchsorted(dates, D)); tr_ = valid & (ti < start - 6); ap = (dates[ti] >= D) & (dates[ti] < nxt)
         if tr_.sum() < 1000 or not ap.any(): continue
         idx = np.where(tr_)[0]
-        if len(idx) > 400000: idx = rng.choice(idx, 400000, replace=False)
+        if len(idx) > 400000: idx = (rng if D <= LEGACY_THROUGH else np.random.default_rng([3, D, ki])).choice(idx, 400000, replace=False)
         a, b = fit(x[idx], y[idx]); Cc[ti[ap], ji[ap]] = 1 / (1 + np.exp(-(a * x[ap] + b)))
     out[ok] = Cc
     cp = Cc[ti, ji]; f = np.isfinite(cp) & valid; bins = [0, .02, .05, .1, .2, .3, .5, .7, 1.01]

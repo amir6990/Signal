@@ -61,9 +61,9 @@ rc, m = mon(os.path.join(tmp, 's.npz'), os.path.join(tmp, 'c2.npz'))
 ok('monitor: odds that understate the real buy-lock rate fire cal-up5', rc == 0 and any(t['code'] == 'cal-up5' for t in m['triggers']), m)
 
 # year boundary: with the champion's last map dated 1 January 2026, sessions in 2027 still get calibrated odds (no freeze)
-cd = np.array([int((np.datetime64('2025-06-01') + np.timedelta64(i, 'D')).astype(str).replace('-', '')) for i in range(700)]); n2 = 200
+cd = np.array([int((np.datetime64('2024-06-01') + np.timedelta64(i, 'D')).astype(str).replace('-', '')) for i in range(1100)]); n2 = 800
 np.savez_compressed(os.path.join(tmp, 'p2.npz'), dates=cd)
-raw = np.clip(rng.beta(2, 8, (700, n2)), 1e-3, .9); lab = rng.random((700, n2)) < raw; c2 = np.ones((700, n2), bool)
+raw = np.clip(rng.beta(2, 8, (1100, n2)), 1e-3, .9).astype(np.float32); lab = rng.random((1100, n2)) < raw; c2 = np.ones((1100, n2), bool)
 np.savez_compressed(os.path.join(tmp, 's2.npz'), pdn5=raw, pdn1=raw, pup5=raw, pup1=raw, Yd5=lab, Yd1=lab, Yu5=lab, Yu1=lab, cand=c2)
 json.dump(dict(champion='c0', refits=[20090103], calibAt=[20260101]), open(os.path.join(tmp, 'lock2.json'), 'w'))
 env = dict(os.environ, CALIB_LOCK=os.path.join(tmp, 'lock2.json'))
@@ -71,4 +71,9 @@ r = subprocess.run([sys.executable, '-I', os.path.join(D, 'run', 'calib.py'), os
 co = np.load(os.path.join(tmp, 'c2o.npz'))['cup5'] if r.returncode == 0 else None
 y27 = cd >= 20270101
 ok('a new calendar year keeps the last probability map (odds exist in 2027)', co is not None and y27.any() and np.isfinite(co[y27]).all() and not np.isfinite(co[cd < 20260101]).any(), r.stderr[-300:])
+# a promoted map is appended: the odds before it must not move (each later map samples its own rows)
+json.dump(dict(champion='c1', refits=[20090103], calibAt=[20260101, 20270301]), open(os.path.join(tmp, 'lock3.json'), 'w'))
+r3 = subprocess.run([sys.executable, '-I', os.path.join(D, 'run', 'calib.py'), os.path.join(tmp, 'p2.npz'), os.path.join(tmp, 's2.npz'), os.path.join(tmp, 'c3o.npz'), os.path.join(tmp, 'c3o.json')], env=dict(os.environ, CALIB_LOCK=os.path.join(tmp, 'lock3.json')), capture_output=True, text=True)
+A3 = np.load(os.path.join(tmp, 'c2o.npz')); B3 = np.load(os.path.join(tmp, 'c3o.npz')) if r3.returncode == 0 else None; pre = cd < 20270301
+ok('appending a probability map leaves every earlier odds value unchanged', B3 is not None and all(np.array_equal(A3[k][pre], B3[k][pre], equal_nan=True) for k in A3.files), r3.stderr[-300:])
 print('all passed' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
