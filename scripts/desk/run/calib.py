@@ -1,8 +1,11 @@
 """calib.py: turn the queue-model scores into calibrated probabilities, out of sample (research only).
-For each Gregorian year Y >= 2010, a 1-D logistic map (on the logit of the raw score) is fitted on all not-locked liquid-or-eligible
-rows dated before Y minus 6 sessions, then applied to year Y. Reliability: predicted bins vs observed frequency, by era.
+A 1-D logistic map (on the logit of the raw score) is fitted at each map date D on all not-locked liquid-or-eligible rows dated
+before D minus 6 sessions, then applied from D until the next map date. Map dates: env CALIB_LOCK=lock.json -> its "calibAt" list
+(the live champion's maps; the last one stays in use however long it takes for a new one to be promoted); without it, 1 January
+of every year from 2010 (the research default, identical to the yearly maps of the first version).
+Reliability: predicted bins vs observed frequency, by era.
 Usage: python3 -I calib.py panel.npz scores.npz out.npz out.json"""
-import sys, json, numpy as np
+import sys, os, json, numpy as np
 Z = np.load(sys.argv[1], allow_pickle=True); S = np.load(sys.argv[2]); dates = Z['dates']; T = len(dates)
 cand = S['cand']; yr = dates // 10000
 def lg(p): p = np.clip(p, 1e-4, 1 - 1e-4); return np.log(p / (1 - p))
@@ -14,12 +17,16 @@ def fit(x, y):
         st = np.linalg.solve(Hm + 1e-6 * np.eye(2), g); a -= st[0]; b -= st[1]
         if np.abs(st).max() < 1e-6: break
     return a, b
-out = {}; rep = {}; rng = np.random.default_rng(3)
+LOCK = os.environ.get('CALIB_LOCK')
+AT = [int(x) for x in json.load(open(LOCK))['calibAt']] if LOCK else [Yr * 10000 + 101 for Yr in range(2010, int(yr[-1]) + 1)]
+assert AT == sorted(AT) and len(set(AT)) == len(AT), 'calibAt must be strictly increasing'
+out = {}; rep = {'calibAt': AT}; rng = np.random.default_rng(3)
 for raw, yk, ok in (('pdn5', 'Yd5', 'cdn5'), ('pdn1', 'Yd1', 'cdn1'), ('pup5', 'Yu5', 'cup5'), ('pup1', 'Yu1', 'cup1')):
     P = S[raw]; Y = S[yk]; Cc = np.full(P.shape, np.nan, np.float32)
     m = np.isfinite(P) & cand; ti, ji = np.where(m); x = lg(P[ti, ji]); y = Y[ti, ji].astype(float); valid = ti < T - 6
-    for Yr in range(2010, int(yr[-1]) + 1):
-        start = int(np.searchsorted(dates, Yr * 10000 + 101)); tr_ = valid & (ti < start - 6); ap = (yr[ti] == Yr)
+    for k, D in enumerate(AT):
+        nxt = AT[k + 1] if k + 1 < len(AT) else 99999999
+        start = int(np.searchsorted(dates, D)); tr_ = valid & (ti < start - 6); ap = (dates[ti] >= D) & (dates[ti] < nxt)
         if tr_.sum() < 1000 or not ap.any(): continue
         idx = np.where(tr_)[0]
         if len(idx) > 400000: idx = rng.choice(idx, 400000, replace=False)

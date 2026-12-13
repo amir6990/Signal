@@ -1,6 +1,7 @@
 {
- "note": "Model refits and calibration years Amir has seen. The daily job publishes nothing when scores.py would add a refit or the calendar enters a new calibration year; a person updates this file through a pull request after Amir says yes.",
- "approvedOn": "2026-12-13",
+ "note": "The live champion: the model refit dates and probability-map dates the daily desk rebuilds. Only scripts/desk/learn.py changes this file, after its pre-registered out-of-sample tests (Amir asked on 2026-12-13 for a self-learning system that guards against overfitting); every change and its evidence is in scripts/desk/model-changes.jsonl.",
+ "champion": "c0-20261213",
+ "since": "2026-12-13",
  "refits": [
   20090103,
   20090705,
@@ -39,5 +40,23 @@
   20251224,
   20260713
  ],
- "calibThroughYear": 2026
+ "calibAt": [
+  20100101,
+  20110101,
+  20120101,
+  20130101,
+  20140101,
+  20150101,
+  20160101,
+  20170101,
+  20180101,
+  20190101,
+  20200101,
+  20210101,
+  20220101,
+  20230101,
+  20240101,
+  20250101,
+  20260101
+ ]
 }

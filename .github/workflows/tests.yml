@@ -88,6 +88,8 @@ jobs:
       - run: python tests/test_timeframe.py
       - name: Daily desk job gates (scripts/desk/check.py)
         run: pip install numpy && python tests/desk/test_checks.py
+      - name: Self-learning loop (monitor, promotion rule, year boundary)
+        run: python tests/desk/test_learn.py
 
   browser:
     name: Browser tests (${{ matrix.group }})

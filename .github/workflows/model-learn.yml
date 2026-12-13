@@ -1,0 +1,63 @@
+# Self-learning step for the Action desk models (Amir's rule of 2026-12-13: the model monitors itself and retrains on evidence,
+# not on calendar dates, without overfitting to noise). Started by desk-daily.yml after a publish when scripts/desk/monitor.py
+# fires a pre-registered trigger (ranking power below its usual range, miscalibrated odds in the zones the desk acts on, or a
+# model too old). scripts/desk/learn.py then tests a challenger against the live champion on the last 60 matured sessions,
+# out of sample and after cost, Holm-corrected, and promotes it only if it passes; it also rolls back the last promotion if the
+# previous champion has since done significantly better. The only files this job can change are scripts/desk/lock.json (which
+# refits and probability maps the daily job rebuilds), scripts/desk/model-changes.jsonl (the evidence of every change) and
+# hub/data/model-learn.json (the last result). The app is never rebuilt or released by this job.
+# It shares the desk-daily concurrency group, so it never runs while a desk is being built.
+name: model-learn
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desk-daily
+  cancel-in-progress: false
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: /tmp/learn
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: pip install -r scripts/desk/requirements.txt
+      - name: load the panel and the champion's scores from the morning run
+        run: |
+          mkdir -p "$W"
+          gh release download desk-state -p panel.npz -p champion-scores.npz -p champion-calib.npz -D "$W"
+          # the champion files must come from this panel and this lock (the monitor run that asked for the retest)
+          python3 - "$W/panel.npz" <<'PY'
+          import json, sys, numpy as np
+          d = int(np.load(sys.argv[1], allow_pickle=True)['dates'][-1]); m = json.load(open('hub/data/model-monitor.json')); lk = json.load(open('scripts/desk/lock.json'))
+          assert m['asOf'] == d, f"panel ends {d}, the monitor ran on {m['asOf']}"
+          assert m['champion'] == lk['champion'], f"champion changed since the monitor ran ({m['champion']} -> {lk['champion']})"
+          print('panel through', d, '; champion', lk['champion'])
+          PY
+      - name: test a challenger, check the last promotion (learn.py)
+        run: python3 -I scripts/desk/learn.py "$W/panel.npz" "$W/champion-scores.npz" "$W/champion-calib.npz" scripts/desk/lock.json "$W/out" | tee "$W/learn.log"
+      - name: the gates still pass with the new champion record
+        run: |
+          python3 tests/desk/test_checks.py
+          python3 tests/desk/test_learn.py
+      - name: record the result (and the new champion, if any)
+        run: |
+          cp "$W/out/learn-result.json" hub/data/model-learn.json
+          git config user.name "hub-model-learn"; git config user.email "actions@users.noreply.github.com"
+          git add hub/data/model-learn.json scripts/desk/lock.json
+          [ -f scripts/desk/model-changes.jsonl ] && git add scripts/desk/model-changes.jsonl
+          node scripts/desk/status.mjs guard-learn
+          CH=$(python3 -c "import json;r=json.load(open('hub/data/model-learn.json'));print(','.join(r['changes']) or 'no change', r['championAfter'])")
+          git commit -q -m "model: learn $CH [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
