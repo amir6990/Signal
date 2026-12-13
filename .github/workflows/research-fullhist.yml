@@ -1,0 +1,39 @@
+# Research only (Amir said yes on 2026-12-13): one-time fetch of the FULL daily price history from TSETMC for every active
+# symbol, kept on the separate branch research/fullhist. The app, the bot and their settings do not read it and are unchanged.
+# Run it again to resume: symbols fetched in the last 30 days are skipped.
+name: research-fullhist
+on:
+  workflow_dispatch:
+    inputs:
+      max_min: { description: 'minutes of fetching before it stops and saves (a new run resumes)', required: false, default: '50', type: string }
+permissions:
+  contents: write
+concurrency:
+  group: research-fullhist
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: open the research branch (created empty the first time)
+        run: |
+          git config --global user.name "hub-research"; git config --global user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin research/fullhist >/dev/null; then
+            git clone --depth 1 --branch research/fullhist "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" /tmp/fh
+          else
+            mkdir /tmp/fh && cd /tmp/fh && git init -b research/fullhist && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+            printf 'Full TSETMC daily history for research and walk-forward tests only. Not read by the app.\n' > README.md
+          fi
+      - name: fetch the full histories and write the audit
+        run: node scripts/research/fullhist.mjs hub/data/stocks.json hub/data /tmp/fh "${{ inputs.max_min }}"
+      - name: save to the research branch
+        if: always()
+        run: |
+          cd /tmp/fh && git add -A
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "research: full TSETMC history $(date -u +%FT%TZ)"
+          git push origin HEAD:research/fullhist
