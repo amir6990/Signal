@@ -7,15 +7,21 @@
 # years Amir has seen, and the job stops when the pipeline would add one. Changing the pipeline or lock.json needs a pull request.
 # State (the price panel, ~50 MB) lives in the release "desk-state"; the first run builds it from the universe-history release.
 name: desk-daily
+run-name: "desk-daily${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
   schedule:
-    # 07:00 and 08:00 Tehran, Sunday to Thursday: the morning after each Saturday-to-Wednesday session, before the 09:00 open.
-    # Not the same evening: on 2026-12-13 TSETMC's per-share daily lists held that day's row for only 249 of ~780 traded names
-    # at 18:47 Tehran and 287 at 19:00, so an evening run would stop on the coverage check. The second slot is a retry; after a
-    # publish it finds no new session and ends without changing anything.
-    - cron: '30 3 * * 0,1,2,3,4'
-    - cron: '30 4 * * 0,1,2,3,4'
+    # 05:30, 06:00, 06:30 and 07:00 Tehran, Sunday to Thursday: the morning after each Saturday-to-Wednesday session. Amir needs
+    # the desk by 08:30 (pre-open 08:45). A full run takes about 25-35 minutes (fetch ~6 min, model rebuild ~15 min, desk, tests,
+    # publish), so even the last slot finishes around 07:35-07:45. A slot after a publish finds no new session and ends in about
+    # 7 minutes without changing anything; a slot that finds incomplete data records why in hub/data/desk-status.json and the
+    # next slot tries again. Not the same evening: on 2026-12-13 TSETMC's per-share daily lists held that day's row for only 249
+    # of ~780 traded names at 18:47 Tehran and 287 at 19:00.
+    # GitHub drops most scheduled runs of this repository, so pacer.yml dispatches any slot GitHub missed (scripts/ops/schedule.cjs
+    # TARGETS), usually within a minute; keep every slot on this one cron line, because the pacer reads only the first cron line.
+    - cron: '0,30 2,3 * * 0,1,2,3,4'
   workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
 permissions:
   contents: write
 concurrency:
