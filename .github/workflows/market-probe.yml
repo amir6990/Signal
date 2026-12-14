@@ -1,0 +1,17 @@
+# A short read of TSETMC fund lists and the market watch, for planning the funds and commodity pages. Prints only; commits nothing.
+name: market-probe
+on:
+  push:
+    branches: [claude/market-platform]
+    paths: ['scripts/market/probe-funds.mjs', '.github/workflows/market-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node scripts/market/probe-funds.mjs

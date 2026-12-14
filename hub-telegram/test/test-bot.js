@@ -107,6 +107,17 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
     ST['hub.deskstatus.v1'] = { ok: true, at: '2026-12-14T12:00:00Z', deskAsOf: asOf }; ok('passed daily job adds no warning', !M.deskSummary(feed.snapshot(H2)).some(l => /منتشر نشد/.test(l)));
     ST['hub.deskstatus.v1'] = { ok: false, code: 'fetch', deskAsOf: '2026-01-01', fa: 'میز اقدام امروز منتشر نشد: x' }; ok('an old failure about another desk is not shown', !M.deskSummary(feed.snapshot(H2)).some(l => /منتشر نشد/.test(l)));
     delete ST['hub.deskstatus.v1']; }
+  // --- Codal from the PC: once a day while nothing arrived, once per 26-hour silence, once when back; quiet on Thu/Fri and at night
+  { const sc = {}, mon10 = Date.parse('2026-12-14T06:30:00Z');            // Monday 10:00 Tehran
+    let e = bot.codalCheck(sc, null, mon10); ok('codal: never received → one warning', e.length === 1 && /هنوز از رایانهٔ شما نرسیده/.test(e[0].text) && e[0].id === 'codal:none:2026-12-14');
+    e = bot.codalCheck(sc, null, Date.parse('2026-12-17T06:30:00Z')); ok('codal: Thursday → no warning', e.length === 0);
+    e = bot.codalCheck(sc, null, Date.parse('2026-12-14T20:00:00Z')); ok('codal: 23:30 Tehran → no warning', e.length === 0);
+    const fresh = { at: '2026-12-14T05:00:00Z', reach: 'ok', symbols: 40 };
+    e = bot.codalCheck(sc, fresh, mon10); ok('codal: fresh status → nothing', e.length === 0);
+    const tue = Date.parse('2026-12-15T09:00:00Z');                       // 28 h later
+    e = bot.codalCheck(sc, fresh, tue); ok('codal: 28 h silence → stale warning', e.length === 1 && /کهنه/.test(e[0].text) && e[0].id === 'codal:stale:' + Date.parse(fresh.at) && sc.codal.stale === true);
+    e = bot.codalCheck(sc, { at: '2026-12-15T08:50:00Z', reach: 'ok', symbols: 41 }, tue + 6e5); ok('codal: back → one message', e.length === 1 && /دوباره/.test(e[0].text) && sc.codal.stale === false);
+    ok('codal: no symbol or token in the warnings', !/token|ghp_/.test(JSON.stringify(e))); }
   // --- bad token path: API error does not leak the token
   const bad = Object.assign({}, cfg, { token: 'BAD:TOKENXYZ' }); let em = ''; try { await bot.api(bad, 'getMe', {}); } catch (e) { em = e.message; } ok('wrong token -> clean error, token not echoed', /Not Found/.test(em) && em.indexOf('TOKENXYZ') < 0, em);
   srv.close(); console.log('\n' + pass + ' pass, ' + fail + ' fail'); process.exit(fail ? 1 : 0);
