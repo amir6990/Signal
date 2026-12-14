@@ -46,7 +46,7 @@ jobs:
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &
           sleep 1
-          node scripts/market/screens.mjs http://localhost:8765/market/ shots "" watch map tape filters rank sym/46348559193224090 ta/46348559193224090 ta opt opt/chain/17914401175772326 opt/calc/70160331666811226 opt/hist/70160331666811226 opt/strat/17914401175772326 opt/cc funds funds/11378 com com/6 com/fut fa fa/46348559193224090
+          node scripts/market/screens.mjs http://localhost:8765/market/ shots "" funds/10851 funds/11586
           ls -la shots
       - name: print them into the log (numbered lines) for review where artifacts cannot be downloaded
         run: |
