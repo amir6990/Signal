@@ -58,8 +58,11 @@ if mode == 'out':
     bad = [it.get('sym') for it in D['items'] if any(k not in it for k in need) or it['kind'] not in ('alloc', 'bq', 'sq', 'buy') or it['list'] not in ('strict', 'buy')]
     if bad: done(False, 'item-shape', 'items missing required fields: %s' % bad[:10])
     for L in ('strict', 'buy'):
-        r = sorted(it['rank'] for it in D['items'] if it['list'] == L)
-        if r != list(range(1, len(r) + 1)): done(False, 'ranks', 'ranks in the %s list are not 1..n' % L)
+        r = [it['rank'] for it in D['items'] if it['list'] == L]
+        if L == 'buy' and (D.get('meta') or {}).get('orderDropped'):   # order switched off by the monitor: no ranks at all
+            if any(x is not None for x in r): done(False, 'ranks', 'the buy-list order is dropped but some buy items still carry a rank')
+            continue
+        if any(not isinstance(x, int) for x in r) or sorted(r) != list(range(1, len(r) + 1)): done(False, 'ranks', 'ranks in the %s list are not 1..n' % L)
     old = list(csv.reader(open(sys.argv[4], encoding='utf-8'))); new = list(csv.reader(open(sys.argv[5], encoding='utf-8')))
     if new[:len(old)] != old: done(False, 'log-rewritten', 'the forecast log lost or changed earlier rows')
     kinds = {}

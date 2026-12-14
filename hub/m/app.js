@@ -262,7 +262,7 @@
       var whenW = t.today ? 'امروز' : (t.day === tm ? 'فردا' : ''), dayW = dayName(t.day);
       h += '<div class="sec"><span>' + (whenW ? 'خرید ' + whenW + ' · ' : 'دستور خرید · ') + esc(dayW) + '</span><a href="#/desk?l=buy">همه (' + fa(buy.length) + ')</a></div>' +
         '<div class="rule">این سهم‌ها را <b>' + (whenW ? whenW + '، ' : '') + esc(dayW) + '</b> بخرید: در طول جلسه و بهتر است نزدیک پایان بازار، با قیمتی داخل بازهٔ «ورود» هر سهم. سهمی را که صف خرید شده نخرید.' +
-        '<br>فروش: ' + fa(hz) + ' جلسه بعد از خرید' + (out ? '، حدود <b>' + esc(dayName(out.d)) + '</b>' : '') + '.</div>' + list(buy.slice(0, 8), '');
+        '<br>فروش: ' + fa(hz) + ' جلسه بعد از خرید' + (out ? '، حدود <b>' + esc(dayName(out.d)) + '</b>' : '') + '.</div>' + list(D.desk.meta && D.desk.meta.orderDropped ? buy : buy.slice(0, 8), '');   // order dropped by the monitor: no name comes first, so show them all
     }
     if (t && old) {
       var held = buy.map(function (i) { return { i: i, c: entryCheck(i) }; }).filter(function (x) { return x.c && (x.c.st === 'entered' || x.c.st === 'tradeLive'); });

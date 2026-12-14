@@ -70,6 +70,20 @@ o3 = os.path.join(tmp, 'm3.json'); r = subprocess.run([sys.executable, '-I', os.
 m3 = json.load(open(o3)) if r.returncode == 0 else r.stderr
 ok('monitor: a first 8 that is worse than the whole list raises order-edge with its evidence', r.returncode == 0 and [a['code'] for a in m3['alerts']] == ['order-edge'] and m3['orderEdge']['meanDiff'] < -0.03 and m3['orderEdge']['p_worse'] <= .05, m3)
 ok('monitor: the order alert alone does not start a model retest', r.returncode == 0 and not any(t['code'] == 'order-edge' for t in m3['triggers']), m3)
+ok('monitor: the first order-edge alert drops the buy-list order and logs why', r.returncode == 0 and m3['order']['dropped'] and m3['order']['dropped']['since'] == m3['asOf'] and [h['act'] for h in m3['order']['history']] == ['dropped'], m3.get('order') if isinstance(m3, dict) else m3)
+r = subprocess.run([sys.executable, '-I', os.path.join(D, 'monitor.py'), os.path.join(tmp, 'p3.npz'), os.path.join(tmp, 's.npz'), os.path.join(tmp, 'c3.npz'), os.path.join(tmp, 'lock.json'), o3], capture_output=True, text=True)
+m4 = json.load(open(o3)) if r.returncode == 0 else r.stderr
+ok('monitor: a second run keeps the drop and its first date, with one log entry', r.returncode == 0 and m4['order']['dropped']['since'] == m3['order']['dropped']['since'] and len(m4['order']['history']) == 1, m4.get('order') if isinstance(m4, dict) else m4)
+import monitor as MON
+E = lambda md, pb, pw: dict(start=1, end=2, days=200, meanDiff=md, p_better=pb, p_worse=pw, fillFirstK=.7, fillAll=.8)
+st = MON.order_switch(None, E(-.01, .99, .01), True, 20261214)
+ok('order switch: an alert drops the order', st['dropped'] and st['dropped']['since'] == 20261214, st)
+st2 = MON.order_switch(st, E(.001, .4, .6), False, 20261215)
+ok('order switch: no longer proven worse is not enough to bring the order back', st2['dropped'] and len(st2['history']) == 1, st2)
+st3 = MON.order_switch(st2, E(.01, .01, .99), False, 20261216)
+ok('order switch: proven better (p <= 0.05) brings the order back and logs it', st3['dropped'] is None and [h['act'] for h in st3['history']] == ['dropped', 'restored'], st3)
+st4 = MON.order_switch(None, E(.001, .4, .6), False, 20261214)
+ok('order switch: no alert and no earlier drop keeps the order', st4['dropped'] is None and st4['history'] == [], st4)
 # order_edge pairs within a day: a busy good day and a quiet bad day must not make the first 8 look worse
 tr_ = np.ones((40, 20), bool); UQ_ = np.zeros((40, 20), bool); TR_ = np.ones((40, 20)); C_ = np.full((40, 20), np.nan); lq = np.ones((40, 20), bool)
 C_[0, :] = np.linspace(.21, .5, 20); C_[1, :10] = np.linspace(.21, .5, 10)   # day 0: 20 names, day 1: 10 names
