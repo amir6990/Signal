@@ -22,9 +22,7 @@ jobs:
       - name: which public sources answer here, and does TSETMC let a browser page read it directly (CORS)
         continue-on-error: true
         run: |
-          for u in "https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1" "https://fund.fipiran.ir/api/v1/fund/fundcompare" "https://www.ime.co.ir/" "https://api.ime.co.ir/" ; do
-            echo "== $u"; rm -f /tmp/body; curl -s -m 25 -D - -o /tmp/body -H "Origin: https://amir6990.github.io" -A "Mozilla/5.0" "$u" | grep -iE "^HTTP|access-control|content-type" || echo "no answer"; head -c 200 /tmp/body 2>/dev/null || true; echo
-          done
+          node scripts/market/probe.mjs
       - name: build the market files from a fresh read
         run: |
           node scripts/market/live.mjs --out /tmp/marketlive.json
