@@ -73,6 +73,7 @@ main{display:block;padding:calc(var(--sat) + 60px) 12px calc(var(--sab) + 84px);
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:2px;margin:0 0 10px}
 .seg button{border:0;background:transparent;border-radius:var(--r);padding:9px 4px;font-weight:700;font-size:13.5px;color:var(--muted);min-height:40px}
 .seg button.on{background:var(--fill);color:var(--on-fill)}
+.seg.seg3{grid-template-columns:repeat(3,1fr)}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:0 -12px 10px;padding:0 12px;scrollbar-width:none;overscroll-behavior-x:contain}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line2);background:var(--panel);border-radius:var(--r);padding:7px 12px;font-size:13px;font-weight:600;color:var(--muted);min-height:36px}
@@ -134,3 +135,11 @@ a.card.go:active{opacity:.85}
 .ta[open]>summary.h3{margin-bottom:8px}
 .ta .h3{margin-top:10px}
 .ta-chart svg{width:100%;height:auto;display:block}
+.basis .small{margin:0 0 8px;line-height:1.8}
+.rec{width:100%;border-collapse:collapse;font-size:12.5px;margin:0 0 8px}
+.rec th,.rec td{border-top:1px solid var(--line);padding:6px 4px;text-align:right;font-weight:600}
+.rec tr:first-child th{border-top:0;color:var(--muted);font-size:11.5px;text-align:left}
+.rec td{text-align:left;white-space:nowrap;width:24%}
+.rec th{color:var(--muted)}
+.basis details summary{color:var(--accent);font-size:12.5px;font-weight:700;cursor:pointer;padding:2px 0}
+.basis details p{margin:6px 0 0}

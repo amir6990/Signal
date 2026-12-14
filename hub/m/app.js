@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var BASE = new URL('../data/', location.href).href;
-  var VERSION = '5';
+  var VERSION = '6';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var view = $('#view'), title = $('#title'), back = $('#back'), tabs = $('#tabs'), sheet = $('#sheet');
 
@@ -30,7 +30,7 @@
   function rng(lo, hi) { return '<bdi class="num">' + num(lo) + '</bdi> تا <bdi class="num">' + num(hi) + '</bdi>'; }   // each number isolated, the words stay right-to-left
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tone(v) { return typeof v === 'number' && isFinite(v) ? (v > 0 ? 'good' : v < 0 ? 'crit' : 'muted') : 'muted'; }
-  var KIND = { buy: 'خرید', bq: 'صف خرید', sq: 'صف فروش', alloc: 'سبد' };
+  var KIND = { buy: 'خرید', bq: 'صف خرید', sq: 'صف فروش', alloc: 'سبد', ta: 'تکنیکال', cmb: 'ترکیبی' };
 
   /* ---------- when the desk's "next session" is, as a real date, and whether it has passed ----------
    * The desk is built from data through meta.asOf and its buy rules enter at the close of the next trading session.
@@ -148,7 +148,8 @@
       one('desk-status.json', function (j) { D.status = j && typeof j.ok === 'boolean' ? j : null; }),
       one('mobile.json', function (j) { D.mob = j && j.version ? j : null; }),
       one('codal.json', function (j) { D.codal = j && j.stores && j.stores['hub.codal.v1'] || null; }),
-      one('symta.json', function (j) { D.ta = j && j.stores && j.stores['hub.symta.v1'] || null; })
+      one('symta.json', function (j) { D.ta = j && j.stores && j.stores['hub.symta.v1'] || null; }),
+      one('tarank.json', function (j) { D.rank = j && j.stores && j.stores['hub.tarank.v1'] || null; })
     ]).then(function () { D.at = Date.now(); loading = null; return D; }, function (e) { loading = null; throw e; });
     return loading;
   }
@@ -222,14 +223,14 @@
    * the rule's historical average is shared by every row of that rule, so it is shown once above the list, not per row. */
   function row(i) {
     var q = quote(i.sym), sub, hot = i.kind === 'buy' && sqOf(i.sym);
-    if (i.kind === 'buy' && i.entry) sub = 'ورود ' + rng(i.entry.lo, i.entry.hi) + ' · فروش ' + fa(i.horizon || '') + ' جلسه بعد';
+    if ((i.kind === 'buy' || i.kind === 'ta' || i.kind === 'cmb') && i.entry) sub = 'ورود ' + rng(i.entry.lo, i.entry.hi) + ' · فروش ' + fa(i.horizon || '') + ' جلسه بعد';
     else if (i.kind === 'alloc') sub = esc(i.name || '');
     else sub = esc(nameOf(i.sym) || when(i.actFa) || '');
     var right = '';
-    if (i.kind === 'buy') { if (q) right = '<b><bdi class="num">' + num(q.last) + '</bdi></b><span class="' + tone(q.chg) + '"><bdi class="num">' + pct(q.chg, 1, true) + '</bdi></span>'; }
+    if (i.kind === 'buy' || i.kind === 'ta' || i.kind === 'cmb') { if (q) right = '<b><bdi class="num">' + num(q.last) + '</bdi></b><span class="' + tone(q.chg) + '"><bdi class="num">' + pct(q.chg, 1, true) + '</bdi></span>'; }
     else if (typeof i.prob === 'number') right = '<b><bdi class="num">' + pct(i.prob, 0) + '</bdi></b><span>احتمال در ' + fa(i.horizon || '') + ' جلسه</span>';
     return '<a class="row" href="#/s/' + encodeURIComponent(i.sym) + '"><span class="rank">' + fa(i.rank || '·') + '</span><span class="m"><span class="t"><bdi>' + esc(i.sym) +
-      '</bdi> <span class="badge ' + i.kind + '">' + KIND[i.kind] + '</span>' + (hot ? '<span class="badge sq">خطر صف فروش</span>' : '') + '</span><span class="s">' + sub + '</span></span><span class="e">' + right + '</span></a>';
+      '</bdi> <span class="badge ' + i.kind + '">' + KIND[i.kind] + '</span>' + (i.inModels ? '<span class="badge buy">در فهرست مدل‌ها</span>' : '') + (hot ? '<span class="badge sq">خطر صف فروش</span>' : '') + '</span><span class="s">' + sub + '</span></span><span class="e">' + right + '</span></a>';
   }
   /* the buy rule's shared history, said once and labelled as the rule's average, not a forecast for each symbol */
   function ruleNote(arr) {
@@ -254,7 +255,7 @@
   function actDay() { var n = tehranNow(), wd = ymdDate(n.day).getUTCDay(); return (n.min < 12 * 60 + 30 && [4, 5].indexOf(wd) < 0) ? n.day : sessionsAfter(n.day, 1)[0].d; }
   /* home = executable orders only: valid buys for the next session, sells due, and sell-queue warnings on positions
    * the list may have opened. Nothing informational; with no valid order it says only that. */
-  function home() {
+  function homeModels() {
     var it = items(), buy = it.filter(function (i) { return i.kind === 'buy'; }).sort(byRank), t = timing(), old = t && t.passed, h = '', ad = actDay(), w = sqWindow();
     if (t && !old && buy.length) {
       var hz = buy[0].horizon || 10, out = sessionsAfter(t.day, hz)[hz - 1], tm = sessionsAfter(tehranNow().day, 1)[0].d;
@@ -270,9 +271,48 @@
       if (sell.length) h += '<div class="sec"><span>دستور فروش · ' + esc(dayName(ad)) + '</span></div><div class="rule">اگر این سهم‌ها را با فهرست ' + esc(t.label) + ' خریده‌اید، با قیمت پایانی ' + esc(dayName(ad)) + ' بفروشید.</div>' + list(sell.map(function (x) { return x.i; }), '');
       if (warn.length) h += '<div class="sec"><span>هشدار صف فروش تا ' + esc(dayName(w.end.d)) + '</span></div><div class="rule">اگر این سهم‌ها را با فهرست ' + esc(t.label) + ' خریده‌اید، احتمال صف فروش بالای آستانهٔ هشدار است و ممکن است چند جلسه نتوانید بفروشید.</div>' + list(warn.map(function (x) { return sqOf(x.i.sym); }), '');
     }
-    var top = marketStrip();
-    if (!h) return top + '<div class="card empty">الان دستور اجرایی معتبری نیست.</div>';
-    return top + h + riskLine();
+    var B = basis('models', 'فقط مدل‌ها', 'مدل یادگیری ماشین احتمال صف خرید هر سهم در ۵ جلسهٔ آینده را برآورد می‌کند؛ سهم‌های با احتمال ۲۰٪ یا بیشتر. تحلیل تکنیکال در آن نیست.', 'ورودی مدل (درخت‌های تقویتی): قیمت، سقف و کف روزانه، ارزش معاملات، صف‌های خرید و فروش گذشته و وضع کل بازار. ابزارهایی مثل ایچیموکو و زیگزاگ در آن نیستند. ترتیب فهرست: اول احتمال ۳۰٪ یا بیشتر، بعد امتیاز میز اقدام (بازده تاریخی خالص قاعده، پایداری سالانه، احتمال اجرا و ریسک زیان).');
+    if (!h) return B + '<div class="card empty">الان دستور اجرایی معتبری نیست.</div>';
+    return B + h + riskLine();
+  }
+  /* the three home tabs (Amir, 2026-12-14): models only, technical analysis only, the two combined; each says what it is built on and
+   * shows its own record, measured the same way (scripts/mobile/tarank.py: after 1.25% cost, the desk's entry and queue rules) */
+  var homeState = { v: 'models' };
+  var TABS3 = [['models', 'مدل‌ها'], ['ta', 'تحلیل تکنیکال'], ['cmb', 'ترکیبی']];
+  function home(q) {
+    if (q && q.v && /^(models|ta|cmb)$/.test(q.v)) homeState.v = q.v;
+    var v = homeState.v;
+    return marketStrip() + '<div class="seg seg3">' + TABS3.map(function (b) { return '<button class="' + (v === b[0] ? 'on' : '') + '" data-v="' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>' +
+      (v === 'models' ? homeModels() : rankTab(v));
+  }
+  function homeWire() { view.querySelectorAll('.seg3 [data-v]').forEach(function (b) { b.onclick = function () { homeState.v = b.dataset.v; history.replaceState(null, '', '#/?v=' + b.dataset.v + '&keep=1'); route(); }; }); }
+  function verdict(E) { var x = E && E.vs_market && E.vs_market.y1400; return !!(x && x.avg > 0 && x.t_nonoverlap >= 2); }
+  function cell(v, k) { return '<td><bdi class="num' + (k === 'r' ? ' ' + tone(v) : '') + '">' + (typeof v === 'number' && isFinite(v) ? pct(v, k === 'p' ? 0 : 1, k !== 'p') : '—') + '</bdi></td>'; }
+  function basis(key, name, short, how) {
+    var R = D.rank && D.rank.eval, E = R && R[key], a = E && E.y1400, m = E && E.m12, va = E && E.vs_market && E.vs_market.y1400, vm = E && E.vs_market && E.vs_market.m12;
+    var h = '<div class="card basis"><div class="h3">پایه: ' + esc(name) + '</div><p class="small">' + esc(short) + '</p>';
+    if (a) {
+      h += '<table class="rec"><tr><th></th><th>از ۱۴۰۰</th><th>۱۲ ماه اخیر</th></tr>' +
+        '<tr><th>میانگین خالص هر معامله</th>' + cell(a.avg, 'r') + cell(m && m.avg, 'r') + '</tr>' +
+        '<tr><th>معامله‌های سودده</th>' + cell(a.hit, 'p') + cell(m && m.hit, 'p') + '</tr>' +
+        '<tr><th>مرز ۱۰٪ بدترین معامله‌ها</th>' + cell(a.p10, 'n') + cell(m && m.p10, 'n') + '</tr>' +
+        '<tr><th>جلوتر از کل بازار در همان روزها</th>' + cell(va && va.avg, 'r') + cell(vm && vm.avg, 'r') + '</tr></table>';
+      h += key === 'models' ? '' : verdict(E) ? '<p class="small good">نتیجهٔ آزمون: بهتر از کل بازار بود.</p>' : '<p class="small crit"><b>نتیجهٔ آزمون: بهتر از کل بازار نبود.</b> این فهرست آزمون را رد کرده و دستور معتبر نیست.</p>';
+    } else if (key !== 'models') h += '<p class="small">سابقهٔ آزمون این فهرست هنوز منتشر نشده است.</p>';
+    return h + '<details><summary>روش و آزمون</summary><p class="small">' + esc(how) + '</p><p class="small">آزمون رو‌به‌جلو روی دادهٔ گذشته: هر روز فقط با دانستهٔ همان روز؛ خرید با قیمت پایانی روز اجرا اگر صف خرید نبود، فروش ۱۰ جلسه بعد (اگر صف فروش بود، اولین روز بعد از آن)، پس از هزینهٔ ۱٫۲۵٪. «کل بازار» همین معامله روی همهٔ سهم‌های نقدشونده است.</p></details></div>';
+  }
+  var RANKTXT = {
+    ta: ['فقط تحلیل تکنیکال', 'امتیاز ایچیموکو، روند زیگزاگ و فاصله تا حمایت و مقاومت؛ ۸ سهم برتر. مدل‌ها در آن نیستند.', 'امتیاز ثابتِ از پیش تعیین‌شده روی قیمت‌های تعدیل‌شده: ایچیموکو (بالا یا پایین ابر، تنکان نسبت به کیجون، رنگ ابر آینده)، جهت آخرین چرخش زیگزاگ (۳ برابر ATR) و فاصله تا مقاومت بالا منهای فاصله تا حمایت پایین. ۸ سهم نقدشونده با بیشترین امتیاز. مدل‌ها در آن نقشی ندارند.'],
+    cmb: ['مدل‌ها و تحلیل تکنیکال با هم', 'میانگین رتبهٔ هر سهم در مدل و در تحلیل تکنیکال؛ ۸ سهم برتر.', 'میانگین رتبهٔ هر سهم در احتمال صف خرید مدل و رتبه‌اش در امتیاز تحلیل تکنیکال، میان همهٔ سهم‌های نقدشونده؛ ۸ سهم با بهترین میانگین. این ترکیب پیش از آزمون تعیین شد.']
+  };
+  function rankTab(v) {
+    var R = D.rank, t = timing(), h = basis(v, RANKTXT[v][0], RANKTXT[v][1], RANKTXT[v][2]);
+    var fresh = R && D.desk && D.desk.meta && String(R.asOf) === String(D.desk.meta.asOf || '').replace(/-/g, '') && t && !t.passed;
+    var arr = fresh ? (R.lists && R.lists[v] || []).map(function (i) { return { kind: v, sym: i.sym, rank: i.rank, entry: i.entry, horizon: i.horizon, inModels: i.inModels }; }) : [];
+    if (!arr.length) return h + '<div class="card empty">' + (R ? 'فهرست این زبانه برای جلسهٔ بعد هنوز ساخته نشده است.' : 'فایل این فهرست هنوز منتشر نشده است.') + '</div>';
+    var tm = sessionsAfter(tehranNow().day, 1)[0].d, whenW = t.today ? 'امروز' : (t.day === tm ? 'فردا' : '');
+    return h + '<div class="sec"><span>' + (whenW ? whenW + ' · ' : '') + esc(dayName(t.day)) + '</span></div>' + list(arr, '') +
+      '<p class="note">بازهٔ ورود و موعد فروش همان قاعدهٔ فهرست مدل‌هاست. حد ضرر آزموده نشده است. این فهرست سود را تضمین نمی‌کند.</p>';
   }
   function market() { var m = marketStrip(); return m || '<div class="card empty">دادهٔ بازار نرسیده است.</div>'; }
   function warnPage() {   // buy-queue warnings: information, not an order
@@ -549,10 +589,10 @@
     load().then(function () {
       var h;
       try {
-        if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else if (r.p === '/prev') h = prev(r.q); else if (r.p === '/nosig') h = nosig(); else if (r.p === '/market') h = market(); else if (r.p === '/warn') h = warnPage(); else h = home();
+        if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else if (r.p === '/prev') h = prev(r.q); else if (r.p === '/nosig') h = nosig(); else if (r.p === '/market') h = market(); else if (r.p === '/warn') h = warnPage(); else h = home(r.q);
       } catch (e) { h = '<div class="card"><div class="h3">نمایش ممکن نشد</div><p class="small">' + esc(e.message) + '</p></div>'; }
       view.innerHTML = '<div class="fade">' + h + '</div>';
-      if (r.p === '/desk') deskWire(); if (r.p === '/prev') prevWire(); if (r.p === '/search') searchWire(); if (sm) { var c = $('#codal'); if (c) c.dataset.sym = decodeURIComponent(sm[1]); wireCodal(); }
+      if (r.p === '/') homeWire(); if (r.p === '/desk') deskWire(); if (r.p === '/prev') prevWire(); if (r.p === '/search') searchWire(); if (sm) { var c = $('#codal'); if (c) c.dataset.sym = decodeURIComponent(sm[1]); wireCodal(); }
       if (r.q.m) { var el = document.getElementById('m-' + r.q.m); if (el) el.scrollIntoView({ block: 'start' }); } else if (!r.q.keep) window.scrollTo(0, 0);
     }, function (e) { view.innerHTML = '<div class="card"><div class="h3">داده نرسید</div><p class="small">' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">دوباره</button></div>'; });
   }

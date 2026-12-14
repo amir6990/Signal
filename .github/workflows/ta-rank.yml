@@ -1,0 +1,68 @@
+# The iPhone home's three priority tabs (Amir, 2026-12-14): models, technical analysis only, and the two combined, each with its own
+# out-of-sample record measured the same way (scripts/mobile/tarank.py). Runs after each desk-daily run that published a new desk.
+# It rebuilds the live champion's scores exactly as desk-daily does (scripts/desk/run, lock.json) because desk-daily keeps them only
+# inside its own run; nothing here changes a model, weight, threshold or the Action desk. Data only: one commit of hub/data/tarank.json.
+name: ta-rank
+on:
+  workflow_run:
+    workflows: [desk-daily]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ta-rank
+  cancel-in-progress: false
+jobs:
+  rank:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: /tmp/tar
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -r scripts/desk/requirements.txt
+      - name: load the desk's price panel; stop if the lists already match it or the desk is on another day
+        id: need
+        run: |
+          mkdir -p "$W" && gh release download desk-state -p panel.npz -D "$W"
+          python3 - "$W/panel.npz" <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import json, sys, numpy as np, os
+          last = int(np.load(sys.argv[1], allow_pickle=True)['dates'][-1])
+          desk = int(json.load(open('hub/data/actiondesk.json'))['stores']['hub.actiondesk.v1']['meta']['asOf'].replace('-', ''))
+          try: have = json.load(open('hub/data/tarank.json'))['stores']['hub.tarank.v1']['asOf']
+          except Exception: have = 0
+          force = os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
+          print('run=' + ('1' if last == desk and (have != last or force) else '0'))
+          print(f'panel={last}', file=sys.stderr); print(f'desk={desk} have={have}', file=sys.stderr)
+          PY
+      - name: rebuild the live champion's scores and calibration (same commands as desk-daily)
+        if: steps.need.outputs.run == '1'
+        working-directory: /tmp/tar
+        run: |
+          export SCORES_LOCK="$GITHUB_WORKSPACE/scripts/desk/lock.json" CALIB_LOCK="$GITHUB_WORKSPACE/scripts/desk/lock.json"
+          python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/scores.py" panel.npz scores.npz > scores.log
+          python3 -I "$GITHUB_WORKSPACE/scripts/desk/run/calib.py" panel.npz scores.npz calib.npz calib.json > calib.log
+      - name: check that the rebuild used the live champion model (lock.json)
+        if: steps.need.outputs.run == '1'
+        run: python3 -I scripts/desk/check.py model "$W/scores.log" scripts/desk/lock.json "$W/calib.json"
+      - name: build the three lists and their records
+        if: steps.need.outputs.run == '1'
+        run: python3 -I scripts/mobile/tarank.py "$W/panel.npz" "$W/scores.npz" "$W/calib.npz" hub/data/tarank.json | head -c 3000
+      - name: commit (data only)
+        if: steps.need.outputs.run == '1'
+        run: |
+          git config user.name "hub-ta-rank"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hub/data/tarank.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "data: home priority tabs $(python3 -c "import json;print(json.load(open('hub/data/tarank.json'))['stores']['hub.tarank.v1']['asOf'])") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin claude/iran-stock-signals-excel-guqwon && git push -q && break || sleep 5; done
