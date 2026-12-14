@@ -4,7 +4,10 @@ Reads the scores and calibrated odds that desk-daily just rebuilt and measures, 
     against the same rolling statistic over the champion's own out-of-sample history;
   - calibration: observed vs predicted lock rate in the zones the desk acts on (buy odds >= 20%, sell odds >= 15%), as a z score;
   - model age: sessions since the last refit and the last probability map;
-  - BQ10 (the desk's trade rule) net result per signal day over the window, for the record.
+  - BQ10 (the desk's trade rule) net result per signal day over the window, for the record;
+  - the buy-list order (Amir's yes of 2026-12-14): over the last ORDER_WIN signal sessions whose exits have closed, the same-day
+    net of the desk's first 8 buys minus the whole BQ10 list, with a block bootstrap. It cannot be fixed by a retest (the order is
+    not a fitted model), so a significantly worse first 8 raises an alert (alerts[], code order-edge) with the evidence, not a retest.
 It changes nothing. When a pre-registered trigger fires it sets retest=true (startRetest=true at most once every min_gap sessions;
 the date of the last one is kept in the output file itself), and desk-daily then starts model-learn.yml, where a
 challenger has to beat the champion out of sample before anything changes (learn.py). Triggers and their thresholds are fixed
@@ -22,6 +25,8 @@ TRIG = dict(
     max_age=240,       # sessions since the last refit or map beyond which a retest is due anyway (model decay, drift study)
     min_gap=10,        # sessions between two retests started by this monitor
 )
+ORDER_WIN = 250   # signal sessions (about a year) for the buy-list order check: a 60-session window holds only ~6 independent 10-session trades
+ORDER_ALERT = dict(p_worse=0.05, min_days=60, block=10)   # alert when the first 8 are worse than the whole list with p <= 0.05 (fixed 2026-12-14)
 
 
 def main(panel, scores, calib, lockf, outf):
@@ -56,6 +61,18 @@ def main(panel, scores, calib, lockf, outf):
     # BQ10 over the window, for the record (signal days whose 10-session exit has closed)
     tsb = ts[ts <= T - 2 - L.H]; r, n = L.bq_trades(C['cup5'], tsb, tr, S['UQ'], S['DQ'], TR, liq)
     out['bq10'] = dict(days=int(np.isfinite(r).sum()), trades=int(n.sum()), meanPerDay=round(float(np.nanmean(r)), 4) if np.isfinite(r).any() else None)
+    # buy-list order: same-day first 8 vs the whole list (study of 2026-12-14)
+    tso = np.arange(max(0, T - 2 - L.H - ORDER_WIN + 1), T - 1 - L.H)
+    dif, ft, fa = L.order_edge(C['cup5'], tso, tr, S['UQ'], S['DQ'], TR, liq)
+    alerts = []; ok_ = np.isfinite(dif)
+    oe = dict(start=int(d[tso[0]]), end=int(d[tso[-1]]), days=int(ok_.sum()), firstK=8)
+    if ok_.sum() >= ORDER_ALERT['min_days']:
+        m, pb, _ = L.block_bootstrap_mean(dif[ok_], block=ORDER_ALERT['block']); _, pw, _ = L.block_bootstrap_mean(-dif[ok_], block=ORDER_ALERT['block'])
+        oe.update(meanDiff=round(float(m), 4), p_better=round(pb, 4), p_worse=round(pw, 4), shareDaysBetter=round(float((dif[ok_] > 0).mean()), 3),
+                  fillFirstK=round(float(np.nanmean(ft)), 3), fillAll=round(float(np.nanmean(fa)), 3))
+        if m < 0 and pw <= ORDER_ALERT['p_worse']:
+            alerts.append(dict(code='order-edge', why=f'first 8 buys earned {m * 100:+.2f}% a trade versus the whole list on the same days over {int(ok_.sum())} signal days (p {pw:.3f}); fill {oe["fillFirstK"]:.0%} vs {oe["fillAll"]:.0%}'))
+    out['orderEdge'] = oe; out['alerts'] = alerts; out['ORDER_ALERT'] = ORDER_ALERT
     out['triggers'] = trig; out['TRIG'] = TRIG
     out['retest'] = bool(trig)
     # start a retest only if the last one this monitor started is at least min_gap sessions old (state kept in the output file)

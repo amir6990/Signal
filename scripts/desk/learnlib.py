@@ -76,6 +76,31 @@ def bq_trades(C, ts, tr, UQ, DQ, TR, liq):
     return out, cnt
 
 
+def order_edge(C, ts, tr, UQ, DQ, TR, liq, k=8, hi=0.3):
+    """Does the desk's buy-list order pick better trades than the whole BQ10 list on the same day?
+    Desk order (deskbuild.py): odds band >= hi first, then calibrated 5-session buy-lock odds, highest first.
+    Only days with more than k names count (otherwise the order changes nothing). Per day: mean net of the first k filled
+    entries minus the mean of all filled entries (same-day pairing, so busy and quiet days are not mixed), and the share of
+    first-k and all entries that could be bought (not locked in the buy queue at entry). NaN where a day has no filled entry."""
+    T = tr.shape[0]; diff = np.full(len(ts), np.nan); ftop = np.full(len(ts), np.nan); fall = np.full(len(ts), np.nan)
+    for i, t in enumerate(ts):
+        js = np.where(np.isfinite(C[t]) & (C[t] >= ENTRY) & liq[t])[0]
+        if len(js) <= k: continue
+        o = js[np.lexsort((-C[t, js], -(C[t, js] >= hi).astype(int)))]
+        net = {}
+        for j in js:
+            e = t + 1
+            if e > T - 1 or not tr[e, j] or UQ[e, j]: net[int(j)] = np.nan; continue
+            x = e + H
+            if x > T - 1: net[int(j)] = np.nan; continue
+            while x < T - 1 and (not tr[x, j] or DQ[x, j]): x += 1
+            net[int(j)] = TR[x, j] / TR[e, j] - 1 - COST
+        top = np.array([net[int(j)] for j in o[:k]]); al = np.array(list(net.values()))
+        ftop[i] = np.isfinite(top).mean(); fall[i] = np.isfinite(al).mean()
+        if np.isfinite(top).any() and np.isfinite(al).any(): diff[i] = np.nanmean(top) - np.nanmean(al)
+    return diff, ftop, fall
+
+
 def block_bootstrap_mean(d, block=5, reps=4000, seed=11):
     """One-sided p-value that the mean of the per-session series d is <= 0 (moving blocks, to respect overlapping labels).
     Returns (mean, p, 5th percentile of the bootstrap mean)."""
