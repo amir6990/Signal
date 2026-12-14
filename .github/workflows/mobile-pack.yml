@@ -29,6 +29,8 @@ jobs:
         run: node scripts/mobile/pack.mjs
       - name: build the technical analysis file
         run: node scripts/mobile/symta.mjs
+      - name: build the market dashboard file
+        run: node scripts/mobile/marketdash.mjs
       - name: commit them if the content changed
         run: |
           # symta.json: a new time stamp alone is not a change
@@ -39,9 +41,13 @@ jobs:
           if git diff --quiet -I'"builtAt"' -- hub/data/mobile.json 2>/dev/null && git ls-files --error-unmatch hub/data/mobile.json >/dev/null 2>&1; then
             node -e "const f='hub/data/mobile.json',a=JSON.parse(require('child_process').execSync('git show HEAD:'+f)),b=JSON.parse(require('fs').readFileSync(f));delete a.builtAt;delete b.builtAt;process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" && { echo "prices unchanged"; git checkout -- hub/data/mobile.json; }
           fi
+          # marketdash.json: builtAt alone changing is not a change
+          if git ls-files --error-unmatch hub/data/marketdash.json >/dev/null 2>&1; then
+            node -e "const f='hub/data/marketdash.json',a=JSON.parse(require('child_process').execSync('git show HEAD:'+f)),b=JSON.parse(require('fs').readFileSync(f));delete a.builtAt;delete b.builtAt;process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" && { echo "market dashboard unchanged"; git checkout -- hub/data/marketdash.json; }
+          fi
           git config user.name "hub-mobile-pack"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add hub/data/mobile.json hub/data/symta.json
+          git add hub/data/mobile.json hub/data/symta.json hub/data/marketdash.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -q -m "data: mobile pack and technical analysis [skip ci]"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin claude/iran-stock-signals-excel-guqwon && git push -q && break || sleep 5; done
