@@ -62,6 +62,11 @@ ok('rule average labelled once, not as a per-symbol forecast', /میانگین �
 w.location.hash = '#/'; await settle();
 ok('home has the three tabs', [...w.document.querySelectorAll('#view .seg3 [data-v]')].map(b => b.dataset.v).join() === 'models,ta,cmb');
 ok('models tab states what it is built on', /پایه: فقط مدل‌ها/.test($('#view').textContent));
+{ const g = $('#view').querySelector('details.gate');
+  ok('models tab carries the down-market rule test, folded away', !!g && !g.open);
+  ok('down-market rule says it does not change the list', !!g && /فهرست خرید را تغییر نمی‌دهد/.test(g.textContent));
+  ok('down-market rule shows with and without, both eras', !!g && /با قاعده/.test(g.textContent) && /بدون قاعده/.test(g.textContent) && /از ۱۴۰۰/.test(g.textContent) && /۱۲ ماه اخیر/.test(g.textContent));
+  ok('down-market rule has no guarantee wording', !!g && !/تضمین می‌کند|تضمینی سود/.test(g.textContent)); }
 const RK = fs.existsSync(path.join(HUB, 'data/tarank.json')) && JSON.parse(fs.readFileSync(path.join(HUB, 'data/tarank.json'), 'utf8')).stores['hub.tarank.v1'];
 for (const [v, name] of [['ta', 'فقط تحلیل تکنیکال'], ['cmb', 'مدل‌ها و تحلیل تکنیکال با هم']]) {
   $('#view .seg3 [data-v="' + v + '"]').click(); await sleep(50); await settle(); const tx = $('#view').textContent;
