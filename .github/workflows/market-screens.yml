@@ -4,7 +4,7 @@ name: market-screens
 on:
   push:
     branches: [claude/market-platform]
-    paths: ['market/**', 'scripts/market/**', '.github/workflows/market-screens.yml']
+    paths: ['market/**', 'scripts/market/**', '.github/workflows/market-screens.yml', '!scripts/market/probe-funds.mjs']
   workflow_dispatch:
 permissions:
   contents: read
