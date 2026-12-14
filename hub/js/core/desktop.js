@@ -72,7 +72,10 @@
     // the background window was closed or crashed while jobs were waiting: they fail now (the callers fall back or report), never hang
     if (BR.onBgGone) try { BR.onBgGone(function () { ready = false; var P = pend; pend = {}; Object.keys(P).forEach(function (id) { emit({ t: 'done', id: id, ok: false }); P[id].rej(new Error('پنجرهٔ محاسبهٔ پس‌زمینه بسته شد')); }); }); } catch (e) { /* ignore */ } }
 
-  Hub.desktop = { on: on, ui: isUi, engine: isEngine, version: on && BR.version ? BR.version : null, run: run, busy: busy, jobs: jobs, register: register, report: report,
+  // background switches (run beside the Windows clock, start with Windows): null in builds before 1.1.41 or outside the app
+  function bgGet() { return BR && BR.bgGet ? BR.bgGet() : Promise.resolve(null); }
+  function bgSet(o) { return BR && BR.bgSet ? BR.bgSet(o) : Promise.resolve(null); }
+  Hub.desktop = { on: on, ui: isUi, engine: isEngine, bgGet: bgGet, bgSet: bgSet, version: on && BR.version ? BR.version : null, run: run, busy: busy, jobs: jobs, register: register, report: report,
     onEvent: function (f) { listeners.push(f); }, info: function () { return on && BR.info ? BR.info() : Promise.resolve(null); },
     backupTo: function (name, text) { return on && BR.saveFile ? BR.saveFile(name, text) : Promise.reject(new Error('فقط در برنامهٔ دسکتاپ')); },
     openFile: function () { return on && BR.openFile ? BR.openFile() : Promise.reject(new Error('فقط در برنامهٔ دسکتاپ')); } };

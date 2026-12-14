@@ -6,7 +6,7 @@
  *     main window asks, then closes itself after 60 s of nothing to do. The main window never freezes on those jobs. */
 'use strict';
 
-const { app, BrowserWindow, protocol, net, ipcMain, shell, Menu, dialog, utilityProcess } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, shell, Menu, dialog, utilityProcess, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -43,6 +43,42 @@ let win = null;
 let bg = null;
 let bgReadyAt = 0;
 const T0 = Date.now();
+
+// ---- Running in the background (beside the Windows clock) and starting with Windows ----
+// The app keeps running when its window is closed, so the Codal watch (js/core/codalwatch.js) and the other timed jobs run
+// whenever the computer is on. Both switches are on by default and can be turned off in the app (data sync page) or the tray menu.
+// A start by Windows (--hidden) opens no window: the app works beside the clock until the user opens it.
+const BGFILE = () => path.join(app.getPath('userData'), 'background.json');
+const BGDEF = { tray: true, login: true, told: false };
+function bgGet() { try { return Object.assign({}, BGDEF, JSON.parse(fs.readFileSync(BGFILE(), 'utf8'))); } catch (e) { return Object.assign({}, BGDEF); } }
+function bgPut(o) { const v = Object.assign(bgGet(), o); try { fs.writeFileSync(BGFILE(), JSON.stringify(v)); } catch (e) { /* read-only profile */ } return v; }
+function applyLogin(on) {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); } catch (e) { /* policy-managed machine */ }
+}
+const startHidden = process.argv.includes('--hidden');
+let tray = null;
+function showMain() {
+  if (!win) return createMain(true);
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+function makeTray() {
+  if (tray || !bgGet().tray) return;
+  try {
+    const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
+    tray = new Tray(img);
+    tray.setToolTip('Finance Hub · کدال و داده‌ها در پس‌زمینه');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'باز کردن Finance Hub', click: () => showMain() },
+      { label: 'اجرا همراه روشن شدن ویندوز', type: 'checkbox', checked: !!bgGet().login, click: (m) => { bgPut({ login: m.checked }); applyLogin(m.checked); } },
+      { type: 'separator' },
+      { label: 'خروج کامل', click: () => { quitting = true; app.quit(); } }
+    ]));
+    tray.on('click', () => showMain());
+  } catch (e) { tray = null; }
+}
 const cache = new Map();
 const cors = { 'access-control-allow-origin': '*' };
 
@@ -144,7 +180,7 @@ function external(contents) {
 const PRELOAD = path.join(__dirname, 'preload.js');
 
 // ---- Main window ----
-function createMain() {
+function createMain(forceShow) {
   win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -167,8 +203,19 @@ function createMain() {
   win.on('page-title-updated', (e) => e.preventDefault());
 
   win.once('ready-to-show', () => {
-    win.show();
+    if (!startHidden || forceShow) win.show();
     if (process.env.HUB_LOG) console.log('[hub] window shown after', Date.now() - T0, 'ms');
+  });
+
+  // closing the window keeps the app running beside the clock (unless that switch is off or the user chose «exit»)
+  win.on('close', (e) => {
+    if (quitting || !bgGet().tray || !tray) return;
+    e.preventDefault();
+    win.hide();
+    if (!bgGet().told) {
+      bgPut({ told: true });
+      try { tray.displayBalloon({ title: 'Finance Hub', content: 'برنامه کنار ساعت ویندوز باز می‌ماند تا کدال و داده‌ها خودکار به‌روز شوند. برای خروج کامل: کلیک راست روی آیکون ← خروج کامل.' }); } catch (x) { /* older Windows */ }
+    }
   });
 
   win.on('closed', () => {
@@ -360,12 +407,7 @@ function setupUpdates() {
 }
 
 // ---- App lifecycle ----
-app.on('second-instance', () => {
-  if (win) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  }
-});
+app.on('second-instance', () => showMain());
 
 app.whenReady().then(() => {
   protocol.handle('hub', serve);
@@ -412,6 +454,8 @@ app.whenReady().then(() => {
 
   // ---- LAZY INITIALIZATION: UI first, background work later ----
   createMain();
+  makeTray();
+  applyLogin(bgGet().login);
 
   // Defer collector and updater to avoid blocking UI startup
   if (typeof requestIdleCallback !== 'undefined') {
@@ -427,7 +471,17 @@ app.whenReady().then(() => {
   }
 });
 
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => { if (quitting || !tray) app.quit(); });
+
+// background switches for the page (js/core/codalwatch.js settings)
+ipcMain.handle('bgset:get', () => Object.assign(bgGet(), { tray: !!bgGet().tray && !!tray, platform: process.platform, packaged: app.isPackaged }));
+ipcMain.handle('bgset:set', (e, o) => {
+  o = o || {};
+  const v = bgPut({ tray: 'tray' in o ? !!o.tray : bgGet().tray, login: 'login' in o ? !!o.login : bgGet().login });
+  if ('login' in o) applyLogin(v.login);
+  if ('tray' in o) { if (v.tray) makeTray(); else if (tray) { try { tray.destroy(); } catch (x) { /* ignore */ } tray = null; } }
+  return Object.assign(v, { tray: !!v.tray && !!tray });
+});
 
 // ---- Memory monitoring (dev only) ----
 if (process.env.HUB_LOG) {
