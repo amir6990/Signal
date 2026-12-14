@@ -1,0 +1,96 @@
+{
+ "at": "2026-12-14T17:17:01+00:00",
+ "asOf": 20261214,
+ "champion": "c0-20261213",
+ "rules": {
+  "HOLD": 60,
+  "ROLL": 40,
+  "ALPHA": 0.05,
+  "WORSE_P": 0.05,
+  "MIN_AUC": 0.005,
+  "MIN_LL_REL": 0.01,
+  "BLOCK": 5
+ },
+ "test": {
+  "probe": 20260914,
+  "holdout": [
+   20260914,
+   20261206
+  ],
+  "sessions": 60,
+  "tests": {
+   "M": {
+    "ll_up5": {
+     "diff": 0.00429,
+     "champion": 0.59743,
+     "p_better": 0.0,
+     "p_worse": 1.0
+    },
+    "ll_dn5": {
+     "diff": -0.00078,
+     "champion": 0.26546,
+     "p_better": 0.6248,
+     "p_worse": 0.3752
+    },
+    "bq10": {
+     "diff": -0.00053,
+     "champion": 0.05648,
+     "p_better": 0.6282,
+     "p_worse": 0.3718
+    }
+   },
+   "RM": {
+    "auc_up5": {
+     "diff": 0.00546,
+     "champion": 0.63178,
+     "p_better": 0.0182,
+     "p_worse": 0.9818
+    },
+    "auc_dn5": {
+     "diff": 0.02741,
+     "champion": 0.69168,
+     "p_better": 0.0,
+     "p_worse": 1.0
+    },
+    "ll_up5": {
+     "diff": 0.02205,
+     "champion": 0.59743,
+     "p_better": 0.004,
+     "p_worse": 0.996
+    },
+    "ll_dn5": {
+     "diff": -0.00011,
+     "champion": 0.26546,
+     "p_better": 0.6917,
+     "p_worse": 0.3083
+    },
+    "bq10": {
+     "diff": 0.00309,
+     "champion": 0.05648,
+     "p_better": 0.07,
+     "p_worse": 0.93
+    }
+   }
+  },
+  "verdict": {
+   "M": {
+    "passes": false,
+    "better": [],
+    "worse": []
+   },
+   "RM": {
+    "passes": true,
+    "better": [
+     "auc_dn5",
+     "ll_up5"
+    ],
+    "worse": []
+   }
+  },
+  "winner": "RM"
+ },
+ "changes": [
+  "promote"
+ ],
+ "championAfter": "c1-20261214"
+}

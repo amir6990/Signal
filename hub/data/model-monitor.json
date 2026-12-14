@@ -1,59 +1,82 @@
 {
  "version": 1,
- "asOf": 20261213,
+ "asOf": 20261214,
  "champion": "c0-20261213",
  "window": {
-  "start": 20260913,
-  "end": 20261205,
+  "start": 20260914,
+  "end": 20261206,
   "sessions": 60
  },
  "age": {
-  "sinceRefit": 106,
-  "sinceMap": 220,
+  "sinceRefit": 107,
+  "sinceMap": 221,
   "lastRefit": 20260713,
   "lastMap": 20260101
  },
  "auc_up5": {
-  "recent": 0.6337,
+  "recent": 0.6318,
   "usualLow": 0.6759,
-  "median": 0.7431
+  "median": 0.743
  },
  "auc_dn5": {
-  "recent": 0.6898,
+  "recent": 0.6917,
   "usualLow": 0.7426,
   "median": 0.8225
  },
  "cal_up5": {
   "n": 8291,
   "sessions": 60,
-  "pred": 0.2544,
-  "obs": 0.3963,
-  "z": 7.11
+  "pred": 0.2543,
+  "obs": 0.4007,
+  "z": 7.52
  },
  "cal_dn5": {
-  "n": 3922,
+  "n": 3921,
   "sessions": 47,
   "pred": 0.1849,
-  "obs": 0.1451,
-  "z": -1.2
+  "obs": 0.1449,
+  "z": -1.43
  },
  "bq10": {
   "days": 55,
-  "trades": 3988,
-  "meanPerDay": 0.0538
+  "trades": 4002,
+  "meanPerDay": 0.0565
+ },
+ "orderEdge": {
+  "start": 20251108,
+  "end": 20261129,
+  "days": 143,
+  "firstK": 8,
+  "meanDiff": 0.0029,
+  "p_better": 0.266,
+  "p_worse": 0.734,
+  "shareDaysBetter": 0.524,
+  "fillFirstK": 0.724,
+  "fillAll": 0.821
+ },
+ "alerts": [],
+ "ORDER_ALERT": {
+  "p_worse": 0.05,
+  "min_days": 60,
+  "block": 10
+ },
+ "order": {
+  "dropped": null,
+  "history": [],
+  "rule": "dropped when the first 8 are worse than the whole list with p <= 0.05; restored only when they are better with p <= 0.05"
  },
  "triggers": [
   {
    "code": "auc-up5",
-   "why": "up5 ranking AUC 0.634 is below its usual low (0.676)"
+   "why": "up5 ranking AUC 0.632 is below its usual low (0.676)"
   },
   {
    "code": "auc-dn5",
-   "why": "dn5 ranking AUC 0.690 is below its usual low (0.743)"
+   "why": "dn5 ranking AUC 0.692 is below its usual low (0.743)"
   },
   {
    "code": "cal-up5",
-   "why": "up5 odds >= 20%: predicted 25.4%, observed 39.6% (z 7.11)"
+   "why": "up5 odds >= 20%: predicted 25.4%, observed 40.1% (z 7.52)"
   }
  ],
  "TRIG": {
@@ -65,5 +88,5 @@
  },
  "retest": true,
  "startRetest": true,
- "lastRetest": null
+ "lastRetest": 20261214
 }
