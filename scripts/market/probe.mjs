@@ -24,8 +24,18 @@ for (const p of C) {
 }
 
 // Funds, indices, futures and the commodity exchange: which answer the runner, and which a browser page may read (acao).
-const T2 = ['Fund/GetFunds/1', 'Fund/GetFunds/2', 'Fund/GetFunds/4', 'Fund/GetFunds/6', 'Index/GetIndexB1LastAll/All/1',
-  'MarketData/GetMarketOverview/1', 'Instrument/GetInstrumentFutureMarketWatch/0', `Fund/GetETFByInsCode/63380389464553599`];
+const T2 = ['Index/GetIndexB1LastAll/All/2', 'MarketData/GetMarketOverview/2'];
+// fund lists by type code: count, the type field and the first fund in full (once)
+let full = false;
+for (let t = 0; t <= 16; t++) {
+  try {
+    const r = await fetch(API + 'Fund/GetFunds/' + t, { signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json' } });
+    if (!r.ok) { console.log(`FUNDS ${t}: ${r.status}`); continue; }
+    const f = (await r.json()).funds || [];
+    console.log(`FUNDS ${t}: ${f.length} types=${[...new Set(f.map((x) => x.fundType))].join(',')} first=${f[0] ? f[0].name || f[0].regNo : ''}`);
+    if (f.length && !full) { full = true; console.log('FUNDREC ' + JSON.stringify(f[0])); }
+  } catch (e) { console.log(`FUNDS ${t}: ${e.message}`); }
+}
 const show = async (label, url, init) => {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(25000), ...init, headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json', origin: 'https://amir6990.github.io', ...(init && init.headers) } });

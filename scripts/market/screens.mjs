@@ -20,7 +20,7 @@ for (const r of list) {
     await p.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
     try {
       if (!r) await p.waitForSelector('.ibar', { timeout: 20000 });
-      else { await p.waitForSelector('main .card', { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('main .boot'), null, { timeout: 190000 }).catch(() => errs.push('still loading after 190 s')); }
+      else { await p.waitForSelector('main .card, main .boot', { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('main .boot'), null, { timeout: 190000 }).catch(() => errs.push('still loading after 190 s')); }
     } catch (e) { errs.push('no content: ' + e.message.split('\n')[0]); }
     await p.waitForTimeout(1200);
     await p.screenshot({ path: `${out}/${tag}-${name}.jpg`, fullPage: true, type: 'jpeg', quality: name === 'phone' ? 55 : 65 });
