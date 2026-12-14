@@ -37,6 +37,7 @@
     var ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(function () { ctl.abort(); }, ms || 20000);
     return fetch(TSE + p, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
+  function scnt(v) { return typeof v === 'number' && isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + cnt(Math.abs(v)) : '—'; }
   function ratio(a, c) { return a != null && c > 0 ? a / c : null; }
   function power(r) { return r.bic >= 20 && r.sic >= 20 && r.siv > 0 ? (r.biv / r.bic) / (r.siv / r.sic) : null; }
   function vr(r) { return r.td && r.v20 > 0 ? r.v / r.v20 : null; }
@@ -143,6 +144,7 @@
     }
     return out;
   }
+  function rtl(L, W) { L.forEach(function (o) { o.x = W - o.x - o.w; }); return L; }
   function heat(v, cap) {
     if (v == null) return '#0d1626';
     var t = Math.max(-1, Math.min(1, v / cap)), a = Math.abs(t), base = [13, 22, 38], to = t >= 0 ? [27, 140, 92] : [196, 58, 64];
@@ -155,8 +157,9 @@
     var g = {}; L.forEach(function (r) { (g[r.ind] = g[r.ind] || []).push(r); });
     var groups = Object.keys(g).map(function (k) { var rs = g[k].sort(function (a, c) { return c.mcap - a.mcap; }); return { name: k, v: rs.reduce(function (s, r) { return s + r.mcap; }, 0), rs: rs }; }).sort(function (a, c) { return c.v - a.v; });
     var W = Math.max(320, Math.min(1252, (el.clientWidth || 1200) - 2)), H = Math.round(W >= 700 ? W * 0.58 : W * 1.7), svg = '';
-    squarify(groups, 0, 0, W, H).forEach(function (G) {
-      var hdr = G.w > 60 && G.h > 40 ? 15 : 0, kids = squarify(G.it.rs.map(function (r) { return { v: r.mcap, r: r }; }), G.x + 1, G.y + hdr + 1, G.w - 2, G.h - hdr - 2);
+    rtl(squarify(groups, 0, 0, W, H), W).forEach(function (G) {
+      var hdr = G.w > 60 && G.h > 40 ? 15 : 0, kids = rtl(squarify(G.it.rs.map(function (r) { return { v: r.mcap, r: r }; }), 0, 0, G.w - 2, G.h - hdr - 2), G.w - 2);
+      kids.forEach(function (K) { K.x += G.x + 1; K.y += G.y + hdr + 1; });
       svg += '<g><rect x="' + G.x.toFixed(1) + '" y="' + G.y.toFixed(1) + '" width="' + G.w.toFixed(1) + '" height="' + G.h.toFixed(1) + '" fill="#050a14" stroke="#03060d" stroke-width="2"/>';
       if (hdr) svg += '<text x="' + (G.x + G.w - 5).toFixed(1) + '" y="' + (G.y + 11).toFixed(1) + '" class="tg">' + esc(G.it.name.length > G.w / 7 ? G.it.name.slice(0, Math.floor(G.w / 7)) + '…' : G.it.name) + '</text>';
       kids.forEach(function (K) {
@@ -191,7 +194,7 @@
   function tapeList(T) {
     var L = A.rows.filter(T.f).sort(function (a, c) { return T.dir * (T.v(c) - T.v(a)) * -1; });
     var lim = S.tl[T.k] ? L.length : 8;
-    var h = '<div class="scroll"><table class="rows"><tbody>' + L.slice(0, lim).map(function (r) { return '<tr><td>' + link(r) + '</td><td class="l">' + T.col.f(r) + '</td><td class="l">' + COL.c.f(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    var h = '<div class="scroll"><table class="rows"><thead><tr><th>نماد</th><th class="l">' + T.col.h + '</th><th class="l">تغییر امروز</th></tr></thead><tbody>' + L.slice(0, lim).map(function (r) { return '<tr><td>' + link(r) + '</td><td class="l">' + T.col.f(r) + '</td><td class="l">' + COL.c.f(r) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (!L.length) h = fail('امروز نمادی در این فهرست نیست.');
     if (L.length > 8) h += '<button class="more" data-tl="' + T.k + '">' + (S.tl[T.k] ? 'نمایش کمتر' : 'نمایش همه (' + num(L.length) + ')') + '</button>';
     return card('span6', T.t, T.s, h);
@@ -261,7 +264,7 @@
     var inds = '<select id="rind"><option value="">همهٔ صنعت‌ها</option>' + A.inds.map(function (x) { return '<option' + (x === S.rk ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
     var formula = '<div class="formula"><p>امتیاز هر نماد از ۰ تا ۱۰۰ است: میانگین وزنی شش جزء. هر جزء رتبهٔ صدکی نماد در میان همهٔ سهم‌های امروز است (۱۰۰ یعنی بهترین)، جز «روند» که مستقیم ۰، ۵۰ یا ۱۰۰ است. اگر جزئی برای نمادی منتشر نشده باشد، وزنش میان بقیه پخش می‌شود و نماد با علامت * مشخص است؛ نمادی که کمتر از ۶۰٪ وزن را دارد رتبه نمی‌گیرد.</p><ul class="notes">' +
       RANK.map(function (C) { return '<li><b>' + C[1] + ' (' + num(C[2]) + '٪):</b> ' + C[4] + '</li>'; }).join('') + '</ul><p class="note">جامعه: ' + num(U.length) + ' سهم که امروز معامله شدند و میانگین معاملات ۲۰ جلسه‌شان دست‌کم ۱ میلیارد تومان است. این رتبه‌بندی وضعیت امروز را توصیف می‌کند؛ پیش‌بینی بازده نیست. فرمول رتبه‌بندی فیبو منتشر نشده است و این فرمول خود این سامانه است.</p></div>';
-    var cols = [{ h: '#', f: function (o, i) { return b(num(i + 1)); } }, { h: 'نماد', f: function (o) { return link(o.r) + (o.part ? '<span class="dim"> *</span>' : ''); } },
+    var cols = [{ h: '#', f: function (o, i) { return b(num(i + 1)); } }, { h: 'نماد', f: function (o) { return o.part ? link(o.r).replace('</span><span class="sn">', ' <span class="dim">*</span></span><span class="sn">') : link(o.r); } },
       { h: 'امتیاز', l: 1, f: function (o) { return '<b class="num">' + fa(o.score.toFixed(1)).replace('.', '٫') + '</b>'; } }]
       .concat(RANK.map(function (C) { return { h: C[1], l: 1, f: function (o) { var s = o.sc[C[0]]; return s == null ? '<span class="dim">—</span>' : '<span class="num sc" style="--s:' + s.toFixed(0) + '">' + fa(s.toFixed(0)) + '</span>'; } }; }))
       .concat([COL.c].map(function (c) { return { h: c.h, l: 1, f: function (o) { return c.f(o.r); } }; }));
@@ -304,16 +307,21 @@
     var D = SY.day;
     if (!D) return card('span12', 'قیمت پایانی روزانه', 'یک سال', boot(), 'sday');
     if (!D.length) return card('span12', 'قیمت پایانی روزانه', '', fail('سابقهٔ روزانه از TSETMC نرسید.'), 'sday');
-    var L = D.slice(-250), W = 900, H = 230, VH = 46, lo = Infinity, hi = -Infinity, vmax = 0;
-    L.forEach(function (x) { lo = Math.min(lo, x.pClosing); hi = Math.max(hi, x.pClosing); vmax = Math.max(vmax, x.qTotTran5J || 0); });
+    // adjusted for capital increases and cash dividends: where a session's reference price (priceYesterday) differs from the
+    // previous session's closing price, every earlier price is scaled by that ratio, so the line shows the holder's return
+    var adj = new Array(D.length), f = 1; adj[D.length - 1] = D[D.length - 1].pClosing;
+    for (var i = D.length - 1; i > 0; i--) { var py = D[i].priceYesterday, pc = D[i - 1].pClosing; if (py > 0 && pc > 0 && py !== pc) f *= py / pc; adj[i - 1] = pc * f; }
+    D.forEach(function (x, k) { x.adj = adj[k]; });
+    var L = D.slice(-250), W = Math.max(320, Math.min(1250, (el.clientWidth || 900) - 34)), H = 230, VH = 46, lo = Infinity, hi = -Infinity, vmax = 0;
+    L.forEach(function (x) { lo = Math.min(lo, x.adj); hi = Math.max(hi, x.adj); vmax = Math.max(vmax, x.qTotTran5J || 0); });
     var pad = (hi - lo) * 0.06 || 1, X = function (i) { return 4 + i / (L.length - 1 || 1) * (W - 70); }, Y = function (v) { return 8 + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - VH - 24); };
-    var line = L.map(function (x, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x.pClosing).toFixed(1); }).join(''), s = '';
+    var line = L.map(function (x, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x.adj).toFixed(1); }).join(''), s = '';
     for (var g = 0; g <= 3; g++) { var v = lo - pad + (hi - lo + 2 * pad) * g / 3; s += '<line x1="4" x2="' + (W - 66) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="var(--line)"/><text x="' + (W - 60) + '" y="' + (Y(v) + 4).toFixed(1) + '" fill="var(--dim)" font-size="11">' + num(Math.round(v)) + '</text>'; }
     L.forEach(function (x, i) { var hgt = vmax ? (x.qTotTran5J || 0) / vmax * VH : 0; s += '<rect x="' + (X(i) - 1).toFixed(1) + '" y="' + (H - 18 - hgt).toFixed(1) + '" width="2" height="' + hgt.toFixed(1) + '" fill="' + (x.pClosing >= x.priceYesterday ? 'rgba(47,208,138,.45)' : 'rgba(255,90,95,.45)') + '"/>'; });
     [0, Math.floor(L.length / 2), L.length - 1].forEach(function (i, n) { s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 3) + '" fill="var(--dim)" font-size="11" text-anchor="' + (n === 0 ? 'start' : n === 2 ? 'end' : 'middle') + '">' + ymdJ(L[i].dEven) + '</text>'; });
     s += '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/>';
-    var f = L[0].pClosing, e = L[L.length - 1].pClosing;
-    return card('span12 chart', 'قیمت پایانی روزانه', num(L.length) + ' جلسهٔ اخیر · تغییر ' + b(pct(e / f - 1, 1), tone(e / f - 1)) + ' · ستون‌ها: حجم', '<svg viewBox="0 0 ' + W + ' ' + H + '" style="height:230px">' + s + '</svg><p class="note">قیمت پایانی تعدیل‌نشدهٔ هر جلسه از TSETMC؛ نمودار شمعی و اندیکاتورها در بخش تحلیل تکنیکال می‌آیند.</p>', 'sday');
+    var f0 = L[0].adj, e = L[L.length - 1].adj;
+    return card('span12 chart', 'قیمت پایانی روزانه', num(L.length) + ' جلسهٔ اخیر · تغییر ' + b(pct(e / f0 - 1, 1), tone(e / f0 - 1)) + ' · ستون‌ها: حجم', '<svg viewBox="0 0 ' + W + ' ' + H + '" style="height:auto;aspect-ratio:' + W + ' / ' + H + '">' + s + '</svg><p class="note">قیمت پایانی هر جلسه از TSETMC، تعدیل‌شده با افزایش سرمایه و سود نقدی: هر جا قیمت مرجع یک جلسه با پایانی جلسهٔ قبل فرق دارد، قیمت‌های پیش از آن به همان نسبت تعدیل شده‌اند؛ نمودار شمعی و اندیکاتورها در بخش تحلیل تکنیکال می‌آیند.</p>', 'sday');
   }
   function symDraw() {
     var d = SY.d, cp = d.cp || {}, ii = d.ii || {}, r = A.by[SY.ins] || {}, st = cp.instrumentState || {}, inst = ii;
@@ -341,7 +349,7 @@
       ctH = '<div class="scroll"><table class="rows"><thead><tr><th></th><th class="l">حجم خرید</th><th class="l">خریدار</th><th class="l">حجم فروش</th><th class="l">فروشنده</th></tr></thead><tbody>' +
         row('حقیقی', ct.buy_I_Volume, ct.buy_CountI, ct.sell_I_Volume, ct.sell_CountI) + row('حقوقی', ct.buy_N_Volume, ct.buy_CountN, ct.sell_N_Volume, ct.sell_CountN) + '</tbody></table></div>' +
         '<div class="stats" style="margin-top:10px">' + [
-          ['خالص حقیقی', b(cnt(ct.buy_I_Volume - ct.sell_I_Volume)) + ' سهم', tone(ct.buy_I_Volume - ct.sell_I_Volume)],
+          ['خالص حقیقی', b(scnt(ct.buy_I_Volume - ct.sell_I_Volume)) + ' سهم', tone(ct.buy_I_Volume - ct.sell_I_Volume)],
           ['سرانهٔ خرید حقیقی', pcB ? b(cnt(pcB)) + ' سهم' : '—', ''], ['سرانهٔ فروش حقیقی', pcS ? b(cnt(pcS)) + ' سهم' : '—', ''],
           ['قدرت خریدار حقیقی', pcB && pcS ? b(fa((pcB / pcS).toFixed(2)).replace('.', '٫')) : '—', pcB && pcS ? (pcB >= pcS ? 'good' : 'crit') : '']
         ].map(function (x) { return '<div class="stat"><div class="t">' + x[0] + '</div><div class="v sm ' + x[2] + '">' + x[1] + '</div></div>'; }).join('') + '</div>' +
@@ -357,7 +365,7 @@
     var sh = d.sh || [], shH = sh.length ? tbl([
       { h: 'سهامدار', f: function (x) { return '<span class="wrap">' + esc(x.shareHolderName) + '</span>'; } }, { h: 'تعداد سهم', l: 1, f: function (x) { return b(cnt(x.numberOfShares)); } },
       { h: 'درصد', l: 1, f: function (x) { return b(fa(Number(x.perOfShares).toFixed(2)).replace('.', '٫') + '٪'); } },
-      { h: 'تغییر', l: 1, f: function (x) { return x.changeAmount ? b(cnt(x.changeAmount), x.changeAmount > 0 ? 'good' : 'crit') : '<span class="dim">—</span>'; } }
+      { h: 'تغییر', l: 1, f: function (x) { return x.changeAmount ? b(scnt(x.changeAmount), x.changeAmount > 0 ? 'good' : 'crit') : '<span class="dim">—</span>'; } }
     ], sh.slice().sort(function (a, c) { return c.perOfShares - a.perOfShares; })) + '<p class="note">سهامداران بالای ۱٪ به آخرین گزارش TSETMC.</p>' : fail(SY.err.sh ? 'فهرست سهامداران از TSETMC نرسید.' : 'سهامدار عمده‌ای گزارش نشده است.');
     // Codal letters
     var cd = d.cd || [], cdH = cd.length ? '<ul class="letters">' + cd.map(function (x) {

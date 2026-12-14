@@ -173,3 +173,6 @@ main > .note { grid-column: 1 / -1; }
 .letters a { color: var(--fg); text-decoration: none; }
 .letters a:hover { color: var(--accent); }
 @media (max-width: 620px) { .symhd h1, .symp .v { font-size: 19px; } .menu a { padding: 8px 10px 9px; } }
+.hd h2 { white-space: nowrap; }
+.hd .sub { min-width: 0; }
+@media (max-width: 620px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
