@@ -356,6 +356,7 @@ if (process.argv[1] && process.argv[1].endsWith('build.mjs')) {
   try { live = JSON.parse(fs.readFileSync(LIVE, 'utf8')); } catch { console.error('market platform file not built: no live read at ' + LIVE + ' (the previous file is kept)'); process.exit(0); }
   try { out = build(live); } catch (e) { console.error('market platform file not built: ' + (e.message || e) + ' (the previous file is kept)'); process.exit(0); }
   const s = JSON.stringify(out);
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, s);
   console.log(`market platform: session ${out.asOf.date} ${out.asOf.time || ''}, ${out.coverage.traded} shares, ${out.idx.length} indices, ${out.sectors.length} sectors, money ${out.money ? out.money.date : 'none'}, ${(s.length / 1024).toFixed(0)} KB → ${OUT}`);
 }

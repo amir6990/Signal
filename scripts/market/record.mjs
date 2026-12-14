@@ -48,6 +48,7 @@ if (process.argv[1] && process.argv[1].endsWith('record.mjs')) {
   try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
   const out = add(prev, d);
   if (!out.date) { console.error('day record: the market file has no session date'); process.exit(0); }
+  fs.mkdirSync(OUT.replace(/\/[^/]*$/, '') || '.', { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log(`day record: session ${out.date}, ${out.r.length} rows, last ${out.r.length ? out.r[out.r.length - 1][0] : '—'} → ${OUT}`);
 }
