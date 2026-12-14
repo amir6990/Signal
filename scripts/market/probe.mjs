@@ -22,3 +22,27 @@ for (const p of C) {
     console.log(`== ${p}\n   ${r.status} acao=${r.headers.get('access-control-allow-origin')} len=${t.length} keys=${keys}\n   ${t.slice(0, 260).replace(/\s+/g, ' ')}`);
   } catch (e) { console.log(`== ${p}\n   failed: ${e.message}`); }
 }
+
+// Funds, indices, futures and the commodity exchange: which answer the runner, and which a browser page may read (acao).
+const T2 = ['Fund/GetFunds/1', 'Fund/GetFunds/2', 'Fund/GetFunds/4', 'Fund/GetFunds/6', 'Index/GetIndexB1LastAll/All/1',
+  'MarketData/GetMarketOverview/1', 'Instrument/GetInstrumentFutureMarketWatch/0', `Fund/GetETFByInsCode/63380389464553599`];
+const show = async (label, url, init) => {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(25000), ...init, headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json', origin: 'https://amir6990.github.io', ...(init && init.headers) } });
+    const t = await r.text(); let keys = '';
+    try { const j = JSON.parse(t); keys = Object.keys(j).map((k) => k + (Array.isArray(j[k]) ? `[${j[k].length}]` : '')).join(','); } catch {}
+    console.log(`== ${label}\n   ${r.status} acao=${r.headers.get('access-control-allow-origin')} len=${t.length} keys=${keys}\n   ${t.slice(0, 600).replace(/\s+/g, ' ')}`);
+  } catch (e) { console.log(`== ${label}\n   failed: ${e.message}`); }
+};
+for (const p of T2) await show(p, API + p);
+const FP = 'https://www.fipiran.com/services/';
+const fpH = { 'content-type': 'application/json', referer: 'https://www.fipiran.com/' };
+await show('fipiran fundcompare', FP + 'fund/fundcompare/', { method: 'POST', headers: fpH, body: JSON.stringify({ regNos: [], showMarketMakers: false }) });
+await show('fipiran fundtype', FP + 'fund/fundtype', { headers: fpH });
+await show('fipiran averagereturns', FP + 'fund/averagereturns', { headers: fpH });
+await show('fipiran getfundchart 11315', FP + 'chart/getfundchart?regno=11315&groupId=0&showAll=true', { headers: fpH });
+const IME = 'https://www.ime.co.ir/SubSystems/IME/Services/Home/imedata.asmx/';
+const imeH = { 'content-type': 'application/json; charset=utf-8' };
+await show('ime GetHajmArzeshMoamelatDateGrid', IME + 'GetHajmArzeshMoamelatDateGrid', { method: 'POST', headers: imeH, body: JSON.stringify({ Language: 8, GregorianFromDate: '1405/09/13', GregorianToDate: '1405/09/23' }) });
+await show('ime GetAmareMoamelatList', IME + 'GetAmareMoamelatList', { method: 'POST', headers: imeH, body: JSON.stringify({ Language: 8, fari: false, GregorianFromDate: '1405/09/22', GregorianToDate: '1405/09/23', MainCat: 0, Cat: 0, SubCat: 0, Producer: 0 }) });
+await show('iee GetTradesStatistics', 'https://webapi.iee.ir/api/PhysicalMarket/GetTradesStatistics?PageNumber=1&PageSize=5&FromDate=1405/09/22&ToDate=1405/09/23&Lang=fa');

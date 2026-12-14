@@ -26,7 +26,9 @@
   function load(force) {
     if (O && !force && Date.now() - Ot < 60000) return Promise.resolve(O);
     if (Oload) return Oload;
-    Oload = api.tse('Instrument/GetInstrumentOptionMarketWatch/0', 45000).then(function (j) {
+    // the full option list is about 1,200 rows and TSETMC sometimes answers slowly: wait up to 90 s, and try once more
+    var get = function () { return api.tse('Instrument/GetInstrumentOptionMarketWatch/0', 90000); };
+    Oload = get().catch(function () { return new Promise(function (r) { setTimeout(r, 3000); }).then(get); }).then(function (j) {
       var rows = j.instrumentOptMarketWatch || [], L = [], by = {}, U = {};
       rows.forEach(function (x) {
         var S0 = z(x.pDrCotVal_UA) || z(x.pClosing_UA), base = { ua: String(x.uaInsCode), uaS: x.lval30_UA || '', S: S0, Sc: z(x.pClosing_UA), Sy: z(x.priceYesterday_UA), K: x.strikePrice, end: String(x.endDate), begin: String(x.beginDate), days: x.remainedDay, size: x.contractSize || 1000, mOI: z(x.marketSameRiskOP_C) };
@@ -136,6 +138,8 @@
   }
   function sel(id, list, cur, all) { return '<select id="' + id + '">' + '<option value="">' + all + '</option>' + list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>'; }
   function uaList() { return Object.keys(O.U).map(function (k) { return O.U[k]; }).sort(function (a, c) { return c.val - a.val; }).map(function (u) { return [u.ua, u.s + ' (' + fa(u.n) + ')']; }); }
+  // default expiry: the nearest one with at least 7 days left (a 1–2 day series is mostly deep in or out of the money)
+  function defEnd(ua, E) { var d = {}; O.L.forEach(function (c) { if (c.ua === ua) d[c.end] = c.days; }); var f = E.filter(function (x) { return d[x[0]] >= 7; })[0]; return f ? f[0] : E.length ? E[0][0] : ''; }
   function endList(ua) { var E = {}; O.L.forEach(function (c) { if (!ua || c.ua === ua) E[c.end] = c.days; }); return Object.keys(E).sort().map(function (e) { return [e, jd(e) + ' · ' + fa(E[e]) + ' روز']; }); }
   function watch() {
     var L = O.L.filter(function (c) { return (!S.ua || c.ua === S.ua) && (!S.type || c.t === S.type) && (!S.end || c.end === S.end) && (!S.q || c.s.indexOf(S.q) >= 0 || c.uaS.indexOf(S.q) >= 0) && (!S.money || (S.money === 'itm' ? c.mny > 0.02 : S.money === 'otm' ? c.mny < -0.02 : Math.abs(c.mny) <= 0.02)); });
@@ -156,7 +160,7 @@
   function chain(ua, end) {
     if (!ua) { var top = uaList()[0]; ua = top && top[0]; }
     var u = O.U[ua]; if (!u) { el.innerHTML = head('chain') + card('span12', 'زنجیرهٔ اختیار', '', '<div class="empty">این دارایی پایه در فهرست امروز نیست.</div>'); return; }
-    var E = endList(ua); if (!end || !E.some(function (x) { return x[0] === end; })) end = E.length ? E[0][0] : '';
+    var E = endList(ua); if (!end || !E.some(function (x) { return x[0] === end; })) end = defEnd(ua, E);
     var L = O.L.filter(function (c) { return c.ua === ua && c.end === end; }), K = {};
     L.forEach(function (c) { (K[c.K] = K[c.K] || {})[c.t] = c; });
     var ks = Object.keys(K).map(Number).sort(function (a, c) { return a - c; }), S0 = u.S;
@@ -169,7 +173,7 @@
     var chP = u.S && u.Sy ? u.S / u.Sy - 1 : null;
     el.innerHTML = head('chain') + card('span12', 'زنجیرهٔ اختیار ' + esc(u.s), 'قیمت پایه ' + b(num(u.S)) + ' ' + b(pct(chP, 1), tone(chP)) + ' · <a class="accent" href="#/opt/strat/' + esc(ua) + '/' + esc(end) + '">ساخت استراتژی</a> · <a class="accent" href="#/ta/' + esc(ua) + '">نمودار پایه</a>',
       tools + '<div class="scroll"><table class="rows chain"><thead>' + thead + '</thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="note">ردیف‌های پررنگ در سود هستند (خرید: قیمت پایه بالای اعمال؛ فروش: زیر اعمال). ردیف قاب‌دار نزدیک‌ترین اعمال به قیمت پایه است (فاصلهٔ کمتر از ۲٪). برای ماشین حساب هر قرارداد روی قیمت آن بزنید.</p>');
+      '<p class="note">ردیف‌های پررنگ در سود هستند (خرید: قیمت پایه بالای اعمال؛ فروش: زیر اعمال). ردیف قاب‌دار نزدیک‌ترین اعمال به قیمت پایه است (فاصلهٔ کمتر از ۲٪). برای ماشین حساب هر قرارداد روی قیمت آن بزنید. «—» در نوسان ضمنی و دلتا یعنی قیمت قرارداد به کف بی‌آربیتراژ (ارزش ذاتی با تنزیل نرخ بهره) رسیده یا زیر آن است؛ هیچ نوسانی با آن قیمت جور درنمی‌آید و عددی ساخته نمی‌شود.</p>');
   }
 
   /* ---------- 3. calculator ---------- */
@@ -236,7 +240,7 @@
   function strat(ua, end) {
     if (!ua) { var top = uaList()[0]; ua = top && top[0]; }
     var u = O.U[ua], E = endList(ua); if (!u) { el.innerHTML = head('strat') + card('span12', 'استراتژی', '', '<div class="empty">این دارایی پایه در فهرست امروز نیست.</div>'); return; }
-    if (!end || !E.some(function (x) { return x[0] === end; })) end = E.length ? E[0][0] : '';
+    if (!end || !E.some(function (x) { return x[0] === end; })) end = defEnd(ua, E);
     if (S.sua !== ua || S.send !== end) { S.sua = ua; S.send = end; }
     var L = O.L.filter(function (c) { return c.ua === ua && c.end === end; }).sort(function (a, c) { return a.K - c.K; });
     var legs = S.legs.filter(function (g) { return g.ua === ua && g.end === end; });
@@ -322,7 +326,7 @@
     };
     if (!O) { el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن دیده‌بان اختیار معامله از TSETMC…</p></div>'; }
     else go();
-    if (!O || Date.now() - Ot > 60000) load(!!O).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select') || !O) go(); }).catch(function (e) { if (!O) el.innerHTML = '<section class="card span12"><div class="empty">دیده‌بان اختیار از TSETMC نرسید (' + esc(e.message || '') + '). صفحه را دوباره باز کنید.</div></section>'; });
+    if (!O || Date.now() - Ot > 60000) load(!!O).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select') || !O) go(); }).catch(function (e) { if (!O) el.innerHTML = '<section class="card span12"><div class="empty">دیده‌بان اختیار از TSETMC نرسید (' + esc(e.message || '') + '). <button class="btn sm" data-o="reload">دوباره بخوان</button></div></section>'; });
     if (!R[1] || R[1] === 'chain' || R[1] === 'cc') timer = setInterval(function () { if (!document.hidden && location.hash.indexOf('#/opt') === 0 && !(document.activeElement && document.activeElement.closest('input,select'))) load(true).then(go).catch(function () {}); }, 90000);
   }
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(decodeURIComponent); }
@@ -338,6 +342,7 @@
     if ((t = e.target.closest('[data-oleg]'))) { S.legs.splice(+t.getAttribute('data-oleg'), 1); save(); strat(S.sua, S.send); return; }
     if (!(t = e.target.closest('[data-o]'))) return;
     var a = t.getAttribute('data-o');
+    if (a === 'reload') { O = null; Ot = 0; redraw(); return; }
     if (a === 'more') { S.lim += 120; R[1] === 'cc' ? cc() : watch(); }
     else if (a === 'rate') { var x = rd('or'); S.r = x == null ? null : x / 100; save(); enrich(); redraw(); }
     else if (a === 'rateclr') { S.r = null; save(); enrich(); redraw(); }
