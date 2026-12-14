@@ -25,7 +25,9 @@ jobs:
           node scripts/market/probe.mjs
       - name: build the market files from a fresh read
         run: |
-          node scripts/market/live.mjs --out /tmp/marketlive.json
+          # TSETMC sometimes drops a request from the runner: try the read up to three times, and stop here if none worked
+          for i in 1 2 3; do node scripts/market/live.mjs --out /tmp/marketlive.json && break; sleep 20; done
+          test -s /tmp/marketlive.json
           node scripts/market/build.mjs --live /tmp/marketlive.json
           node scripts/market/record.mjs
       - name: install Playwright
