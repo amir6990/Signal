@@ -361,11 +361,12 @@
         return rows;
       });
     },
-    // individual / institutional (حقیقی / حقوقی) daily history, oldest first
+    // individual / institutional (حقیقی / حقوقی) daily history, oldest first. The history endpoint names the buyer/seller counts
+    // buy_I_Count / sell_I_Count (the live list uses buy_CountI); both are read.
     clientType: function (code) {
       return tse('ClientType/GetClientTypeHistory/' + code).then(function (j) {
         var rows = ((j && j.clientType) || []).map(function (r) {
-          return { date: n(r.recDate || r.dEven), buyI: n(r.buy_I_Value), sellI: n(r.sell_I_Value), buyN: n(r.buy_N_Value), sellN: n(r.sell_N_Value), buyIc: n(r.buy_CountI), sellIc: n(r.sell_CountI) };
+          return { date: n(r.recDate || r.dEven), buyI: n(r.buy_I_Value), sellI: n(r.sell_I_Value), buyN: n(r.buy_N_Value), sellN: n(r.sell_N_Value), buyIc: n(r.buy_I_Count != null ? r.buy_I_Count : r.buy_CountI), sellIc: n(r.sell_I_Count != null ? r.sell_I_Count : r.sell_CountI) };
         }).filter(function (r) { return r.date > 0; });
         rows.sort(function (a, b) { return a.date - b.date; });
         return rows;
