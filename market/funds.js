@@ -109,7 +109,7 @@
 
   function one(reg) {
     var f = F.by[reg];
-    if (!f) { el.innerHTML = head() + card('span12', 'صندوق', '', '<div class="empty">این صندوق در فهرست امروز TSETMC نیست.</div>'); return; }
+    if (!f) { el.innerHTML = head() + card('span12', 'صندوق', '', '<div class="empty">' + (F.bad.length ? 'این صندوق در گروه‌هایی که رسید نیست؛ گروه‌های ' + esc(F.bad.join('، ')) + ' هنوز از TSETMC نرسیده و صفحه چند ثانیهٔ دیگر دوباره می‌پرسد.' : 'این صندوق در فهرست امروز TSETMC نیست.') + '</div>'); return; }
     var st = function (t, v, s) { return '<div class="stat"><div class="t">' + t + '</div><div class="v sm">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; };
     var ret = [['d1', 'یک روز'], ['d7', 'هفت روز'], ['d30', '۳۰ روز'], ['d90', '۹۰ روز'], ['d180', '۱۸۰ روز'], ['d365', 'یک سال'], ['d0', 'از آغاز']];
     var peers = F.L.filter(function (x) { return x.kind === f.kind && !x.old; });
