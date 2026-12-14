@@ -1,0 +1,61 @@
+/* Finance Hub · iPhone web app · market dashboard (#/market). Midnight tokens from app.css; no amber. */
+.mk .sec{margin-top:16px}
+.mk-head{display:flex;flex-direction:column;gap:2px;margin:0 2px 8px}
+.mk-head>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
+.mk-live,.mk-closed{font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border:1px solid var(--line2);border-radius:var(--r)}
+.mk-live{color:var(--good)}.mk-live i{width:7px;height:7px;border-radius:50%;background:var(--good);animation:mkp 1.6s ease-in-out infinite}
+.mk-closed{color:var(--muted)}
+@keyframes mkp{50%{opacity:.25}}
+.mk-idx .tile{flex-basis:62%;padding-bottom:8px}
+.mk-idx .tile .v{font-size:19px}
+.mk-idx .tile svg{height:40px}
+.mk-per{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.mk-per span{display:flex;flex-direction:column;align-items:center;font-size:11.5px;font-weight:700}
+.mk-per i{font-style:normal;font-size:10.5px;color:var(--muted);font-weight:600}
+.mk-split{display:flex;height:10px;overflow:hidden;border-radius:var(--r);background:var(--panel2)}
+.mk-split i{display:block;height:100%}
+.mk-split .u{background:var(--good)}.mk-split .f{background:var(--line2)}.mk-split .d{background:var(--crit)}
+.mk-tri{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:8px 0 10px}
+.mk-tri span{font-size:22px;font-weight:700;line-height:1.3}
+.mk-tri em{display:block;font-style:normal;font-size:11.5px;color:var(--muted);font-weight:600}
+.mk-g4,.mk-g3{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.mk-g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mk-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mk-g4>div,.mk-g3>div{background:var(--panel2);padding:8px 9px;min-width:0}
+.mk-g4 span,.mk-g3 span{display:block;font-size:11px;color:var(--muted);font-weight:600;line-height:1.5}
+.mk-g4 b,.mk-g3 b{display:block;font-size:15px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-g4 em{display:block;font-style:normal;font-size:11px;color:var(--muted)}
+.mk-g3 .w{grid-column:1/-1}
+.mk-sub{font-size:11.5px;color:var(--muted);font-weight:600;margin:12px 0 4px}
+.mk-bars{width:100%;height:92px}
+.mk-bars text{font-size:10px;fill:var(--muted)}
+.mk-legend{font-size:12px;color:var(--muted);line-height:1.9;margin-top:4px}
+.mk-legend b{font-weight:700}
+.mk-frow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.mk-frow:last-of-type{border-bottom:0}
+.mk-frow .n{font-weight:700;font-size:13.5px;min-width:0}
+.mk-frow .n em{display:block;font-style:normal;font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-frow .bar{position:relative;height:8px;background:var(--panel2)}
+.mk-frow .bar i{position:absolute;top:0;height:100%}
+.mk-frow .bar i.p{right:50%;background:var(--good)}
+.mk-frow .bar i.m{left:50%;background:var(--crit)}
+.mk-frow .bar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line2)}
+.mk-frow b{font-size:13px;white-space:nowrap}
+.mk-heat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.mk-cell{padding:7px 6px 6px;min-height:72px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid rgba(255,255,255,.04);min-width:0}
+.mk-cell .n{font-size:11.5px;font-weight:700;line-height:1.45;color:var(--fg);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mk-cell b{font-size:14.5px;line-height:1.4}
+.mk-cell em{font-style:normal;font-size:10.5px;color:rgba(234,240,250,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-row{width:100%;border:0;background:transparent;text-align:inherit;font:inherit;color:inherit}
+.mk-item{border-bottom:1px solid var(--line)}
+.mk-item:last-child{border-bottom:0}
+.mk-item .row{border-bottom:0}
+.mk-item.on{background:var(--panel2)}
+.mk-det{padding:0 12px 12px}
+.mk-det svg{width:100%;height:46px;margin:0 0 8px}
+.mk-det .small{margin-top:6px}
+/* official totals table: label, value, volume, trades */
+.mk-mrow{display:grid;grid-template-columns:1.3fr 1fr .8fr .8fr;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;align-items:baseline}
+.mk-mrow.h{border-top:0;color:var(--muted);font-size:11px;padding-top:10px}
+.mk-mrow .n{color:var(--muted)}
+.mk-mrow span:not(.n){text-align:left;font-variant-numeric:tabular-nums}

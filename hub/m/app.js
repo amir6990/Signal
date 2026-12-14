@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var BASE = new URL('../data/', location.href).href;
-  var VERSION = '7';
+  var VERSION = '8';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var view = $('#view'), title = $('#title'), back = $('#back'), tabs = $('#tabs'), sheet = $('#sheet');
 
@@ -149,7 +149,8 @@
       one('mobile.json', function (j) { D.mob = j && j.version ? j : null; }),
       one('codal.json', function (j) { D.codal = j && j.stores && j.stores['hub.codal.v1'] || null; }),
       one('symta.json', function (j) { D.ta = j && j.stores && j.stores['hub.symta.v1'] || null; }),
-      one('tarank.json', function (j) { D.rank = j && j.stores && j.stores['hub.tarank.v1'] || null; })
+      one('tarank.json', function (j) { D.rank = j && j.stores && j.stores['hub.tarank.v1'] || null; }),
+      one('marketdash.json', function (j) { D.md = j || null; })
     ]).then(function () { D.at = Date.now(); loading = null; return D; }, function (e) { loading = null; throw e; });
     return loading;
   }
@@ -338,7 +339,8 @@
     return h + '<div class="sec"><span>' + (whenW ? whenW + ' · ' : '') + esc(dayName(t.day)) + '</span></div>' + list(arr, '') +
       '<p class="note">بازهٔ ورود و موعد فروش همان قاعدهٔ فهرست مدل‌هاست. حد ضرر آزموده نشده است. این فهرست سود را تضمین نمی‌کند.</p>';
   }
-  function market() { var m = marketStrip(); return m || '<div class="card empty">دادهٔ بازار نرسیده است.</div>'; }
+  /* the market dashboard lives in market.js (window.HubMarket); the gold, coin and dollar tiles stay on top */
+  function market() { var m = marketStrip(); return (m || '') + (window.HubMarket ? window.HubMarket.render(D.md) : '<div class="card empty">دادهٔ بازار نرسیده است.</div>'); }
   function warnPage() {   // buy-queue warnings: information, not an order
     var a = items().filter(function (i) { return i.kind === 'bq'; }).sort(byRank);
     return '<p class="note">احتمال صف خرید در ۵ جلسه. این‌ها اطلاع‌اند، نه دستور خرید.</p>' + list(a, 'هشداری نیست.');
@@ -584,7 +586,7 @@
   function openSheet() {
     var s = D.status, m = D.desk && D.desk.meta, h = '<div><div class="grab"></div>';
     if (!standalone()) h += '<div class="card"><div class="h3">نصب روی صفحهٔ اصلی</div><ol class="small" style="margin:0;padding-right:18px;line-height:2"><li>در سافاری دکمهٔ اشتراک‌گذاری (مربع با فلش) را بزنید.</li><li>«Add to Home Screen» را بزنید.</li><li>از آیکون «فایننس هاب» باز کنید؛ تمام‌صفحه و بدون نوار سافاری.</li></ol></div>';
-    h += '<div class="card"><div class="h3">گزارش‌ها</div><div class="list">' + [['#/market', 'بازار امروز'], ['#/prev', 'پیگیری فهرست قبلی'], ['#/nosig', 'نمادهای بدون سیگنال و دلیلشان'], ['#/warn', 'هشدار صف خرید'], ['#/record', 'سابقهٔ قاعده‌ها و سبد مقایسه']].map(function (x) {
+    h += '<div class="card"><div class="h3">گزارش‌ها</div><div class="list">' + [['#/market', 'داشبورد بازار'], ['#/prev', 'پیگیری فهرست قبلی'], ['#/nosig', 'نمادهای بدون سیگنال و دلیلشان'], ['#/warn', 'هشدار صف خرید'], ['#/record', 'سابقهٔ قاعده‌ها و سبد مقایسه']].map(function (x) {
       return '<a class="row" data-go href="' + x[0] + '"><span class="m"><span class="t">' + x[1] + '</span></span></a>'; }).join('') + '</div></div>';
     h += '<div class="card"><div class="h3">داده‌ها</div><div class="kv" style="margin:0">' +
       '<div><span>دادهٔ میز اقدام تا</span><b>' + esc(m ? dayName(ymdNum(m.asOf)) || jd(m.asOf) : '—') + '</b></div><div><span>اجرای روزانه</span><b>' + (s ? (s.ok ? '<span class="good">موفق</span>' : '<span class="warn">منتشر نشد</span>') + ' · ' + ago(s.at) : '—') + '</b></div>' +
@@ -603,7 +605,7 @@
   /* ---------- router ---------- */
   function parse() { var h = location.hash.replace(/^#/, '') || '/', i = h.indexOf('?'), p = i >= 0 ? h.slice(0, i) : h, q = {};
     if (i >= 0) h.slice(i + 1).split('&').forEach(function (kv) { var a = kv.split('='); if (a[0]) q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ''); }); return { p: p, q: q }; }
-  var TITLES = { '/': 'امروز', '/desk': 'میز اقدام', '/search': 'جست‌وجو', '/record': 'سابقهٔ قاعده‌ها', '/prev': 'پیگیری فهرست قبلی', '/nosig': 'بدون سیگنال', '/market': 'بازار', '/warn': 'هشدار صف خرید' };
+  var TITLES = { '/': 'امروز', '/desk': 'میز اقدام', '/search': 'جست‌وجو', '/record': 'سابقهٔ قاعده‌ها', '/prev': 'پیگیری فهرست قبلی', '/nosig': 'بدون سیگنال', '/market': 'داشبورد بازار', '/warn': 'هشدار صف خرید' };
   function route() {
     var r = parse(), sm = /^\/s\/(.+)$/.exec(r.p), tab = sm ? '' : r.p === '/' ? 'home' : r.p.slice(1);
     tabs.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
@@ -616,7 +618,7 @@
         if (sm) h = symbol(decodeURIComponent(sm[1])); else if (r.p === '/desk') h = desk(r.q); else if (r.p === '/search') h = search(r.q); else if (r.p === '/record') h = record(r.q); else if (r.p === '/prev') h = prev(r.q); else if (r.p === '/nosig') h = nosig(); else if (r.p === '/market') h = market(); else if (r.p === '/warn') h = warnPage(); else h = home(r.q);
       } catch (e) { h = '<div class="card"><div class="h3">نمایش ممکن نشد</div><p class="small">' + esc(e.message) + '</p></div>'; }
       view.innerHTML = '<div class="fade">' + h + '</div>';
-      if (r.p === '/') homeWire(); if (r.p === '/desk') deskWire(); if (r.p === '/prev') prevWire(); if (r.p === '/search') searchWire(); if (sm) { var c = $('#codal'); if (c) c.dataset.sym = decodeURIComponent(sm[1]); wireCodal(); }
+      if (r.p === '/') homeWire(); if (r.p === '/desk') deskWire(); if (r.p === '/prev') prevWire(); if (r.p === '/search') searchWire(); if (r.p === '/market' && window.HubMarket) window.HubMarket.wire(view, D.md); if (sm) { var c = $('#codal'); if (c) c.dataset.sym = decodeURIComponent(sm[1]); wireCodal(); }
       if (r.q.m) { var el = document.getElementById('m-' + r.q.m); if (el) el.scrollIntoView({ block: 'start' }); } else if (!r.q.keep) window.scrollTo(0, 0);
     }, function (e) { view.innerHTML = '<div class="card"><div class="h3">داده نرسید</div><p class="small">' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">دوباره</button></div>'; });
   }
