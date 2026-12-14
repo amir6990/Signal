@@ -25,10 +25,12 @@ export function instruments(all, mw) {
   for (const c of (all && all.clientTypeAllDto) || []) { if (!c || c.insCode == null) continue; const id = String(c.insCode); if (seen.has(id)) continue; seen.add(id); const nm = names.get(id) || { sym: '', name: '' }; out.push({ insCode: id, sym: nm.sym, name: nm.name }); }
   return out;
 }
+// the history endpoint names the counts buy_I_Count …; the live list (and COLS) use buy_CountI …
+export const ALIAS = { buy_CountI: 'buy_I_Count', buy_CountN: 'buy_N_Count', sell_CountI: 'sell_I_Count', sell_CountN: 'sell_N_Count' };
 // GetClientTypeHistory response → rows in COLS order, oldest first, one per date (bad dates dropped)
 export function historyRows(j) {
   const by = new Map();
-  for (const r of (j && j.clientType) || []) { const d = Number(r && (r.recDate || r.dEven)); if (!(d > 20000000 && d < 30000000) || by.has(d)) continue; by.set(d, COLS.map(k => k === 'date' ? d : (typeof r[k] === 'number' ? r[k] : (r[k] == null ? null : Number(r[k]))))); }
+  for (const r of (j && j.clientType) || []) { const d = Number(r && (r.recDate || r.dEven)); if (!(d > 20000000 && d < 30000000) || by.has(d)) continue; by.set(d, COLS.map(k => { if (k === 'date') return d; const v = r[k] != null ? r[k] : r[ALIAS[k]]; return typeof v === 'number' ? v : (v == null ? null : Number(v)); })); }
   return [...by.values()].sort((a, b) => a[0] - b[0]);
 }
 

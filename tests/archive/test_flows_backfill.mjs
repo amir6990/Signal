@@ -17,4 +17,10 @@ t('historyRows: oldest first, one row per date, bad dates dropped, COLS order', 
   assert.equal(r[0][COLS.indexOf('sell_N_Value')], null, 'missing field is null');
   assert.deepEqual(historyRows(undefined), []);
 });
+t('historyRows: reads the history endpoint\'s count names (buy_I_Count …), 2026-12-14 bug', () => {
+  const r = historyRows({ clientType: [{ recDate: 20261207, buy_I_Count: 412, sell_I_Count: 388, buy_N_Count: 3, sell_N_Count: 5 }, { recDate: 20261208, buy_CountI: 7 }] });
+  const at = k => COLS.indexOf(k);
+  assert.equal(r[0][at('buy_CountI')], 412); assert.equal(r[0][at('sell_CountI')], 388); assert.equal(r[0][at('buy_CountN')], 3); assert.equal(r[0][at('sell_CountN')], 5);
+  assert.equal(r[1][at('buy_CountI')], 7, 'the live-list name still works'); assert.equal(r[1][at('sell_CountI')], null);
+});
 console.log(`${n} checks passed`);

@@ -259,6 +259,31 @@
      - otherwise try the target depth, then 700, 450, 260 sessions (the first that answers is kept) and merge with what is stored.
      A large request can time out on a slow line or be refused by the server; the shorter steps keep the update working. */
   function n0(v) { v = Number(v); return isFinite(v) ? v : 0; }
+  /* index rows at 1/10 or 10x scale: the history endpoint returns some days with the decimal shifted by one place (seen in sector
+     indices, single days and runs of many months). An index never moves 10x in one session, so every one-day jump of x10 or /10 is
+     a scale break. The series is cut at those breaks and each piece is brought to one reference scale: the scale of the newest row
+     taken from the live index list (rows that carry a `live` key; that source has never shown the shift), or, with no such row, the
+     scale that covers most of the last 250 rows. Returns { rows, fixed, breaks }. */
+  function fixIdxScale(rows) {
+    var a = (rows || []).slice(), n = a.length, TOL = 0.08, off = new Array(n), o = 0, breaks = 0, fixed = 0;
+    for (var i = 0; i < n; i++) {
+      var r = a[i], p = i ? a[i - 1] : null;
+      if (p && r && r.close > 0 && p.close > 0) { var d = Math.log10(r.close / p.close); if (Math.abs(d + 1) < TOL) { o--; breaks++; } else if (Math.abs(d - 1) < TOL) { o++; breaks++; } }
+      off[i] = o;
+    }
+    if (!breaks) return { rows: a, fixed: 0, breaks: 0 };
+    var ref = null;
+    for (var k = n - 1; k >= 0 && ref == null; k--) if (a[k] && Object.prototype.hasOwnProperty.call(a[k], 'live') && a[k].close > 0) ref = off[k];
+    if (ref == null) { var cnt = {}, best = null; for (var m = Math.max(0, n - 250); m < n; m++) { cnt[off[m]] = (cnt[off[m]] || 0) + 1; if (best == null || cnt[off[m]] > cnt[best]) best = off[m]; } ref = best; }
+    for (var q = 0; q < n; q++) {
+      var sh = ref - off[q]; if (!sh || !(a[q] && a[q].close > 0)) continue;
+      var f = Math.pow(10, sh), x = {}; for (var key in a[q]) x[key] = a[q][key];
+      ['close', 'high', 'low', 'open'].forEach(function (c) { if (typeof x[c] === 'number') x[c] = x[c] * f; });
+      a[q] = x; fixed++;
+    }
+    return { rows: a, fixed: fixed, breaks: breaks };
+  }
+
   function mergeRows(a, b) { var m = {}; (a || []).forEach(function (r) { m[r.date] = r; }); (b || []).forEach(function (r) { m[r.date] = r; }); return Object.keys(m).map(function (k) { return m[k]; }).sort(function (x, y) { return x.date - y.date; }); }
   // cap = deepest request the server answered recently (kept a week), so a refused 1250 is not re-tried on every update
   function deepDaily(code, old, tgt, cap) {
@@ -285,10 +310,16 @@
     if (IG) IG.begin('بورس و فرابورس');
     var stg = function (nm, fn) { return IG ? IG.stage(nm, fn) : Promise.resolve().then(fn); };
     /* individual / institutional flow: the full history only when the stored one has a gap; otherwise today's row from the session's list */
-    var ctFor = function (c, old, px) {
+    /* buyer / seller counts: until 2026-12-14 the history rows were read under the live list's names and stored as 0. Stored
+       histories that still miss them (a session with buying but no buyer count) are fetched again once, at most CTFIX symbols a
+       run so one run is not slowed; `ctv: 2` marks a history read with the right names. */
+    var CTFIX = 60, ctFixed = 0, noCounts = function (a) { return (a || []).some(function (r) { return !r.approx && r.buyI > 0 && !r.buyIc; }); };
+    var ctFor = function (c, old, px, v2) {
       var lastPx = px && px.length ? px[px.length - (px[px.length - 1].live ? 2 : 1)] : null, lc = old && old.length ? old[old.length - 1].date : 0;
-      if (old && old.length >= 30 && lastPx && lc >= lastPx.date) return Promise.resolve(old.slice());
-      return tse.clientType(c).catch(function () { return old || []; });
+      var redo = !v2 && ctFixed < CTFIX && noCounts(old);
+      if (old && old.length >= 30 && lastPx && lc >= lastPx.date && !redo) return Promise.resolve({ ct: old.slice(), v2: v2 || !noCounts(old) });
+      if (redo) ctFixed++;
+      return tse.clientType(c).then(function (a) { return { ct: a, v2: true }; }, function () { return { ct: old || [], v2: v2 }; });
     };
     // today's session from the market watch, a provisional row until the official daily row of that date is published
     var addLive = function (c, px, ct, w, rec) {
@@ -320,8 +351,8 @@
               if (IG) IG.apply('tse', w.symbol, px0, off0, pl); stats.rows += Math.max(0, fresh.length - px0.length); }
             else { var a = IG ? IG.apply('tse', w.symbol, px0, fresh, pl) : { rows: mergeRows(px0, fresh), added: fresh.length, revised: [] }; px = a.rows; stats.rows += a.added; stats.revised += a.revised.length; if (pl.halt && !a.added) stats.halted++; } }
           else if (IG) IG.mark('tse', w.symbol, { at: Date.now(), need: 'none', added: 0, revised: 0 });
-          return ctFor(c, old && old.ct, px).then(function (ct) { return [px, ct, c]; }); }); })
-        .then(function (r) { var old = data[w.symbol], px = old && r[0] === old.px ? r[0].slice() : r[0], ct = (r[1] || []).slice(-90), rec = { px: px, ct: ct }; if (old && old.nav) rec.nav = old.nav; addLive(r[2], px, ct, w, rec); data[w.symbol] = rec; })
+          return ctFor(c, old && old.ct, px, !!(old && old.ctv === 2)).then(function (q) { return [px, q.ct, c, q.v2]; }); }); })
+        .then(function (r) { var old = data[w.symbol], px = old && r[0] === old.px ? r[0].slice() : r[0], ct = (r[1] || []).slice(-90), rec = { px: px, ct: ct }; if (r[3]) rec.ctv = 2; if (old && old.nav) rec.nav = old.nav; addLive(r[2], px, ct, w, rec); data[w.symbol] = rec; })
         .catch(function (e) {
           // an instrument the registry added that has no daily history at TSETMC is not a failed update: it is set aside with the reason
           // (checked again in a week) instead of being reported as an error on every update
@@ -345,7 +376,7 @@
         var p = full ? tse.index(c).then(function (rows) { idxStats.full++; var o = IG ? IG.apply('idx', c, a, rows, null) : { rows: mergeRows(a, rows) }; if (IG && rows.length < 200) IG.mark('idx', c, { maxN: rows.length }); return o.rows; }) : Promise.resolve(a);
         return p.then(function (rows) { rows = rows.slice(-3000); var v = x.value > 0 ? x.value : (c === IDX.total && sess ? sess.idx.total : c === IDX.ew && sess ? sess.idx.ew : 0), d = x.date || (sess && sess.date);
           if (v > 0 && d) { var L = rows[rows.length - 1]; if (!L || L.date < d) { rows.push({ date: d, close: v, high: x.high || v, low: x.low || v, live: closed ? 0 : 1 }); idxStats.append++; } else if (L.date === d && L.live) { rows[rows.length - 1] = { date: d, close: v, high: x.high || v, low: x.low || v, live: closed ? 0 : 1 }; } }
-          put(c, rows); if (IG && !full) IG.mark('idx', c, { last: rows.length ? rows[rows.length - 1].date : null, n: rows.length, at: cpI.at || Date.now(), seen: Date.now() }); })
+          var fx = fixIdxScale(rows); rows = fx.rows; idxStats.scaleFixed = (idxStats.scaleFixed || 0) + fx.fixed; idxStats.scaleBreaks = (idxStats.scaleBreaks || 0) + fx.breaks; put(c, rows); if (IG && !full) IG.mark('idx', c, { last: rows.length ? rows[rows.length - 1].date : null, n: rows.length, at: cpI.at || Date.now(), seen: Date.now() }); })
           .catch(function (e) { idxStats.err++; errs.push('شاخص ' + x.name + ': ' + e.message); if (IG) IG.mark('idx', c, { err: String(e.message).slice(0, 120), errAt: Date.now() }); }).then(go); };
       return Promise.all([go(), go(), go()]);
     };
@@ -363,7 +394,7 @@
         S.meta.session = sess ? { date: sess.date, time: sess.time, state: sess.state, stateFa: sess.stateFa, open: sess.open, at: sess.at, n: sess.n, live: nLive } : S.meta.session || null;
         // order book snapshot of the session request, per symbol (directive 26 · 2): shown in the order ticket with its own time, never as live data
         if (sess && sess.by) { var BL = {}, bySym = {}; S.watch.forEach(function (w) { if (w.insCode) bySym[w.insCode] = w.symbol; }); Object.keys(sess.by).forEach(function (cd) { var q = sess.by[cd], sy = bySym[cd]; if (sy && q.bl && q.bl.length) BL[sy] = q.bl; }); S.bl = { at: sess.at, date: sess.date, time: sess.time, by: BL }; }
-        S.meta.incr = { at: Date.now(), plan: stats, idx: idxStats, n: list.length };
+        S.meta.incr = { at: Date.now(), plan: stats, idx: idxStats, n: list.length, ctRefetch: ctFixed };
         if (IG) IG.finish({ kind: 'tse', plan: stats, idx: idxStats, symbols: list.length, rowsAdded: stats.rows, revised: stats.revised });
         return errs; }, function (e) { if (IG) IG.finish({ kind: 'tse', err: e.message }); throw e; });
   }
@@ -732,7 +763,7 @@
   }
   if (root.document && root.setTimeout && !/role=engine/.test((root.location && root.location.search) || '')) setTimeout(function () { var run = function () { try { if (Hub.updateBusy && Hub.updateBusy()) return setTimeout(run, 30e3); deepOnOpen(); } catch (e) { /* never break the page */ } };
     run(); }, 40e3);
-  Hub.signals = { deepOnOpen: deepOnOpen, FEEDIDS: FEEDIDS, FAT: FAT, feed: feed, loadFeed: loadFeed, feedState: feedState, agesText: agesText, feeds: FEEDS, safeFetch: safeFetch, summErr: summErr, maxAgeH: maxAgeH, stampData: stampData, dataAge: dataAge, ageText: ageText, adjust: adjust, trendBlock: trendBlock, ewmaVol: ewmaVol, varRatio: varRatio, ichimoku: ichimoku, donchian: donchian, rsi: rsi, levels: levels, bs: bs, impliedVol: impliedVol, synth: synth, parseCSV: parseCSV,
+  Hub.signals = { fixIdxScale: fixIdxScale, deepOnOpen: deepOnOpen, FEEDIDS: FEEDIDS, FAT: FAT, feed: feed, loadFeed: loadFeed, feedState: feedState, agesText: agesText, feeds: FEEDS, safeFetch: safeFetch, summErr: summErr, maxAgeH: maxAgeH, stampData: stampData, dataAge: dataAge, ageText: ageText, adjust: adjust, trendBlock: trendBlock, ewmaVol: ewmaVol, varRatio: varRatio, ichimoku: ichimoku, donchian: donchian, rsi: rsi, levels: levels, bs: bs, impliedVol: impliedVol, synth: synth, parseCSV: parseCSV,
     stocks: { sample: stocksSample, run: stocksRun, fetch: stocksFetch, WATCH: WATCH, mergeWatch: mergeWatch, mergeUniverse: mergeUniverse }, gold: { sample: goldSample, run: goldRun, fetch: function (S, pr) { return tgjuFetch(S, keysOf(S, ['ons', 'price_dollar_rl']), pr); } }, fx: { sample: fxSample, run: fxRun, fetch: function (S, pr) { return tgjuFetch(S, keysOf(S, ['price_dollar_rl']), pr); } }, options: { sample: optSample, run: optRun, fetch: optFetch, shamsi: shamsi, UNDS: OPT_UNDS }, temporal: { sample: tempSample, run: tempRun, fetch: tempFetch } };
   var act = function (a) { return a.filter(function (x) { return x.active !== false && (x.symbol || x.key); }).length; };
   FEEDS.push({ id: 'sig-stocks', title: 'Stock Signals (TSE)', storeKey: 'hub.sigstocks.v1', sample: stocksSample, fetch: stocksFetch, size: function (S) { var L = Object.keys(S.data || {}).filter(function (k) { return k[0] !== '_' && S.data[k] && S.data[k].px; }).map(function (k) { return S.data[k].px.length; }).sort(function (a, b) { return a - b; }); return act(S.watch) + (isFa() ? ' نماد' : ' symbols') + (L.length ? (isFa() ? ' · تاریخچهٔ میانه ' : ' · median history ') + L[Math.floor(L.length / 2)] + (isFa() ? ' جلسه' : ' sessions') : ''); }, src: 'TSETMC + TGJU' });

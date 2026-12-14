@@ -329,7 +329,7 @@ def update_daily_history(ws, targets, top):
                     pick(row, "pClosing"), pick(row, "pDrCotVal"), pick(row, "priceYesterday"),
                     pick(row, "qTotTran5J"), pick(row, "qTotCap"), pick(row, "zTotTran"),
                     pick(f, "buy_I_Volume", "buyIVolume"), pick(f, "sell_I_Volume", "sellIVolume"),
-                    pick(f, "buy_CountI", "buyCountI"), pick(f, "sell_CountI", "sellCountI"),
+                    pick(f, "buy_CountI", "buy_I_Count", "buyCountI"), pick(f, "sell_CountI", "sell_I_Count", "sellCountI"),
                     pick(f, "buy_N_Volume", "buyNVolume"), pick(f, "sell_N_Volume", "sellNVolume")]
             for i, v in enumerate(vals):
                 c = ws.cell(row=r, column=i + 1, value=v)
