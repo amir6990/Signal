@@ -18,6 +18,7 @@ for (const p of C) {
     const r = await fetch(API + p, { signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json', origin: 'https://amir6990.github.io' } });
     const t = await r.text(); let keys = '';
     try { const j = JSON.parse(t); keys = Object.keys(j).map((k) => k + (Array.isArray(j[k]) ? `[${j[k].length}]` : '')).join(','); } catch {}
+    if (/OptionMarketWatch\/0/.test(p)) { try { const j = JSON.parse(t).instrumentOptMarketWatch; console.log('OPTROW ' + JSON.stringify(j[0])); console.log('OPTROW2 ' + JSON.stringify(j[Math.floor(j.length / 2)])); } catch {} }
     console.log(`== ${p}\n   ${r.status} acao=${r.headers.get('access-control-allow-origin')} len=${t.length} keys=${keys}\n   ${t.slice(0, 260).replace(/\s+/g, ' ')}`);
   } catch (e) { console.log(`== ${p}\n   failed: ${e.message}`); }
 }

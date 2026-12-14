@@ -39,7 +39,8 @@
   /* ---------- data ---------- */
   function load(ins) {
     X = { ins: ins, raw: null, err: null };
-    return api.tse('ClosingPrice/GetClosingPriceDailyList/' + ins + '/0', 60000).then(function (j) {
+    var get = function () { return api.tse('ClosingPrice/GetClosingPriceDailyList/' + ins + '/0', 60000); };
+    return get().catch(function () { return new Promise(function (r) { setTimeout(r, 2500); }).then(get); }).then(function (j) {
       if (X.ins !== ins) return;
       var D = (j.closingPriceDaily || []).filter(function (x) { return x.pClosing > 0 && x.priceMax > 0 && x.priceMin > 0; }).sort(function (a, c) { return a.dEven - c.dEven; });
       // drop repeated dates (TSETMC sometimes lists a session twice)
@@ -48,7 +49,7 @@
       var f = 1, F = new Array(U.length); F[U.length - 1] = 1;
       for (var i = U.length - 1; i > 0; i--) { var py = U[i].priceYesterday, pc = U[i - 1].pClosing; if (py > 0 && pc > 0 && py !== pc) f *= py / pc; F[i - 1] = f; }
       X.raw = U.map(function (x, k) { return { t: ymd(x.dEven), d: x.dEven, f: F[k], o: x.priceFirst > 0 ? x.priceFirst : x.priceYesterday, h: x.priceMax, l: x.priceMin, pc: x.pClosing, lt: x.pDrCotVal > 0 ? x.pDrCotVal : x.pClosing, v: x.qTotTran5J || 0, val: x.qTotCap || 0, n: x.zTotTran || 0 }; });
-    }).catch(function () { if (X.ins === ins) X.err = 1; });
+    }).catch(function (e) { if (X.ins === ins) X.err = (e && e.message) || 'خطا'; if (window.console) console.error('ta load: ' + X.err); });
   }
   function bars() {
     var R = X.raw || [], key = S.close, adj = S.adj !== 0;
@@ -143,7 +144,7 @@
   function draw() {
     kill();
     var r = api.by(X.ins) || {}, name = r.s || '', full = r.n || '';
-    if (X.err || !X.raw) { el.innerHTML = '<section class="card span12"><div class="empty">سابقهٔ قیمت این نماد از TSETMC نرسید. صفحه را دوباره باز کنید.</div></section>'; return; }
+    if (X.err || !X.raw) { el.innerHTML = '<section class="card span12"><div class="empty">سابقهٔ قیمت این نماد از TSETMC نرسید (' + esc(String(X.err || '')) + '). <a class="accent" href="#/ta/' + esc(X.ins) + '" data-ta-retry>دوباره تلاش کنید</a>.</div></section>'; return; }
     if (!window.LightweightCharts) { el.innerHTML = '<section class="card span12"><div class="empty">کتابخانهٔ نمودار باز نشد. صفحه را دوباره باز کنید.</div></section>'; return; }
     var B = bars(); if (B.length < 2) { el.innerHTML = '<section class="card span12"><div class="empty">سابقهٔ کافی برای نمودار نیست.</div></section>'; return; }
     var I = calc(B), last = B[B.length - 1];
@@ -260,6 +261,7 @@
   /* ---------- events ---------- */
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target) || !/^#\/ta/.test(location.hash)) return;
+    if (e.target.closest('[data-ta-retry]')) { e.preventDefault(); X = { ins: null, raw: null, err: null }; render(['ta', location.hash.split('/')[2]], el, api); return; }
     var g = e.target.closest('[data-ta-go]');
     if (g) { var v = (document.getElementById('tq').value || '').trim(), r = api.bySym(v) || api.rows().filter(function (x) { return x.s.indexOf(v) === 0 || x.n.indexOf(v) >= 0; })[0]; if (r) location.hash = '#/ta/' + r.ins; return; }
     var t = e.target.closest('[data-ta] [data-v]'); if (!t) return;
