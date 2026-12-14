@@ -19,5 +19,5 @@ jobs:
       - run: node scripts/mobile/marketdash.mjs --live marketlive.json --out marketdash.json
       # the files in the log, compressed (artifact downloads are not reachable from where the dashboard is checked)
       - run: |
-          echo "LIVE-B64 $(gzip -9c marketlive.json | base64 -w0)"
-          echo "DASH-B64 $(gzip -9c marketdash.json | base64 -w0)"
+          gzip -9c marketlive.json | base64 -w0 | fold -w 3000 | sed 's/^/LIVE /'
+          gzip -9c marketdash.json | base64 -w0 | fold -w 3000 | sed 's/^/DASH /' 
