@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var BASE = new URL('../data/', location.href).href;
-  var VERSION = '6';
+  var VERSION = '7';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var view = $('#view'), title = $('#title'), back = $('#back'), tabs = $('#tabs'), sheet = $('#sheet');
 
@@ -299,7 +299,31 @@
         '<tr><th>جلوتر از کل بازار در همان روزها</th>' + cell(va && va.avg, 'r') + cell(vm && vm.avg, 'r') + '</tr></table>';
       h += key === 'models' ? '' : verdict(E) ? '<p class="small good">نتیجهٔ آزمون: بهتر از کل بازار بود.</p>' : '<p class="small crit"><b>نتیجهٔ آزمون: بهتر از کل بازار نبود.</b> این فهرست آزمون را رد کرده و دستور معتبر نیست.</p>';
     } else if (key !== 'models') h += '<p class="small">سابقهٔ آزمون این فهرست هنوز منتشر نشده است.</p>';
+    if (key === 'models') h += gateBlock();
     return h + '<details><summary>روش و آزمون</summary><p class="small">' + esc(how) + '</p><p class="small">آزمون رو‌به‌جلو روی دادهٔ گذشته: هر روز فقط با دانستهٔ همان روز؛ خرید با قیمت پایانی روز اجرا اگر صف خرید نبود، فروش ۱۰ جلسه بعد (اگر صف فروش بود، اولین روز بعد از آن)، پس از هزینهٔ ۱٫۲۵٪. «کل بازار» همین معامله روی همهٔ سهم‌های نقدشونده است.</p></details></div>';
+  }
+  function gateBlock() {   // shadow test of the "don't buy in a falling market" rule; it does not change the desk list
+    var R = D.rank, G = R && R.gate; if (!G || !G.eval) return '';
+    var fresh = D.desk && D.desk.meta && String(R.asOf) === String(D.desk.meta.asOf || '').replace(/-/g, '');
+    var st = !fresh ? 'وضع جلسهٔ بعد هنوز ساخته نشده است.' : G.open
+      ? 'جلسهٔ بعد: <b class="good">باز</b>؛ این قاعده هم خرید می‌کرد.'
+      : 'جلسهٔ بعد: <b class="crit">بسته</b>؛ این قاعده خرید نمی‌کرد و نقد می‌ماند.';
+    if (fresh) st += ' بازار در ۵ جلسهٔ اخیر <bdi class="num">' + pct(G.m5, 1, true) + '</bdi> و در ۲۰ جلسه <bdi class="num">' + pct(G.m20, 1, true) + '</bdi>.';
+    function tab(e, title) {
+      if (!e) return '';
+      return '<tr><th colspan="3" class="era">' + title + '</th></tr>' +
+        '<tr><th>روزهایی که خرید مجاز بود</th>' + cell(e.open, 'p') + '<td><bdi class="num">' + pct(1, 0) + '</bdi></td></tr>' +
+        '<tr><th>میانگین خالص هر معامله</th>' + cell(e.trade_open, 'r') + cell(e.trade_all, 'r') + '</tr>' +
+        '<tr><th>میانگین هر روز در دوره‌های افت بازار</th>' + cell(e.down_gate, 'r') + cell(e.down_all, 'r') + '</tr>' +
+        '<tr><th>مرز ۱۰٪ بدترین روزها</th>' + cell(e.p10_gate, 'n') + cell(e.p10_all, 'n') + '</tr>';
+    }
+    var E = G.eval, live = E.live;
+    return '<details class="gate"><summary>قاعدهٔ «در بازار نزولی نخر» · در حال آزمون</summary>' +
+      '<p class="small">این قاعده فهرست خرید را تغییر نمی‌دهد و فقط کنار آن آزموده می‌شود. قاعده: فقط وقتی خرید شود که میانگین هم‌وزن سهم‌های نقدشونده در ۵ و ۲۰ جلسهٔ اخیر بالا رفته باشد.</p>' +
+      '<p class="small">' + st + '</p>' +
+      '<table class="rec"><tr><th></th><th>با قاعده</th><th>بدون قاعده</th></tr>' + tab(E.y1400, 'از ۱۴۰۰') + tab(E.m12, '۱۲ ماه اخیر') + tab(live, 'کارنامهٔ زنده از ۲۴ آذر ۱۴۰۵') + '</table>' +
+      (live ? '' : '<p class="small">کارنامهٔ زنده از ۲۴ آذر ۱۴۰۵ شروع می‌شود و اولین نتیجه‌اش حدود ۱۱ جلسه بعد می‌رسد.</p>') +
+      '<p class="small">روزهای بسته در آزمون بازدهی صفر حساب شده‌اند. این قاعده از میان سه قاعدهٔ از پیش تعیین‌شده بهترین بود، پس بخشی از نتیجهٔ گذشته‌اش ممکن است شانس باشد. سود را تضمین نمی‌کند.</p></details>';
   }
   var RANKTXT = {
     ta: ['فقط تحلیل تکنیکال', 'امتیاز ایچیموکو، روند زیگزاگ و فاصله تا حمایت و مقاومت؛ ۸ سهم برتر. مدل‌ها در آن نیستند.', 'امتیاز ثابتِ از پیش تعیین‌شده روی قیمت‌های تعدیل‌شده: ایچیموکو (بالا یا پایین ابر، تنکان نسبت به کیجون، رنگ ابر آینده)، جهت آخرین چرخش زیگزاگ (۳ برابر ATR) و فاصله تا مقاومت بالا منهای فاصله تا حمایت پایین. ۸ سهم نقدشونده با بیشترین امتیاز. مدل‌ها در آن نقشی ندارند.'],

@@ -110,6 +110,32 @@ def excess(M):   # paired by day against every liquid name
     return out
 for k in ('models', 'models8', 'ta', 'cmb'): EV[k]['vs_market'] = excess(SEL[k])
 
+# ---------- market gate "don't buy in a falling market" (fixed 14 Dec 2026, shadow test only: it does not change the desk) ----------
+# Open at the close of t when the equal-weight market of liquid names rose over both the last 5 and the last 20 sessions.
+# Closed -> the desk list would not buy that day (cash). Chosen as the best of three rules fixed before one test on
+# 14 Dec 2026 (the others: 20 sessions alone; share of sell locks below its 60-session median); the 'live' era starts the day after.
+rl = np.where(tr & liq, ret, np.nan); nl = np.isfinite(rl).sum(1)
+with np.errstate(invalid='ignore'): mr = np.where(nl > 20, np.nansum(rl, 1) / np.maximum(nl, 1), 0.0)
+MI = np.cumprod(1 + mr); M5 = np.full(T, np.nan); M20 = np.full(T, np.nan); M5[5:] = MI[5:] / MI[:-5] - 1; M20[20:] = MI[20:] / MI[:-20] - 1
+GOPEN = (M5 > 0) & (M20 > 0)
+lf = liq & FILL; nm = lf.sum(1)
+with np.errstate(invalid='ignore'): MKT = np.where(nm > 20, np.nansum(np.where(lf, NET + COST, 0), 1) / np.maximum(nm, 1), np.nan)
+def gstats():
+    out = {}; L = SEL['models']
+    for era, a, b in ERAS + (('live', 20261215, 99999999),):
+        days = [u for u in range(260, T - 1 - H) if a <= d[u] < b and (L[u] & FILL[u]).any()]
+        if len(days) < 1: continue
+        port = np.array([NET[u][L[u] & FILL[u]].mean() for u in days]); op = GOPEN[days]; g = np.where(op, port, 0.0)
+        dn = MKT[days] < 0
+        f = lambda x: round(float(x.mean()), 4) if len(x) else None
+        out[era] = dict(days=len(days), open=round(float(op.mean()), 3), trade_open=f(port[op]), trade_all=f(port),
+                        day_gate=f(g), day_all=f(port), down_days=int(dn.sum()), down_gate=f(g[dn]), down_all=f(port[dn]),
+                        p10_gate=round(float(np.percentile(g, 10)), 4), p10_all=round(float(np.percentile(port, 10)), 4))
+    return out
+GATE = dict(rule='EW liquid market up over the last 5 and the last 20 sessions', fixed=20261214, open=bool(GOPEN[T - 1]),
+            m5=round(float(M5[T - 1]), 4), m20=round(float(M20[T - 1]), 4), eval=gstats())
+print('gate', json.dumps(GATE, ensure_ascii=False))
+
 # ---------- today's lists (close of the last session in the panel) ----------
 t = T - 1; SYM = meta[:, 0]
 def today(score, mask, key):
@@ -120,7 +146,7 @@ def today(score, mask, key):
                         room=round(float(room[t, j]), 2), cup5=round(float(cup5[t, j]), 3) if np.isfinite(cup5[t, j]) else None,
                         inModels=bool(np.isfinite(cup5[t, j]) and cup5[t, j] >= 0.2), close=round(c0), entry=dict(lo=round(c0 * (1 - lim)), hi=round(c0 * (1 + lim))), horizon=H))
     return out
-store = dict(version=1, asOf=int(d[t]), method=dict(K=KTOP, H=H, cost=COST), eval=EV,
+store = dict(version=1, asOf=int(d[t]), method=dict(K=KTOP, H=H, cost=COST), eval=EV, gate=GATE,
              lists=dict(ta=today(ta, liq, 'ta'), cmb=today(cmb, base, 'cmb')))
 json.dump({'version': 1, 'stores': {'hub.tarank.v1': store}}, open(OUTJ, 'w'), ensure_ascii=False, separators=(',', ':'))
 print(json.dumps(EV, ensure_ascii=False))
