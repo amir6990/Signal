@@ -1,0 +1,237 @@
+/* دیده‌بان بازار · fundamental analysis and simulated financial statements (phase 5, second half).
+ * Routes: #/fa            valuation table of every listed share
+ *         #/fa/<insCode>  one share: TSETMC's EPS block, Codal letters and a projection model the user fills in
+ * Sources, read live by the browser:
+ *   ClosingPrice/GetMarketWatch            price and EPS per instrument (the EPS is the company's own forecast, the
+ *                                          same figure TSETMC shows as estimatedEPS; its P/E equals price ÷ that EPS)
+ *   Instrument/GetInstrumentInfo/{ins}     estimatedEPS, sectorPE, psr (sales per share), shares, sector
+ *   Codal/GetPreparedDataByInsCode/{n}/{ins}  titles and dates of the company's Codal letters
+ * Industry and market value come from the dashboard's own daily build (dash.json).
+ * Nothing here is our forecast. The projection model starts from sourced numbers only and every assumption is the
+ * user's; it is labelled as a projection. Codal statement figures need the desktop app in Iran, so the page says so. */
+(function () {
+  'use strict';
+  var M = window.MK; if (!M) return;
+  var fa = M.fa, num = M.num, pct = M.pct, esc = M.esc, tone = M.tone, b = M.b, toman = M.toman;
+  var api = null, el = null, W = null, Wload = null, Wt = 0, D = {};
+  var S = { ind: '', q: '', pos: false, sort: 'gap', dir: 1, lim: 80 };
+  var MW = 'ClosingPrice/GetMarketWatch?market=0&industrialGroup=&showTraded=false&withBestLimits=false&hEven=0&RefID=0';
+  var NA = '<span class="muted">—</span>';
+  function z(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function n0(v) { var x = typeof v === 'string' ? parseFloat(v) : v; return typeof x === 'number' && isFinite(x) ? x : null; }
+  function med(a) { if (!a.length) return null; a = a.slice().sort(function (x, y) { return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+  function card(span, title, sub, body, id) { return '<section class="card ' + span + '"' + (id ? ' id="' + id + '"' : '') + '><div class="hd"><h2>' + title + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>' + body + '</section>'; }
+  function boot(t) { return '<div class="boot"><div class="spin"></div><p>' + t + '</p></div>'; }
+  function hm(d) { return fa(d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })); }
+  var fD = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tehran' });
+  function jd(s) { var t = Date.parse(String(s || '') + '+03:30'); return t ? fa(fD.format(new Date(t))) : '—'; }
+
+  /* ---------- data ---------- */
+  function loadW(force) {
+    if (W && !force && Date.now() - Wt < 120000) return Promise.resolve(W);
+    if (Wload) return Wload;
+    Wload = api.tse(MW, 90000).catch(function () { return api.tse(MW, 90000); }).then(function (j) {
+      var L = [], by = {};
+      (j.marketwatch || []).forEach(function (x) {
+        var r0 = api.by(String(x.insCode)); if (!r0) return;           // keep the shares the dashboard lists
+        var p = x.pcl > 1 ? x.pcl : x.py > 1 ? x.py : null, eps = z(x.eps) || null;
+        var r = { ins: r0.ins, s: r0.s, n: r0.n, ind: r0.ind, mk: r0.mk, mcap: r0.mcap || null, v: r0.v || 0, p: p, eps: eps,
+          pe: p && eps > 0 ? p / eps : null, ey: p && eps ? eps / p : null };
+        L.push(r); by[r.ins] = r;
+      });
+      var g = {}; L.forEach(function (r) { if (r.pe) (g[r.ind] = g[r.ind] || []).push(r.pe); });
+      var im = {}; Object.keys(g).forEach(function (k) { if (g[k].length >= 3) im[k] = { m: med(g[k]), n: g[k].length }; });
+      L.forEach(function (r) { var o = im[r.ind]; r.im = o ? o.m : null; r.imn = o ? o.n : 0; r.gap = r.pe && r.im ? r.pe / r.im - 1 : null; });
+      W = { L: L, by: by, im: im, at: new Date() }; Wt = Date.now(); Wload = null; return W;
+    }).catch(function (e) { Wload = null; throw e; });
+    return Wload;
+  }
+  function loadOne(ins) {
+    var d = D[ins] = D[ins] || { ins: ins };
+    if (d.p && Date.now() - d.t < 300000) return d.p;
+    d.t = Date.now();
+    d.p = Promise.all([
+      api.tse('Instrument/GetInstrumentInfo/' + ins, 40000).then(function (j) { d.ii = j.instrumentInfo || {}; delete d.iiErr; }, function (e) { d.iiErr = e.message || 'خطا'; }),
+      api.tse('Codal/GetPreparedDataByInsCode/60/' + ins, 40000).then(function (j) { d.cd = j.preparedData || []; delete d.cdErr; }, function (e) { d.cdErr = e.message || 'خطا'; })
+    ]).then(function () { d.p = null; if (d.iiErr && d.cdErr) d.t = 0; return d; });
+    return d.p;
+  }
+
+  /* ---------- list ---------- */
+  function th(c) { return '<th class="' + (c[2] ? 'l ' : '') + 'srt' + (S.sort === c[0] ? ' on' : '') + '" data-fasort="' + c[0] + '">' + c[1] + (S.sort === c[0] ? (S.dir < 0 ? ' ▾' : ' ▴') : '') + '</th>'; }
+  function list() {
+    var q = S.q, L = W.L.filter(function (r) {
+      if (S.ind && r.ind !== S.ind) return false;
+      if (S.pos && !(r.eps > 0)) return false;
+      return !q || r.s.indexOf(q) >= 0 || r.n.indexOf(q) >= 0;
+    });
+    var k = S.sort, d = S.dir;
+    L.sort(function (a, c) {
+      var x = a[k], y = c[k];
+      if (k === 's' || k === 'n' || k === 'ind') return d * String(x).localeCompare(String(y), 'fa');
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return d * (x - y);
+    });
+    var withEps = W.L.filter(function (r) { return r.eps; }).length, pos = W.L.filter(function (r) { return r.eps > 0; }).length;
+    var allPe = med(W.L.filter(function (r) { return r.pe; }).map(function (r) { return r.pe; }));
+    var inds = Array.from(new Set(W.L.map(function (r) { return r.ind; }))).sort(function (a, c) { return a.localeCompare(c, 'fa'); });
+    var head = card('span12', 'تحلیل بنیادی', num(W.L.length) + ' سهم · TSETMC ساعت ' + b(hm(W.at)),
+      '<div class="stats">' +
+      '<div class="stat"><div class="t">سهم‌هایی که EPS پیش‌بینی دارند</div><div class="v">' + b(num(withEps)) + '</div><div class="s">' + b(num(pos)) + ' با سود، ' + b(num(withEps - pos)) + ' با زیان</div></div>' +
+      '<div class="stat"><div class="t">میانهٔ P/E بازار</div><div class="v">' + b(num(allPe, 1)) + '</div><div class="s">فقط سهم‌های سودده</div></div>' +
+      '<div class="stat"><div class="t">صنعت‌هایی که میانه دارند</div><div class="v">' + b(num(Object.keys(W.im).length)) + '</div><div class="s">صنعت با دست‌کم ۳ سهم سودده</div></div>' +
+      '</div>');
+    var tools = '<div class="tools"><input id="faq" placeholder="نماد یا نام" value="' + esc(S.q) + '">' +
+      '<select id="faind"><option value="">همهٔ صنعت‌ها</option>' + inds.map(function (x) { return '<option' + (x === S.ind ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
+      '<label class="chk"><input type="checkbox" id="fapos"' + (S.pos ? ' checked' : '') + '> فقط سودده</label></div>';
+    var cols = [['s', 'نماد', 1], ['ind', 'صنعت', 1], ['p', 'قیمت پایانی'], ['eps', 'EPS پیش‌بینی شرکت'], ['pe', 'P/E'], ['im', 'میانهٔ P/E صنعت'], ['gap', 'فاصله با میانه'], ['ey', 'بازده سود'], ['mcap', 'ارزش بازار'], ['v', 'ارزش معاملات']];
+    var rows = L.slice(0, S.lim).map(function (r) {
+      return '<tr><td class="l"><a class="symlink" href="#/fa/' + esc(r.ins) + '"><span class="sym">' + esc(r.s) + '</span><span class="sn">' + esc(r.n) + '</span></a></td>' +
+        '<td class="l"><span class="sm">' + esc(r.ind) + '</span></td>' +
+        '<td>' + (r.p ? b(num(r.p)) : NA) + '</td>' +
+        '<td>' + (r.eps ? b(num(r.eps), r.eps < 0 ? 'crit' : '') : NA) + '</td>' +
+        '<td>' + (r.pe ? b(num(r.pe, 1)) : r.eps < 0 ? '<span class="crit sm">زیان</span>' : NA) + '</td>' +
+        '<td>' + (r.im ? b(num(r.im, 1)) : NA) + '</td>' +
+        '<td>' + (r.gap != null ? b(pct(r.gap, 0), tone(-r.gap)) : NA) + '</td>' +
+        '<td>' + (r.ey != null ? b(pct(r.ey, 1, false), r.ey < 0 ? 'crit' : '') : NA) + '</td>' +
+        '<td>' + (r.mcap ? b(toman(r.mcap)) : NA) + '</td>' +
+        '<td>' + (r.v > 0 ? b(toman(r.v)) : NA) + '</td></tr>';
+    }).join('');
+    var body = tools + (L.length ? '<div class="scroll"><table class="rows"><thead><tr>' + cols.map(th).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (L.length > S.lim ? '<button class="btn more" data-fa="more">' + num(L.length - S.lim) + ' سهم دیگر</button>' : '') : '<div class="empty">سهمی با این شرط نیست.</div>') +
+      '<p class="note">EPS همان «EPS پیش‌بینی» است که TSETMC از پیش‌بینی خود شرکت نشان می‌دهد؛ ما آن را تخمین نمی‌زنیم. P/E = قیمت پایانی ÷ همین EPS. ' +
+      'میانهٔ صنعت از سهم‌های سوددهِ همین جدول حساب شده و صنعتی که کمتر از ۳ سهم سودده دارد میانه ندارد. «فاصله با میانه» منفی یعنی P/E سهم کمتر از میانهٔ صنعت است؛ ' +
+      'این فقط یک مقایسه است و نه نشانهٔ ارزندگی یا توصیهٔ معامله. صنعت و ارزش بازار از دادهٔ روزانهٔ خود داشبورد است. برای صورت مالی شبیه‌سازی‌شده روی نماد بزنید.</p>';
+    el.innerHTML = head + card('span12', 'جدول ارزش‌گذاری', num(L.length) + ' سهم', body);
+  }
+
+  /* ---------- one share ---------- */
+  var FIELDS = [
+    ['sales', 'فروش سال پایه', 'میلیارد تومان'], ['g', 'رشد فروش', '٪'], ['gm', 'حاشیهٔ سود ناخالص', '٪ فروش'], ['opex', 'هزینه‌های عمومی، اداری و فروش', '٪ فروش'],
+    ['oth', 'سایر درآمدها و هزینه‌ها (خالص)', 'میلیارد تومان'], ['fin', 'هزینهٔ مالی', 'میلیارد تومان'], ['tax', 'نرخ مالیات', '٪'], ['sh', 'تعداد سهام', 'سهم']
+  ];
+  function key(ins) { return 'fa-model-' + ins; }
+  function defaults(d) {
+    var ii = d.ii || {}, e = ii.eps || {}, sh = z(ii.zTitad), sps = n0(e.psr);
+    var base = { sales: sh && sps > 0 ? Math.round(sh * sps / 1e10) : null, g: 0, gm: null, opex: null, oth: 0, fin: 0, tax: 25, sh: sh };
+    return [Object.assign({}, base), Object.assign({}, base)];
+  }
+  function model(d) {
+    if (d.m) return d.m;
+    var saved = null; try { saved = JSON.parse(localStorage.getItem(key(d.ins)) || 'null'); } catch (x) {}
+    d.m = saved && saved.length === 2 ? saved : defaults(d); return d.m;
+  }
+  function run(a) {
+    if (!(a.sales > 0) || a.gm == null || a.opex == null || !(a.sh > 0)) return null;
+    var s = a.sales * (1 + (a.g || 0) / 100), gp = s * a.gm / 100, op = gp - s * a.opex / 100, pbt = op + (a.oth || 0) - (a.fin || 0);
+    var tx = pbt > 0 ? pbt * (a.tax || 0) / 100 : 0, ni = pbt - tx;
+    return { s: s, gp: gp, ox: s * a.opex / 100, op: op, oth: a.oth || 0, fin: a.fin || 0, pbt: pbt, tx: tx, ni: ni, eps: ni * 1e10 / a.sh };
+  }
+  function bt(v) { return v == null ? NA : b(num(v), v < 0 ? 'crit' : ''); }
+  function one(ins) {
+    var d = D[ins] || { ins: ins }, r = W && W.by[ins], r0 = api.by(ins) || {}, ii = d.ii || {}, e = ii.eps || {};
+    var est = n0(e.estimatedEPS), spe = z(e.sectorPE), sps = n0(e.psr), sh = z(ii.zTitad), p = r && r.p;
+    var title = esc(r0.s || ii.lVal18AFC || ins) + ' · ' + esc(r0.n || ii.lVal30 || '');
+    var top = card('span12', title, '<a href="#/fa">جدول ارزش‌گذاری</a> · <a href="#/sym/' + esc(ins) + '">صفحهٔ نماد</a> · <a href="#/ta/' + esc(ins) + '">تکنیکال</a> · <a href="https://www.tsetmc.com/instInfo/' + esc(ins) + '" target="_blank" rel="noopener">TSETMC</a>',
+      d.iiErr && !d.ii ? '<div class="empty">اطلاعات این نماد از TSETMC نرسید (' + esc(d.iiErr) + '). <button class="btn sm" data-fa="reload">دوباره بخوان</button></div>' :
+      '<div class="stats">' +
+      '<div class="stat"><div class="t">قیمت پایانی</div><div class="v">' + (p ? b(num(p)) : '—') + '</div><div class="s">ریال</div></div>' +
+      '<div class="stat"><div class="t">EPS پیش‌بینی شرکت</div><div class="v">' + (est != null ? b(num(est), est < 0 ? 'crit' : '') : '—') + '</div><div class="s">ریال، از TSETMC</div></div>' +
+      '<div class="stat"><div class="t">P/E</div><div class="v">' + (p && est > 0 ? b(num(p / est, 1)) : est < 0 ? 'زیان' : '—') + '</div><div class="s">قیمت ÷ EPS پیش‌بینی</div></div>' +
+      '<div class="stat"><div class="t">P/E گروه در TSETMC</div><div class="v">' + (spe != null ? b(num(spe, 2)) : '—') + '</div><div class="s">' + esc((ii.sector && ii.sector.lSecVal || '').trim()) + '</div></div>' +
+      '<div class="stat"><div class="t">فروش هر سهم</div><div class="v">' + (sps > 0 ? b(num(sps)) : '—') + '</div><div class="s">ستون psr در TSETMC؛ P/S ' + (p && sps > 0 ? b(num(p / sps, 2)) : '—') + '</div></div>' +
+      '<div class="stat"><div class="t">تعداد سهام</div><div class="v sm">' + (sh ? b(M.cnt(sh)) : '—') + '</div><div class="s">ارزش بازار ' + (r0.mcap ? b(toman(r0.mcap)) : '—') + '</div></div>' +
+      '</div>');
+    el.innerHTML = top + modelCard(d, p, est, spe) + codal(d);
+  }
+  function modelCard(d, p, est, spe) {
+    if (!d.ii) return d.iiErr ? '' : card('span12', 'صورت سود و زیان شبیه‌سازی‌شده', '', boot('در حال خواندن…'));
+    var m = model(d), R = m.map(run);
+    var inp = FIELDS.map(function (f) {
+      return '<tr><td class="l">' + f[1] + ' <span class="dim sm">' + f[2] + '</span></td>' + m.map(function (a, i) {
+        return '<td><input class="fain" inputmode="decimal" data-fam="' + i + '" data-fak="' + f[0] + '" value="' + (a[f[0]] == null ? '' : esc(String(a[f[0]]))) + '" placeholder="وارد کنید"></td>';
+      }).join('') + '</tr>';
+    }).join('');
+    function line(t, k, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + t + '</td>' + R.map(function (x) { return '<td>' + (x ? bt(x[k]) : NA) + '</td>'; }).join('') + '</tr>'; }
+    var out = line('فروش', 's') + line('سود ناخالص', 'gp') + line('هزینه‌های عمومی، اداری و فروش', 'ox') + line('سود عملیاتی', 'op') +
+      line('سایر درآمدها و هزینه‌ها', 'oth') + line('هزینهٔ مالی', 'fin') + line('سود پیش از مالیات', 'pbt') + line('مالیات', 'tx') + line('سود خالص', 'ni') +
+      '<tr><td class="l"><b>EPS شبیه‌سازی‌شده (ریال)</b></td>' + R.map(function (x) { return '<td>' + (x ? b(num(x.eps), x.eps < 0 ? 'crit' : 'accent') : NA) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td class="l">P/E با قیمت امروز</td>' + R.map(function (x) { return '<td>' + (x && p && x.eps > 0 ? b(num(p / x.eps, 1)) : NA) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td class="l">در برابر EPS پیش‌بینی شرکت</td>' + R.map(function (x) { return '<td>' + (x && est > 0 ? b(pct(x.eps / est - 1, 0), tone(x.eps / est - 1)) : NA) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td class="l">EPS × P/E گروه</td>' + R.map(function (x) { return '<td>' + (x && x.eps > 0 && spe > 0 ? b(num(x.eps * spe)) : NA) + '</td>'; }).join('') + '</tr>';
+    var need = R.every(function (x) { return !x; }) ? '<p class="note">برای دیدن نتیجه، حاشیهٔ سود ناخالص و هزینه‌های عمومی را از آخرین صورت مالی شرکت در کدال وارد کنید. ' +
+      (m[0].sales > 0 && est != null && m[0].sh ? 'حاشیهٔ سود خالصی که پیش‌بینی خود شرکت نشان می‌دهد: ' + b(pct(est * m[0].sh / (m[0].sales * 1e10), 1, false)) + ' (EPS پیش‌بینی × تعداد سهام ÷ فروش).' : '') + '</p>' : '';
+    var sens = sensitivity(m[0], p);
+    return card('span12', 'صورت سود و زیان شبیه‌سازی‌شده', 'پیش‌بینی بر پایهٔ فرض‌های شما، نه دادهٔ رسمی',
+      '<div class="scroll"><table class="rows fam"><thead><tr><th class="l">فرض</th><th>سناریو ۱</th><th>سناریو ۲</th></tr></thead><tbody>' + inp + '</tbody></table></div>' +
+      '<div class="tools"><button class="btn sm" data-fa="save">ذخیره در این مرورگر</button><button class="btn sm" data-fa="copy">سناریو ۱ را در ۲ بریز</button><button class="btn sm" data-fa="reset">بازگشت به عددهای TSETMC</button></div>' +
+      '<div class="scroll"><table class="rows"><thead><tr><th class="l">نتیجه (میلیارد تومان)</th><th>سناریو ۱</th><th>سناریو ۲</th></tr></thead><tbody>' + out + '</tbody></table></div>' + need + sens +
+      '<p class="note">عددهای از پیش پرشده فقط از TSETMC است: تعداد سهام، و فروش سال پایه = ستون psr × تعداد سهام (TSETMC دورهٔ این فروش را نمی‌گوید). نرخ مالیات ۲۵٪ نرخ عمومی مادهٔ ۱۰۵ قانون مالیات‌های مستقیم است؛ ' +
+      'شرکت‌های بورسی و فرابورسی ممکن است تخفیف داشته باشند، پس آن را تغییر دهید. بقیهٔ فرض‌ها با شماست. «EPS × P/E گروه» فقط حاصل‌ضرب دو عدد است و قیمت هدف یا پیش‌بینی ما نیست. ' +
+      'صورت‌های مالی تاریخی از کدال می‌آید و کدال از بیرون ایران پاسخ نمی‌دهد؛ وقتی ماژول کدال در برنامهٔ دسکتاپ شما فعال شود، جدول سال‌های گذشته کنار این مدل می‌نشیند.</p>');
+  }
+  function sensitivity(a, p) {
+    if (!run(a)) return '';
+    var gs = [-10, -5, 0, 5, 10], ms = [-2, -1, 0, 1, 2];
+    var h = '<tr><th class="l">رشد فروش ← / حاشیهٔ ناخالص ↓</th>' + gs.map(function (g) { return '<th>' + b(fa((a.g || 0) + g) + '٪') + '</th>'; }).join('') + '</tr>';
+    var rows = ms.map(function (dm) {
+      return '<tr><td class="l">' + b(fa(+(a.gm + dm).toFixed(1)) + '٪') + '</td>' + gs.map(function (g) {
+        var x = run(Object.assign({}, a, { g: (a.g || 0) + g, gm: a.gm + dm })); return '<td>' + (x ? b(num(x.eps), x.eps < 0 ? 'crit' : dm === 0 && g === 0 ? 'accent' : '') : NA) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    return '<h3 class="sub">حساسیت EPS سناریو ۱ (ریال)</h3><div class="scroll"><table class="rows"><thead>' + h + '</thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function kind(t) { return /صورت.{0,6}مالی/.test(t) ? 'صورت‌های مالی' : /فعالیت ماهانه/.test(t) ? 'گزارش فعالیت ماهانه' : /مجمع|افزایش سرمایه|سود نقدی|تقسیم سود/.test(t) ? 'مجمع و سرمایه' : 'سایر'; }
+  function codal(d) {
+    if (!d.cd) return card('span12', 'نامه‌های کدال', '', d.cdErr ? '<div class="empty">فهرست نامه‌ها از TSETMC نرسید (' + esc(d.cdErr) + ').</div>' : boot('در حال خواندن…'));
+    var g = {}; d.cd.forEach(function (x) { var k = kind(x.title || ''); (g[k] = g[k] || []).push(x); });
+    var order = ['صورت‌های مالی', 'گزارش فعالیت ماهانه', 'مجمع و سرمایه', 'سایر'];
+    var body = order.filter(function (k) { return g[k]; }).map(function (k) {
+      return '<h3 class="sub">' + k + ' · ' + num(g[k].length) + '</h3><table class="rows"><tbody>' + g[k].map(function (x) {
+        var f = [x.hasHtmlReport ? 'متن' : '', x.hasExcelReport ? 'اکسل' : '', x.hasPDFReport ? 'PDF' : ''].filter(Boolean).join('، ');
+        return '<tr><td class="l">' + esc(x.title || '') + '</td><td>' + b(jd(x.publishDateTime_Gregorian)) + '</td><td class="dim sm">' + esc(f) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }).join('') || '<div class="empty">TSETMC برای این نماد نامه‌ای نداد.</div>';
+    return card('span12', 'نامه‌های کدال', num(d.cd.length) + ' نامهٔ اخیر از TSETMC', body +
+      '<p class="note">عنوان و تاریخ انتشار از TSETMC است و گروه‌بندی را ما از روی عنوان کرده‌ایم. TSETMC در این پاسخ نشانی نامه در کدال را نمی‌دهد، پس متن نامه را از صفحهٔ همین نماد در TSETMC یا در کدال باز کنید.</p>');
+  }
+
+  /* ---------- routing and events ---------- */
+  function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(decodeURIComponent); }
+  function go() { if (location.hash.indexOf('#/fa') !== 0) return; var R = route(); if (R[1]) one(R[1]); else list(); }
+  function render(R, target, A) {
+    api = A; el = target;
+    if (R[1]) {
+      var ins = R[1]; if (!D[ins] || !D[ins].ii) el.innerHTML = boot('در حال خواندن اطلاعات نماد از TSETMC…'); else go();
+      Promise.all([loadOne(ins), loadW(false).catch(function () {})]).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) go(); });
+      return;
+    }
+    if (!W) el.innerHTML = boot('در حال خواندن دیده‌بان بازار از TSETMC…'); else go();
+    loadW(!!W).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) go(); })
+      .catch(function (e) { if (!W) el.innerHTML = '<section class="card span12"><div class="empty">دیده‌بان بازار از TSETMC نرسید (' + esc(e && e.message || '') + '). <button class="btn sm" data-fa="reload">دوباره بخوان</button></div></section>'; });
+  }
+  function cur() { var R = route(); return R[1] && D[R[1]]; }
+  document.addEventListener('click', function (e) {
+    if (!el || !el.contains(e.target) || location.hash.indexOf('#/fa') !== 0) return;
+    var t, d = cur();
+    if ((t = e.target.closest('[data-fa="reload"]'))) { var R = route(); if (R[1]) { D[R[1]] = null; delete D[R[1]]; } else W = null; render(R, el, api); return; }
+    if ((t = e.target.closest('[data-fasort]'))) { var k = t.getAttribute('data-fasort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 's' || k === 'ind' || k === 'pe' || k === 'gap' ? 1 : -1; } list(); return; }
+    if ((t = e.target.closest('[data-fa="more"]'))) { S.lim += 150; list(); return; }
+    if (!d) return;
+    if ((t = e.target.closest('[data-fa="save"]'))) { try { localStorage.setItem(key(d.ins), JSON.stringify(model(d))); t.textContent = 'ذخیره شد'; } catch (x) { t.textContent = 'ذخیره نشد'; } return; }
+    if ((t = e.target.closest('[data-fa="copy"]'))) { d.m[1] = Object.assign({}, model(d)[0]); one(d.ins); return; }
+    if ((t = e.target.closest('[data-fa="reset"]'))) { d.m = defaults(d); try { localStorage.removeItem(key(d.ins)); } catch (x) {} one(d.ins); }
+  });
+  document.addEventListener('change', function (e) {
+    if (!el || !el.contains(e.target) || location.hash.indexOf('#/fa') !== 0) return;
+    if (e.target.id === 'faind') { S.ind = e.target.value; S.lim = 80; list(); return; }
+    if (e.target.id === 'fapos') { S.pos = e.target.checked; S.lim = 80; list(); return; }
+    var d = cur(); if (!d || !e.target.matches('.fain')) return;
+    var i = +e.target.getAttribute('data-fam'), k = e.target.getAttribute('data-fak'), raw = e.target.value.replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); }).replace(/[٬,]/g, '').replace('٫', '.').trim();
+    var v = raw === '' ? null : parseFloat(raw); model(d)[i][k] = isFinite(v) ? v : null; one(d.ins);
+  });
+  document.addEventListener('input', function (e) {
+    if (!el || !el.contains(e.target) || !W || e.target.id !== 'faq') return;
+    S.q = e.target.value.trim(); var pos = e.target.selectionStart; list(); var i = document.getElementById('faq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
+  });
+  window.MarketFundamental = { render: render };
+})();

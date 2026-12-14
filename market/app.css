@@ -214,3 +214,8 @@ table.chain tr.atm td { border-top: 1px solid var(--accent); border-bottom: 1px 
 table.funds tr.dim td { opacity: .55; }
 .chk { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
 td .sm { font-size: 11px; }
+
+/* fundamental (phase 5) */
+table.fam input.fain { width: 9em; max-width: 100%; background: var(--panel2); color: var(--fg); border: 1px solid var(--line2); border-radius: 4px; padding: 4px 6px; font: inherit; text-align: left; direction: ltr; }
+table.fam input.fain:focus { outline: none; border-color: var(--accent); }
+h3.sub { font-size: 13px; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }

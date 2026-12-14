@@ -15,7 +15,7 @@
   var MW = 'ClosingPrice/GetMarketWatch?market=0&industrialGroup=&showTraded=false&withBestLimits=false&hEven=0&RefID=0';
   function z(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
   function nz(s) { return String(s == null ? '' : s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim(); }
-  function grp(n) { return /^سلف/.test(n) ? 'سلف موازی' : /^صندوق/.test(n) ? 'صندوق کالایی' : /^گواهی/.test(n) ? 'گواهی سپرده' : /^(اختیار|آتی)/.test(n) ? 'اختیار و آتی' : 'سایر'; }
+  function grp(n) { return /^سلف/.test(n) ? 'سلف موازی' : /^صندوق/.test(n) ? 'صندوق کالایی' : /^گواهی/.test(n) ? 'گواهی سپرده' : /^(اختیار|آتی)/.test(n) ? 'اختیار و آتی' : /^بار[ ‌]?(پایه|زمستان|میان|اوج|کم)/.test(n) ? 'برق (بار)' : 'سایر'; }
   function hm(d) { return fa(d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })); }
   var fD = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' });
   function jd(g) { var s = String(g); return s.length === 8 ? fa(fD.format(new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))))) : '—'; }
@@ -64,14 +64,14 @@
   var XC = [['s', 'نماد', 0], ['n', 'نام', 0], ['g', 'گروه', 0], ['close', 'قیمت پایانی', 1], ['ch', 'تغییر', 1], ['last', 'آخرین معامله', 1], ['lo', 'کمترین', 1], ['hi', 'بیشترین', 1], ['tr', 'تعداد معامله', 1], ['vol', 'حجم', 1], ['val', 'ارزش', 1], ['bid', 'بهترین خرید', 1], ['ask', 'بهترین فروش', 1]];
   function xcell(r, k) {
     if (k === 's') return src(r.ins, r.s); if (k === 'n') return '<span class="muted">' + esc(r.n) + '</span>'; if (k === 'g') return esc(r.g);
-    if (k === 'ch') return r.ch == null ? '<span class="muted">—</span>' : b(pct(r.ch, 1), tone(r.ch)); if (k === 'val') return b(toman(r.val));
+    if (k === 'ch') return r.ch == null ? '<span class="muted">—</span>' : b(pct(r.ch, 1), tone(r.ch)); if (k === 'val') return r.val > 0 ? b(toman(r.val)) : '<span class="muted">—</span>';
     return r[k] == null ? '<span class="muted">—</span>' : b(num(r[k]));
   }
   function exch() {
     var all = W.L.filter(function (r) { return r.flow === S.tab; });
     var G = {}; all.forEach(function (r) { var g = G[r.g] || (G[r.g] = { n: 0, t: 0, val: 0 }); g.n++; if (r.tr > 0) g.t++; g.val += r.val; });
     var L = sortL(all.filter(function (r) { return (!S.grp || r.g === S.grp) && (!S.traded || r.tr > 0) && (!S.q || r.s.indexOf(S.q) >= 0 || r.n.indexOf(S.q) >= 0); }));
-    var stats = Object.keys(G).sort(function (a, c) { return G[c].val - G[a].val; }).map(function (k) { var g = G[k]; return '<button class="stat fk' + (S.grp === k ? ' on' : '') + '" data-cg="' + esc(k) + '"><div class="t">' + esc(k) + ' · ' + num(g.n) + ' نماد</div><div class="v sm">' + b(toman(g.val)) + '</div><div class="s">' + num(g.t) + ' نماد معامله شد</div></button>'; }).join('');
+    var stats = Object.keys(G).sort(function (a, c) { return G[c].val - G[a].val; }).map(function (k) { var g = G[k]; return '<button class="stat fk' + (S.grp === k ? ' on' : '') + '" data-cg="' + esc(k) + '"><div class="t">' + esc(k) + ' · ' + num(g.n) + ' نماد</div><div class="v sm">' + (g.val > 0 ? b(toman(g.val)) : '<span class="muted">—</span>') + '</div><div class="s">' + num(g.t) + ' نماد معامله شد</div></button>'; }).join('');
     var tools = '<div class="tools"><input id="cq" type="search" placeholder="نماد یا نام" value="' + esc(S.q) + '"><label class="chk"><input type="checkbox" id="ctr"' + (S.traded ? ' checked' : '') + '> فقط معامله‌شده‌های امروز</label>' + (S.grp ? '<button class="btn sm" data-cg="">همهٔ گروه‌ها</button>' : '') + '</div>';
     var body = L.slice(0, S.lim).map(function (r) { return '<tr>' + XC.map(function (c) { return '<td' + (c[2] ? ' class="l"' : '') + '>' + xcell(r, c[0]) + '</td>'; }).join('') + '</tr>'; }).join('');
     var tot = all.reduce(function (s, r) { return s + r.val; }, 0);
@@ -88,7 +88,7 @@
     if (k === 'ch' || k === 'basis') return r[k] == null ? '<span class="muted">—</span>' : b(pct(r[k], 1), tone(r[k]));
     if (k === 'carry') return r.carry == null ? '<span class="muted">—</span>' : b(pct(r.carry, 0), tone(r.carry));
     if (k === 'doi') return r.doi == null ? '<span class="muted">—</span>' : b((r.doi > 0 ? '+' : r.doi < 0 ? '−' : '') + num(Math.abs(r.doi)), tone(r.doi));
-    if (k === 'val') return b(toman(r.val)); return r[k] == null ? '<span class="muted">—</span>' : b(num(r[k]));
+    if (k === 'val') return r.val > 0 ? b(toman(r.val)) : '<span class="muted">—</span>'; return r[k] == null ? '<span class="muted">—</span>' : b(num(r[k]));
   }
   function fut() {
     var L = sortL(Fu.L.slice()), body = L.map(function (r) { return '<tr>' + FC.map(function (c) { return '<td' + (c[2] ? ' class="l"' : '') + '>' + fcell(r, c[0]) + '</td>'; }).join('') + '</tr>'; }).join('');

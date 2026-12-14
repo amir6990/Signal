@@ -24,9 +24,18 @@
   function load(force) {
     if (F && !force && Date.now() - Ft < 300000) return Promise.resolve(F);
     if (Fload) return Fload;
-    Fload = Promise.all(KINDS.map(function (k) {
-      return api.tse('Fund/GetFunds/' + k[0], 45000).then(function (j) { return { k: k[0], f: (j && j.funds) || [] }; }, function (e) { return { k: k[0], f: [], err: e.message || 'خطا' }; });
-    })).then(function (parts) {
+    // TSETMC answers this endpoint slowly when asked for all kinds at once, so read three kinds at a time and try each kind twice.
+    function one(k, n) {
+      return api.tse('Fund/GetFunds/' + k, 40000).then(function (j) { return { k: k, f: (j && j.funds) || [] }; },
+        function (e) { return n > 1 ? one(k, n - 1) : { k: k, f: [], err: e.message || 'خطا' }; });
+    }
+    function pool(list, size) {
+      var out = new Array(list.length), i = 0;
+      function next() { if (i >= list.length) return Promise.resolve(); var j = i++; return one(list[j][0], 2).then(function (r) { out[j] = r; return next(); }); }
+      var w = []; for (var c = 0; c < size; c++) w.push(next());
+      return Promise.all(w).then(function () { return out; });
+    }
+    Fload = pool(KINDS, 3).then(function (parts) {
       var L = [], by = {}, bad = [];
       parts.forEach(function (p) {
         if (p.err) bad.push(KN[p.k]);
