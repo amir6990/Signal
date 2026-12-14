@@ -2,8 +2,8 @@
  * The page: network first (so a new version shows on the next opening). App files: versioned (?v=), served from the cache.
  * Data (../data/*): network first, the last copy when offline.
  * Push (once switched on): every push shows a notification, as iOS requires; a tap opens the Action desk. */
-const V = 'hubm-5';
-const SHELL = ['./', './index.html', './app.js?v=5', './app.css?v=5', '../js/core/symta.js?v=5', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const V = 'hubm-6';
+const SHELL = ['./', './index.html', './app.js?v=6', './app.css?v=6', '../js/core/symta.js?v=6', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('hubm-') && k !== V && k !== V + '-data').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -58,5 +58,21 @@ ok('basket explained in plain words on the record page', /یک‌سوم در ط�
 w.location.hash = '#/'; await settle();
 ok('no "next session" wording left on home', !/پایانی\s+جلسه\S*\s+بعد|جلسه\S*\s+پس\s+از\s+[۰-۹]/.test(home), home.slice(0, 300));
 ok('rule average labelled once, not as a per-symbol forecast', /میانگین تاریخی/.test(home + prevTxt) && !/بازده مورد انتظار/.test(home + prevTxt));
+// three home tabs (2026-12-14): models / technical analysis / combined, each with its basis and its own record
+w.location.hash = '#/'; await settle();
+ok('home has the three tabs', [...w.document.querySelectorAll('#view .seg3 [data-v]')].map(b => b.dataset.v).join() === 'models,ta,cmb');
+ok('models tab states what it is built on', /پایه: فقط مدل‌ها/.test($('#view').textContent));
+const RK = fs.existsSync(path.join(HUB, 'data/tarank.json')) && JSON.parse(fs.readFileSync(path.join(HUB, 'data/tarank.json'), 'utf8')).stores['hub.tarank.v1'];
+for (const [v, name] of [['ta', 'فقط تحلیل تکنیکال'], ['cmb', 'مدل‌ها و تحلیل تکنیکال با هم']]) {
+  $('#view .seg3 [data-v="' + v + '"]').click(); await sleep(50); await settle(); const tx = $('#view').textContent;
+  ok('tab ' + v + ' states its basis', tx.includes('پایه: ' + name), tx.slice(0, 300));
+  ok('tab ' + v + ' shows its record from 1400 and the last 12 months', !RK || (/از ۱۴۰۰/.test(tx) && /۱۲ ماه اخیر/.test(tx)), tx.slice(0, 600));
+  const passed = RK && RK.eval[v].vs_market && RK.eval[v].vs_market.y1400 && RK.eval[v].vs_market.y1400.avg > 0 && RK.eval[v].vs_market.y1400.t_nonoverlap >= 2;
+  ok('tab ' + v + ' says plainly when it failed the test', !RK || passed || /بهتر از کل بازار نبود/.test(tx));
+  const rows = w.document.querySelectorAll('#view .row');
+  ok('tab ' + v + ' rows carry an entry range and exit', !rows.length || [...rows].every(r => /ورود/.test(r.textContent) && /فروش/.test(r.textContent)));
+  ok('tab ' + v + ' kept by the address', /v=/.test(w.location.hash));
+}
+$('#view .seg3 [data-v="models"]').click(); await sleep(50); await settle();
 console.log('home text sample:', $('#view').textContent.replace(/\s+/g, ' ').slice(0, 300));
 console.log(fail ? fail + ' failed' : 'all passed'); process.exit(fail ? 1 : 0);
