@@ -54,3 +54,8 @@
 .mk-det{padding:0 12px 12px}
 .mk-det svg{width:100%;height:46px;margin:0 0 8px}
 .mk-det .small{margin-top:6px}
+/* official totals table: label, value, volume, trades */
+.mk-mrow{display:grid;grid-template-columns:1.3fr 1fr .8fr .8fr;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;align-items:baseline}
+.mk-mrow.h{border-top:0;color:var(--muted);font-size:11px;padding-top:10px}
+.mk-mrow .n{color:var(--muted)}
+.mk-mrow span:not(.n){text-align:left;font-variant-numeric:tabular-nums}

@@ -1,7 +1,9 @@
 /* Finance Hub · iPhone web app · market dashboard (#/market).
  * Reads hub/data/marketdash.json (scripts/mobile/marketdash.mjs) and draws the whole market for one session:
- * headline indices, breadth and queues, money (shares and funds), industries, ranked lists, and what is estimated or missing.
- * Descriptive only: no buy or sell call, no forecast. Every list is a count or a ranking of published numbers.
+ * headline indices, official market totals, breadth and queues, individual money (shares and funds), industries, ranked lists.
+ * Every number is a published TSETMC figure or plain arithmetic on published figures; nothing is estimated. What TSETMC does not
+ * publish (individual money values while a session runs) is shown for the last settled session, with its date.
+ * Descriptive only: no buy or sell call, no forecast.
  * window.HubMarket = { render(md), wire(root) }; app.js loads the file and calls both. */
 (function () {
   'use strict';
@@ -48,20 +50,21 @@
   var ST = { list: 'up', sec: 'd', open: null };
   var LISTS = [
     ['up', 'بیشترین رشد امروز', 'c'], ['down', 'بیشترین افت امروز', 'c'], ['mUp', 'بیشترین رشد یک‌ماهه', 'm1'], ['mDown', 'بیشترین افت یک‌ماهه', 'm1'],
-    ['inflow', 'ورود پول حقیقی', 'net'], ['outflow', 'خروج پول حقیقی', 'net'], ['val', 'بیشترین ارزش معاملات', 'v'], ['trades', 'بیشترین تعداد معامله', 'tr'],
-    ['power', 'قدرت خریدار حقیقی', 'pw'], ['bq', 'صف‌های خرید', 'qv'], ['sq', 'صف‌های فروش', 'qv']
+    ['val', 'بیشترین ارزش معاملات', 'v'], ['trades', 'بیشترین تعداد معامله', 'tr'], ['mcap', 'بزرگ‌ترین ارزش بازار', 'mcap'],
+    ['bq', 'صف‌های خرید', 'qv'], ['sq', 'صف‌های فروش', 'qv'], ['inflow', 'ورود پول حقیقی', 'net'], ['outflow', 'خروج پول حقیقی', 'net'], ['power', 'قدرت خریدار حقیقی', 'pw']
   ];
   var LIST_NOTE = {
     up: 'فقط نمادهایی که دست‌کم ۱۰۰ میلیون تومان معامله داشته‌اند.', down: 'فقط نمادهایی که دست‌کم ۱۰۰ میلیون تومان معامله داشته‌اند.',
     mUp: 'بازده ۲۰ جلسهٔ اخیر، با احتساب افزایش سرمایه و سود نقدی.', mDown: 'بازده ۲۰ جلسهٔ اخیر، با احتساب افزایش سرمایه و سود نقدی.',
-    power: 'سرانهٔ خرید حقیقی تقسیم بر سرانهٔ فروش حقیقی؛ فقط نمادهای با دست‌کم ۱ میلیارد تومان معامله و ۲۰ خریدار و ۲۰ فروشنده، بدون نمادهای صف‌شده.',
-    bq: 'ارزش سفارش‌های ردیف اول صف خرید، از دفتر سفارش لحظهٔ عکس. تخمینی است.', sq: 'ارزش سفارش‌های ردیف اول صف فروش، از دفتر سفارش لحظهٔ عکس. تخمینی است.'
+    mcap: 'تعداد سهام منتشرشده ضرب در قیمت پایانی امروز.',
+    bq: 'بهترین قیمت خرید روی سقف مجاز روز و هیچ فروشنده‌ای در صف نیست. ارزش: قیمت ضرب در حجم سفارش‌های صف، از دفتر سفارش لحظهٔ خواندن داده.',
+    sq: 'بهترین قیمت فروش روی کف مجاز روز و هیچ خریداری در صف نیست. ارزش: قیمت ضرب در حجم سفارش‌های صف، از دفتر سفارش لحظهٔ خواندن داده.'
   };
 
   /* ---------- sections ---------- */
   function head(md) {
     var a = md.asOf || {}, c = md.coverage || {};
-    var state = a.open ? '<span class="mk-live"><i></i>حین بازار · ساعت ' + b(fa(a.time || '')) + '</span>' : '<span class="mk-closed">پایانی جلسه</span>';
+    var state = a.open ? '<span class="mk-live"><i></i>حین بازار · ساعت ' + b(fa(a.time || '')) + '</span>' : '<span class="mk-closed">' + esc(a.state || 'بسته') + ' · ساعت ' + b(fa(a.time || '')) + '</span>';
     return '<div class="mk-head"><div><b>جلسهٔ ' + b(fa(a.jdate || '')) + '</b>' + state + '</div><div class="small muted">' + b(num(c.traded)) + ' سهم از ' + b(num(c.shares)) + ' معامله شد · ' + b(num(c.fundsTraded)) + ' صندوق</div></div>';
   }
   function indices(md) {
@@ -89,25 +92,40 @@
     }
     return h + '</div>';
   }
+  function market(md) {
+    var K = md.market; if (!K) return '';
+    var row = function (t, o) { return o ? '<div class="mk-mrow"><span class="n">' + t + '</span><span>' + toman(o.val) + '</span><span>' + b(cnt(o.vol)) + '</span><span>' + b(cnt(o.tr)) + '</span></div>' : ''; };
+    var S = K.shares || {}, C = md.crowd;
+    return '<div class="sec"><span>بازار امروز</span><span class="small muted">رقم رسمی TSETMC</span></div><div class="card">' +
+      '<div class="mk-g3"><div class="w"><span>ارزش بازار بورس و فرابورس</span><b>' + toman(K.mcap) + '</b></div>' +
+      '<div><span>ارزش بازار بورس</span><b>' + toman(K.bourse && K.bourse.mcap) + '</b></div><div><span>ارزش بازار فرابورس</span><b>' + toman(K.fara && K.fara.mcap) + '</b></div><div><span>ارزش بازار سهم‌های معامله‌شده</span><b>' + toman(S.mcap) + '</b></div></div>' +
+      '<div class="mk-mrow h"><span class="n"></span><span>ارزش معاملات</span><span>حجم</span><span>تعداد معامله</span></div>' +
+      row('بورس، همهٔ اوراق', K.bourse) + row('فرابورس، همهٔ اوراق', K.fara) + row('سهام (' + fa(S.n || 0) + ' نماد)', S) +
+      (C ? '<div class="mk-legend">خریداران حقیقی امروز در سهام: <b>' + b(num(C.buyers)) + '</b> · فروشندگان حقیقی: <b>' + b(num(C.sellers)) + '</b> <span class="muted">(جمع تعداد هر نماد؛ کسی که چند سهم خریده چند بار شمرده می‌شود)</span></div>' : '') +
+      '</div>';
+  }
   function money(md) {
-    var M = md.money, S = M && M.shares; if (!S) return '';
-    var h = '<div class="sec"><span>پول در سهام</span></div><div class="card">' +
+    var M = md.money, S = M && M.shares;
+    if (!S) return '<div class="sec"><span>پول حقیقی</span></div><div class="card empty">ارقام قطعی پول حقیقی هیچ جلسهٔ اخیری هنوز کامل منتشر نشده است.</div>';
+    var when = M.today ? 'امروز، قطعی' : 'جلسهٔ ' + fa(M.jdate) + '، آخرین جلسهٔ قطعی';
+    var h = '<div class="sec"><span>پول حقیقی در سهام</span><span class="small muted">' + when + '</span></div><div class="card">' +
+      (M.today ? '' : '<div class="note" style="margin-top:0">TSETMC ارزش ریالی خرید و فروش حقیقی را فقط پس از تسویهٔ جلسه منتشر می‌کند؛ رقم امروز ساخته نمی‌شود.</div>') +
       '<div class="mk-g3">' +
-      '<div><span>ارزش معاملات</span><b>' + toman(S.val) + '</b></div><div><span>حجم</span><b>' + b(cnt(S.vol)) + '</b></div><div><span>تعداد معامله</span><b>' + b(cnt(S.tr)) + '</b></div>' +
-      '<div><span>پول حقیقی</span><b class="' + tone(S.net) + '">' + toman(S.net, true) + '</b></div><div><span>سرانهٔ خرید حقیقی</span><b>' + toman(S.pcb) + '</b></div><div><span>سرانهٔ فروش حقیقی</span><b>' + toman(S.pcs) + '</b></div>' +
-      '<div class="w"><span>قدرت خریدار حقیقی (سرانهٔ خرید ÷ سرانهٔ فروش)</span><b class="' + tone((S.pw || 1) - 1) + '">' + b(num(S.pw, 2)) + '</b></div></div>';
+      '<div><span>خرید حقیقی</span><b>' + toman(S.bi) + '</b></div><div><span>فروش حقیقی</span><b>' + toman(S.si) + '</b></div><div><span>ورود یا خروج پول حقیقی</span><b class="' + tone(S.net) + '">' + toman(S.net, true) + '</b></div>' +
+      '<div><span>سرانهٔ خرید حقیقی</span><b>' + toman(S.pcb) + '</b></div><div><span>سرانهٔ فروش حقیقی</span><b>' + toman(S.pcs) + '</b></div><div><span>قدرت خریدار حقیقی</span><b class="' + tone((S.pw || 1) - 1) + '">' + b(num(S.pw, 2)) + '</b></div></div>' +
+      '<div class="mk-legend muted">' + b(num(S.nFlow)) + ' سهم · سرانه: ارزش خرید (فروش) حقیقی تقسیم بر تعداد خریداران (فروشندگان) حقیقی · قدرت خریدار: سرانهٔ خرید ÷ سرانهٔ فروش</div>';
     var hs = M.hist || [];
     if (hs.length > 2) {
-      h += '<div class="mk-sub">ورود و خروج پول حقیقی به سهام، ۲۰ جلسهٔ اخیر</div>' + bars(hs.map(function (r) { return r[2]; }), [jshort(hs[0][0]), jshort(hs[hs.length - 1][0])]) +
-        '<div class="mk-legend">مجموع ۲۰ جلسه: ' + '<b class="' + tone(sum(hs, 2)) + '">' + toman(sum(hs, 2), true) + '</b> · ۵ جلسهٔ آخر: <b class="' + tone(sum(hs.slice(-5), 2)) + '">' + toman(sum(hs.slice(-5), 2), true) + '</b></div>';
+      h += '<div class="mk-sub">ورود و خروج پول حقیقی به سهام، ' + fa(hs.length) + ' جلسهٔ قطعی اخیر</div>' + bars(hs.map(function (r) { return r[2]; }), [jshort(hs[0][0]), jshort(hs[hs.length - 1][0])]) +
+        '<div class="mk-legend">مجموع ' + fa(hs.length) + ' جلسه: ' + '<b class="' + tone(sum(hs, 2)) + '">' + toman(sum(hs, 2), true) + '</b> · ۵ جلسهٔ آخر: <b class="' + tone(sum(hs.slice(-5), 2)) + '">' + toman(sum(hs.slice(-5), 2), true) + '</b></div>';
     }
     h += '</div>';
     var F = M.funds || [];
     if (F.length) {
       var mx = Math.max.apply(null, F.map(function (f) { return Math.abs(f.net); })) || 1;
-      h += '<div class="sec"><span>صندوق‌ها</span></div><div class="card mk-funds"><div class="mk-sub" style="margin-top:0">پول حقیقی امروز به تفکیک نوع صندوق</div>' + F.map(function (f) {
+      h += '<div class="sec"><span>صندوق‌ها</span></div><div class="card mk-funds"><div class="mk-sub" style="margin-top:0">پول حقیقی ' + (M.today ? 'امروز' : 'جلسهٔ ' + fa(M.jdate)) + ' به تفکیک نوع صندوق · ارزش معاملات امروز</div>' + F.map(function (f) {
         var pctw = (Math.abs(f.net) / mx * 50).toFixed(1);
-        return '<div class="mk-frow"><span class="n">' + esc(f.name) + '<em>' + b(num(f.n)) + ' صندوق · ' + toman(f.val) + '</em></span><span class="bar"><i class="' + (f.net >= 0 ? 'p' : 'm') + '" style="width:' + pctw + '%"></i></span><b class="' + tone(f.net) + '">' + toman(f.net, true) + '</b></div>';
+        return '<div class="mk-frow"><span class="n">' + esc(f.name) + '<em>' + b(num(f.n)) + ' صندوق · امروز ' + toman(f.val) + '</em></span><span class="bar"><i class="' + (f.net >= 0 ? 'p' : 'm') + '" style="width:' + pctw + '%"></i></span><b class="' + tone(f.net) + '">' + toman(f.net, true) + '</b></div>';
       }).join('');
       var fx = hs.length ? sum(hs.slice(-5), 4) : null, gd = hs.length ? sum(hs.slice(-5), 5) : null, eq = hs.length ? sum(hs.slice(-5), 6) : null;
       if (fx != null) h += '<div class="mk-legend">۵ جلسهٔ آخر · درآمد ثابت <b class="' + tone(fx) + '">' + toman(fx, true) + '</b> · طلا و نقره <b class="' + tone(gd) + '">' + toman(gd, true) + '</b> · سهامی، اهرمی و بخشی <b class="' + tone(eq) + '">' + toman(eq, true) + '</b></div>';
@@ -133,14 +151,18 @@
         var v = s[key], best = k === 'm' ? s.bm : s.bd;
         var main = k === 'f' ? toman(v, true) : b(pct(v, 1, true));
         return '<div class="mk-cell" style="' + heat(v, scale) + '"><span class="n">' + esc(s.name) + '</span><b>' + main + '</b><em>' + b(fa(s.up)) + '↑ ' + b(fa(s.down)) + '↓' + (best && k !== 'f' ? ' · ' + esc(best[0]) : '') + '</em></div>';
-      }).join('') + '</div><div class="note">رنگ و عدد هر خانه: ' + (k === 'd' ? 'میانهٔ تغییر قیمت سهم‌های آن صنعت امروز' : k === 'm' ? 'میانهٔ بازده ۲۰ جلسهٔ اخیر سهم‌های آن صنعت' : 'جمع پول حقیقی امروز در سهم‌های آن صنعت') + '. نماد کنار شمارش‌ها، بهترین سهم صنعت در همان بازه است.</div>';
+      }).join('') + '</div><div class="note">رنگ و عدد هر خانه: ' + (k === 'd' ? 'میانهٔ تغییر قیمت سهم‌های آن صنعت امروز' : k === 'm' ? 'میانهٔ بازده ۲۰ جلسهٔ اخیر سهم‌های آن صنعت' : 'جمع پول حقیقی سهم‌های آن صنعت در ' + (md.money && !md.money.today ? 'جلسهٔ ' + fa(md.money.jdate) + '، آخرین جلسهٔ قطعی' : 'جلسهٔ امروز')) + '. نماد کنار شمارش‌ها، بهترین سهم صنعت در همان بازه است.</div>';
   }
   function lists(md) {
     var T = md.top || {}, L = LISTS.filter(function (x) { return T[x[0]] && T[x[0]].length; }); if (!L.length) return '';
     if (!T[ST.list] || !T[ST.list].length) ST.list = L[0][0];
     var cur = L.filter(function (x) { return x[0] === ST.list; })[0], rows = T[ST.list], sp = md.sp || {};
     var h = '<div class="sec" id="mk-lists"><span>فهرست‌ها</span></div><div class="chips">' + L.map(function (x) { return '<button class="chip' + (x[0] === ST.list ? ' on' : '') + '" data-mk-list="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
-    if (LIST_NOTE[ST.list]) h += '<div class="note" style="margin-top:-4px">' + LIST_NOTE[ST.list] + '</div>';
+    var sn = md.money ? (md.money.today ? 'ارقام قطعی امروز.' : 'ارقام قطعی جلسهٔ ' + fa(md.money.jdate) + '؛ رقم ریالی امروز هنوز منتشر نشده است.') : '';
+    var note = LIST_NOTE[ST.list] || '';
+    if (ST.list === 'inflow' || ST.list === 'outflow') note = 'خرید حقیقی منهای فروش حقیقی. ' + sn;
+    if (ST.list === 'power') note = 'سرانهٔ خرید حقیقی ÷ سرانهٔ فروش حقیقی؛ نمادهای با دست‌کم ۱ میلیارد تومان معامله و ۲۰ خریدار و ۲۰ فروشنده در همان جلسه. ' + sn;
+    if (note) h += '<div class="note" style="margin-top:-4px">' + note + '</div>';
     h += '<div class="list">' + rows.map(function (r, i) {
       var main;
       if (cur[2] === 'c') main = b(pct(r.c, 2, true), tone(r.c));
@@ -149,11 +171,12 @@
       else if (cur[2] === 'v') main = toman(r.v);
       else if (cur[2] === 'tr') main = b(num(r.tr));
       else if (cur[2] === 'pw') main = b(num(r.pw, 2));
+      else if (cur[2] === 'mcap') main = toman(r.mcap);
       else main = toman(r.qv);
       var second = cur[2] === 'c' ? toman(r.v) : b(pct(r.c, 2, true), tone(r.c)), open = ST.open === ST.list + ':' + r.s;
       var det = open ? '<div class="mk-det">' + (sp[r.s] ? spark(sp[r.s], 300, 46) : '') + '<div class="mk-g3">' +
         '<div><span>آخرین قیمت</span><b>' + b(num(r.p)) + '</b></div><div><span>امروز</span><b>' + b(pct(r.c, 2, true), tone(r.c)) + '</b></div><div><span>یک ماه</span><b>' + b(pct(r.m1, 1, true), tone(r.m1)) + '</b></div>' +
-        '<div><span>ارزش معاملات</span><b>' + toman(r.v) + '</b></div><div><span>پول حقیقی</span><b class="' + tone(r.net) + '">' + toman(r.net, true) + '</b></div><div><span>قدرت خریدار</span><b>' + b(num(r.pw, 2)) + '</b></div></div>' +
+        '<div><span>ارزش معاملات</span><b>' + toman(r.v) + '</b></div><div><span>ارزش بازار</span><b>' + toman(r.mcap) + '</b></div><div><span>پول حقیقی' + (md.money && !md.money.today ? ' ' + fa(md.money.jdate) : '') + '</span><b class="' + tone(r.net) + '">' + toman(r.net, true) + '</b></div></div>' +
         (sp[r.s] ? '<div class="small muted">نمودار: قیمت پایانی ۳۰ جلسهٔ اخیر</div>' : '') + '</div>' : '';
       return '<div class="mk-item' + (open ? ' on' : '') + '"><button class="row mk-row" data-mk-open="' + esc(ST.list + ':' + r.s) + '"><span class="rank">' + fa(i + 1) + '</span><span class="m"><span class="t"><bdi>' + esc(r.s) + '</bdi></span><span class="s">' + esc(r.n) + (r.ind ? ' · ' + esc(r.ind) : '') + '</span></span><span class="e"><b>' + main + '</b><span>' + second + '</span></span></button>' + det + '</div>';
     }).join('') + '</div>';
@@ -161,14 +184,14 @@
   }
   function notes(md) {
     var N = md.notes || []; if (!N.length) return '';
-    return '<details class="card"><summary class="h3">تعریف‌ها و محدودیت‌های داده</summary><ul class="why small">' + N.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') +
+    return '<details class="card"><summary class="h3">منبع‌ها و تعریف‌ها</summary><ul class="why small">' + N.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') +
       '<li>تغییر روزانه: آخرین قیمت در برابر قیمت پایانی جلسهٔ قبل. بازده یک‌ماهه: ۲۰ جلسه، با احتساب افزایش سرمایه و سود نقدی.</li>' +
       '<li>این صفحه فقط وضع بازار را نشان می‌دهد؛ هیچ عددی در آن توصیهٔ خرید یا فروش نیست.</li></ul></details>';
   }
 
   function render(md) {
     if (!md || !md.asOf) return '<div class="card empty">فایل داشبورد بازار هنوز منتشر نشده است.</div>';
-    return '<div class="mk">' + head(md) + indices(md) + breadth(md) + money(md) + sectors(md) + lists(md) + notes(md) + '</div>';
+    return '<div class="mk">' + head(md) + indices(md) + market(md) + breadth(md) + money(md) + sectors(md) + lists(md) + notes(md) + '</div>';
   }
   var cur = null;
   function wire(root, md) {

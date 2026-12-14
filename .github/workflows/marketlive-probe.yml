@@ -1,0 +1,20 @@
+# TEMPORARY (market dashboard branch only): one live read of TSETMC from a runner, to check the dashboard against real data
+# before merging. Remove before merge.
+name: marketlive-probe
+on:
+  push:
+    branches: [claude/market-dashboard]
+    paths: [scripts/mobile/marketlive.mjs, .github/workflows/marketlive-probe.yml]
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/mobile/marketlive.mjs --out marketlive.json
+      - uses: actions/upload-artifact@v4
+        with: { name: marketlive, path: marketlive.json, retention-days: 3 }

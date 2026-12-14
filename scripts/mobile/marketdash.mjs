@@ -2,36 +2,47 @@
 /* =====================================================================
  * MARKET DASHBOARD FILE — hub/data/marketdash.json, read by the iPhone app's «داشبورد بازار» page (hub/m/, #/market).
  *
- * A picture of the whole Tehran market for one session, built only from the published stock snapshots
- * (hub/data/stocks*.json, the same base + tail merge as pack.mjs). Nothing here is a model output, a signal or an order:
- * prices, traded values and individual/institutional flows, counted and ranked.
+ * Every number on the page is a published TSETMC figure or plain arithmetic on published figures (a sum, a count, a
+ * ratio, a median). Nothing is estimated. Where TSETMC does not publish a figure, the page leaves it out and says so.
+ * Nothing here is a model output, a signal or an order.
  *
- *   idx      headline indices: value, change, 1 week / 1 month / 3 months / since 1 Farvardin, 60-session line
- *   breadth  shares up / down / unchanged, estimated buy and sell queues, share of names above their 20 and 50 session averages,
- *            and the same counts for the last 20 sessions
- *   money    shares: traded value, volume, trades, individual buy and sell value, net individual money, per-capita buy and sell,
- *            individual buying power; funds by type (fixed income, gold, equity …) with their net individual money; 20-session history
- *   sectors  each industry: members, up / down, median day change, median one-month change, traded value, net individual money
- *   top      ranked lists (day and month return, individual inflow and outflow, value, trades, buying power, queues)
- *   notes    what is estimated or missing, in plain words
+ * Three inputs:
+ *   live     one read of TSETMC's public feeds made a moment before, on the runner (scripts/mobile/marketlive.mjs):
+ *            today's prices, traded value, volume and trades, the day's allowed price range and the order book, shares
+ *            outstanding, the official market totals and market value, every index, and individual buyer and seller counts
+ *   history  the published stock snapshots (hub/data/stocks*.json, base + tail as in pack.mjs): past closes and the
+ *            individual / institutional money values of settled sessions (TSETMC GetClientTypeHistory)
+ *   flows    archive/flows/YYYYMM.jsonl: each settled session's final individual buyer and seller counts (GetClientTypeAll read
+ *            after the close, scripts/archive/flows.mjs), for per-capita buy and sell and buying power
+ *
+ *   idx      indices: today's value and change (live), 1 week / 1 month / 3 months / since 1 Farvardin, 60-session line
+ *   market   official totals of the bourse and the Farabourse: traded value, volume, trades, market value
+ *   breadth  shares up / down / unchanged, buy and sell queues, share of names above their 20 and 50 session averages, history
+ *   money    individual money in shares for the last settled session: buy and sell value, net, per-capita buy and sell, buying
+ *            power; funds by type; 20 settled sessions. Today's individual buyer and seller counts.
+ *   sectors  each industry: members, up / down, median day change, median one-month change, traded value, market value,
+ *            net individual money (settled session)
+ *   top      ranked lists
  *
  * Definitions (the page repeats them):
- *   day change   last traded price against the previous session's close (yclose, already adjusted by TSETMC for capital
- *                increases and dividends). Breadth counts use it too.
- *   month change 20 sessions chained as close / yclose, so a capital increase or a dividend does not read as a fall.
- *   flow value   TSETMC reports flows as volumes; value = volume × closing price, the usual market convention.
- *   queues       estimated from the first row of the order book in the snapshot: no seller and the best bid at the day's
- *                high and at least 2% above yesterday = buy queue; the mirror image = sell queue. The exact daily price limit
- *                is not in the published data.
+ *   day change    last traded price against the previous session's close (yclose, adjusted by TSETMC for capital increases
+ *                 and dividends). A share counts as traded when it had at least one trade.
+ *   month change  20 sessions chained as close / yclose, so a capital increase or a dividend does not read as a fall.
+ *   queue         buy queue: the best bid is at the day's upper price limit and nobody is selling; sell queue: the best ask
+ *                 is at the lower limit and nobody is buying. Its value = price × volume of that first order-book row.
+ *   market value  of a share: shares outstanding × closing price; of the market: TSETMC's own figure.
+ *   money         individual money values exist only per instrument after the session settles (GetClientTypeHistory).
+ *                 While a session runs TSETMC publishes individual volumes and counts only, so the money section shows the
+ *                 latest session whose values are settled for at least 90% of the shares that traded, and says which.
  *
- *   node scripts/mobile/marketdash.mjs [--data hub/data] [--out hub/data/marketdash.json]
+ *   node scripts/mobile/marketdash.mjs [--data hub/data] [--live /tmp/marketlive.json] [--flows archive/flows] [--out hub/data/marketdash.json]
  * ===================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const DATA = opt('--data', 'hub/data'), OUT = opt('--out', path.join(DATA, 'marketdash.json'));
+const DATA = opt('--data', 'hub/data'), OUT = opt('--out', path.join(DATA, 'marketdash.json')), LIVE = opt('--live', '/tmp/marketlive.json'), FLOWS = opt('--flows', 'archive/flows');
 const STORE = 'hub.sigstocks.v1';
 
 const rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch { return null; } };
@@ -84,22 +95,8 @@ export function g2j(ymd) {
 }
 const jstr = (ymd) => { const [y, m, d] = g2j(ymd); return `${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`; };
 
-// headline indices shown as cards, in this order (TSETMC instrument codes)
-const HEAD = [
-  ['32097828799138957', 'شاخص کل'], ['67130298613737946', 'شاخص کل هم‌وزن'], ['43685683301327984', 'شاخص کل فرابورس'],
-  ['46342955726788357', 'شاخص ۵۰ شرکت فعال'], ['10523825119011581', 'شاخص ۳۰ شرکت بزرگ'], ['8384385859414435', 'شاخص قیمت هم‌وزن'],
-  ['49579049405614711', 'شاخص آزاد شناور'], ['62752761908615603', 'شاخص بازار اول'], ['71704845530629737', 'شاخص بازار دوم'], ['43754960038275285', 'شاخص صنعت']
-];
 const FT = { fixed: 'درآمد ثابت', equity: 'سهامی', gold: 'طلا', silver: 'نقره', commodity: 'کالایی', lev: 'اهرمی', mixed: 'مختلط', sector: 'بخشی', index: 'شاخصی', other: 'سایر' };
 
-// one share's numbers for session D (null when it did not trade on D or the row looks broken)
-function dayRow(s, D) {
-  const r = s.px.get(D); if (!r) return null;
-  const p = r.last > 0 ? r.last : r.close, yc = r.yclose;
-  if (!(p > 1) || !(yc > 1)) return null;
-  const chg = p / yc - 1; if (Math.abs(chg) > 0.35) return null;             // a block or opening trade far off the board: not a day move
-  return { r, p, yc, chg, cchg: r.close > 0 ? r.close / yc - 1 : chg };
-}
 // chained close/yclose over the last n sessions ending at D (null when fewer than n-2 rows)
 // A halted share has no rows on some of those sessions; its first row after the halt carries yclose = the (adjusted) close before
 // the halt, so chaining the rows it has still gives the return over the window. It must have traded before the window began.
@@ -127,62 +124,112 @@ export function fixScale(m) {
 }
 function avgClose(s, dates) { const c = dates.map((d) => (s.px.get(d) || {}).close).filter((x) => x > 1); return c.length >= dates.length * 0.8 ? sum(c) / c.length : null; }
 
-export function build() {
+
+// headline indices shown as cards, in this order (TSETMC instrument codes): Fibo's five tabs first, then the rest
+const HEAD = [
+  ['32097828799138957', 'شاخص کل'], ['67130298613737946', 'شاخص کل هم‌وزن'], ['43685683301327984', 'شاخص کل فرابورس'],
+  ['46342955726788357', 'شاخص ۵۰ شرکت فعال'], ['10523825119011581', 'شاخص ۳۰ شرکت بزرگ'], ['8384385859414435', 'شاخص قیمت هم‌وزن'],
+  ['49579049405614711', 'شاخص آزاد شناور'], ['62752761908615603', 'شاخص بازار اول'], ['71704845530629737', 'شاخص بازار دوم'], ['43754960038275285', 'شاخص صنعت']
+];
+const SETTLED = 0.9;            // a session's individual money is shown once settled values exist for 90% of the shares that traded on it
+const exact = (c) => c && !c.approx && c.buyI != null && c.sellI != null;
+
+/* final individual buyer and seller counts of one settled session, by instrument code, from the daily archive of TSETMC's
+   GetClientTypeAll read after the session closed (archive/flows/YYYYMM.jsonl, scripts/archive/flows.mjs). The per-instrument
+   history the snapshot carries has the money values but not the counts. */
+function flowCounts(d) {
+  if (!d) return null;
+  const f = path.join(FLOWS, String(Math.floor(d / 100)) + '.jsonl'); let txt;
+  try { txt = fs.readFileSync(f, 'utf8'); } catch { return null; }
+  for (const line of txt.split('\n')) {
+    if (!line.trim()) continue; let r; try { r = JSON.parse(line); } catch { continue; }
+    if (r.date !== d || !Array.isArray(r.cols)) continue;
+    const ii = r.cols.indexOf('insCode'), bi = r.cols.indexOf('buy_CountI'), si = r.cols.indexOf('sell_CountI'); if (ii < 0 || bi < 0 || si < 0) return null;
+    return new Map(r.rows.map((x) => [String(x[ii]), { bc: x[bi], sc: x[si] }]));
+  }
+  return null;
+}
+
+// today's row of one share from the live market watch (null when it did not trade today)
+function liveRow(m) {
+  if (!m || !(m.trades > 0)) return null;
+  const p = m.last > 0 ? m.last : m.close, yc = m.yclose;
+  if (!(p > 0) || !(yc > 0)) return null;
+  let q = 0;
+  if (m.upper > 0 && m.bp === m.upper && m.bq > 0 && !(m.aq > 0)) q = 1;
+  else if (m.lower > 0 && m.ap === m.lower && m.aq > 0 && !(m.bq > 0)) q = -1;
+  return { p, yc, chg: p / yc - 1, q, qv: q === 1 ? m.bp * m.bq : q === -1 ? m.ap * m.aq : 0, mcap: m.shares > 0 && m.close > 0 ? m.shares * m.close : null };
+}
+// a past session's change of one share from the snapshot (closing figures of a finished session)
+function pastChg(s, d) { const r = s.px.get(d); if (!r || !(r.yclose > 0)) return null; const p = r.last > 0 ? r.last : r.close; return p > 0 ? p / r.yclose - 1 : null; }
+
+export function build(live) {
+  if (!live || !live.ov || !live.ov[1] || !live.mw) throw new Error('no live read of TSETMC');
   const base = shards('stocks-base'), tail = shards('stocks');
   if (!tail.head) throw new Error('hub/data/stocks.json missing');
   const all = { _ext: {} };
   merge(all, base.parts); merge(all, tail.parts);
-  const S = tail.head.stores[STORE], meta = S.meta || {}, ses = meta.session || {}, watch = S.watch || [], bl = S.bl || {};
+  const S = tail.head.stores[STORE], watchList = S.watch || [];
   const ext = all._ext; delete all._ext;
 
-  // the session calendar: the total index's dates
+  const ov1 = live.ov[1], ov2 = live.ov[2] || {}, D = ov1.date;
+  const hh = ov1.hEven || 0, time = hh ? String(Math.floor(hh / 10000)).padStart(2, '0') + ':' + String(Math.floor(hh / 100) % 100).padStart(2, '0') : null;
+  const open = /باز/.test(ov1.stateFa || '') && !/بسته/.test(ov1.stateFa || '');
+  const MW = new Map(unpack(live.mw).map((m) => [m.ins, m]));
+  const CT = new Map(live.ct ? unpack(live.ct).map((c) => [c.ins, c]) : []);
+  const LI = new Map((live.idx || []).map((i) => [i.id, i]));
+
+  // the calendar of finished sessions before today: the total index's dates
   const tot = ext['32097828799138957'];
   if (!tot || tot.size < 70) throw new Error('total index history too short');
-  const cal = [...tot.keys()].sort((a, b) => a - b);
-  const D = cal[cal.length - 1];
-  const at = (k) => cal[cal.length - 1 - k];                          // k sessions before D
-  const last20 = cal.slice(-20), last50 = cal.slice(-50), hist20 = cal.slice(-20);
+  const cal = [...tot.keys()].filter((d) => d < D).sort((a, b) => a - b);
+  const back = (k) => cal[cal.length - k];                                  // k sessions before today (k ≥ 1)
+  const prev19 = cal.slice(-19), prev20 = cal.slice(-20), prev50 = cal.slice(-50);
 
-  const W = new Map(watch.filter((w) => w && w.symbol).map((w) => [w.symbol, w]));
   const shares = [], funds = [];
-  for (const [sym, w] of W) { const s = all[sym]; if (!s) continue; (w.ftype || w.cs === '68' ? funds : shares).push({ sym, w, s }); }
+  for (const w of watchList) { if (!w || !w.symbol || !w.insCode) continue; const s = all[w.symbol] || { px: new Map(), ct: new Map() }; (w.ftype || w.cs === '68' ? funds : shares).push({ sym: w.symbol, w, s, m: MW.get(String(w.insCode)) }); }
+
+  // the latest session whose individual money values are settled (exact) for at least 90% of the shares that traded on it
+  const settledShare = (d) => { let t = 0, e = 0; for (const x of shares) { if (!x.s.px.get(d)) continue; t++; if (exact(x.s.ct.get(d))) e++; } return t ? e / t : 0; };
+  const cand = [D, ...cal.slice(-10).reverse()];
+  const Ds = cand.find((d) => settledShare(d) >= SETTLED) || null;
+  const AC = flowCounts(Ds);                                                 // buyer and seller counts of that session (null when not archived)
+  const settled20 = cal.concat(cal.includes(D) ? [] : [D]).filter((d) => d <= D).slice(-40).filter((d) => settledShare(d) >= SETTLED).slice(-20);
 
   // ---------- indices ----------
   const jy = g2j(D)[0];
   const idx = [], fixedIdx = [];
   for (const [code, name] of HEAD) {
-    const m = fixScale(ext[code]); if (!m || !m.size) continue;
-    const ds = [...m.keys()].sort((a, b) => a - b), dl = ds[ds.length - 1], l = m.get(dl), p = ds.length > 1 ? m.get(ds[ds.length - 2]) : null;
-    const back = (k) => { const d = ds[ds.length - 1 - k]; return d ? m.get(d).close : null; };
-    const ys = ds.find((d) => g2j(d)[0] === jy), y0 = ys ? (ds.indexOf(ys) > 0 ? m.get(ds[ds.indexOf(ys) - 1]).close : m.get(ys).close) : null;
-    const ch = (b) => b ? r4(l.close / b - 1) : null;
-    if (m.fixed) fixedIdx.push(name + ' (' + m.fixed + ' روز)');
-    idx.push({ id: code, name, val: l.close, date: dl, live: l.live ? 1 : 0, chg: p ? Math.round((l.close - p.close) * 10) / 10 : null, chgP: p ? ch(p.close) : null,
-      w1: ch(back(5)), m1: ch(back(20)), m3: ch(back(60)), ytd: ch(y0), hi: l.high || null, lo: l.low || null, spark: ds.slice(-60).map((d) => m.get(d).close) });
+    const m = fixScale(ext[code]), L = LI.get(code);
+    if (!L && (!m || !m.size)) continue;
+    const ds = m ? [...m.keys()].filter((d) => d < D).sort((a, b) => a - b) : [];
+    const closeAt = (k) => { const d = ds[ds.length - k]; return d ? m.get(d).close : null; };   // k sessions back
+    const val = L ? L.val : (ds.length ? m.get(ds[ds.length - 1]).close : null), y1 = closeAt(1);
+    const ys = ds.find((d) => g2j(d)[0] === jy), y0 = ys ? (ds.indexOf(ys) > 0 ? m.get(ds[ds.indexOf(ys) - 1]).close : null) : (ds.length ? m.get(ds[ds.length - 1]).close : null);
+    const ch = (b) => b && val ? r4(val / b - 1) : null;
+    if (m && m.fixed) fixedIdx.push(name + ' (' + m.fixed + ' روز)');
+    idx.push({ id: code, name, val, date: L ? D : ds[ds.length - 1], live: L ? 1 : 0,
+      chg: L ? L.chg : null, chgP: L && L.chgP != null ? r4(L.chgP / 100) : null,
+      w1: ch(closeAt(5)), m1: ch(closeAt(20)), m3: ch(closeAt(60)), ytd: ch(y0), hi: L ? L.hi : null, lo: L ? L.lo : null,
+      spark: ds.slice(-59).map((d) => m.get(d).close).concat(L ? [L.val] : []) });
+    void y1;
   }
 
-  // ---------- shares: today, month, averages ----------
+  // ---------- shares today ----------
   const rows = [];
   for (const x of shares) {
-    const t = dayRow(x.s, D); if (!t) continue;
-    const ct = x.s.ct.get(D) || null;
-    const m1 = chain(x.s, last20), a20 = avgClose(x.s, last20), a50 = avgClose(x.s, last50);
-    const ob = bl.by && bl.by[x.sym], b0 = ob && ob[0];
-    let q = 0;
-    if (b0 && bl.date === D) {
-      const [bp, bq, ap, aq] = b0;
-      if (bp > 0 && bq > 0 && !(aq > 0) && bp >= (t.r.high || bp) && bp >= t.yc * 1.02) q = 1;
-      else if (ap > 0 && aq > 0 && !(bq > 0) && ap <= (t.r.low || ap) && ap <= t.yc * 0.98) q = -1;
-    }
-    const qv = q === 1 ? b0[0] * b0[1] : q === -1 ? b0[2] * b0[3] : 0;
-    const ok = ct && ct.buyIc >= 20 && ct.sellIc >= 20 && ct.sellI > 0;            // buying power needs a crowd on both sides
+    const t = liveRow(x.m); if (!t) continue;
+    const m = x.m, ctS = Ds != null ? x.s.ct.get(Ds) : null, cs = exact(ctS) ? ctS : null, ct = CT.get(String(x.w.insCode)), ac = AC && AC.get(String(x.w.insCode));
+    const before = chain(x.s, prev19), m1 = before != null ? (1 + before) * (1 + t.chg) - 1 : null;
+    const a20 = avgClose(x.s, prev20), a50 = avgClose(x.s, prev50);
+    const okP = cs && ac && ac.bc >= 20 && ac.sc >= 20 && cs.sellI > 0;              // buying power needs a crowd on both sides
     rows.push({
       s: x.sym, n: x.w.name || '', cs: x.w.cs || '', ind: x.w.csName || x.w.sector || 'سایر', mk: x.w.market || '',
-      p: t.p, c: r4(t.chg), cc: r4(t.cchg), v: t.r.val || 0, vol: t.r.vol || 0, tr: t.r.trades || 0, live: t.r.live ? 1 : 0,
+      p: t.p, c: r4(t.chg), v: m.val || 0, vol: m.vol || 0, tr: m.trades || 0, mcap: t.mcap,
       m1: r4(m1), ma20: a20 ? (t.p > a20 ? 1 : 0) : null, ma50: a50 ? (t.p > a50 ? 1 : 0) : null,
-      bi: ct ? ct.buyI || 0 : null, si: ct ? ct.sellI || 0 : null, bic: ct ? ct.buyIc || 0 : null, sic: ct ? ct.sellIc || 0 : null,
-      net: ct ? (ct.buyI || 0) - (ct.sellI || 0) : null, pw: ok ? r4((ct.buyI / ct.buyIc) / (ct.sellI / ct.sellIc)) : null,
-      pcb: ok ? Math.round(ct.buyI / ct.buyIc) : null, q, qv
+      bic0: ct ? ct.buyIc : null, sic0: ct ? ct.sellIc : null,
+      vS: cs ? ((x.s.px.get(Ds) || {}).val || 0) : null, net: cs ? cs.buyI - cs.sellI : null, pw: okP ? r4((cs.buyI / ac.bc) / (cs.sellI / ac.sc)) : null, sv: cs ? 1 : 0,
+      q: t.q, qv: t.qv, up: m.upper || null, lo: m.lower || null
     });
   }
   if (rows.length < 100) throw new Error('only ' + rows.length + ' shares traded on ' + D);
@@ -191,91 +238,101 @@ export function build() {
   const EPS = 0.0005;
   const up = rows.filter((r) => r.c > EPS).length, down = rows.filter((r) => r.c < -EPS).length;
   const with20 = rows.filter((r) => r.ma20 != null), with50 = rows.filter((r) => r.ma50 != null);
-  const bhist = hist20.map((d) => {
+  const bhist = cal.slice(-19).map((d) => {
     let u = 0, dn = 0, n = 0;
-    for (const x of shares) { const t = dayRow(x.s, d); if (!t) continue; n++; if (t.chg > EPS) u++; else if (t.chg < -EPS) dn++; }
+    for (const x of shares) { const c = pastChg(x.s, d); if (c == null) continue; n++; if (c > EPS) u++; else if (c < -EPS) dn++; }
     return [d, u, dn, n];
-  });
-  const breadth = { n: rows.length, up, down, flat: rows.length - up - down, bq: rows.filter((r) => r.q === 1).length, sq: rows.filter((r) => r.q === -1).length,
-    bqv: sum(rows.filter((r) => r.q === 1).map((r) => r.qv)), sqv: sum(rows.filter((r) => r.q === -1).map((r) => r.qv)),
-    obAt: bl.date === D ? bl.time || null : null, obN: bl.date === D ? Object.keys(bl.by || {}).length : 0,
+  }).concat([[D, up, down, rows.length]]);
+  const bq = rows.filter((r) => r.q === 1), sq = rows.filter((r) => r.q === -1);
+  const breadth = { n: rows.length, up, down, flat: rows.length - up - down, bq: bq.length, sq: sq.length, bqv: sum(bq.map((r) => r.qv)), sqv: sum(sq.map((r) => r.qv)),
     ma20: with20.length ? r4(with20.filter((r) => r.ma20).length / with20.length) : null, ma20n: with20.length,
     ma50: with50.length ? r4(with50.filter((r) => r.ma50).length / with50.length) : null, ma50n: with50.length, hist: bhist };
 
-  // ---------- money ----------
-  const fl = rows.filter((r) => r.bi != null);
-  const bI = sum(fl.map((r) => r.bi)), sI = sum(fl.map((r) => r.si)), bc = sum(fl.map((r) => r.bic)), sc = sum(fl.map((r) => r.sic));
-  const shareMoney = { n: rows.length, nFlow: fl.length, val: sum(rows.map((r) => r.v)), vol: sum(rows.map((r) => r.vol)), tr: sum(rows.map((r) => r.tr)),
-    bi: bI, si: sI, net: bI - sI, bic: bc, sic: sc, pcb: bc ? Math.round(bI / bc) : null, pcs: sc ? Math.round(sI / sc) : null,
-    pw: bc && sc && sI ? r4((bI / bc) / (sI / sc)) : null };
-  const fType = {}; let fN = 0;
-  for (const x of funds) {
-    const t = dayRow(x.s, D); if (!t) continue; fN++;
-    const ct = x.s.ct.get(D), k = FT[x.w.ftype] ? x.w.ftype : 'other';
-    const o = (fType[k] ||= { t: k, name: FT[k], n: 0, val: 0, net: 0, nFlow: 0 });
-    o.n++; o.val += t.r.val || 0; if (ct) { o.net += (ct.buyI || 0) - (ct.sellI || 0); o.nFlow++; }
+  // ---------- market totals (official) ----------
+  const mk = (o) => o && o.date ? { val: o.val, vol: o.vol, tr: o.trades, mcap: o.mcap } : null;
+  const market = { bourse: mk(ov1), fara: mk(ov2), mcap: (ov1.mcap || 0) + (ov2.mcap || 0) || null,
+    shares: { val: sum(rows.map((r) => r.v)), vol: sum(rows.map((r) => r.vol)), tr: sum(rows.map((r) => r.tr)), mcap: sum(rows.map((r) => r.mcap || 0)), n: rows.length } };
+
+  // ---------- individual money: last settled session ----------
+  const sharesOn = (d, f) => { for (const x of shares) { if (!x.s.px.get(d)) continue; const c = x.s.ct.get(d); if (exact(c)) f(x, c); } };
+  let money = null;
+  if (Ds != null) {
+    let bI = 0, sI = 0, nF = 0, v = 0, bIc = 0, sIc = 0, bc = 0, sc = 0, nC = 0;
+    sharesOn(Ds, (x, c) => { bI += c.buyI; sI += c.sellI; nF++; v += (x.s.px.get(Ds) || {}).val || 0;
+      const a = AC && AC.get(String(x.w.insCode)); if (a && a.bc != null && a.sc != null) { bIc += c.buyI; sIc += c.sellI; bc += a.bc; sc += a.sc; nC++; } });
+    const fType = {};
+    for (const x of funds) { const c = x.s.ct.get(Ds); if (!x.s.px.get(Ds) || !exact(c)) continue; const k = FT[x.w.ftype] ? x.w.ftype : 'other'; const o = (fType[k] ||= { t: k, name: FT[k], n: 0, net: 0 }); o.n++; o.net += c.buyI - c.sellI; }
+    const fToday = {};
+    for (const x of funds) { const t = liveRow(x.m); if (!t) continue; const k = FT[x.w.ftype] ? x.w.ftype : 'other'; const o = (fToday[k] ||= { n: 0, val: 0 }); o.n++; o.val += x.m.val || 0; }
+    const fundList = Object.values(fType).map((o) => Object.assign(o, { val: (fToday[o.t] || {}).val || 0, nT: (fToday[o.t] || {}).n || 0 })).sort((a, b) => b.val - a.val);
+    const hist = settled20.map((d) => {
+      let vv = 0, net = 0, nf = 0; const ff = {};
+      for (const x of shares) { const r = x.s.px.get(d); if (!r) continue; vv += r.val || 0; const c = x.s.ct.get(d); if (exact(c)) { net += c.buyI - c.sellI; nf++; } }
+      for (const x of funds) { const c = x.s.ct.get(d); if (!exact(c) || !x.s.px.get(d)) continue; const k = FT[x.w.ftype] ? x.w.ftype : 'other'; ff[k] = (ff[k] || 0) + c.buyI - c.sellI; }
+      return [d, vv, net, nf, ff.fixed || 0, (ff.gold || 0) + (ff.silver || 0), (ff.equity || 0) + (ff.lev || 0) + (ff.index || 0) + (ff.sector || 0) + (ff.mixed || 0)];
+    });
+    money = { date: Ds, jdate: jstr(Ds), today: Ds === D, shares: { nFlow: nF, val: v, bi: bI, si: sI, net: bI - sI, bic: AC ? bc : null, sic: AC ? sc : null, nCount: AC ? nC : 0,
+      pcb: AC && bc ? Math.round(bIc / bc) : null, pcs: AC && sc ? Math.round(sIc / sc) : null, pw: AC && bc && sc && sIc ? r4((bIc / bc) / (sIc / sc)) : null }, funds: fundList, hist };
   }
-  const fundList = Object.values(fType).sort((a, b) => b.val - a.val);
-  // 20-session history of shares' value and net individual money, and funds' net individual money by type
-  const mhist = hist20.map((d) => {
-    let v = 0, net = 0, nf = 0; const ff = {};
-    for (const x of shares) { const t = dayRow(x.s, d); if (!t) continue; v += t.r.val || 0; const ct = x.s.ct.get(d); if (ct) { net += (ct.buyI || 0) - (ct.sellI || 0); nf++; } }
-    for (const x of funds) { const ct = x.s.ct.get(d); if (!ct || !x.s.px.get(d)) continue; const k = FT[x.w.ftype] ? x.w.ftype : 'other'; ff[k] = (ff[k] || 0) + (ct.buyI || 0) - (ct.sellI || 0); }
-    return [d, v, net, nf, ff.fixed || 0, (ff.gold || 0) + (ff.silver || 0), (ff.equity || 0) + (ff.lev || 0) + (ff.index || 0) + (ff.sector || 0) + (ff.mixed || 0)];
-  });
+  // today's individual buyers and sellers in shares (counts only: TSETMC gives counts and volumes while the session runs)
+  const crowdRows = rows.filter((r) => r.bic0 != null);
+  const crowd = crowdRows.length ? { n: crowdRows.length, buyers: sum(crowdRows.map((r) => r.bic0)), sellers: sum(crowdRows.map((r) => r.sic0)) } : null;
 
   // ---------- sectors ----------
   const secMap = new Map();
   for (const r of rows) { const o = secMap.get(r.ind) || { name: r.ind, cs: r.cs, rows: [] }; o.rows.push(r); secMap.set(r.ind, o); }
   const sectors = [...secMap.values()].filter((o) => o.rows.length >= 2).map((o) => {
-    const R = o.rows, best = (k, dir) => R.filter((r) => r[k] != null).sort((a, b) => dir * (b[k] - a[k]))[0];
-    const bd = best('c', 1), bm = best('m1', 1);
+    const R = o.rows, best = (k) => R.filter((r) => r[k] != null).sort((a, b) => b[k] - a[k])[0];
+    const bd = best('c'), bm = best('m1'), fl = R.filter((r) => r.sv);
     return { name: o.name, cs: o.cs, n: R.length, up: R.filter((r) => r.c > EPS).length, down: R.filter((r) => r.c < -EPS).length,
-      med: r4(median(R.map((r) => r.c))), m1: r4(median(R.map((r) => r.m1))), val: sum(R.map((r) => r.v)), net: sum(R.map((r) => r.net || 0)),
-      bd: bd ? [bd.s, bd.c] : null, bm: bm ? [bm.s, bm.m1] : null };
+      med: r4(median(R.map((r) => r.c))), m1: r4(median(R.map((r) => r.m1))), val: sum(R.map((r) => r.v)), mcap: sum(R.map((r) => r.mcap || 0)),
+      net: fl.length ? sum(fl.map((r) => r.net)) : null, bd: bd ? [bd.s, bd.c] : null, bm: bm ? [bm.s, bm.m1] : null };
   }).sort((a, b) => b.val - a.val);
 
   // ---------- ranked lists ----------
-  const pick = (r) => ({ s: r.s, n: r.n, ind: r.ind, p: r.p, c: r.c, m1: r.m1, v: r.v, tr: r.tr, net: r.net, pw: r.pw, qv: r.qv });
+  const pick = (r) => ({ s: r.s, n: r.n, ind: r.ind, p: r.p, c: r.c, m1: r.m1, v: r.v, tr: r.tr, net: r.net, pw: r.pw, qv: r.qv, mcap: r.mcap });
   const top = (f, k, dir, n = 15) => rows.filter(f).sort((a, b) => dir * (b[k] - a[k])).slice(0, n).map(pick);
   const liq = (r) => r.v >= 1e9;                                                       // at least 100 million toman traded: one tiny trade is not a move
   const lists = {
-    up: top((r) => r.c != null && liq(r), 'c', 1), down: top((r) => r.c != null && liq(r), 'c', -1),
+    up: top((r) => liq(r), 'c', 1), down: top((r) => liq(r), 'c', -1),
     mUp: top((r) => r.m1 != null, 'm1', 1), mDown: top((r) => r.m1 != null, 'm1', -1),
-    inflow: top((r) => r.net != null && r.net > 0, 'net', 1), outflow: top((r) => r.net != null && r.net < 0, 'net', -1),
-    val: top(() => true, 'v', 1), trades: top(() => true, 'tr', 1),
-    power: top((r) => r.pw != null && r.v >= 1e10 && r.q === 0, 'pw', 1),             // buying power where at least 1 billion toman traded, queues left out (one side is empty there)
+    val: top(() => true, 'v', 1), trades: top(() => true, 'tr', 1), mcap: top((r) => r.mcap != null, 'mcap', 1),
     bq: top((r) => r.q === 1, 'qv', 1), sq: top((r) => r.q === -1, 'qv', 1)
   };
+  if (money) {
+    lists.inflow = top((r) => r.net != null && r.net > 0, 'net', 1); lists.outflow = top((r) => r.net != null && r.net < 0, 'net', -1);
+    lists.power = top((r) => r.pw != null && r.vS >= 1e10, 'pw', 1);                  // at least 1 billion toman traded on that settled session
+  }
 
-  // 30 closing prices for every symbol in a list, so a tapped row can show its line
-  const sp = {}, cal30 = cal.slice(-30);
-  for (const L of Object.values(lists)) for (const r of L) if (!sp[r.s]) { const s = all[r.s]; const c = cal30.map((d) => { const x = s && s.px.get(d); return x && x.close > 1 ? x.close : null; }); if (c.filter((v) => v != null).length >= 5) sp[r.s] = c; }
+  // 30 closing prices for every symbol in a list (29 finished sessions and today), so a tapped row can show its line
+  const sp = {}, cal29 = cal.slice(-29), bySym = new Map(rows.map((r) => [r.s, r]));
+  for (const L of Object.values(lists)) for (const r of L) if (!sp[r.s]) { const s = all[r.s]; const c = cal29.map((d) => { const x = s && s.px.get(d); return x && x.close > 0 ? x.close : null; }).concat([bySym.get(r.s).p]); if (c.filter((v) => v != null).length >= 5) sp[r.s] = c; }
 
-  // ---------- notes ----------
+  // ---------- notes: sources and what is not shown ----------
   const notes = [];
-  const nL = rows.filter((r) => r.live).length;
-  if (ses.open) notes.push(`بازار در لحظهٔ این عکس باز بود (${ses.time || '—'})؛ عددها تا آن لحظه است و پایانی روز نیست.`);
-  notes.push('ارزش ورود و خروج پول حقیقی از حجم معاملات حقیقی ضرب در قیمت پایانی به دست آمده است؛ همان روش معمول بازار.');
-  if (breadth.obN) notes.push(`صف خرید و فروش از ردیف اول دفتر سفارش ${breadth.obN.toLocaleString('en')} نماد در ساعت ${breadth.obAt} تخمین زده شده است؛ سقف و کف دقیق قیمت مجاز روز در دادهٔ منتشرشده نیست.`);
-  else notes.push('دفتر سفارش این جلسه در دادهٔ منتشرشده نیست؛ صف‌ها شمرده نشده‌اند.');
-  if (fixedIdx.length) notes.push('در سابقهٔ ' + fixedIdx.join('، ') + ' عددهایی ده برابر کوچک‌تر از مقدار واقعی ثبت شده بود که هنگام ساخت این صفحه به مقیاس درست برگردانده شد.');
-  if (!fundList.some((f) => f.t === 'gold')) notes.push('صندوق‌های طلا و نقره در بورس کالا معامله می‌شوند و دادهٔ امروزشان هنوز در فایل منتشرشده نیست؛ در بخش صندوق‌ها نیامده‌اند.');
-  notes.push('ارزش کل بازار (ارزش روز شرکت‌ها) در دادهٔ منتشرشده نیست و نشان داده نمی‌شود.');
-  const unTraded = shares.length - rows.length; if (unTraded > 0) notes.push(`${unTraded.toLocaleString('en')} سهم در این جلسه معامله نشده یا داده‌اش نرسیده و در شمارش‌ها نیامده است.`);
+  notes.push(open ? `بازار در لحظهٔ خواندن داده باز بود (ساعت ${time || '—'})؛ عددهای امروز تا همان لحظه است.` : `دادهٔ امروز پس از پایان معاملات خوانده شده است (ساعت ${time || '—'}).`);
+  notes.push('قیمت، ارزش، حجم و تعداد معاملات، سقف و کف مجاز قیمت، دفتر سفارش، تعداد سهام، شاخص‌ها و ارزش بازار همگی عدد منتشرشدهٔ TSETMC در همان لحظه‌اند.');
+  if (money) notes.push(money.today ? 'ارزش ورود و خروج پول حقیقی، سرانه‌ها و قدرت خریدار، ارقام قطعی TSETMC برای جلسهٔ امروز است.'
+    : `TSETMC در طول جلسه ارزش ریالی خرید و فروش حقیقی را منتشر نمی‌کند، فقط حجم و تعداد را؛ برای همین بخش پول حقیقی، ارقام قطعی آخرین جلسهٔ تسویه‌شده (${jstr(Ds)}) را نشان می‌دهد و تخمینی برای امروز نمی‌سازد.`);
+  if (money && !AC) notes.push(`تعداد قطعی خریداران و فروشندگان حقیقی جلسهٔ ${jstr(Ds)} در بایگانی روزانه نیست؛ سرانه‌ها و قدرت خریدار نشان داده نمی‌شوند.`);
+  if (!money) notes.push('ارقام قطعی پول حقیقی هیچ جلسه‌ای از ده جلسهٔ اخیر هنوز در دادهٔ منتشرشده کامل نیست؛ بخش پول حقیقی نشان داده نمی‌شود.');
+  if (fixedIdx.length) notes.push('در سابقهٔ ذخیره‌شدهٔ ' + fixedIdx.join('، ') + ' عددهایی ده برابر کوچک‌تر از مقدار واقعی ثبت شده بود؛ این ردیف‌ها به مقیاس درست برگردانده شدند تا بازده هفته و ماه درست حساب شود.');
+  const unTraded = shares.length - rows.length; if (unTraded > 0) notes.push(`${unTraded.toLocaleString('en')} سهم امروز معامله نشده و در شمارش‌ها نیامده است.`);
+  if (!live.ct) notes.push('تعداد خریداران و فروشندگان حقیقی امروز در این خواندن نرسید.');
 
   return {
-    version: 1, builtAt: new Date().toISOString(),
-    asOf: { date: D, jdate: jstr(D), time: ses.date === D ? ses.time || null : null, open: ses.date === D ? !!ses.open : false, src: meta.source || 'TSETMC', published: tail.head.publishedAt || null },
-    coverage: { shares: shares.length, traded: rows.length, live: nL, funds: funds.length, fundsTraded: fN },
-    idx, breadth, money: { shares: shareMoney, funds: fundList, hist: mhist }, sectors, top: lists, sp, notes
+    version: 2, builtAt: new Date().toISOString(),
+    asOf: { date: D, jdate: jstr(D), time, open, state: ov1.stateFa || null, src: 'TSETMC', read: live.at || null, history: tail.head.publishedAt || null },
+    coverage: { shares: shares.length, traded: rows.length, funds: funds.length, fundsTraded: funds.filter((x) => liveRow(x.m)).length },
+    idx, market, breadth, money, crowd, sectors, top: lists, sp, notes
   };
 }
 
 if (process.argv[1] && process.argv[1].endsWith('marketdash.mjs')) {
-  let out;
-  try { out = build(); } catch (e) { console.error('market dashboard not built: ' + (e.message || e) + ' (the previous file is kept)'); process.exit(0); }
+  let live = null, out;
+  try { live = JSON.parse(fs.readFileSync(LIVE, 'utf8')); } catch { console.error('market dashboard not built: no live read at ' + LIVE + ' (the previous file is kept)'); process.exit(0); }
+  try { out = build(live); } catch (e) { console.error('market dashboard not built: ' + (e.message || e) + ' (the previous file is kept)'); process.exit(0); }
   const s = JSON.stringify(out);
   fs.writeFileSync(OUT, s);
-  console.log(`market dashboard: session ${out.asOf.date} ${out.asOf.time || ''}, ${out.coverage.traded} shares, ${out.idx.length} indices, ${out.sectors.length} sectors, ${(s.length / 1024).toFixed(0)} KB → ${OUT}`);
+  console.log(`market dashboard: session ${out.asOf.date} ${out.asOf.time || ''}, ${out.coverage.traded} shares, ${out.idx.length} indices, ${out.sectors.length} sectors, money ${out.money ? out.money.date : 'none'}, ${(s.length / 1024).toFixed(0)} KB → ${OUT}`);
 }
