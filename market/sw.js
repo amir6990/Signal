@@ -1,6 +1,6 @@
 /* دیده‌بان بازار · service worker: the page itself works offline; the market data is always read from the network first,
    and the last copy is shown only when the network fails. */
-const C = 'market-7', SHELL = ['./', 'index.html', 'app.css?v=5', 'app.js?v=4', 'pages.js?v=4', 'ta.js?v=3', 'options.js?v=2', 'vendor/lightweight-charts-4.2.3.js', 'manifest.webmanifest', 'icons/icon-192.png',
+const C = 'market-8', SHELL = ['./', 'index.html', 'app.css?v=6', 'app.js?v=5', 'pages.js?v=5', 'ta.js?v=3', 'options.js?v=2', 'funds.js?v=1', 'commodity.js?v=1', 'vendor/lightweight-charts-4.2.3.js', 'manifest.webmanifest', 'icons/icon-192.png',
   'fonts/plex-arabic-400-arabic.woff2', 'fonts/plex-arabic-400-latin.woff2', 'fonts/plex-arabic-500-arabic.woff2', 'fonts/plex-arabic-500-latin.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

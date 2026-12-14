@@ -205,3 +205,12 @@ table.chain tr.atm td { border-top: 1px solid var(--accent); border-bottom: 1px 
 .payoff { width: 100%; height: 300px; margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .payoff text { fill: var(--muted); font-size: 11px; }
 @media (max-width: 620px) { .payoff { height: 220px; } .flds { grid-template-columns: 1fr 1fr; } }
+/* funds (phase 5) */
+.stat.fk { text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.stat.fk:hover, .stat.fk.on { border-color: var(--accent); }
+.fmix { display: flex; height: 8px; width: 120px; max-width: 100%; border-radius: 3px; overflow: hidden; background: var(--line); }
+.card > .fmix { width: 100%; margin: 4px 0 10px; height: 10px; }
+.fmix i { display: block; height: 100%; }
+table.funds tr.dim td { opacity: .55; }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+td .sm { font-size: 11px; }
