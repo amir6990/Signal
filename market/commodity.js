@@ -40,7 +40,8 @@
   function loadF(force) {
     if (Fu && !force && Date.now() - Ft < 60000) return Promise.resolve(Fu);
     if (Fload) return Fload;
-    Fload = api.tse('Instrument/GetInstrumentFutureMarketWatch/0', 45000).then(function (j) {
+    var FU = 'Instrument/GetInstrumentFutureMarketWatch/0';
+    Fload = api.tse(FU, 60000).catch(function () { return new Promise(function (r) { setTimeout(r, 3000); }).then(function () { return api.tse(FU, 60000); }); }).then(function (j) {
       var L = ((j && j.instrumentFtMarketWatch) || []).map(function (x) {
         var p = z(x.pDrCotVal) > 0 && x.zTotTran > 0 ? x.pDrCotVal : z(x.pClosing) > 0 ? x.pClosing : null, S0 = z(x.pClosing_UA) > 0 ? x.pClosing_UA : null, days = z(x.remainedDay);
         var basis = p && S0 ? p / S0 - 1 : null;
