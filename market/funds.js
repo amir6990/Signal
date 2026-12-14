@@ -116,12 +116,13 @@
     var rank = function (k) { if (f[k] == null || f.old) return ''; var P = peers.filter(function (x) { return x[k] != null; }); var r = 1 + P.filter(function (x) { return x[k] > f[k]; }).length; return 'رتبهٔ ' + num(r) + ' از ' + num(P.length) + ' در گروه'; };
     var roles = [['مدیر', f.manager], ['مدیر سرمایه‌گذاری', f.invMgr], ['متولی', f.custodian], ['ضامن', f.guarantor], ['بازارگردان', f.maker], ['حسابرس', f.auditor]].filter(function (r) { return r[1]; });
     var m = [['سهام', f.stock], ['اوراق', f.bond], ['سپرده و نقد', f.dep], ['سایر', f.other], ['پنج سهم بزرگ', f.top5]].filter(function (x) { return x[1] != null; });
+    if (!m.some(function (x) { return x[1]; })) m = []; // all zero: TSETMC gave no mix (often for commodity funds)
     el.innerHTML =
       card('span12', esc(f.name), esc(KN[f.kind]) + ' · شمارهٔ ثبت ' + b(fa(f.reg)) + ' · آمار ' + (f.old ? b(jd(f.date), 'crit') + ' (کهنه)' : b(jd(f.date))) + ' · <a href="#/funds">همهٔ صندوق‌ها</a>',
         '<div class="stats">' + st('خالص دارایی', b(toman(f.netAsset))) + st('قیمت ابطال (ریال)', b(num(f.navRed))) + st('قیمت صدور (ریال)', b(num(f.navSub))) + st('قیمت آماری (ریال)', b(num(f.navStat))) +
         st('تعداد واحد', b(num(f.units))) + st('تاریخ آغاز', b(jd(f.start))) + (f.guar != null ? st('سود تضمین‌شده', b(pct(f.guar, 1, false))) : '') + (f.est != null ? st('سود پیش‌بینی‌شدهٔ صندوق', b(pct(f.est, 1, false))) : '') + '</div>') +
       card('span6', 'بازده دوره‌ها', 'طبق TSETMC', '<table class="rows"><tbody>' + ret.map(function (r) { return '<tr><td>' + r[1] + '</td><td class="l">' + (f[r[0]] == null ? '<span class="muted">—</span>' : b(pct(f[r[0]], 2), tone(f[r[0]]))) + '</td><td class="l muted">' + rank(r[0]) + '</td></tr>'; }).join('') + '</tbody></table>') +
-      card('span6', 'ترکیب دارایی', 'درصد از کل', mix(f) + '<table class="rows"><tbody>' + (m.map(function (x) { return '<tr><td>' + x[0] + '</td><td class="l">' + b(num(x[1], 2) + '٪') + '</td></tr>'; }).join('') || '<tr><td class="muted">TSETMC ترکیبی نداده است.</td></tr>') + '</tbody></table>') +
+      card('span6', 'ترکیب دارایی', 'درصد از کل', (m.length ? mix(f) : '') + '<table class="rows"><tbody>' + (m.map(function (x) { return '<tr><td>' + x[0] + '</td><td class="l">' + b(num(x[1], 2) + '٪') + '</td></tr>'; }).join('') || '<tr><td class="muted">TSETMC برای این صندوق ترکیب دارایی منتشر نکرده است (همهٔ اقلام صفر آمده). برای صندوق‌های کالایی ترکیب را باید از گزارش ماهانهٔ خود صندوق دید.</td></tr>') + '</tbody></table>') +
       card('span12', 'ارکان صندوق', '', roles.length ? '<table class="rows"><tbody>' + roles.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty">TSETMC ارکان این صندوق را نداده است.</div>') +
       '<p class="note">رتبه در گروه فقط میان صندوق‌های همان گروه با آمار تازه است. بازده گذشته چیزی دربارهٔ آینده تضمین نمی‌کند و این صفحه پیشنهاد خرید یا فروش نیست.</p>';
   }
