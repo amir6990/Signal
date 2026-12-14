@@ -1,0 +1,48 @@
+# Screenshots of the standalone market platform (market/) with a fresh read of TSETMC, for a look review before release.
+# Runs on its own branch only; nothing is committed or published. The PNGs are kept as the run's artifact for 7 days.
+name: market-screens
+on:
+  push:
+    branches: [claude/market-platform]
+    paths: ['market/**', 'scripts/market/**', '.github/workflows/market-screens.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: market-screens-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: which public sources answer here, and does TSETMC let a browser page read it directly (CORS)
+        run: |
+          for u in "https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1" "https://fund.fipiran.ir/api/v1/fund/fundcompare" "https://www.ime.co.ir/" "https://api.ime.co.ir/" ; do
+            echo "== $u"; curl -s -m 25 -D - -o /tmp/body -H "Origin: https://amir6990.github.io" -A "Mozilla/5.0" "$u" | grep -iE "^HTTP|access-control|content-type" || echo "no answer"; head -c 300 /tmp/body 2>/dev/null; echo
+          done
+      - name: build the market files from a fresh read
+        run: |
+          node scripts/market/live.mjs --out /tmp/marketlive.json
+          node scripts/market/build.mjs --live /tmp/marketlive.json
+          node scripts/market/record.mjs
+      - name: install Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm install --no-save --no-audit --no-fund playwright@1.63.0 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: take the screenshots
+        run: |
+          python3 -m http.server 8765 >/dev/null 2>&1 &
+          sleep 1
+          node scripts/market/screens.mjs http://localhost:8765/market/ shots
+          ls -la shots
+      - name: print them into the log (numbered lines) for review where artifacts cannot be downloaded
+        run: |
+          for f in shots/*.jpg; do echo "== $f $(sha256sum "$f" | cut -c1-16)"; base64 -w 3000 "$f" | nl -ba -w4 -s'|'; done
+      - uses: actions/upload-artifact@v5
+        with: { name: market-screens, path: shots/, retention-days: 7 }

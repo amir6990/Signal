@@ -1,0 +1,54 @@
+# The standalone market platform «دیده‌بان بازار» (market/, served at /Signal/market/), separate from the Finance Hub app.
+# While the Tehran session runs (09:00–12:30 Tehran = 05:30–09:00 UTC, Saturday to Wednesday) one job reads TSETMC's public
+# feeds every five minutes (scripts/market/live.mjs), rebuilds market/data/dash.json (build.mjs), adds a row to the day's
+# lines in market/data/day.json (record.mjs), and publishes the files every ten minutes. After the close it makes one last
+# build. Several start times are listed because a scheduled start can be late or skipped; runs never overlap: a later one
+# waits, and when it starts after the close it only makes the final build.
+# It writes market/data/ only. It does not touch the Finance Hub app, its data, models or settings.
+name: market-live
+on:
+  schedule:
+    - cron: '20 5 * * 0-3,6'
+    - cron: '50 5 * * 0-3,6'
+    - cron: '30 6 * * 0-3,6'
+    - cron: '30 7 * * 0-3,6'
+    - cron: '30 8 * * 0-3,6'
+    - cron: '20 9 * * 0-3,6'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: market-live
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 260
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: read the session every five minutes, publish every ten, until the close
+        run: |
+          BR=claude/iran-stock-signals-excel-guqwon
+          git config user.name "market-live"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          publish() {
+            git add market/data
+            if git diff --cached --quiet; then return 0; fi
+            # a file whose only change is its build time is not published
+            if node -e "const cp=require('child_process');let same=true;for(const f of ['market/data/dash.json','market/data/day.json']){let a,b;try{a=JSON.parse(cp.execSync('git show HEAD:'+f))}catch{same=false;continue}try{b=JSON.parse(require('fs').readFileSync(f))}catch{continue}delete a.builtAt;delete b.builtAt;if(JSON.stringify(a)!==JSON.stringify(b))same=false}process.exit(same?0:1)"; then git reset -q; git checkout -q -- market/data; echo "unchanged"; return 0; fi
+            git commit -q -m "data: market platform $(date -u +%H:%MZ) [skip ci]"
+            for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q && return 0 || sleep 7; done
+            echo "::warning::market data not pushed this round"
+          }
+          i=0
+          while true; do
+            now=$((10#$(date -u +%H%M)))
+            node scripts/market/live.mjs --out /tmp/marketlive.json && node scripts/market/build.mjs --live /tmp/marketlive.json && node scripts/market/record.mjs || true
+            i=$((i+1))
+            if [ $now -ge 905 ]; then publish; break; fi
+            if [ $((i % 2)) -eq 1 ]; then publish; fi
+            sleep 290
+          done
