@@ -8,7 +8,7 @@ const R4 = L.recorder('a04', 'Economic Intelligence source quality and reporting
 const R9 = L.recorder('a09', 'Alert delivery and reliability');
 const exists = p => fs.existsSync(path.join(L.REPO, p));
 
-function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "${api}"`, { cwd: L.REPO, stdio: ['ignore', 'pipe', 'ignore'] }).toString()); }
+function gh(api) { return JSON.parse(require('child_process').execSync(`gh api "${api}"`, { cwd: L.REPO, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 }).toString()); }
 
 (async () => {
   const N = L.readJSON('news.json').stores['hub.news.v1'];

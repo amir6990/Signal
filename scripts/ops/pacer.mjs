@@ -37,12 +37,15 @@ say('pacer leg on ' + ref + ' · ' + Object.entries(crons).map(([f, c]) => f + "
 
 let fired = 0;
 for (;;) {
-  const now = Date.now(), last = {};
-  for (const f of S.TARGETS) last[f] = await lastRunAt(f);
-  for (const d of S.due(crons, last, now)) {
-    await dispatch(d.file, { via: 'pacer' }); fired++;
-    say('dispatched ' + d.file + ' for slot ' + new Date(d.slot).toISOString().slice(11, 16) + 'Z');
-  }
+  // a GitHub API outage (500/503 for minutes, seen 2026-12-10 15:48Z) must not kill the leg: that skipped the relay and left the chain down ~12 h
+  try {
+    const now = Date.now(), last = {};
+    for (const f of S.TARGETS) last[f] = await lastRunAt(f);
+    for (const d of S.due(crons, last, now)) {
+      try { await dispatch(d.file, { via: 'pacer' }); fired++; say('dispatched ' + d.file + ' for slot ' + new Date(d.slot).toISOString().slice(11, 16) + 'Z'); }
+      catch (e) { say('FAILED dispatch ' + d.file + ': ' + e.message); }
+    }
+  } catch (e) { say('FAILED slot check: ' + e.message); }
   if (once) break;
   const next = Math.min(...S.TARGETS.map(f => S.nextSlot(crons[f], Date.now() + 1000)));
   const wake = next + 60e3;                                   // one minute after the slot: GitHub's own cron, if it fires on time, wins
@@ -53,6 +56,10 @@ for (;;) {
   say('sleeping until ' + new Date(wake).toISOString().slice(0, 16) + 'Z');
   await sleep(wake - Date.now());
 }
-if (!once) { await dispatch('pacer.yml', {}); say('next leg dispatched'); }
+if (!once) {   // relay: keep trying for ~15 min; if it still fails, the pacer's own cron restarts the chain
+  let ok = false;
+  for (let i = 0; i < 6 && !ok; i++) { try { await dispatch('pacer.yml', {}); ok = true; say('next leg dispatched'); } catch (e) { say('relay failed: ' + e.message); await sleep(120e3); } }
+  if (!ok) process.exitCode = 1;
+}
 say(`leg done: ${fired} dispatch(es) in ${Math.round((Date.now() - t0) / 6e4)} min`);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + log.join('\n') + '\n```\n');
