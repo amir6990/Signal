@@ -16,7 +16,8 @@ for (const r of list) {
   for (const [name, w, h] of [['desktop', 1440, 900], ['phone', 390, 844]]) {
     const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: name === 'phone' ? 2 : 1, locale: 'fa-IR', timezoneId: 'Asia/Tehran' });
     const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    await p.goto(url + (r ? '#/' + r : ''), { waitUntil: 'networkidle' });
+    await p.goto(url + (r ? '#/' + r : ''), { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => errs.push('open: ' + e.message.split('\n')[0]));
+    await p.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
     try {
       if (!r) await p.waitForSelector('.ibar', { timeout: 20000 });
       else { await p.waitForSelector('main .card', { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('main .boot'), null, { timeout: 45000 }).catch(() => errs.push('still loading after 45 s')); }
