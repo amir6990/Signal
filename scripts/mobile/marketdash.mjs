@@ -187,7 +187,12 @@ export function build(live) {
   const prev19 = cal.slice(-19), prev20 = cal.slice(-20), prev50 = cal.slice(-50);
 
   const shares = [], funds = [];
-  for (const w of watchList) { if (!w || !w.symbol || !w.insCode) continue; const s = all[w.symbol] || { px: new Map(), ct: new Map() }; (w.ftype || w.cs === '68' ? funds : shares).push({ sym: w.symbol, w, s, m: MW.get(String(w.insCode)) }); }
+  // a symbol with a trailing number (فولاد3, نیلی2) is the same company on the block or wholesale board: it is left out,
+  // so a company is counted once and its market value is not added twice
+  const names = new Set(watchList.map((w) => w && w.symbol));
+  const board = (sym) => /\d+$/.test(sym) && names.has(sym.replace(/\d+$/, ''));
+  let boards = 0;
+  for (const w of watchList) { if (!w || !w.symbol || !w.insCode) continue; if (board(w.symbol)) { boards++; continue; } const s = all[w.symbol] || { px: new Map(), ct: new Map() }; (w.ftype || w.cs === '68' ? funds : shares).push({ sym: w.symbol, w, s, m: MW.get(String(w.insCode)) }); }
 
   // the latest session whose individual money values are settled (exact) for at least 90% of the shares that traded on it
   const settledShare = (d) => { let t = 0, e = 0; for (const x of shares) { if (!x.s.px.get(d)) continue; t++; if (exact(x.s.ct.get(d))) e++; } return t ? e / t : 0; };
@@ -249,9 +254,10 @@ export function build(live) {
     ma50: with50.length ? r4(with50.filter((r) => r.ma50).length / with50.length) : null, ma50n: with50.length, hist: bhist };
 
   // ---------- market totals (official) ----------
+  const agg = (R) => ({ val: sum(R.map((r) => r.v)), vol: sum(R.map((r) => r.vol)), tr: sum(R.map((r) => r.tr)), mcap: sum(R.map((r) => r.mcap || 0)), n: R.length });
   const mk = (o) => o && o.date ? { val: o.val, vol: o.vol, tr: o.trades, mcap: o.mcap } : null;
   const market = { bourse: mk(ov1), fara: mk(ov2), mcap: (ov1.mcap || 0) + (ov2.mcap || 0) || null,
-    shares: { val: sum(rows.map((r) => r.v)), vol: sum(rows.map((r) => r.vol)), tr: sum(rows.map((r) => r.tr)), mcap: sum(rows.map((r) => r.mcap || 0)), n: rows.length } };
+    shares: agg(rows), sharesB: agg(rows.filter((r) => r.mk === 'بورس')), sharesF: agg(rows.filter((r) => r.mk !== 'بورس')) };
 
   // ---------- individual money: last settled session ----------
   const sharesOn = (d, f) => { for (const x of shares) { if (!x.s.px.get(d)) continue; const c = x.s.ct.get(d); if (exact(c)) f(x, c); } };
@@ -318,6 +324,7 @@ export function build(live) {
   if (!money) notes.push('ارقام قطعی پول حقیقی هیچ جلسه‌ای از ده جلسهٔ اخیر هنوز در دادهٔ منتشرشده کامل نیست؛ بخش پول حقیقی نشان داده نمی‌شود.');
   if (fixedIdx.length) notes.push('در سابقهٔ ذخیره‌شدهٔ ' + fixedIdx.join('، ') + ' عددهایی ده برابر کوچک‌تر از مقدار واقعی ثبت شده بود؛ این ردیف‌ها به مقیاس درست برگردانده شدند تا بازده هفته و ماه درست حساب شود.');
   const unTraded = shares.length - rows.length; if (unTraded > 0) notes.push(`${unTraded.toLocaleString('en')} سهم امروز معامله نشده و در شمارش‌ها نیامده است.`);
+  if (boards) notes.push(`${boards.toLocaleString('en')} نماد بازار بلوکی و عمده (مثل فولاد3) جداگانه شمرده نشده تا هر شرکت یک بار حساب شود.`);
   if (!live.ct) notes.push('تعداد خریداران و فروشندگان حقیقی امروز در این خواندن نرسید.');
 
   return {

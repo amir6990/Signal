@@ -100,7 +100,7 @@
       '<div class="mk-g3"><div class="w"><span>ارزش بازار بورس و فرابورس</span><b>' + toman(K.mcap) + '</b></div>' +
       '<div><span>ارزش بازار بورس</span><b>' + toman(K.bourse && K.bourse.mcap) + '</b></div><div><span>ارزش بازار فرابورس</span><b>' + toman(K.fara && K.fara.mcap) + '</b></div><div><span>ارزش بازار سهم‌های معامله‌شده</span><b>' + toman(S.mcap) + '</b></div></div>' +
       '<div class="mk-mrow h"><span class="n"></span><span>ارزش معاملات</span><span>حجم</span><span>تعداد معامله</span></div>' +
-      row('بورس، همهٔ اوراق', K.bourse) + row('فرابورس، همهٔ اوراق', K.fara) + row('سهام (' + fa(S.n || 0) + ' نماد)', S) +
+      row('بورس، همهٔ اوراق', K.bourse) + row('فرابورس، همهٔ اوراق', K.fara) + row('سهام بورس (' + fa((K.sharesB && K.sharesB.n) || 0) + ' نماد)', K.sharesB) + row('سهام فرابورس و پایه (' + fa((K.sharesF && K.sharesF.n) || 0) + ' نماد)', K.sharesF) + row('همهٔ سهام (' + fa(S.n || 0) + ' نماد)', S) +
       (C ? '<div class="mk-legend">خریداران حقیقی امروز در سهام: <b>' + b(num(C.buyers)) + '</b> · فروشندگان حقیقی: <b>' + b(num(C.sellers)) + '</b> <span class="muted">(جمع تعداد هر نماد؛ کسی که چند سهم خریده چند بار شمرده می‌شود)</span></div>' : '') +
       '</div>';
   }
