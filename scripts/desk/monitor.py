@@ -8,6 +8,10 @@ Reads the scores and calibrated odds that desk-daily just rebuilt and measures, 
   - the buy-list order (Amir's yes of 2026-12-14): over the last ORDER_WIN signal sessions whose exits have closed, the same-day
     net of the desk's first 8 buys minus the whole BQ10 list, with a block bootstrap. It cannot be fixed by a retest (the order is
     not a fitted model), so a significantly worse first 8 raises an alert (alerts[], code order-edge) with the evidence, not a retest.
+  - the order switch (Amir's choice of 2026-12-14: drop the order only once it is proven worse): the first order-edge alert sets
+    order.dropped (kept in the output file), and deskbuild.py then publishes the buy list with no ranks, in symbol order.
+    The order comes back only when the first 8 are proven better over the same window (p_better <= ORDER_ALERT['p_worse']), so one
+    noisy day cannot switch it back and forth. Every switch is logged in order.history with its evidence.
 It changes nothing. When a pre-registered trigger fires it sets retest=true (startRetest=true at most once every min_gap sessions;
 the date of the last one is kept in the output file itself), and desk-daily then starts model-learn.yml, where a
 challenger has to beat the champion out of sample before anything changes (learn.py). Triggers and their thresholds are fixed
@@ -27,6 +31,19 @@ TRIG = dict(
 )
 ORDER_WIN = 250   # signal sessions (about a year) for the buy-list order check: a 60-session window holds only ~6 independent 10-session trades
 ORDER_ALERT = dict(p_worse=0.05, min_days=60, block=10)   # alert when the first 8 are worse than the whole list with p <= 0.05 (fixed 2026-12-14)
+
+
+def order_switch(prev, oe, worse, asof):
+    """Keep or change the buy-list order state. prev: last state from the output file (or None). worse: order-edge alert today."""
+    st = dict(dropped=None, history=[]) if not isinstance(prev, dict) else dict(dropped=prev.get('dropped'), history=list(prev.get('history') or []))
+    ev = {k: oe.get(k) for k in ('start', 'end', 'days', 'meanDiff', 'p_worse', 'p_better', 'fillFirstK', 'fillAll')}
+    if worse and not st['dropped']:
+        st['dropped'] = dict(since=asof, **ev); st['history'].append(dict(at=asof, act='dropped', **ev))
+    elif st['dropped'] and oe.get('meanDiff') is not None and oe['meanDiff'] > 0 and oe.get('p_better', 1) <= ORDER_ALERT['p_worse']:
+        st['dropped'] = None; st['history'].append(dict(at=asof, act='restored', **ev))
+    st['history'] = st['history'][-50:]
+    st['rule'] = 'dropped when the first 8 are worse than the whole list with p <= %.2f; restored only when they are better with p <= %.2f' % (ORDER_ALERT['p_worse'], ORDER_ALERT['p_worse'])
+    return st
 
 
 def main(panel, scores, calib, lockf, outf):
@@ -73,12 +90,13 @@ def main(panel, scores, calib, lockf, outf):
         if m < 0 and pw <= ORDER_ALERT['p_worse']:
             alerts.append(dict(code='order-edge', why=f'first 8 buys earned {m * 100:+.2f}% a trade versus the whole list on the same days over {int(ok_.sum())} signal days (p {pw:.3f}); fill {oe["fillFirstK"]:.0%} vs {oe["fillAll"]:.0%}'))
     out['orderEdge'] = oe; out['alerts'] = alerts; out['ORDER_ALERT'] = ORDER_ALERT
-    out['triggers'] = trig; out['TRIG'] = TRIG
-    out['retest'] = bool(trig)
-    # start a retest only if the last one this monitor started is at least min_gap sessions old (state kept in the output file)
     prev = {}
     try: prev = json.load(open(outf))
     except Exception: pass
+    out['order'] = order_switch(prev.get('order'), oe, any(a['code'] == 'order-edge' for a in alerts), int(d[-1]))
+    out['triggers'] = trig; out['TRIG'] = TRIG
+    out['retest'] = bool(trig)
+    # start a retest only if the last one this monitor started is at least min_gap sessions old (state kept in the output file)
     last = prev.get('lastRetest'); gap = int(T - 1 - np.searchsorted(d, int(last))) if last else None
     out['startRetest'] = bool(trig) and (gap is None or gap >= TRIG['min_gap'])
     out['lastRetest'] = int(d[-1]) if out['startRetest'] else last

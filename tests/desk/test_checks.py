@@ -41,15 +41,18 @@ open(lg, 'w').write('refit 20090103\nrefit 20260713\ndone\n'); rc, j = run('mode
 open(lg, 'w').write('refit 20090103\nrefit 20260713\nrefit 20270105\ndone\n'); rc, j = run('model', lg, lock, cj); ok('a refit the champion does not have -> stop', rc == 1 and j['code'] == 'refit-mismatch', j)
 open(lg, 'w').write('refit 20090103\nrefit 20260713\n'); json.dump(dict(calibAt=[20250101, 20260101, 20270101]), open(cj, 'w')); rc, j = run('model', lg, lock, cj); ok('a probability map the champion does not have -> stop', rc == 1 and j['code'] == 'calib-mismatch', j)
 # output gate
-def desk(path, asof, items):
-    json.dump(dict(stores={'hub.actiondesk.v1': dict(meta=dict(asOf=asof), items=items)}), open(path, 'w'))
-it = lambda r, l='strict', k='sq': dict(kind=k, sym='s%d' % r, model='m', horizon=5, why='w', validation='v', list=l, rank=r)
+def desk(path, asof, items, **meta):
+    json.dump(dict(stores={'hub.actiondesk.v1': dict(meta=dict(asOf=asof, **meta), items=items)}), open(path, 'w'))
+it = lambda r, l='strict', k='sq': dict(kind=k, sym='s%s' % r, model='m', horizon=5, why='w', validation='v', list=l, rank=r)
 dj = os.path.join(T, 'd.json'); la = os.path.join(T, 'a.csv'); lb = os.path.join(T, 'b.csv')
 open(la, 'w').write('date,sym\n1,a\n'); open(lb, 'w').write('date,sym\n1,a\n2,b\n'); last = '%d-%02d-%02d' % (D[24] // 10000, D[24] // 100 % 100, D[24] % 100)
 desk(dj, last, [it(1), it(2), it(1, 'buy', 'buy')]); rc, j = run('out', dj, new, la, lb); ok('good desk passes', rc == 0, j)
 desk(dj, last, []); rc, j = run('out', dj, new, la, lb); ok('an empty desk is a valid day', rc == 0, j)
 desk(dj, '2026-11-01', [it(1)]); rc, j = run('out', dj, new, la, lb); ok('wrong desk date -> stop', rc == 1 and j['code'] == 'desk-date', j)
 desk(dj, last, [it(1), it(3)]); rc, j = run('out', dj, new, la, lb); ok('broken ranking -> stop', rc == 1 and j['code'] == 'ranks', j)
+desk(dj, last, [it(1), it(2), it(None, 'buy', 'buy'), dict(it(None, 'buy', 'buy'), sym='b2')], orderDropped=dict(since=D[24])); rc, j = run('out', dj, new, la, lb); ok('buy order dropped: an unranked buy list passes', rc == 0, j)
+desk(dj, last, [it(1), it(1, 'buy', 'buy'), dict(it(None, 'buy', 'buy'), sym='b2')], orderDropped=dict(since=D[24])); rc, j = run('out', dj, new, la, lb); ok('buy order dropped but a buy keeps a rank -> stop', rc == 1 and j['code'] == 'ranks', j)
+desk(dj, last, [it(1), it(None, 'buy', 'buy')]); rc, j = run('out', dj, new, la, lb); ok('order not dropped: a buy without a rank -> stop', rc == 1 and j['code'] == 'ranks', j)
 desk(dj, last, [{k: v for k, v in it(1).items() if k != "validation"}]); rc, j = run('out', dj, new, la, lb); ok('item without its validation -> stop', rc == 1 and j['code'] == 'item-shape', j)
 desk(dj, last, [it(1)]); rc, j = run('out', dj, new, lb, la); ok('forecast log losing rows -> stop', rc == 1 and j['code'] == 'log-rewritten', j)
 print(('%d failed' % fails) if fails else 'all passed'); sys.exit(1 if fails else 0)

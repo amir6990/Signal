@@ -154,6 +154,18 @@ items.sort(key=lambda it: (order[it['kind']], -it['score'], -(it.get('praw') or 
 for it in items: it['list'] = 'buy' if it['kind'] == 'buy' else 'strict'
 for L in ('buy', 'strict'):
     for i, it in enumerate([x for x in items if x['list'] == L]): it['rank'] = i + 1
+# buy-list order switch (monitor.py, Amir's choice of 2026-12-14): once the first 8 are proven worse than the whole list, the buy
+# list carries no ranks and is shown in symbol order, so no name is presented ahead of another. The monitor alone sets and clears it.
+ORDER = {}
+try: ORDER = json.load(open(R + 'model-monitor.json')).get('order') or {}
+except Exception: pass
+DROP = ORDER.get('dropped') if isinstance(ORDER.get('dropped'), dict) else None
+if DROP:
+    for it in items:
+        if it['list'] == 'buy': it['rank'] = None
+    FA_AB = {c: i for i, c in enumerate('آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی')}
+    def fa_key(s): s = s.replace('ي', 'ی').replace('ك', 'ک'); return [FA_AB.get(c, 100 + ord(c)) for c in s]   # Persian alphabetical, not code-point, order
+    items.sort(key=lambda it: (order[it['kind']], fa_key(it['sym']) if it['kind'] == 'buy' else []))   # stable: the other lists keep their order
 ACT = {'buy': 'خرید در پایانی جلسهٔ بعد، فروش پس از ۱۰ جلسه', 'alloc': 'نگه‌داری یک‌سوم در هر دارایی', 'sq': 'هشدار صف فروش', 'bq': 'هشدار صف خرید'}
 for it in items: it['actFa'] = ACT[it['kind']]
 
@@ -204,6 +216,12 @@ store = dict(version=1, meta=dict(source='signal-research pipeline (walk-forward
   methodBuy='معامله‌های صف خرید: وقتی احتمال صف خرید در ۵ جلسهٔ آینده ۲۰٪ یا بیشتر است، در قیمت پایانی جلسهٔ بعد بخرید (اگر همان روز صف خرید کامل نباشد) و ۱۰ جلسه بعد بفروشید. از ۱۴۰۰ پس از هزینه مثبت بوده، اما صندوق شاخصی در همان روزها هم‌اندازه یا بیشتر بازده داده است. رتبه به امتیاز: بازده خالص مورد انتظار × پایداری سالانه × احتمال اجرا × (۱ − ریسک زیان دنباله).',
   method=('' if (BUYON and not BOTH) else 'هیچ قاعدهٔ انتخاب سهمی پس از ۱۴۰۰ از نگه‌داشتن صندوق شاخصی جلو نبوده است؛ برای همین این فهرست خرید سهم ندارد. ') + 'فقط قاعده‌هایی که در آزمون رو‌به‌جلو و پس از هزینه در هر سه دوره (پیش از ۱۴۰۰، از ۱۴۰۰، ۱۲ ماه اخیر) مثبت ماندند در این فهرست هستند. ترتیب: اول معامله‌ها به امتیاز (بازده خالص مورد انتظار × پایداری سالانه × احتمال اجرا × (۱ − ریسک زیان دنباله)، سپس تخصیص، سپس هشدارهای صف فروش و صف خرید به احتمال واسنجی‌شده. بازده مورد انتظار = میانگین از ۱۴۰۰ و میانگین ۱۲ ماه اخیر، با وزن برابر؛ دامنه = ۱۰ تا ۹۰ درصد نتایج از ۱۴۰۰.'),
   items=items, models=models, noSig=nosig[:2000], log=[])
+if DROP:
+    ev = DROP; store['meta']['orderDropped'] = dict(since=DROP['since'], sinceFa=fa(jdate(int(DROP['since']))), days=ev.get('days'), meanDiff=ev.get('meanDiff'), p_worse=ev.get('p_worse'),
+        fillFirstK=ev.get('fillFirstK'), fillAll=ev.get('fillAll'), start=ev.get('start'), end=ev.get('end'))
+    store['meta']['methodBuy'] = fa('ترتیب این فهرست از ' + jdate(int(DROP['since'])) + ' کنار گذاشته شد: در ' + str(ev.get('days')) + ' روز سیگنال (' + jdate(int(ev['start'])) + ' تا ' + jdate(int(ev['end'])) +
+        ') هشت نماد اول فهرست، در همان روزها، به‌طور میانگین ' + ('%.2f' % (abs(ev.get('meanDiff') or 0) * 100)).replace('.', '٫') + ' درصد در هر معامله کمتر از کل فهرست بازده خالص داشتند (p = ' + ('%.3f' % (ev.get('p_worse') or 0)).replace('.', '٫') +
+        '). برای همین همهٔ نمادها هم‌ارز و بدون رتبه، به ترتیب نماد، نشان داده می‌شوند. ترتیب فقط وقتی برمی‌گردد که هشت نماد اول در همین آزمون بهتر بودنشان ثابت شود (p ≤ ۰٫۰۵). ') + store['meta']['methodBuy'].split('رتبه به امتیاز:')[0].strip()
 # forecast log: append today's rows (dedupe by date+sym+kind)
 LOG = os.path.join(OUTD, 'forecast_log_buy.csv' if (BUYON and not BOTH) else 'forecast_log.csv'); seen = set(); rows = []
 if os.path.exists(LOG):

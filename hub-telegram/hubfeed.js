@@ -61,7 +61,7 @@ function desk() {
   const D = globalThis.ST && ST['hub.actiondesk.v1']; if (!D || !Array.isArray(D.items)) return null; const m = D.meta || {};
   const by = l => D.items.filter(x => (x.list || 'strict') === l).sort((a, b) => (a.rank || 0) - (b.rank || 0));
   const strict = by('strict'), buy = by('buy'), kinds = {}; strict.forEach(x => { kinds[x.kind] = (kinds[x.kind] || 0) + 1; });
-  return { asOf: m.asOf || null, dataThrough: m.dataThrough || null, forDay: m.forDay || null, builtAt: m.asOfTs || null, method: m.method || '', methodBuy: m.methodBuy || '', strict, buy, kinds, noSig: (D.noSig || []).length, models: Object.keys(D.models || {}).length, job: jobStatus(m.asOf) };
+  return { asOf: m.asOf || null, dataThrough: m.dataThrough || null, forDay: m.forDay || null, builtAt: m.asOfTs || null, method: m.method || '', methodBuy: m.methodBuy || '', unranked: m.orderDropped || null, strict, buy, kinds, noSig: (D.noSig || []).length, models: Object.keys(D.models || {}).length, job: jobStatus(m.asOf) };
 }
 function snapshot(H) {
   const U = H.unified, D = U.datesInfo(), opps = U.opps().map(plain), near = U.near().map(x => Object.assign(plain(x.v), { nearWhy: x.why })), all = U.all();

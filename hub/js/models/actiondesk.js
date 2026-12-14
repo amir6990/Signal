@@ -206,7 +206,7 @@
     function build() {
       var V = byView[view]; counts = {}; V.forEach(function (it) { counts[it.kind] = (counts[it.kind] || 0) + 1; });
       U().clear(countsBox); Object.keys(KIND).filter(function (k) { return counts[k]; }).forEach(function (k) { countsBox.appendChild(h('span', { class: 'dk-kind ' + KIND[k][1], text: KIND[k][0] + ' ' + num(counts[k]) })); });
-      title.textContent = (VIEWS.filter(function (v) { return v[0] === view; })[0] || VIEWS[0])[2];
+      title.textContent = view === 'buy' && D.meta.orderDropped ? 'معامله‌های صف خرید، هم‌ارز و بدون رتبه (به ترتیب نماد)' : (VIEWS.filter(function (v) { return v[0] === view; })[0] || VIEWS[0])[2];
       U().clear(chips);
       var kinds = FILT.filter(function (x) { return x[0] === 'all' || (x[0] === 'risk' ? counts.exit || counts.avoid : counts[x[0]]); });
       if (kinds.length > 2) kinds.forEach(function (x) { chips.appendChild(h('button', { type: 'button', role: 'tab', class: 'chip', dataset: { f: x[0] }, 'aria-selected': x[0] === f ? 'true' : 'false', text: x[1], onclick: function () { f = x[0]; paint(); } })); });

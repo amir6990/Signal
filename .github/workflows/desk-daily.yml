@@ -82,6 +82,15 @@ jobs:
       - name: check that the rebuild used the live champion model (lock.json)
         if: steps.data.outputs.skip != '1'
         run: python3 -I scripts/desk/check.py model "$W/scores.log" scripts/desk/lock.json "$W/calib.json" | tee "$W/check-model.json"
+      - name: check the live model's health (monitor.py; never blocks the desk; runs before the desk so deskbuild reads its buy-list order switch)
+        id: monitor
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          python3 -I scripts/desk/monitor.py "$W/new.npz" "$W/scores.npz" "$W/calib.npz" scripts/desk/lock.json hub/data/model-monitor.json > "$W/monitor.log"
+          python3 -c "import json;m=json.load(open('hub/data/model-monitor.json'));print('triggers:', [t['code'] for t in m['triggers']] or 'none')"
+          # only key=value lines may go to GITHUB_OUTPUT (on 2026-12-13 the triggers line made this step fail, so no retest started)
+          python3 -c "import json;m=json.load(open('hub/data/model-monitor.json'));print('start=' + ('1' if m['startRetest'] else '0'))" | tee -a "$GITHUB_OUTPUT"
       - name: build the desk
         if: steps.data.outputs.skip != '1'
         working-directory: /tmp/desk
@@ -97,15 +106,6 @@ jobs:
           node tests/models/actiondesk-xlsx.test.js
           node scripts/desk/test-bot-desk.mjs
           git checkout -- hub/data/alert-status.json 2>/dev/null || true
-      - name: check the live model's health (monitor.py; never blocks the desk)
-        id: monitor
-        if: steps.data.outputs.skip != '1'
-        continue-on-error: true
-        run: |
-          python3 -I scripts/desk/monitor.py "$W/new.npz" "$W/scores.npz" "$W/calib.npz" scripts/desk/lock.json hub/data/model-monitor.json > "$W/monitor.log"
-          python3 -c "import json;m=json.load(open('hub/data/model-monitor.json'));print('triggers:', [t['code'] for t in m['triggers']] or 'none')"
-          # only key=value lines may go to GITHUB_OUTPUT (on 2026-12-13 the triggers line made this step fail, so no retest started)
-          python3 -c "import json;m=json.load(open('hub/data/model-monitor.json'));print('start=' + ('1' if m['startRetest'] else '0'))" | tee -a "$GITHUB_OUTPUT"
       - name: publish (data only)
         if: steps.data.outputs.skip != '1'
         run: |

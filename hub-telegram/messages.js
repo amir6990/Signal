@@ -84,7 +84,7 @@ const KINDFA = { alloc: 'تخصیص', sq: 'هشدار صف فروش', bq: 'هش�
 const deskIcon = x => x.kind === 'sq' ? '🔴' : x.kind === 'buy' ? '🟢' : x.kind === 'alloc' ? '🔷' : '🟡';
 function deskAge(S) { const K = S.desk, d = S.dates && S.dates.lastData; if (!K || !K.asOf || !d) return null; const a = +K.asOf.replace(/-/g, ''), b = +String(d).replace(/-/g, ''); return b > a ? '⚠️ این فهرست بر قیمت پایانی ' + esc(K.dataThrough || K.asOf) + ' ساخته شده؛ جلسه‌های بعد از آن هنوز در آن نیست.' : null; }
 function deskRow(x) {
-  const L = [fa(x.rank) + '. ' + deskIcon(x) + ' ' + esc(x.sym) + ' · ' + esc(x.actFa || KINDFA[x.kind] || '')];
+  const L = [(x.rank != null ? fa(x.rank) + '. ' : '• ') + deskIcon(x) + ' ' + esc(x.sym) + ' · ' + esc(x.actFa || KINDFA[x.kind] || '')];
   if (x.kind === 'alloc') { L.push('   وزن‌ها: ' + (x.weights || []).map(w => esc(w[0]) + ' ' + pc(w[1])).join('، ') + ' · ' + esc(x.when || '')); }
   if (x.entry) L.push('   ورود: ' + num(x.entry.lo) + '–' + num(x.entry.hi) + ' (' + esc(x.entry.when || '') + ')');
   if (x.kind === 'buy') L.push('   خروج: زمانی پس از ' + fa(x.horizon) + ' جلسه · حد ضرر و هدف قیمتی: آزموده نشده، تعیین نمی‌شود');
@@ -102,14 +102,14 @@ function deskList(S, args, which) {
   T.push('📋 میز اقدام — ' + head + ' — ' + fa(L.length) + ' مورد · صفحهٔ ' + fa(p) + ' از ' + fa(n)); T.push('داده تا: ' + esc(K.dataThrough || '—') + ' · برای: ' + esc(K.forDay || '—'));
   const age = deskAge(S); if (age) T.push(age);
   if (!buy && p === 1) T.push('ترتیب: سبد، سپس هشدارهای صف فروش و صف خرید به احتمال واسنجی‌شده. هشدار صف دستور معامله نیست.');
-  if (buy && p === 1) T.push('قاعده: ' + esc(K.methodBuy).slice(0, 420));
+  if (buy && p === 1) T.push('قاعده: ' + esc(K.methodBuy).slice(0, K.unranked ? 900 : 420));
   T.push(''); T.push(rows.join('\n')); if (p < n) T.push('\nصفحهٔ بعد: ' + cmd + ' ' + fa(p + 1)); if (p > 1) T.push('صفحهٔ قبل: ' + cmd + ' ' + fa(p - 1));
   T.push(buy ? 'فهرست سخت‌گیرانه: /opportunities' : 'معامله‌های صف خرید: /trades'); T.push('جزئیات و دلیل هر مورد: /desk نماد'); T.push('⚠️ اطلاع‌رسانی است، نه دستور معامله؛ تضمین سود وجود ندارد.'); return T.join('\n');
 }
 function deskItem(S, args) {
   const K = S.desk; if (!K) return 'میز اقدام در دسترس نیست.'; const q = (args || []).join(' ').trim().toUpperCase(); if (!q) return 'نمونه: /desk فملی';
   const L = K.strict.concat(K.buy).filter(x => String(x.sym).toUpperCase() === q); if (!L.length) return 'این نماد امروز در میز اقدام نیست (هیچ قاعدهٔ آزموده‌شده‌ای برای آن فعال نیست).';
-  return L.map(x => { const T = [deskIcon(x) + ' ' + esc(x.sym) + (x.name ? ' (' + esc(x.name) + ')' : '') + ' — ' + (x.list === 'buy' ? 'معامله‌های صف خرید' : 'فهرست سخت‌گیرانه') + '، رتبهٔ ' + fa(x.rank), 'اقدام: ' + esc(x.actFa || KINDFA[x.kind] || '')].concat(deskRow(x).split('\n').slice(1).map(l => l.trim()));
+  return L.map(x => { const T = [deskIcon(x) + ' ' + esc(x.sym) + (x.name ? ' (' + esc(x.name) + ')' : '') + ' — ' + (x.list === 'buy' ? 'معامله‌های صف خرید' : 'فهرست سخت‌گیرانه') + (x.rank != null ? '، رتبهٔ ' + fa(x.rank) : '، بدون رتبه'), 'اقدام: ' + esc(x.actFa || KINDFA[x.kind] || '')].concat(deskRow(x).split('\n').slice(1).map(l => l.trim()));
     (x.why || []).forEach(w => T.push('• ' + esc(w))); if (x.confirm) T.push('تأیید: ' + esc(x.confirm)); if (x.invalid) T.push('ابطال: ' + esc(x.invalid)); (x.risks || []).forEach(r => T.push('ریسک: ' + esc(r))); if (x.validation) T.push('اعتبارسنجی: ' + esc(x.validation));
     T.push('داده تا: ' + esc(K.dataThrough || '—')); return T.join('\n'); }).join('\n\n') + '\n\n⚠️ اطلاع‌رسانی است، نه دستور معامله.';
 }
