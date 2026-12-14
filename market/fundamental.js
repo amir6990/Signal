@@ -8,7 +8,9 @@
  *   Codal/GetPreparedDataByInsCode/{n}/{ins}  titles and dates of the company's Codal letters
  * Industry and market value come from the dashboard's own daily build (dash.json).
  * Nothing here is our forecast. The projection model starts from sourced numbers only and every assumption is the
- * user's; it is labelled as a projection. Codal statement figures need the desktop app in Iran, so the page says so. */
+ * user's; it is labelled as a projection. Codal statement figures need the desktop app in Iran, so the page says so.
+ *   ../hub/data/codal.json, codal-status.json  what the desktop app in Iran read from Codal (letters with links, trailing EPS
+ *   from the statements) and when it last reported; hub/js/core/codalwatch.js publishes both. Absent → said so, nothing guessed. */
 (function () {
   'use strict';
   var M = window.MK; if (!M) return;
@@ -57,9 +59,78 @@
     return d.p;
   }
 
+  /* ---------- Codal as read by the user's desktop app in Iran ---------- */
+  var C = null, Cload = null, Ct = 0, STALE = 26 * 36e5;
+  function nk(s) { return String(s == null ? '' : s).replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); }).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u200d\u200e\u200f\u0640\s\-–—_]/g, ''); }
+  function getJ(f) { return fetch('../hub/data/' + f + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function loadC() {
+    if (C && Date.now() - Ct < 300000) return Promise.resolve(C);
+    if (Cload) return Cload;
+    var bad = function (e) { return { err: (e && e.message) || 'خطا' }; };
+    Cload = Promise.all([getJ('codal.json').catch(bad), getJ('codal-status.json').catch(bad)]).then(function (a) {
+      var j = a[0], s = a[1], S = j && !j.err && j.stores && j.stores['hub.codal.v1'], by = {};
+      if (S && S.data) Object.keys(S.data).forEach(function (k) { by[nk(k)] = S.data[k]; });
+      var st = s && !s.err ? s : null;
+      C = { pub: (j && j.publishedAt) || null, at: (S && S.at) || null, by: by, n: Object.keys(by).length, st: st, err: (j && j.err) || (s && s.err) || null, none: !S && !st };
+      Ct = Date.now(); Cload = null; return C;
+    });
+    return Cload;
+  }
+  function tms(t) { var x = typeof t === 'number' ? t : Date.parse(t || ''); return isFinite(x) && x > 0 ? x : 0; }
+  function ago(t) { var m = (Date.now() - tms(t)) / 6e4; if (!tms(t) || m < 0) return '—'; return m < 60 ? fa(Math.max(1, Math.round(m))) + ' دقیقه پیش' : m < 2880 ? fa(Math.round(m / 60)) + ' ساعت پیش' : fa(Math.round(m / 1440)) + ' روز پیش'; }
+  var fDT = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  function when(t) { return tms(t) ? fDT.format(new Date(tms(t))) : '—'; }
+  function jl(t) { return t ? fa(String(t).slice(0, 16)) : '—'; }
+  function codalUrl(u) { u = String(u || ''); return /^https:\/\/(www\.)?codal\.ir\//i.test(u) ? u : ''; }
+  // state of the feed: none (never received), stale (no sign of life for 26 h), down (the PC says Codal does not answer), ok
+  function cstate() {
+    if (!C) return { k: 'wait' };
+    if (C.none) return { k: 'none' };
+    var st = C.st, last = Math.max(tms(st && st.at), tms(C.pub));
+    if (Date.now() - last > STALE) return { k: 'stale', last: last };
+    if (st && st.reach === 'no') return { k: 'down', last: last };
+    return { k: 'ok', last: last };
+  }
+  var NONE = 'کدال فقط از داخل ایران جواب می‌دهد. برنامهٔ Finance Hub روی رایانهٔ شما آن را می‌خواند و با توکن GitHub این‌جا منتشر می‌کند؛ تا آن وقت این بخش خالی می‌ماند و هیچ عددی جایش حدس زده نمی‌شود.';
+  function cstrip(compact) {
+    var x = cstate(), st = C && C.st;
+    if (x.k === 'wait') return '';
+    if (x.k === 'none') return card('span12', 'دادهٔ کدال از رایانهٔ شما', '<span class="crit">هنوز نرسیده</span>', '<div class="empty">هنوز هیچ دادهٔ کدالی از رایانهٔ شما نرسیده است' + (C.err ? ' (' + esc(C.err) + ')' : '') + '. ' + NONE + '</div>');
+    var tag = x.k === 'ok' ? '<span class="good">به‌روز</span>' : x.k === 'down' ? '<span class="crit">کدال از رایانه جواب نمی‌دهد</span>' : '<span class="crit">کهنه: بیش از ۲۶ ساعت خبری نیست</span>';
+    var body = '<div class="stats">' +
+      '<div class="stat"><div class="t">آخرین گزارش رایانه</div><div class="v sm">' + b(ago(x.last)) + '</div><div class="s">' + b(when(x.last)) + '</div></div>' +
+      '<div class="stat"><div class="t">آخرین خواندن موفق کدال</div><div class="v sm">' + (st && st.lastOk ? b(ago(st.lastOk)) : '—') + '</div><div class="s">' + (st ? (st.reach === 'ok' ? 'کدال جواب می‌دهد' : st.reach === 'no' ? 'کدال جواب نداد' : 'هنوز بررسی نشده') : 'گزارش وضعیت هنوز نرسیده (نسخهٔ قدیمی برنامه)') + '</div></div>' +
+      '<div class="stat"><div class="t">نمادهای خوانده‌شده</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + (st ? b(num(st.withEps || 0)) + ' با EPS از صورت مالی' : '') + '</div></div>' +
+      '<div class="stat"><div class="t">تازه‌ترین اطلاعیه</div><div class="v sm">' + (st && st.newestLetter ? b(jl(st.newestLetter)) : '—') + '</div><div class="s">دادهٔ کدال منتشرشده ' + (C.pub ? b(ago(C.pub)) : '—') + '</div></div>' +
+      '</div>' + (x.k !== 'ok' && st && st.why ? '<p class="note">پیام رایانه: ' + esc(st.why) + '</p>' : '') +
+      (x.k === 'stale' ? '<p class="note">یعنی رایانه خاموش است، برنامه بسته است، فیلترشکن روشن است یا توکن GitHub کار نمی‌کند. ربات تلگرام هم همین را خبر می‌دهد.</p>' : '');
+    return card('span12', 'دادهٔ کدال از رایانهٔ شما', tag, compact ? body : body);
+  }
+  function codalPc(sym, p) {
+    var x = cstate();
+    if (x.k === 'wait') return card('span12', 'کدال از رایانهٔ شما', '', boot('در حال خواندن…'));
+    if (x.k === 'none') return cstrip();
+    var E = C.by[nk(sym)];
+    if (!E) return card('span12', 'کدال از رایانهٔ شما', 'آخرین گزارش رایانه ' + b(ago(x.last)), '<div class="empty">این نماد هنوز در فهرست کدال‌خوان رایانه نیست. رایانه اول دارایی‌های شما و میز اقدام را می‌خواند و بعد شرکت‌هایی را که تازه اطلاعیه داده‌اند؛ این نماد با اولین اطلاعیهٔ تازه‌اش اضافه می‌شود.</div>');
+    var e = E.eps, eu = e && codalUrl(e.url), html;
+    if (e && typeof e.ttm === 'number') {
+      html = '<div class="stats">' +
+        '<div class="stat"><div class="t">EPS دوازده‌ماهه از صورت مالی</div><div class="v">' + b(num(e.ttm), e.ttm < 0 ? 'crit' : 'accent') + '</div><div class="s">ریال · ' + esc(e.how || '') + '</div></div>' +
+        '<div class="stat"><div class="t">P/E با همین EPS</div><div class="v">' + (p && e.ttm > 0 ? b(num(p / e.ttm, 1)) : e.ttm < 0 ? 'زیان' : '—') + '</div><div class="s">قیمت پایانی ÷ EPS دوازده‌ماهه</div></div>' +
+        '<div class="stat"><div class="t">آخرین صورت مالی</div><div class="v sm">' + b(fa(e.end || '')) + '</div><div class="s">' + fa(e.months || '') + ' ماهه · ' + (e.audited ? 'حسابرسی‌شده' : 'حسابرسی‌نشده') + (e.cons ? ' · تلفیقی' : '') + '</div></div>' +
+        '</div>' + (eu ? '<p class="note"><a href="' + esc(eu) + '" target="_blank" rel="noopener">همین صورت مالی در کدال</a>' + (e.title ? ' · ' + esc(e.title) : '') + '</p>' : '');
+    } else html = '<div class="empty">EPS دوازده‌ماهه از صورت مالی خوانده نشد: ' + esc(E.why || 'صورت مالی در اطلاعیه‌های خوانده‌شده نبود') + '. عددی حدس زده نشد.</div>';
+    var L = (E.letters || []).slice(0, 12), rows = L.map(function (l) { var u = codalUrl(l.url);
+      return '<tr><td class="l">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(l.title || '') + '</a>' : esc(l.title || '')) + '</td><td>' + b(jl(l.t)) + '</td></tr>'; }).join('');
+    return card('span12', 'کدال از رایانهٔ شما', 'این نماد ' + b(ago(E.at)) + ' خوانده شد · گزارش رایانه ' + b(ago(x.last)), html +
+      (rows ? '<h3 class="sub">اطلاعیه‌های اخیر · ' + num(L.length) + '</h3><table class="rows"><tbody>' + rows + '</tbody></table>' : '<div class="empty">اطلاعیه‌ای برای این نماد خوانده نشد.</div>') +
+      '<p class="note">این بخش را برنامهٔ Finance Hub روی رایانهٔ شما در ایران از کدال خوانده است؛ عنوان، تاریخ و پیوند همان کدال است. اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
+  }
+
   /* ---------- list ---------- */
   function th(c) { return '<th class="' + (c[2] ? 'l ' : '') + 'srt' + (S.sort === c[0] ? ' on' : '') + '" data-fasort="' + c[0] + '">' + c[1] + (S.sort === c[0] ? (S.dir < 0 ? ' ▾' : ' ▴') : '') + '</th>'; }
   function list() {
+    W.L.forEach(function (r) { var E = C && C.by[nk(r.s)], t = E && E.eps && typeof E.eps.ttm === 'number' ? E.eps.ttm : null; r.ttm = t; r.pet = t > 0 && r.p ? r.p / t : null; });
     var q = S.q, L = W.L.filter(function (r) {
       if (S.ind && r.ind !== S.ind) return false;
       if (S.pos && !(r.eps > 0)) return false;
@@ -83,7 +154,7 @@
     var tools = '<div class="tools"><input id="faq" placeholder="نماد یا نام" value="' + esc(S.q) + '">' +
       '<select id="faind"><option value="">همهٔ صنعت‌ها</option>' + inds.map(function (x) { return '<option' + (x === S.ind ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
       '<label class="chk"><input type="checkbox" id="fapos"' + (S.pos ? ' checked' : '') + '> فقط سودده</label></div>';
-    var cols = [['s', 'نماد', 1], ['ind', 'صنعت', 1], ['p', 'قیمت پایانی'], ['eps', 'EPS پیش‌بینی شرکت'], ['pe', 'P/E'], ['im', 'میانهٔ P/E صنعت'], ['gap', 'فاصله با میانه'], ['ey', 'بازده سود'], ['mcap', 'ارزش بازار'], ['v', 'ارزش معاملات']];
+    var cols = [['s', 'نماد', 1], ['ind', 'صنعت', 1], ['p', 'قیمت پایانی'], ['eps', 'EPS پیش‌بینی شرکت'], ['pe', 'P/E'], ['im', 'میانهٔ P/E صنعت'], ['gap', 'فاصله با میانه'], ['ey', 'بازده سود'], ['ttm', 'EPS ۱۲ ماهه (کدال)'], ['pet', 'P/E کدال'], ['mcap', 'ارزش بازار'], ['v', 'ارزش معاملات']];
     var rows = L.slice(0, S.lim).map(function (r) {
       return '<tr><td class="l"><a class="symlink" href="#/fa/' + esc(r.ins) + '"><span class="sym">' + esc(r.s) + '</span><span class="sn">' + esc(r.n) + '</span></a></td>' +
         '<td class="l"><span class="sm">' + esc(r.ind) + '</span></td>' +
@@ -93,6 +164,8 @@
         '<td>' + (r.im ? b(num(r.im, 1)) : NA) + '</td>' +
         '<td>' + (r.gap != null ? b(pct(r.gap, 0), tone(-r.gap)) : NA) + '</td>' +
         '<td>' + (r.ey != null ? b(pct(r.ey, 1, false), r.ey < 0 ? 'crit' : '') : NA) + '</td>' +
+        '<td>' + (r.ttm != null ? b(num(r.ttm), r.ttm < 0 ? 'crit' : '') : NA) + '</td>' +
+        '<td>' + (r.pet ? b(num(r.pet, 1)) : r.ttm < 0 ? '<span class="crit sm">زیان</span>' : NA) + '</td>' +
         '<td>' + (r.mcap ? b(toman(r.mcap)) : NA) + '</td>' +
         '<td>' + (r.v > 0 ? b(toman(r.v)) : NA) + '</td></tr>';
     }).join('');
@@ -100,8 +173,9 @@
       (L.length > S.lim ? '<button class="btn more" data-fa="more">' + num(L.length - S.lim) + ' سهم دیگر</button>' : '') : '<div class="empty">سهمی با این شرط نیست.</div>') +
       '<p class="note">EPS همان «EPS پیش‌بینی» است که TSETMC از پیش‌بینی خود شرکت نشان می‌دهد؛ ما آن را تخمین نمی‌زنیم. P/E = قیمت پایانی ÷ همین EPS. ' +
       'میانهٔ صنعت از سهم‌های سوددهِ همین جدول حساب شده و صنعتی که کمتر از ۳ سهم سودده دارد میانه ندارد. «فاصله با میانه» منفی یعنی P/E سهم کمتر از میانهٔ صنعت است؛ ' +
-      'این فقط یک مقایسه است و نه نشانهٔ ارزندگی یا توصیهٔ معامله. صنعت و ارزش بازار از دادهٔ روزانهٔ خود داشبورد است. برای صورت مالی شبیه‌سازی‌شده روی نماد بزنید.</p>';
-    el.innerHTML = head + card('span12', 'جدول ارزش‌گذاری', num(L.length) + ' سهم', body);
+      'این فقط یک مقایسه است و نه نشانهٔ ارزندگی یا توصیهٔ معامله. صنعت و ارزش بازار از دادهٔ روزانهٔ خود داشبورد است. برای صورت مالی شبیه‌سازی‌شده روی نماد بزنید. ' +
+      '«EPS ۱۲ ماهه (کدال)» را رایانهٔ شما از آخرین صورت مالی خود شرکت در کدال خوانده است؛ برای نمادی که هنوز خوانده نشده خالی است.</p>';
+    el.innerHTML = head + cstrip() + card('span12', 'جدول ارزش‌گذاری', num(L.length) + ' سهم', body);
   }
 
   /* ---------- one share ---------- */
@@ -141,7 +215,7 @@
       '<div class="stat"><div class="t">فروش هر سهم</div><div class="v">' + (sps > 0 ? b(num(sps)) : '—') + '</div><div class="s">ستون psr در TSETMC؛ P/S ' + (p && sps > 0 ? b(num(p / sps, 2)) : '—') + '</div></div>' +
       '<div class="stat"><div class="t">تعداد سهام</div><div class="v sm">' + (sh ? b(M.cnt(sh)) : '—') + '</div><div class="s">ارزش بازار ' + (r0.mcap ? b(toman(r0.mcap)) : '—') + '</div></div>' +
       '</div>');
-    el.innerHTML = top + modelCard(d, p, est, spe) + codal(d);
+    el.innerHTML = top + codalPc(r0.s || ii.lVal18AFC || '', p) + modelCard(d, p, est, spe) + codal(d);
   }
   function modelCard(d, p, est, spe) {
     if (!d.ii) return d.iiErr ? '' : card('span12', 'صورت سود و زیان شبیه‌سازی‌شده', '', boot('در حال خواندن…'));
@@ -167,7 +241,7 @@
       '<div class="scroll"><table class="rows"><thead><tr><th class="l">نتیجه (میلیارد تومان)</th><th>سناریو ۱</th><th>سناریو ۲</th></tr></thead><tbody>' + out + '</tbody></table></div>' + need + sens +
       '<p class="note">عددهای از پیش پرشده فقط از TSETMC است: تعداد سهام، و فروش سال پایه = ستون psr × تعداد سهام (TSETMC دورهٔ این فروش را نمی‌گوید). نرخ مالیات ۲۵٪ نرخ عمومی مادهٔ ۱۰۵ قانون مالیات‌های مستقیم است؛ ' +
       'شرکت‌های بورسی و فرابورسی ممکن است تخفیف داشته باشند، پس آن را تغییر دهید. بقیهٔ فرض‌ها با شماست. «EPS × P/E گروه» فقط حاصل‌ضرب دو عدد است و قیمت هدف یا پیش‌بینی ما نیست. ' +
-      'صورت‌های مالی تاریخی از کدال می‌آید و کدال از بیرون ایران پاسخ نمی‌دهد؛ وقتی ماژول کدال در برنامهٔ دسکتاپ شما فعال شود، جدول سال‌های گذشته کنار این مدل می‌نشیند.</p>');
+      'صورت‌های مالی تاریخی از کدال می‌آید و کدال از بیرون ایران پاسخ نمی‌دهد؛ EPS دوازده‌ماههٔ واقعی و اطلاعیه‌هایی که برنامهٔ رایانهٔ شما از کدال خوانده، در بخش «کدال از رایانهٔ شما» بالای همین مدل است. جدول چندسالهٔ صورت‌های مالی هنوز ساخته نشده است.</p>');
   }
   function sensitivity(a, p) {
     if (!run(a)) return '';
@@ -202,10 +276,11 @@
     api = A; el = target;
     if (R[1]) {
       var ins = R[1]; if (!D[ins] || !D[ins].ii) el.innerHTML = boot('در حال خواندن اطلاعات نماد از TSETMC…'); else go();
-      Promise.all([loadOne(ins), loadW(false).catch(function () {})]).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) go(); });
+      Promise.all([loadOne(ins), loadW(false).catch(function () {}), loadC().catch(function () {})]).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) go(); });
       return;
     }
     if (!W) el.innerHTML = boot('در حال خواندن دیده‌بان بازار از TSETMC…'); else go();
+    loadC().then(function () { if (W && location.hash.indexOf('#/fa') === 0 && !route()[1] && (!document.activeElement || !document.activeElement.closest('input,select'))) list(); }, function () {});
     loadW(!!W).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) go(); })
       .catch(function (e) { if (!W) el.innerHTML = '<section class="card span12"><div class="empty">دیده‌بان بازار از TSETMC نرسید (' + esc(e && e.message || '') + '). <button class="btn sm" data-fa="reload">دوباره بخوان</button></div></section>'; });
   }

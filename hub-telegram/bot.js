@@ -134,10 +134,32 @@ async function overlayLive(cfg, S) {
   S.opps = S.opps.filter(a => !a.liveBlock); S.near = (S.near || []).filter(a => !a.liveBlock);
   return { connected: true, used, blocked, sources: srcs, ev: [] };
 }
+/* ---------- Codal from the user's PC: codal-status.json is published every 2 hours by the desktop app (hub/js/core/codalwatch.js).
+   Codal answers only inside Iran, so this is the only proof that Codal data keeps coming. Warned on Iranian working days
+   (Saturday–Wednesday), 09:00–22:00 Tehran: once a day while nothing has ever arrived, once per silence of 26 hours or more, once when it
+   is back. No symbol, holding or token is in the file. ---------- */
+const CODAL_STATUS = 'https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/hub/data/codal-status.json';
+async function fetchCodalStatus(cfg) {
+  const url = cfg.codalStatusUrl || CODAL_STATUS, r = await fetch(url + '?t=' + Date.now(), { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+  if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+}
+function codalCheck(st, j, now) {
+  const t = SG.teh(now), dow = new Date(now + 3.5 * 36e5).getUTCDay();   // 0 Sunday … 6 Saturday; Thursday 4 and Friday 5 are the weekend
+  const C = st.codal = st.codal || {}, ev = [], last = j && Date.parse(j.at) || 0, age = last ? now - last : Infinity, stale = age > 26 * 36e5;
+  const work = dow !== 4 && dow !== 5 && t.h >= 9 && t.h < 22, hrs = n => M.fa(Math.round(n / 36e5));
+  if (!stale && C.stale) { ev.push({ id: 'codal:back:' + last, type: 'data', text: '✅ دادهٔ کدال دوباره از رایانهٔ شما می‌رسد\nآخرین گزارش: ' + M.esc(j.at) + (j.symbols != null ? '\nنمادهای خوانده‌شده: ' + M.fa(j.symbols) : '') }); C.stale = false; }
+  if (stale && work) {
+    if (!last) ev.push({ id: 'codal:none:' + t.date, type: 'data', text: '🗄 دادهٔ کدال هنوز از رایانهٔ شما نرسیده است\nبرنامهٔ Finance Hub روی رایانه (با اینترنت ایران و فیلترشکن خاموش) کدال را می‌خواند و با توکن GitHub منتشر می‌کند. تا وقتی نرسد، بخش کدال پلتفرم بازار خالی می‌ماند.' });
+    else { ev.push({ id: 'codal:stale:' + last, type: 'data', text: '🗄 دادهٔ کدال کهنه است\nآخرین گزارش رایانه ' + hrs(age) + ' ساعت پیش بود (' + M.esc(j.at) + ').' + (j.reach === 'no' && j.why ? '\nپیام رایانه: ' + M.esc(j.why) : '') + '\nرایانه خاموش است، برنامه بسته است، فیلترشکن روشن است یا توکن GitHub کار نمی‌کند.' }); C.stale = true; }
+  }
+  C.last = last || null; C.checked = now; return ev;
+}
 async function cycle(cfg, st, hooks) {
   const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); const S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain);
   S.live = await overlayLive(cfg, S); st.fcLines = SG.fcLines(S, 10);
   const ev = detect(S, st, cfg);
+  const cf = hooks && hooks.codal ? hooks.codal : hooks && hooks.refresh ? null : fetchCodalStatus;
+  if (cf && cfg.codalWatch !== false) { try { ev.push(...codalCheck(st, await cf(cfg), Date.now())); } catch (e) { st.last.codalErr = String(e.message).slice(0, 120); } }
   if (S.live && S.live.ev) ev.push(...S.live.ev.filter(e => { const k = e.id; return !st.liveSeen || st.liveSeen !== k; })); if (S.live && S.live.ev && S.live.ev[0]) st.liveSeen = S.live.ev[0].id; const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
 }
 /* the owner pressed "✓ received" under an alert: this is the only proof that a person saw it */
@@ -197,5 +219,5 @@ async function main() {
   const run = async () => { try { const r = await cycle(cfg, st); S = r.S; console.log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; console.error('cycle error:', e.message); } lastRun = Date.now(); };
   await run(); for (;;) { try { await pollOnce(cfg, st, S, 20); } catch (e) { console.error('poll error:', e.message); await new Promise(r => setTimeout(r, 5000)); } if (Date.now() - lastRun > cfg.intervalMinutes * 60000) await run(); }
 }
-module.exports = { live, onCallback, publishStatus, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
+module.exports = { codalCheck, live, onCallback, publishStatus, overlayLive, loadConfig, loadState, saveState, api, send, detect, deliver, onMessage, cycle, pollOnce, wants, allowed, chatCfg, TYPES };
 if (require.main === module) main();

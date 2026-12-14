@@ -128,7 +128,7 @@
     var when = function (t) { return t ? new Date(t).toLocaleString('fa-IR') : '—'; };
     function paintLine() { var s = W.state(), last = (s.log || [])[s.log.length - 1];
       line.textContent = (s.on ? 'روشن' : 'خاموش') + ' · دسترسی به کدال: ' + (s.reach === 'ok' ? 'برقرار' : s.reach === 'no' ? 'برقرار نیست' : 'هنوز بررسی نشده') + ' · آخرین موفق: ' + when(s.lastOk) + ' · نوبت بعد: ' + when(s.next)
-        + (last && last.done != null ? ' · آخرین نوبت: ' + last.done + ' نماد خوانده شد' : '') + ' · انتشار برای گوشی: ' + (s.pubAt ? when(s.pubAt) : '—') + (s.why ? ' · ' + s.why : '') + (s.pubWhy ? ' · ' + s.pubWhy : ''); }
+        + (last && last.done != null ? ' · آخرین نوبت: ' + last.done + ' نماد خوانده شد' : '') + ' · انتشار برای گوشی: ' + (s.pubAt ? when(s.pubAt) : '—') + ' · گزارش وضعیت: ' + (s.beatAt ? when(s.beatAt) : '—') + (s.why ? ' · ' + s.why : '') + (s.pubWhy ? ' · ' + s.pubWhy : '') + (s.beatWhy && s.beatWhy !== s.pubWhy ? ' · ' + s.beatWhy : ''); }
     var on = h('input', { type: 'checkbox', 'aria-label': 'پایش خودکار کدال' }); on.checked = W.state().on !== false; on.addEventListener('change', function () { W.setOn(on.checked); paintLine(); });
     sw.appendChild(h('label', { class: 'chk-l' }, [on, document.createTextNode(' پایش خودکار کدال و اخبار')]));
     sw.appendChild(h('button', { class: 'btn', type: 'button', text: 'بررسی کدال همین حالا', onclick: function (e) { var b = e.target; b.disabled = true; line.textContent = 'در حال خواندن از کدال…'; W.tick(true).then(function () { b.disabled = false; paintLine(); }); } }));
@@ -140,7 +140,7 @@
     if (root.addEventListener) root.addEventListener('hub:codalwatch', function () { if (line.isConnected) paintLine(); });
     paintLine();
     out.appendChild(h('h4', { text: 'پایش خودکار کدال روی همین کامپیوتر' }));
-    out.appendChild(h('p', { class: 'f-help', 'data-notr': '1', text: 'کدال فقط از داخل ایران جواب می‌دهد؛ سرورهای GitHub حتی نشانی آن را پیدا نمی‌کنند (آزمون ۱۷ آذر ۱۴۰۵). برای همین این کامپیوتر هر ۱۰ دقیقه (شب‌ها هر ساعت) اطلاعیه‌های تازهٔ بازار را می‌خواند و برای نمادهای دارایی شما و فهرست میز اقدام، اطلاعیه‌ها و EPS چهار فصل اخیر را به‌روز می‌کند. اگر فیلترشکن روشن باشد یا اینترنت قطع باشد، ۱۵ دقیقه بعد دوباره امتحان می‌کند. با توکن GitHub، نتیجه حداکثر ساعتی یک بار برای گوشی منتشر می‌شود. اخبار سایت‌های داخلی را سرور ابری هم جدا منتشر می‌کند.' }));
+    out.appendChild(h('p', { class: 'f-help', 'data-notr': '1', text: 'کدال فقط از داخل ایران جواب می‌دهد؛ سرورهای GitHub حتی نشانی آن را پیدا نمی‌کنند (آزمون ۱۷ آذر ۱۴۰۵). برای همین این کامپیوتر هر ۱۰ دقیقه (شب‌ها هر ساعت) اطلاعیه‌های تازهٔ بازار را می‌خواند و برای نمادهای دارایی شما و فهرست میز اقدام، و بعد شرکت‌هایی که تازه اطلاعیه داده‌اند، اطلاعیه‌ها و EPS چهار فصل اخیر را به‌روز می‌کند. اگر فیلترشکن روشن باشد یا اینترنت قطع باشد، ۱۵ دقیقه بعد دوباره امتحان می‌کند. با توکن GitHub، نتیجه حداکثر ساعتی یک بار برای گوشی و پلتفرم بازار منتشر می‌شود و هر ۲ ساعت یک گزارش وضعیت هم می‌رود؛ اگر گزارش وضعیت نرسد، ربات تلگرام خبر می‌دهد. اخبار سایت‌های داخلی را سرور ابری هم جدا منتشر می‌کند.' }));
     out.appendChild(sw); out.appendChild(line); return out;
   }
   /* ---------- phone sync: PC publishes to GitHub, the phone pulls ---------- */
