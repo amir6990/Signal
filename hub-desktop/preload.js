@@ -7,5 +7,7 @@ contextBridge.exposeInMainWorld('hubDesktop', {
   startBg: () => ipcRenderer.send('bg:start'),
   bgIdle: () => ipcRenderer.send('bg:idle'),
   info: () => ipcRenderer.invoke('info'),
+  bgGet: () => ipcRenderer.invoke('bgset:get'),
+  bgSet: (o) => { const v = {}; if (o && typeof o.tray === 'boolean') v.tray = o.tray; if (o && typeof o.login === 'boolean') v.login = o.login; return ipcRenderer.invoke('bgset:set', v); },
   onBgGone: (cb) => { ipcRenderer.on('bg:gone', () => { try { cb(); } catch (e) { /* ignore */ } }); }
 });

@@ -122,6 +122,27 @@
       h('p', { class: 'small muted', 'data-notr': '1', text: 'محل نگهداری داده روی این دستگاه: ' + (U.store.backend() === 'IndexedDB' ? 'پایگاه دادهٔ مرورگر (IndexedDB، بدون محدودیت ۵ مگابایت)' : 'localStorage (محدود؛ ممکن است دادهٔ کامل جا نشود)') + ' · حجم دادهٔ بازار: ' + (kb / 1048576).toFixed(1) + ' میلیون نویسه' })]);
   }
 
+  /* ---------- Codal watch on this computer (js/core/codalwatch.js) and the background switches of the desktop app ---------- */
+  function codalBox() {
+    var W = Hub.codalWatch, DK = Hub.desktop || {}, out = h('div'), line = h('p', { class: 'small', 'data-notr': '1' }), sw = h('div', { class: 'row-ctl' });
+    var when = function (t) { return t ? new Date(t).toLocaleString('fa-IR') : '—'; };
+    function paintLine() { var s = W.state(), last = (s.log || [])[s.log.length - 1];
+      line.textContent = (s.on ? 'روشن' : 'خاموش') + ' · دسترسی به کدال: ' + (s.reach === 'ok' ? 'برقرار' : s.reach === 'no' ? 'برقرار نیست' : 'هنوز بررسی نشده') + ' · آخرین موفق: ' + when(s.lastOk) + ' · نوبت بعد: ' + when(s.next)
+        + (last && last.done != null ? ' · آخرین نوبت: ' + last.done + ' نماد خوانده شد' : '') + ' · انتشار برای گوشی: ' + (s.pubAt ? when(s.pubAt) : '—') + (s.why ? ' · ' + s.why : '') + (s.pubWhy ? ' · ' + s.pubWhy : ''); }
+    var on = h('input', { type: 'checkbox', 'aria-label': 'پایش خودکار کدال' }); on.checked = W.state().on !== false; on.addEventListener('change', function () { W.setOn(on.checked); paintLine(); });
+    sw.appendChild(h('label', { class: 'chk-l' }, [on, document.createTextNode(' پایش خودکار کدال و اخبار')]));
+    sw.appendChild(h('button', { class: 'btn', type: 'button', text: 'بررسی کدال همین حالا', onclick: function (e) { var b = e.target; b.disabled = true; line.textContent = 'در حال خواندن از کدال…'; W.tick(true).then(function () { b.disabled = false; paintLine(); }); } }));
+    DK.bgGet && DK.bgGet().then(function (g) { if (!g) return;
+      var tr = h('input', { type: 'checkbox', 'aria-label': 'اجرا در پس‌زمینه' }), lg = h('input', { type: 'checkbox', 'aria-label': 'اجرا همراه ویندوز' }); tr.checked = !!g.tray; lg.checked = !!g.login;
+      tr.addEventListener('change', function () { DK.bgSet({ tray: tr.checked }); }); lg.addEventListener('change', function () { DK.bgSet({ login: lg.checked }); });
+      sw.appendChild(h('label', { class: 'chk-l' }, [tr, document.createTextNode(' با بستن پنجره، برنامه کنار ساعت ویندوز باز بماند')]));
+      sw.appendChild(h('label', { class: 'chk-l' }, [lg, document.createTextNode(' همراه روشن شدن ویندوز اجرا شود')])); });
+    if (root.addEventListener) root.addEventListener('hub:codalwatch', function () { if (line.isConnected) paintLine(); });
+    paintLine();
+    out.appendChild(h('h4', { text: 'پایش خودکار کدال روی همین کامپیوتر' }));
+    out.appendChild(h('p', { class: 'f-help', 'data-notr': '1', text: 'کدال فقط از داخل ایران جواب می‌دهد؛ سرورهای GitHub حتی نشانی آن را پیدا نمی‌کنند (آزمون ۱۷ آذر ۱۴۰۵). برای همین این کامپیوتر هر ۱۰ دقیقه (شب‌ها هر ساعت) اطلاعیه‌های تازهٔ بازار را می‌خواند و برای نمادهای دارایی شما و فهرست میز اقدام، اطلاعیه‌ها و EPS چهار فصل اخیر را به‌روز می‌کند. اگر فیلترشکن روشن باشد یا اینترنت قطع باشد، ۱۵ دقیقه بعد دوباره امتحان می‌کند. با توکن GitHub، نتیجه حداکثر ساعتی یک بار برای گوشی منتشر می‌شود. اخبار سایت‌های داخلی را سرور ابری هم جدا منتشر می‌کند.' }));
+    out.appendChild(sw); out.appendChild(line); return out;
+  }
   /* ---------- phone sync: PC publishes to GitHub, the phone pulls ---------- */
   function syncTab(ctx) {
     var DS = Hub.dataSync, c = DS.cfg(), phone = DS.served(), st = h('div', { class: 'studio-status', 'aria-live': 'polite' }), wrap = h('div');
@@ -150,6 +171,7 @@
       parts.push(f('token', 'توکن GitHub', 'password', 'برای امنیت: توکن فقط به همین یک مخزن و فقط Contents دسترسی داشته باشد.'), f('repo', 'مخزن', 'text'), f('branch', 'شاخه', 'text'), f('dir', 'پوشه داده در مخزن', 'text', 'باید پوشهٔ data کنار برنامهٔ گوشی باشد (hub/data).'));
       parts.push(h('div', { class: 'row-ctl' }, [h('button', { class: 'btn primary', type: 'button', text: 'انتشار برای گوشی', onclick: function () { st.textContent = 'در حال انتشار…'; DS.publish().then(function (i) { st.className = 'studio-status good-t'; st.textContent = 'منتشر شد: ' + i.files.join('، ') + '. حدود ۱ تا ۲ دقیقه تا رسیدن به گوشی.'; paint(); }, function (e) { st.className = 'studio-status crit-t'; st.textContent = 'ناموفق: ' + e.message; }); } }),
         h('label', { class: 'chk-l' }, [au, document.createTextNode(' بعد از هر به‌روزرسانی موفق، خودکار منتشر شود')])]), st, wrap);
+      if (Hub.codalWatch) parts.push(codalBox());
     }
     paint();
     return ctx.group(phone ? [diagPanel(ctx), ctx.panel('پشتیبان: دریافت از کامپیوتر', parts)] : [ctx.panel('همگام‌سازی با گوشی (پشتیبان)', parts)]);
