@@ -19,4 +19,4 @@ jobs:
       - run: node scripts/mobile/marketdash.mjs --live marketlive.json --out marketdash.json
       # the files in the log, compressed (artifact downloads are not reachable from where the dashboard is checked)
       - run: |
-          for K in LIVE DASH; do f=market$(echo $K | sed 's/LIVE/live/;s/DASH/dash/').json; gzip -9c $f | base64 -w0 | fold -w 2000 > $K.b64; echo "$K lines $(wc -l < $K.b64) sha $(sha256sum $f | cut -c1-16)"; i=0; while read -r l; do i=$((i+1)); echo "$K $i $l"; sleep 0.05; done < $K.b64; done
+          for K in LIVE DASH; do f=market$(echo $K | sed 's/LIVE/live/;s/DASH/dash/').json; gzip -9c $f | base64 -w0 | fold -w 2000 > $K.b64; echo "$K lines $(wc -l < $K.b64) sha $(sha256sum $f | cut -c1-16)"; i=0; while read -r l || [ -n "$l" ]; do i=$((i+1)); echo "$K $i $l"; sleep 0.05; done < $K.b64; done
