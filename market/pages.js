@@ -413,11 +413,12 @@
     var k = R[0];
     if (k === 'watch') watch(); else if (k === 'map') map(); else if (k === 'tape') tape(); else if (k === 'filters') filters(); else if (k === 'rank') ranking(); else if (k === 'sym') sym(R[1]);
     else if (k === 'ta') { if (window.MarketTA) window.MarketTA.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ تحلیل تکنیکال باز نشد.'); }
+    else if (k === 'opt') { if (window.MarketOptions) window.MarketOptions.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ اختیار معامله باز نشد.'); }
     else el.innerHTML = fail('این بخش پیدا نشد.');
     if (k === 'watch') { timer = setInterval(function () { if (!document.hidden) livePrices(); }, 60000); }
   }
   // the file is rebuilt every five to ten minutes; the page reads it again every two minutes (app.js calls render again)
-  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
+  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta' && R[0] !== 'opt') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
 
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target)) return;

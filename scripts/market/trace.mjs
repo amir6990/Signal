@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Opens one page of the market platform and prints every network request (start, end, status, time) and every console
 // message for a fixed time, to find what a page waits on. Read-only. Usage: trace.mjs <url> [seconds]
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
+const require = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : import.meta.url);
+const { chromium } = require('playwright');
 const [url, secs = '70'] = process.argv.slice(2);
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
 const t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(5), short = (u) => u.replace(/^https?:\/\/[^/]+/, '').slice(0, 110);

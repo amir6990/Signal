@@ -130,7 +130,10 @@
     var ins = R[1];
     if (!ins) return search();
     if (X.ins === ins && X.raw && charts.length && el.querySelector('#taw')) return;
-    if (X.ins !== ins || (!X.raw && !X.err)) { el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن سابقهٔ قیمت از TSETMC…</p></div>'; Promise.all([load(ins), lib().catch(function () { return null; })]).then(function () { if (X.ins === ins) draw(); }); return; }
+    var spin = '<div class="boot"><div class="spin"></div><p>در حال خواندن سابقهٔ قیمت از TSETMC…</p></div>';
+    // one read per symbol: a redraw of the app while the history is still on its way waits for the same read
+    if (X.ins === ins && X.p) { if (!el.querySelector('.boot')) el.innerHTML = spin; return; }
+    if (X.ins !== ins || (!X.raw && !X.err)) { el.innerHTML = spin; var p = Promise.all([load(ins), lib().catch(function () { return null; })]); X.p = p; p.then(function () { if (X.ins === ins) { X.p = null; if (location.hash.indexOf('#/ta/' + ins) === 0) draw(); } }); return; }
     draw();
   }
   function search() {
@@ -273,5 +276,5 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'tq') { var g = el && el.querySelector('[data-ta-go]'); if (g) g.click(); } });
   window.addEventListener('hashchange', function () { if (!/^#\/ta\//.test(location.hash)) kill(); });
 
-  window.MarketTA = { render: render };
+  window.MarketTA = { render: render, lib: lib };
 })();
