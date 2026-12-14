@@ -208,7 +208,7 @@
   }
 
   /* ---------- menu and pages: #/watch, #/map, #/tape, #/filters, #/rank, #/sym/<code> (market/pages.js) ---------- */
-  var MENU = [['', 'خانه'], ['watch', 'دیده‌بان و پرتفوی'], ['map', 'نقشهٔ بازار'], ['tape', 'تابلوخوانی بازار'], ['filters', 'فیلترهای آماده'], ['rank', 'رتبه‌بندی نمادها'], ['sym', 'نماد و سهامداران']];
+  var MENU = [['', 'خانه'], ['watch', 'دیده‌بان و پرتفوی'], ['map', 'نقشهٔ بازار'], ['tape', 'تابلوخوانی بازار'], ['filters', 'فیلترهای آماده'], ['rank', 'رتبه‌بندی نمادها'], ['ta', 'تحلیل تکنیکال'], ['sym', 'نماد و سهامداران']];
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(function (x) { return decodeURIComponent(x); }); }
   function menu() {
     var r = route()[0] || '', el = document.getElementById('menu'); if (!el) return;

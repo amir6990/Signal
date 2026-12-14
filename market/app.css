@@ -176,3 +176,12 @@ main > .note { grid-column: 1 / -1; }
 .hd h2 { white-space: nowrap; }
 .hd .sub { min-width: 0; }
 @media (max-width: 620px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+
+/* technical analysis (ta.js) */
+.tools .lbl { font-size: 12px; color: var(--dim); flex: 0 0 auto; }
+.tools .chips { margin: 0; }
+.ta-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 4px 0 8px; min-height: 18px; }
+.ta-wrap { direction: ltr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.ta-pane { position: relative; border-top: 1px solid var(--line); }
+.ta-pane:first-child { border-top: 0; }
+.ta-lab { position: absolute; top: 4px; left: 8px; font-size: 11px; color: var(--dim); pointer-events: none; z-index: 3; direction: rtl; }

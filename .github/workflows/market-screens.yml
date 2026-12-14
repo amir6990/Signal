@@ -38,7 +38,7 @@ jobs:
         run: |
           python3 -m http.server 8765 >/dev/null 2>&1 &
           sleep 1
-          node scripts/market/screens.mjs http://localhost:8765/market/ shots "" watch map tape filters rank sym/46348559193224090
+          node scripts/market/screens.mjs http://localhost:8765/market/ shots "" watch map tape filters rank sym/46348559193224090 ta/46348559193224090 ta
           ls -la shots
       - name: print them into the log (numbered lines) for review where artifacts cannot be downloaded
         run: |

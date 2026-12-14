@@ -412,11 +412,12 @@
   function draw() {
     var k = R[0];
     if (k === 'watch') watch(); else if (k === 'map') map(); else if (k === 'tape') tape(); else if (k === 'filters') filters(); else if (k === 'rank') ranking(); else if (k === 'sym') sym(R[1]);
+    else if (k === 'ta') { if (window.MarketTA) window.MarketTA.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ تحلیل تکنیکال باز نشد.'); }
     else el.innerHTML = fail('این بخش پیدا نشد.');
     if (k === 'watch') { timer = setInterval(function () { if (!document.hidden) livePrices(); }, 60000); }
   }
   // the file is rebuilt every five to ten minutes; the page reads it again every two minutes (app.js calls render again)
-  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
+  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
 
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target)) return;
@@ -457,5 +458,6 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'sq') { var btn = el && el.querySelector('[data-act="sgo"]'); if (btn) btn.click(); } });
 
+  var TAAPI = { tse: tse, rows: function () { return A.rows; }, by: function (i) { return A.by[i]; }, bySym: function (x) { return A.bySym[x]; }, datalist: datalist };
   window.MarketPages = { render: render };
 })();
