@@ -60,6 +60,24 @@ np.savez_compressed(os.path.join(tmp, 'c2.npz'), cup5=p * .7, cdn5=p)
 rc, m = mon(os.path.join(tmp, 's.npz'), os.path.join(tmp, 'c2.npz'))
 ok('monitor: odds that understate the real buy-lock rate fire cal-up5', rc == 0 and any(t['code'] == 'cal-up5' for t in m['triggers']), m)
 
+ok('monitor: random returns raise no buy-list order alert', rc == 0 and 'orderEdge' in m and not m['alerts'], m.get('orderEdge') if isinstance(m, dict) else m)
+# buy-list order: the desk's first 8 (highest odds) lose money while the rest earn -> order-edge alert, and no retest because of it
+pc = np.tile(np.linspace(.21, .6, N)[None, :], (Tn, 1))          # fixed odds per name: the last 8 columns are always the first 8
+r2 = rng.normal(.001, .01, (Tn, N)); r2[:, -8:] -= .004
+np.savez_compressed(os.path.join(tmp, 'p3.npz'), dates=dates, ret=r2.astype(np.float32))
+np.savez_compressed(os.path.join(tmp, 'c3.npz'), cup5=pc, cdn5=p)
+o3 = os.path.join(tmp, 'm3.json'); r = subprocess.run([sys.executable, '-I', os.path.join(D, 'monitor.py'), os.path.join(tmp, 'p3.npz'), os.path.join(tmp, 's.npz'), os.path.join(tmp, 'c3.npz'), os.path.join(tmp, 'lock.json'), o3], capture_output=True, text=True)
+m3 = json.load(open(o3)) if r.returncode == 0 else r.stderr
+ok('monitor: a first 8 that is worse than the whole list raises order-edge with its evidence', r.returncode == 0 and [a['code'] for a in m3['alerts']] == ['order-edge'] and m3['orderEdge']['meanDiff'] < -0.03 and m3['orderEdge']['p_worse'] <= .05, m3)
+ok('monitor: the order alert alone does not start a model retest', r.returncode == 0 and not any(t['code'] == 'order-edge' for t in m3['triggers']), m3)
+# order_edge pairs within a day: a busy good day and a quiet bad day must not make the first 8 look worse
+tr_ = np.ones((40, 20), bool); UQ_ = np.zeros((40, 20), bool); TR_ = np.ones((40, 20)); C_ = np.full((40, 20), np.nan); lq = np.ones((40, 20), bool)
+C_[0, :] = np.linspace(.21, .5, 20); C_[1, :10] = np.linspace(.21, .5, 10)   # day 0: 20 names, day 1: 10 names
+TR_[12:, :] = 1.10                                   # day 0 entries (bought at session 1) all gain 10%: top 8 equal to the rest
+TR_[13:, :10] = TR_[12, :10] * 0.95                  # day 1 entries (bought at session 2) all lose 5%
+dif, ft, fa = L.order_edge(C_, np.array([0, 1]), tr_, UQ_, UQ_, TR_, lq)
+ok('order_edge compares each day with itself (no edge when every name of a day earns the same)', np.allclose(dif, 0, atol=1e-12) and np.all(ft == 1), (dif, ft))
+
 # year boundary: with the champion's last map dated 1 January 2026, sessions in 2027 still get calibrated odds (no freeze)
 cd = np.array([int((np.datetime64('2024-06-01') + np.timedelta64(i, 'D')).astype(str).replace('-', '')) for i in range(1100)]); n2 = 800
 np.savez_compressed(os.path.join(tmp, 'p2.npz'), dates=cd)
