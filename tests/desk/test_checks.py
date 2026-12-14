@@ -11,8 +11,9 @@ def panel(path, dates, names=900, traded=780, seed=1):
     Z = dict(dates=np.array(dates, np.int64), codes=np.array([str(1000 + i) for i in range(N)]), meta=np.array([['s%d' % i, 'active', 'b'] for i in range(N)]), ret=ret,
              close=np.where(np.isfinite(ret), 100, np.nan).astype(np.float32), op=ret.copy(), hi=ret.copy(), lo=ret.copy(), val=np.zeros((T_, N), np.float32))
     np.savez_compressed(path, **Z); return Z
-def run(*a):
-    p = subprocess.run([sys.executable, '-I', CHK] + [str(x) for x in a], capture_output=True, text=True); line = (p.stdout.strip().splitlines() or ['{}'])[-1]
+def run(*a, now=None):
+    env = dict(os.environ, **({'CHECK_NOW': now} if now else {}))
+    p = subprocess.run([sys.executable, '-I', CHK] + [str(x) for x in a], capture_output=True, text=True, env=env); line = (p.stdout.strip().splitlines() or ['{}'])[-1]
     return p.returncode, json.loads(line)
 D = [20261101 + i for i in range(25)]; today = int(dt.datetime.now(dt.timezone(dt.timedelta(hours=3, minutes=30))).strftime('%Y%m%d'))
 old = os.path.join(T, 'old.npz'); new = os.path.join(T, 'new.npz'); rep = os.path.join(T, 'rep.json')
@@ -21,6 +22,9 @@ def report(session, failed=0): json.dump(dict(session=session, asked=900, ok=900
 rc, j = run('data', old, new, report(D[24])); ok('a complete new session passes', rc == 0 and j['new'] == [D[24]], j)
 rc, j = run('data', old, old, report(D[23])); ok('no new session -> nothing to publish (3), not a failure', rc == 3 and j['code'] == 'no-new-session', j)
 rc, j = run('data', old, old, report(D[24])); ok('session announced but no rows -> stop', rc == 1 and j['code'] == 'missing-session', j)
+rc, j = run('data', old, old, report(D[24]), now='%d0635' % D[24]); ok('TSETMC lists today before the market closed -> nothing to publish yet (3), not a failure', rc == 3 and j['code'] == 'session-open', j)
+rc, j = run('data', old, old, report(D[24]), now='%d1400' % D[24]); ok('today listed, market closed, still no rows -> stop', rc == 1 and j['code'] == 'missing-session', j)
+rc, j = run('data', old, new, report(D[24]), now='%d0635' % D[24]); ok('rows for the session do arrive -> passes as before', rc == 0 and j['new'] == [D[24]], j)
 rc, j = run('data', old, new, report(D[24] + 1)); ok('rows end before the latest session -> stop', rc == 1 and j['code'] == 'session-mismatch', j)
 rc, j = run('data', old, new, report(D[24], failed=200)); ok('many failed fetches -> stop', rc == 1 and j['code'] == 'fetch', j)
 json.dump(dict(session=None, asked=900, ok=900, failed=0, overviewError='timeout'), open(rep, 'w')); rc, j = run('data', old, new, rep); ok('no session date from TSETMC -> stop', rc == 1 and j['code'] == 'no-overview', j)
