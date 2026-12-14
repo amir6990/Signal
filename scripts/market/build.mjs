@@ -343,11 +343,35 @@ export function build(live) {
   if (boards) notes.push(`${boards.toLocaleString('en')} نماد بازار بلوکی و عمده (مثل فولاد3) جداگانه شمرده نشده تا هر شرکت یک بار حساب شود.`);
   if (!live.ct) notes.push('تعداد خریداران و فروشندگان حقیقی امروز در این خواندن نرسید.');
 
+  // ---------- every share, for the watch, the market map, the filters and the ranking (market/data/all.json) ----------
+  // One row per share in the published list, traded today or not. Columns are named in `k`; a missing figure is null.
+  //   p last traded price today (or the last close when it did not trade), c day change, v / vol / tr today's value, volume, trades,
+  //   mcap market value, m1 one-month change (20 sessions chained), a20 / a50 1 when the price is above its 20 / 50 session
+  //   average close, v20 average traded value over the last 20 finished sessions, hi20 / lo20 highest / lowest close of those 20,
+  //   ni today's individual net volume ÷ volume, bic / sic today's individual buyer / seller counts, biv / siv their volumes,
+  //   net / pw settled session's individual net money and buying power, q queue (1 buy, −1 sell), qv its value, up / lo price limits
+  const byRow = new Map(rows.map((r) => [r.s, r]));
+  const AK = ['ins', 's', 'n', 'ind', 'mk', 'p', 'c', 'v', 'vol', 'tr', 'mcap', 'm1', 'a20', 'a50', 'v20', 'hi20', 'lo20', 'ni', 'bic', 'sic', 'biv', 'siv', 'net', 'pw', 'q', 'qv', 'up', 'lo', 'td'];
+  const allRows = [];
+  for (const x of shares) {
+    const m = x.m || {}, r = byRow.get(x.sym), past = prev20.map((d) => x.s.px.get(d)).filter((q) => q && q.close > 0);
+    const v20 = past.length >= 10 ? Math.round(sum(past.map((q) => q.val || 0)) / past.length) : null;
+    const closes = past.map((q) => q.close);
+    const p = r ? r.p : (m.close > 0 ? m.close : (past.length ? past[past.length - 1].close : null));
+    if (!(p > 0)) continue;
+    allRows.push([String(x.w.insCode), x.sym, x.w.name || '', x.w.csName || x.w.sector || 'سایر', x.w.market || '', p, r ? r.c : null,
+      r ? r.v : 0, r ? r.vol : 0, r ? r.tr : 0, m.shares > 0 ? m.shares * p : null, r ? r.m1 : null, r ? r.ma20 : null, r ? r.ma50 : null,
+      v20, closes.length ? Math.max(...closes) : null, closes.length ? Math.min(...closes) : null, r ? r.ni : null,
+      r ? r.bic0 : null, r ? r.sic0 : null, r ? r.biv0 : null, r ? r.siv0 : null, r ? r.net : null, r ? r.pw : null, r ? r.q : 0, r ? r.qv : 0,
+      m.upper || null, m.lower || null, r ? 1 : 0]);
+  }
+
   return {
     version: 2, builtAt: new Date().toISOString(),
     asOf: { date: D, jdate: jstr(D), time, open, state: ov1.stateFa || null, src: 'TSETMC', read: live.at || null, history: tail.head.publishedAt || null },
     coverage: { shares: shares.length, traded: rows.length, funds: funds.length, fundsTraded: funds.filter((x) => liveRow(x.m)).length },
-    idx, market: Object.assign(market, { book }), breadth, money, crowd, sectors, top: lists, sp, notes
+    idx, market: Object.assign(market, { book }), breadth, money, crowd, sectors, top: lists, sp, notes,
+    all: { date: D, time, open, k: AK, r: allRows }
   };
 }
 
@@ -355,8 +379,10 @@ if (process.argv[1] && process.argv[1].endsWith('build.mjs')) {
   let live = null, out;
   try { live = JSON.parse(fs.readFileSync(LIVE, 'utf8')); } catch { console.error('market platform file not built: no live read at ' + LIVE + ' (the previous file is kept)'); process.exit(0); }
   try { out = build(live); } catch (e) { console.error('market platform file not built: ' + (e.message || e) + ' (the previous file is kept)'); process.exit(0); }
+  const allOut = out.all; delete out.all;
   const s = JSON.stringify(out);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, s);
-  console.log(`market platform: session ${out.asOf.date} ${out.asOf.time || ''}, ${out.coverage.traded} shares, ${out.idx.length} indices, ${out.sectors.length} sectors, money ${out.money ? out.money.date : 'none'}, ${(s.length / 1024).toFixed(0)} KB → ${OUT}`);
+  fs.writeFileSync(path.join(path.dirname(OUT), 'all.json'), JSON.stringify(Object.assign({ builtAt: out.builtAt, asOf: out.asOf }, allOut)));
+  console.log(`market platform: session ${out.asOf.date} ${out.asOf.time || ''}, ${out.coverage.traded} shares, ${out.idx.length} indices, ${out.sectors.length} sectors, money ${out.money ? out.money.date : 'none'}, ${(s.length / 1024).toFixed(0)} KB → ${OUT}; ${allOut.r.length} rows → all.json`);
 }

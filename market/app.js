@@ -195,6 +195,9 @@
     document.getElementById('state').textContent = a.open ? 'بازار باز' : 'بازار بسته';
     document.getElementById('state').className = 'pill' + (a.open ? ' open' : '');
     document.getElementById('asof').innerHTML = 'دادهٔ ' + b(fa(a.jdate || '')) + ' ساعت ' + b(fa(a.time || '—'));
+    menu();
+    var R = route();
+    if (R[0] && window.MarketPages) { window.MarketPages.render(R, el); return; }
     el.innerHTML = indexBar(d) + mostTraded(d) + marketView(d) + returns(d) + industriesSmall(d) + moneyFlow(d) + sentiment() + orderFlow() + indexDay(d) + industries(d) + about(d);
     document.getElementById('foot').innerHTML = 'همهٔ ارقام از TSETMC (cdn.tsetmc.com) یا جمع و نسبت سادهٔ همان ارقام است. توصیه به خرید یا فروش نیست. ساخت فایل: ' + b(fa(new Date(d.builtAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }))) + ' به وقت تهران.';
   }
@@ -203,6 +206,15 @@
     var T = d.top || {}, q = function (L) { return '<table class="rows"><tbody>' + (L || []).slice(0, 6).map(function (r) { return '<tr><td><span class="sym">' + esc(r.s) + '</span></td><td class="l">' + b(toman(r.qv)) + '</td></tr>'; }).join('') + '</tbody></table>'; };
     return '<section class="card span4"><div class="hd"><h2>بزرگ‌ترین صف‌ها</h2><span class="sub">ارزش ردیف اول</span></div><div class="duo"><div><h3 class="good">صف خرید</h3>' + q(T.bq) + '</div><div><h3 class="crit">صف فروش</h3>' + q(T.sq) + '</div></div></section>';
   }
+
+  /* ---------- menu and pages: #/watch, #/map, #/tape, #/filters, #/rank, #/sym/<code> (market/pages.js) ---------- */
+  var MENU = [['', 'خانه'], ['watch', 'دیده‌بان و پرتفوی'], ['map', 'نقشهٔ بازار'], ['tape', 'تابلوخوانی بازار'], ['filters', 'فیلترهای آماده'], ['rank', 'رتبه‌بندی نمادها'], ['sym', 'نماد و سهامداران']];
+  function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(function (x) { return decodeURIComponent(x); }); }
+  function menu() {
+    var r = route()[0] || '', el = document.getElementById('menu'); if (!el) return;
+    el.innerHTML = MENU.map(function (m) { return '<a href="#/' + m[0] + '"' + (m[0] === r ? ' class="on"' : '') + '>' + m[1] + '</a>'; }).join('');
+  }
+  window.addEventListener('hashchange', function () { window.scrollTo(0, 0); render(); });
 
   /* ---------- data ---------- */
   function get(f) { return fetch('data/' + f + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
@@ -221,4 +233,5 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
   window.MarketPlatform = { render: render, set: function (d, day) { D = d; DAY = day; render(); } };
+  window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, dash: function () { return D; } };
 })();
