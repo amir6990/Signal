@@ -11,7 +11,7 @@
   var fa = M.fa, num = M.num, pct = M.pct, esc = M.esc, tone = M.tone, b = M.b, toman = M.toman;
   var KINDS = [[6, 'سهامی'], [7, 'مختلط'], [4, 'درآمد ثابت'], [5, 'کالایی'], [12, 'جسورانه'], [13, 'پروژه'], [16, 'خصوصی'], [11, 'بازارگردانی'], [3, 'سرمایه‌گذاری']];
   var KN = {}; KINDS.forEach(function (k) { KN[k[0]] = k[1]; });
-  var api = null, el = null, F = null, Fload = null, Ft = 0;
+  var api = null, el = null, F = null, Fload = null, Ft = 0, RAW = {}, retried = 0;
   var S = { kind: 6, q: '', sort: 'netAsset', dir: -1, lim: 60, stale: false };
 
   var fD = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' });
@@ -35,7 +35,11 @@
       var w = []; for (var c = 0; c < size; c++) w.push(next());
       return Promise.all(w).then(function () { return out; });
     }
-    Fload = pool(KINDS, 3).then(function (parts) {
+    // kinds already read stay as they are; a later read asks only for the kinds TSETMC did not answer
+    var want = KINDS.filter(function (k) { return force === 'bad' ? !(k[0] in RAW) : true; });
+    Fload = pool(want, 3).then(function (got) {
+      got.forEach(function (p) { if (!p.err) RAW[p.k] = p.f; });
+      var parts = KINDS.map(function (k) { var g = got.filter(function (p) { return p.k === k[0]; })[0]; return k[0] in RAW ? { k: k[0], f: RAW[k[0]] } : (g || { k: k[0], f: [], err: 'خطا' }); });
       var L = [], by = {}, bad = [];
       parts.forEach(function (p) {
         if (p.err) bad.push(KN[p.k]);
@@ -124,16 +128,23 @@
 
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(decodeURIComponent); }
   function go() { if (location.hash.indexOf('#/funds') !== 0) return; var R = route(); if (R[1]) one(R[1]); else list(); }
+  // show a kind that has funds when the chosen one did not answer
+  function pickKind() { if (F && !F.L.some(function (f) { return f.kind === S.kind; })) { var f0 = KINDS.filter(function (k) { return F.L.some(function (f) { return f.kind === k[0]; }); })[0]; if (f0) S.kind = f0[0]; } }
+  // one quiet second try, a few seconds later, for the kinds TSETMC did not answer
+  function again() {
+    if (!F || !F.bad.length || retried >= 1) return; retried++;
+    setTimeout(function () { load('bad').then(function () { if (location.hash.indexOf('#/funds') === 0 && (!document.activeElement || !document.activeElement.closest('input,select'))) go(); }).catch(function () {}); }, 4000);
+  }
   function render(R, target, A) {
     api = A; el = target;
     if (!F) el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن فهرست صندوق‌ها از TSETMC…</p></div>'; else go();
-    if (!F || Date.now() - Ft > 300000) load(!!F).then(function () { if (!F.L.length) throw new Error('فهرست خالی'); if (!document.activeElement || !document.activeElement.closest('input,select')) go(); })
+    if (!F || Date.now() - Ft > 300000) load(!!F).then(function () { if (!F.L.length) throw new Error('فهرست خالی'); pickKind(); if (!document.activeElement || !document.activeElement.closest('input,select')) go(); again(); })
       .catch(function (e) { if (!F || !F.L.length) el.innerHTML = '<section class="card span12"><div class="empty">فهرست صندوق‌ها از TSETMC نرسید (' + esc(e.message || '') + '). <button class="btn sm" data-f="reload">دوباره بخوان</button></div></section>'; });
   }
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target) || location.hash.indexOf('#/funds') !== 0) return;
     var t;
-    if ((t = e.target.closest('[data-f="reload"]'))) { F = null; Ft = 0; render(route(), el, api); return; }
+    if ((t = e.target.closest('[data-f="reload"]'))) { F = null; Ft = 0; RAW = {}; retried = 0; render(route(), el, api); return; }
     if (!F) return;
     if ((t = e.target.closest('[data-fk]'))) { S.kind = +t.getAttribute('data-fk'); S.lim = 60; if (route()[1]) location.hash = '#/funds'; else list(); return; }
     if ((t = e.target.closest('[data-fsort]'))) { var k = t.getAttribute('data-fsort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 'name' || k === 'manager' ? 1 : -1; } list(); return; }

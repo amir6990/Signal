@@ -23,7 +23,7 @@
   function loadW(force) {
     if (W && !force && Date.now() - Wt < 60000) return Promise.resolve(W);
     if (Wload) return Wload;
-    Wload = api.tse(MW, 90000).then(function (j) {
+    Wload = api.tse(MW, 90000).catch(function () { return new Promise(function (r) { setTimeout(r, 3000); }).then(function () { return api.tse(MW, 90000); }); }).then(function (j) {
       var rows = (j && (j.marketwatch || j.marketWatch)) || [], L = [];
       rows.forEach(function (r) {
         var f = String(r.flow); if (f !== '6' && f !== '7') return;
