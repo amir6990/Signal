@@ -1,37 +1,17 @@
 {
  "version": 1,
- "at": "2026-12-14T17:16:14.764Z",
- "ok": true,
+ "at": "2026-12-15T13:19:47.542Z",
+ "ok": false,
  "deskAsOf": "2026-12-14",
- "run": "https://github.com/amir6990/Signal/actions/runs/49342236663",
+ "run": "https://github.com/amir6990/Signal/actions/runs/49548463673",
  "checks": [
   {
-   "ok": true,
-   "code": "ok",
-   "why": "appended sessions [20261214]",
-   "new": [
-    20261214
-   ],
-   "names": [
-    779
-   ],
-   "usual": 782.5
-  },
-  {
-   "ok": true,
-   "code": "ok",
-   "why": "live champion c0-20261213: 36 refits, 17 probability maps"
-  },
-  {
-   "ok": true,
-   "code": "ok",
-   "why": "desk 2026-12-14: 298 items, 297 log rows added",
-   "kinds": {
-    "buy": 98,
-    "alloc": 1,
-    "sq": 16,
-    "bq": 183
-   }
+   "ok": false,
+   "code": "missing-session",
+   "why": "TSETMC reports session 20261215 but no rows after 20261214 arrived"
   }
- ]
+ ],
+ "code": "missing-session",
+ "why": "TSETMC reports session 20261215 but no rows after 20261214 arrived",
+ "fa": "میز اقدام امروز منتشر نشد: جلسهٔ تازه اعلام شد ولی قیمت‌هایش نرسید. میز قبلی (2026-12-14) سر جایش است. دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند."
 }
