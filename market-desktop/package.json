@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node tests/rules.test.js",
+    "test": "node tests/rules.test.js && node tests/codal.test.js && node tests/page.test.js",
     "dist": "electron-builder --win nsis --x64 --publish never"
   },
   "build": {
@@ -22,6 +22,10 @@
     "files": [
       "main.js",
       "rules.js",
+      "codal.js",
+      "preload.js",
+      "vendor/codal.js",
+      "vendor/codalwatch.js",
       "offline.html",
       "build/icon.png",
       "package.json"

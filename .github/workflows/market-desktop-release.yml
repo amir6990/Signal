@@ -3,15 +3,17 @@
 #   - MarketWatch-Setup.exe   the installer (stable download link)
 #   - latest.yml              what the installed app reads to update itself (electron-updater, generic provider)
 # The app opens the live platform (GitHub Pages), so changes to market/ need no new installer; only market-desktop/ changes rebuild.
-# Before publishing, the unpacked app is started once on the Windows runner (MKT_SMOKE) and must draw the live platform.
+# Before publishing, the unpacked app is started once on the Windows runner (MKT_SMOKE): it must draw the live platform,
+# expose the Codal bridge to it, and finish one Codal cycle (from the runner Codal does not answer, so that cycle ends «reach: no»).
+# The app reads Codal itself on the user's computer (market-desktop/codal.js); a change to hub/js/core/codal*.js rebuilds it too.
 # Version: 1.0.<run number>.
 name: market-desktop-release
 on:
   push:
     branches: [claude/iran-stock-signals-excel-guqwon]
-    paths: ['market-desktop/**', '.github/workflows/market-desktop-release.yml']
+    paths: ['market-desktop/**', 'hub/js/core/codal.js', 'hub/js/core/codalwatch.js', '.github/workflows/market-desktop-release.yml']
   pull_request:
-    paths: ['market-desktop/**', '.github/workflows/market-desktop-release.yml']
+    paths: ['market-desktop/**', 'hub/js/core/codal.js', 'hub/js/core/codalwatch.js', '.github/workflows/market-desktop-release.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -36,9 +38,9 @@ jobs:
         run: |
           echo "version=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-      - name: rules test
+      - name: tests (rules, Codal reader)
         working-directory: market-desktop
-        run: node tests/rules.test.js
+        run: node tests/rules.test.js && node tests/codal.test.js && node tests/page.test.js
       - name: install
         working-directory: market-desktop
         run: npm install --no-audit --no-fund
@@ -52,7 +54,7 @@ jobs:
           MKT_SMOKE="$OUT" ./"Market Watch.exe" || true
           for i in $(seq 1 30); do [ -s "$OUT" ] && break; sleep 3; done
           cat "$OUT"; echo
-          node -e "const r=require(process.argv[1]); if(!r.ok){console.error('app did not draw the platform'); process.exit(1)} console.log('ok: '+r.nodes+' elements, '+r.url)" "$OUT"
+          node -e "const r=require(process.argv[1]); if(!r.ok){console.error('app did not draw the platform, expose the Codal bridge, or finish a Codal cycle'); process.exit(1)} console.log('ok: '+r.nodes+' elements, '+r.url)" "$OUT"
       - name: list output
         working-directory: market-desktop/dist
         run: ls -la && cat latest.yml
