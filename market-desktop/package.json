@@ -1,0 +1,76 @@
+{
+  "name": "market-watch",
+  "productName": "Market Watch",
+  "version": "1.0.0",
+  "description": "دیده‌بان بازار — Windows application of the market platform (market/ on GitHub Pages)",
+  "author": "Amir Darvishi",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/rules.test.js",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "ir.amir.marketwatch",
+    "productName": "Market Watch",
+    "artifactName": "MarketWatch-Setup.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "rules.js",
+      "offline.html",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "afterPack": "./afterpack.js",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "دیده‌بان بازار",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "differentialPackage": false,
+      "displayLanguageSelector": true,
+      "language": "1065"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/amir6990/Signal/releases/download/market-desktop-latest",
+        "channel": "latest"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "37.10.3",
+    "electron-builder": "26.18.0",
+    "resedit": "3.1.1"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}
