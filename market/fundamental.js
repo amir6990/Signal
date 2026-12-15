@@ -10,7 +10,10 @@
  * Nothing here is our forecast. The projection model starts from sourced numbers only and every assumption is the
  * user's; it is labelled as a projection. Codal statement figures need the desktop app in Iran, so the page says so.
  *   ../hub/data/codal.json, codal-status.json  what the desktop app in Iran read from Codal (letters with links, trailing EPS
- *   from the statements) and when it last reported; hub/js/core/codalwatch.js publishes both. Absent → said so, nothing guessed. */
+ *   from the statements) and when it last reported; hub/js/core/codalwatch.js publishes both. Absent → said so, nothing guessed.
+ *   window.mktApp (only inside the Windows app «دیده‌بان بازار», market-desktop/preload.js): the app's own Codal reader on this
+ *   computer, no token; its records are merged in (newer per symbol wins), its status replaces the published one, and a symbol
+ *   page the reader does not have yet is read on the spot. */
 (function () {
   'use strict';
   var M = window.MK; if (!M) return;
@@ -60,6 +63,9 @@
   }
 
   /* ---------- Codal as read by the user's desktop app in Iran ---------- */
+  // In the Windows app «دیده‌بان بازار» (market-desktop) the app reads Codal itself and hands it over as window.mktApp;
+  // its records are merged with Finance Hub's published codal.json, the newer record of each symbol wins.
+  var APP = window.mktApp && typeof window.mktApp.codal === 'function' ? window.mktApp : null, ASK = {};
   var C = null, Cload = null, Ct = 0, STALE = 26 * 36e5;
   function nk(s) { return String(s == null ? '' : s).replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); }).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u200d\u200e\u200f\u0640\s\-–—_]/g, ''); }
   function getJ(f) { return fetch('../hub/data/' + f + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
@@ -67,11 +73,12 @@
     if (C && Date.now() - Ct < 300000) return Promise.resolve(C);
     if (Cload) return Cload;
     var bad = function (e) { return { err: (e && e.message) || 'خطا' }; };
-    Cload = Promise.all([getJ('codal.json').catch(bad), getJ('codal-status.json').catch(bad)]).then(function (a) {
-      var j = a[0], s = a[1], S = j && !j.err && j.stores && j.stores['hub.codal.v1'], by = {};
+    Cload = Promise.all([getJ('codal.json').catch(bad), getJ('codal-status.json').catch(bad), APP ? Promise.resolve().then(function () { return APP.codal(); }).catch(function () { return null; }) : null]).then(function (a) {
+      var j = a[0], s = a[1], A = a[2], S = j && !j.err && j.stores && j.stores['hub.codal.v1'], AS = A && A.store, by = {};
       if (S && S.data) Object.keys(S.data).forEach(function (k) { by[nk(k)] = S.data[k]; });
-      var st = s && !s.err ? s : null;
-      C = { pub: (j && j.publishedAt) || null, at: (S && S.at) || null, by: by, n: Object.keys(by).length, st: st, err: (j && j.err) || (s && s.err) || null, none: !S && !st };
+      if (AS && AS.data) Object.keys(AS.data).forEach(function (k) { var E = AS.data[k], kk = nk(k); if (E && (!by[kk] || (E.at || 0) >= (by[kk].at || 0))) by[kk] = E; });
+      var st = s && !s.err ? s : null, ast = (A && A.status) || null;
+      C = { pub: (j && j.publishedAt) || null, at: (S && S.at) || null, by: by, n: Object.keys(by).length, st: ast || st, app: !!ast, err: ast ? null : (j && j.err) || (s && s.err) || null, none: !S && !st && !ast };
       Ct = Date.now(); Cload = null; return C;
     });
     return Cload;
@@ -91,10 +98,23 @@
     if (st && st.reach === 'no') return { k: 'down', last: last };
     return { k: 'ok', last: last };
   }
-  var NONE = 'کدال فقط از داخل ایران جواب می‌دهد. برنامهٔ Finance Hub روی رایانهٔ شما آن را می‌خواند و با توکن GitHub این‌جا منتشر می‌کند؛ تا آن وقت این بخش خالی می‌ماند و هیچ عددی جایش حدس زده نمی‌شود.';
+  var NONE = 'کدال فقط از داخل ایران جواب می‌دهد. برنامهٔ ویندوزی «دیده‌بان بازار» آن را خودش روی رایانهٔ شما می‌خواند و همان‌جا نشان می‌دهد؛ برای این نسخهٔ وب و گوشی، Finance Hub آن را با توکن GitHub منتشر می‌کند. تا آن وقت این بخش خالی می‌ماند و هیچ عددی جایش حدس زده نمی‌شود.';
+  var APPNOTE = 'این بخش را خود «دیده‌بان بازار» روی همین رایانه از کدال می‌خواند: هر ۱۰ دقیقه از ۷ صبح تا نیمه‌شب و ساعتی یک بار در شب، به‌علاوهٔ هر نمادی که صفحه‌اش را باز کنید. توکن GitHub لازم ندارد. کدال فقط از IP ایران جواب می‌دهد، پس فیلترشکن باید خاموش باشد.';
+  // the app's own reader: when it last read Codal, whether Codal answered, how much it holds
+  function cstripApp() {
+    var st = C.st, tag = !st.lastTry ? '<span class="dim">هنوز نخوانده</span>' : st.reach === 'ok' ? '<span class="good">کدال جواب می‌دهد</span>' : '<span class="crit">کدال جواب نداد</span>';
+    return card('span12', 'کدال · خوانده‌شده در همین برنامه', tag, '<div class="stats">' +
+      '<div class="stat"><div class="t">آخرین خواندن موفق کدال</div><div class="v sm">' + (st.lastOk ? b(ago(st.lastOk)) : '—') + '</div><div class="s">' + (st.lastOk ? b(when(st.lastOk)) : 'هنوز موفق نشده') + '</div></div>' +
+      '<div class="stat"><div class="t">آخرین تلاش</div><div class="v sm">' + (st.lastTry ? b(ago(st.lastTry)) : '—') + '</div><div class="s">' + (st.next ? 'نوبت بعد ' + b(when(st.next)) : 'اولین خواندن چند ثانیه پس از باز شدن برنامه') + '</div></div>' +
+      '<div class="stat"><div class="t">نمادهای دارای دادهٔ کدال</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + b(num(st.withEps || 0)) + ' با EPS از صورت مالی در همین برنامه</div></div>' +
+      '<div class="stat"><div class="t">تازه‌ترین اطلاعیه</div><div class="v sm">' + (st.newestLetter ? b(jl(st.newestLetter)) : '—') + '</div><div class="s">' + b(num(st.letters || 0)) + ' اطلاعیه در حافظهٔ برنامه</div></div>' +
+      '</div>' + (st.reach === 'no' && st.why ? '<p class="note">پیام برنامه: ' + esc(st.why) + '</p>' : '') +
+      '<div class="tools"><button class="btn sm" data-fa="codalnow">خواندن کدال همین حالا</button></div><p class="note">' + APPNOTE + '</p>');
+  }
   function cstrip(compact) {
     var x = cstate(), st = C && C.st;
     if (x.k === 'wait') return '';
+    if (C.app) return cstripApp();
     if (x.k === 'none') return card('span12', 'دادهٔ کدال از رایانهٔ شما', '<span class="crit">هنوز نرسیده</span>', '<div class="empty">هنوز هیچ دادهٔ کدالی از رایانهٔ شما نرسیده است' + (C.err ? ' (' + esc(C.err) + ')' : '') + '. ' + NONE + '</div>');
     var tag = x.k === 'ok' ? '<span class="good">به‌روز</span>' : x.k === 'down' ? '<span class="crit">کدال از رایانه جواب نمی‌دهد</span>' : '<span class="crit">کهنه: بیش از ۲۶ ساعت خبری نیست</span>';
     var body = '<div class="stats">' +
@@ -110,7 +130,14 @@
     var x = cstate();
     if (x.k === 'wait') return card('span12', 'کدال از رایانهٔ شما', '', boot('در حال خواندن…'));
     if (x.k === 'none') return cstrip();
-    var E = C.by[nk(sym)];
+    var E = C.by[nk(sym)], TT = C.app ? 'کدال · خوانده‌شده در همین برنامه' : 'کدال از رایانهٔ شما';
+    if (!E && C.app && sym) {
+      // the app reads this symbol now; the page is drawn again when it is done
+      var q = ASK[nk(sym)];
+      if (!q) { q = ASK[nk(sym)] = { on: true }; APP.codalSym(sym).then(function (r) { q.on = false; if (!r || !r.ok) q.why = (r && r.why) || 'کدال جواب نداد'; Ct = 0; return loadC(); }, function (e) { q.on = false; q.why = (e && e.message) || 'خطا'; }).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) go(); }); }
+      if (q.on) return card('span12', TT, '', boot('در حال خواندن این نماد از کدال…'));
+      return card('span12', TT, '', '<div class="empty">این نماد از کدال خوانده نشد: ' + esc(q.why || '') + '. عددی حدس زده نشد. <button class="btn sm" data-fa="codalsym" data-sym="' + esc(sym) + '">دوباره بخوان</button></div><p class="note">' + APPNOTE + '</p>');
+    }
     if (!E) return card('span12', 'کدال از رایانهٔ شما', 'آخرین گزارش رایانه ' + b(ago(x.last)), '<div class="empty">این نماد هنوز در فهرست کدال‌خوان رایانه نیست. رایانه اول دارایی‌های شما و میز اقدام را می‌خواند و بعد شرکت‌هایی را که تازه اطلاعیه داده‌اند؛ این نماد با اولین اطلاعیهٔ تازه‌اش اضافه می‌شود.</div>');
     var e = E.eps, eu = e && codalUrl(e.url), html;
     if (e && typeof e.ttm === 'number') {
@@ -122,9 +149,9 @@
     } else html = '<div class="empty">EPS دوازده‌ماهه از صورت مالی خوانده نشد: ' + esc(E.why || 'صورت مالی در اطلاعیه‌های خوانده‌شده نبود') + '. عددی حدس زده نشد.</div>';
     var L = (E.letters || []).slice(0, 12), rows = L.map(function (l) { var u = codalUrl(l.url);
       return '<tr><td class="l">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(l.title || '') + '</a>' : esc(l.title || '')) + '</td><td>' + b(jl(l.t)) + '</td></tr>'; }).join('');
-    return card('span12', 'کدال از رایانهٔ شما', 'این نماد ' + b(ago(E.at)) + ' خوانده شد · گزارش رایانه ' + b(ago(x.last)), html +
+    return card('span12', TT, 'این نماد ' + b(ago(E.at)) + ' خوانده شد' + (C.app ? ' · ' + b(when(E.at)) : ' · گزارش رایانه ' + b(ago(x.last))), html +
       (rows ? '<h3 class="sub">اطلاعیه‌های اخیر · ' + num(L.length) + '</h3><table class="rows"><tbody>' + rows + '</tbody></table>' : '<div class="empty">اطلاعیه‌ای برای این نماد خوانده نشد.</div>') +
-      '<p class="note">این بخش را برنامهٔ Finance Hub روی رایانهٔ شما در ایران از کدال خوانده است؛ عنوان، تاریخ و پیوند همان کدال است. اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
+      '<p class="note">' + (C.app ? 'این بخش روی همین رایانه در ایران از کدال خوانده شده است (دیده‌بان بازار، یا Finance Hub اگر رکوردش تازه‌تر بود)' : 'این بخش را برنامهٔ Finance Hub روی رایانهٔ شما در ایران از کدال خوانده است') + '؛ عنوان، تاریخ و پیوند همان کدال است. اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
   }
 
   /* ---------- list ---------- */
@@ -288,6 +315,8 @@
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target) || location.hash.indexOf('#/fa') !== 0) return;
     var t, d = cur();
+    if ((t = e.target.closest('[data-fa="codalnow"]')) && APP) { t.disabled = true; t.textContent = 'در حال خواندن کدال…'; APP.codalNow().then(function () { Ct = 0; return loadC(); }, function () {}).then(go); return; }
+    if ((t = e.target.closest('[data-fa="codalsym"]')) && APP) { delete ASK[nk(t.getAttribute('data-sym'))]; go(); return; }
     if ((t = e.target.closest('[data-fa="reload"]'))) { var R = route(); if (R[1]) { D[R[1]] = null; delete D[R[1]]; } else W = null; render(R, el, api); return; }
     if ((t = e.target.closest('[data-fasort]'))) { var k = t.getAttribute('data-fasort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 's' || k === 'ind' || k === 'pe' || k === 'gap' ? 1 : -1; } list(); return; }
     if ((t = e.target.closest('[data-fa="more"]'))) { S.lim += 150; list(); return; }
@@ -308,5 +337,7 @@
     if (!el || !el.contains(e.target) || !W || e.target.id !== 'faq') return;
     S.q = e.target.value.trim(); var pos = e.target.selectionStart; list(); var i = document.getElementById('faq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
   });
+  // the app tells the page when its Codal reader has new data
+  if (APP && typeof APP.onCodal === 'function') APP.onCodal(function () { Ct = 0; loadC().then(function () { if (location.hash.indexOf('#/fa') === 0 && (!document.activeElement || !document.activeElement.closest('input,select'))) go(); }, function () {}); });
   window.MarketFundamental = { render: render };
 })();

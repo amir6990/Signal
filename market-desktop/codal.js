@@ -1,0 +1,108 @@
+/* Codal in Market Watch (دیده‌بان بازار) — the app reads Codal itself, on this computer, with no GitHub token.
+ *
+ * Why here: Codal answers only from inside Iran, so the cloud cannot read it; the user's computer can. Until now only
+ * Finance Hub did this and published the result to GitHub with a token. Market Watch now runs the same reader in its own
+ * main process and hands the result straight to its window, so the fundamental pages fill up without a token.
+ *
+ * The reading itself is Finance Hub's code, unchanged: vendor/codal.js (letters + trailing EPS from the statements) and
+ * vendor/codalwatch.js (the cycle: market-wide list → symbols that matter → at most 12 a cycle, 2.5 s apart → prune).
+ * tests/codal.test.js checks the two copies are byte-identical to hub/js/core/, so a fix there cannot be missed here.
+ * This file only gives that code what the browser gave it in Finance Hub:
+ *   Hub.data.web / Hub.data.text   a fetch limited to Codal's hosts, 25 s timeout
+ *   Hub.util.store                 a JSON file in the app's folder (userData/codal-store.json)
+ * and adds: the desk's symbols from the live platform (hub/data/actiondesk.json), the schedule, a status in the same
+ * shape as codal-status.json (by: 'app'), and reading one symbol when the user opens its page.
+ * Nothing is published anywhere; Finance Hub's GitHub path stays as it is. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const CODAL_HOSTS = new Set(['search.codal.ir', 'codal.ir', 'www.codal.ir']);
+const DESK_URL = 'https://amir6990.github.io/Signal/hub/data/actiondesk.json';
+
+// a JSON file as the store; written 0.5 s after the last change, through a temporary file
+function fileStore(file) {
+  let S = {};
+  try { S = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch (e) { S = {}; }
+  let t = null;
+  const flush = () => {
+    clearTimeout(t); t = null;
+    try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(S)); fs.renameSync(file + '.tmp', file); } catch (e) { /* read-only profile: keep in memory */ }
+  };
+  return {
+    get(k, d) { return Object.prototype.hasOwnProperty.call(S, k) ? S[k] : d; },
+    set(k, v) { S[k] = v; clearTimeout(t); t = setTimeout(flush, 500); return true; },
+    flush
+  };
+}
+
+// one valid symbol: Persian/Arabic letters and digits, 1–20 characters
+function validSym(s) { s = String(s == null ? '' : s).trim(); return /^[؀-ۿ‌0-9 ]{1,20}$/.test(s) ? s : null; }
+
+/* create({fetch, file, version, now, timers}) → {start, stop, now (read now), sym (one symbol), snapshot, status}
+ * fetch(url, {signal}) → a WHATWG Response (Electron net.fetch in the app, a fake in tests) */
+function create(opt) {
+  const fetchFn = opt.fetch;
+  const now = opt.now || (() => Date.now());
+  const store = opt.store || fileStore(opt.file);
+  const onChange = opt.onChange || (() => {});
+  const log = opt.log || (() => {});
+
+  function req(url, as) {
+    let u; try { u = new URL(url); } catch (e) { return Promise.reject(new Error('نشانی نادرست')); }
+    if (u.protocol !== 'https:' || !CODAL_HOSTS.has(u.hostname)) return Promise.reject(new Error('فقط کدال: ' + u.hostname));
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 25e3);
+    return Promise.resolve(fetchFn(u.href, { signal: ac.signal, headers: { accept: as === 'json' ? 'application/json, text/plain, */*' : 'text/html,*/*' } }))
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return as === 'json' ? r.json() : r.text(); })
+      .finally(() => clearTimeout(tm));
+  }
+
+  // Finance Hub's code runs on globalThis.Hub; give it the network and the store, then load it once
+  const Hub = globalThis.Hub = globalThis.Hub || {};
+  Hub.data = { web: (url) => req(url, 'json'), text: (url) => req(url, 'text') };
+  Hub.util = { store };
+  const codal = require('./vendor/codal.js');
+  const watch = require('./vendor/codalwatch.js');
+
+  let T = null, stopped = false, desking = 0;
+  // the desk's symbols (buys, sell-queue warnings) come first in the list; read from the live platform at most every 30 min
+  function desk() {
+    if (now() - desking < 30 * 6e4) return Promise.resolve();
+    desking = now();
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 25e3);
+    return Promise.resolve(fetchFn(DESK_URL + '?t=' + now(), { signal: ac.signal }))
+      .then((r) => (r.ok ? r.json() : null)).then((j) => { const S = j && j.stores && j.stores['hub.actiondesk.v1']; if (S && Array.isArray(S.items)) store.set('hub.actiondesk.v1', S); })
+      .catch(() => { /* offline: keep the last desk */ }).finally(() => clearTimeout(tm));
+  }
+  function status() {
+    const s = watch.status(watch.state(), store.get(codal.KEY, null), now(), opt.version || null);
+    s.by = 'app'; s.next = watch.state().next ? new Date(watch.state().next).toISOString() : null;
+    return s;
+  }
+  function snapshot() { const S = store.get(codal.KEY, null); return { store: S && S.cv === 'codal1' ? S : null, status: status() }; }
+  function cycle(force) {
+    return desk().then(() => watch.tick(!!force)).then((st) => { store.flush(); onChange(); log('codal cycle: ' + (st && st.reach) + ' ' + JSON.stringify((st && st.log || []).slice(-1)[0] || {})); return st; });
+  }
+  function schedule(ms) {
+    clearTimeout(T); if (stopped) return;
+    T = setTimeout(() => cycle(false).then((st) => schedule(Math.max(6e4, ((st && st.next) || 0) - now()) || watch.CFG.every), () => schedule(watch.CFG.retry)), ms);
+  }
+  // one symbol the user opened: read it now if it was never read or its record is older than 12 hours; one at a time
+  let Q = Promise.resolve(), last = 0;
+  function sym(s) {
+    s = validSym(s); if (!s) return Promise.resolve({ ok: false, why: 'نماد نامعتبر' });
+    const E = codal.cached(s); if (E && now() - (E.at || 0) < watch.CFG.ttl) return Promise.resolve({ ok: true, rec: E, cached: true });
+    const p = Q.then(() => new Promise((r) => setTimeout(r, Math.max(0, watch.CFG.gap - (now() - last)))))
+      .then(() => { last = now(); return codal.get(s, true); })
+      .then((rec) => { store.flush(); onChange(); return { ok: true, rec }; }, (e) => ({ ok: false, why: String(e && e.message || e) }));
+    Q = p.catch(() => {}); return p;
+  }
+  return {
+    start(first) { stopped = false; schedule(first == null ? 20e3 : first); },
+    stop() { stopped = true; clearTimeout(T); store.flush(); },
+    now() { return cycle(true); },
+    sym, snapshot, status, _watch: watch, _codal: codal, _store: store
+  };
+}
+
+module.exports = { create, fileStore, validSym, CODAL_HOSTS, DESK_URL };

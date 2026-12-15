@@ -5,10 +5,11 @@
  * Separate from Finance Hub: its own appId, install folder, settings and release (tag market-desktop-latest). */
 'use strict';
 
-const { app, BrowserWindow, Menu, shell, session, dialog } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const R = require('./rules.js');
+const Codal = require('./codal.js');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -19,6 +20,7 @@ let quitting = false;
 let updater = null;
 let updReady = null;
 let retryTimer = null;
+let codal = null;
 
 // ---- window size and place survive a restart ----
 const WFILE = () => path.join(app.getPath('userData'), 'window.json');
@@ -45,7 +47,7 @@ function createMain() {
     width: b.width || 1440, height: b.height || 900, x: b.x, y: b.y, minWidth: 900, minHeight: 600,
     title: TITLE, backgroundColor: BG, show: false, autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.png'),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js') }
   });
   if (b.max) win.maximize();
   win.once('ready-to-show', () => win.show());
@@ -75,8 +77,10 @@ function smoke(wc) {
   wc.on('did-finish-load', () => {
     const u = wc.getURL();
     if (u.startsWith('file:')) { clearTimeout(t); return done(1, { ok: false, why: 'offline page', url: u }); }
-    setTimeout(() => wc.executeJavaScript('({ title: document.title, nodes: document.querySelectorAll("*").length, text: (document.body && document.body.innerText || "").slice(0, 400) })')
-      .then((r) => { clearTimeout(t); done(r && r.nodes > 50 ? 0 : 1, Object.assign({ ok: !!(r && r.nodes > 50), url: u, version: app.getVersion() }, r)); })
+    // the page draws, the Codal bridge is there, and one Codal cycle ran (from the runner Codal does not answer: reach 'no' with the reason)
+    const cyc = codal ? codal.now().then(() => codal.status(), (e) => ({ err: String(e && e.message || e) })) : Promise.resolve(null);
+    setTimeout(() => Promise.all([wc.executeJavaScript('({ title: document.title, nodes: document.querySelectorAll("*").length, bridge: typeof window.mktApp === "object" && typeof window.mktApp.codal === "function", text: (document.body && document.body.innerText || "").slice(0, 400) })'), cyc])
+      .then(([r, cs]) => { clearTimeout(t); const good = !!(r && r.nodes > 50 && r.bridge && cs && (cs.reach === 'ok' || cs.reach === 'no')); done(good ? 0 : 1, Object.assign({ ok: good, url: u, version: app.getVersion(), codal: cs }, r)); })
       .catch((e) => { clearTimeout(t); done(1, { ok: false, why: String(e && e.message || e), url: u }); }), 8000);
   });
 }
@@ -93,6 +97,7 @@ function buildMenu() {
       { label: 'برگشت', accelerator: 'Alt+Left', click: () => { const w = wc(); if (w && w.navigationHistory.canGoBack()) w.navigationHistory.goBack(); } },
       { label: 'جلو', accelerator: 'Alt+Right', click: () => { const w = wc(); if (w && w.navigationHistory.canGoForward()) w.navigationHistory.goForward(); } },
       { type: 'separator' },
+      { label: 'خواندن کدال همین حالا', click: () => codalNow() },
       { label: 'بررسی نسخهٔ تازهٔ برنامه', click: () => checkNow() },
       { label: 'باز کردن در مرورگر', click: () => { const w = wc(); shell.openExternal(w && R.inside(w.getURL()) && !w.getURL().startsWith('file:') ? w.getURL() : R.SITE); } },
       { type: 'separator' },
@@ -141,6 +146,32 @@ function checkNow() {
   }).catch((e) => dialog.showMessageBox(w, { type: 'warning', title: TITLE, message: 'بررسی نسخهٔ تازه انجام نشد.', detail: String(e && e.message || e) }).catch(() => {}));
 }
 
+// ---- Codal, read on this computer (codal.js); the window gets it through preload.js ----
+function fromPlatform(e) { try { const u = new URL(e.senderFrame.url); return u.origin === R.ORIGIN && u.pathname.startsWith('/Signal/market/'); } catch (x) { return false; } }
+function setupCodal() {
+  codal = Codal.create({
+    fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
+    file: path.join(app.getPath('userData'), 'codal-store.json'),
+    version: app.getVersion(),
+    onChange: () => { if (win && !win.isDestroyed()) win.webContents.send('codal:updated'); }
+  });
+  ipcMain.handle('codal:get', (e) => (fromPlatform(e) ? codal.snapshot() : null));
+  ipcMain.handle('codal:sym', (e, s) => (fromPlatform(e) ? codal.sym(s) : null));
+  ipcMain.handle('codal:now', (e) => (fromPlatform(e) ? codal.now().then(() => codal.status()) : null));
+  if (!process.env.MKT_SMOKE) codal.start();
+}
+function codalNow() {
+  const w = win && !win.isDestroyed() ? win : null;
+  if (!codal) return;
+  codal.now().then(() => {
+    const s = codal.status();
+    const ok = s.reach === 'ok';
+    dialog.showMessageBox(w, { type: ok ? 'info' : 'warning', title: TITLE,
+      message: ok ? 'کدال خوانده شد.' : 'کدال جواب نداد.',
+      detail: ok ? ('نمادهای خوانده‌شده: ' + s.symbols + ' · با EPS از صورت مالی: ' + s.withEps + ' · اطلاعیه‌ها: ' + s.letters) : (s.why || '') }).catch(() => {});
+  }).catch(() => {});
+}
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 
 app.whenReady().then(() => {
@@ -153,9 +184,10 @@ app.whenReady().then(() => {
     cb({ responseHeaders: R.tseHost(d.url) ? R.withCors(d.responseHeaders) : d.responseHeaders });
   });
   buildMenu();
+  setupCodal();
   createMain();
   if (!process.env.MKT_SMOKE) updater = setupUpdates();
 });
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; if (codal) codal.stop(); });
 app.on('window-all-closed', () => app.quit());

@@ -1,0 +1,84 @@
+// Market Watch's own Codal reader (market-desktop/codal.js) against a fake Codal: no network, no Electron.
+// The fixtures are WRITTEN FOR THIS TEST in the layout hub/js/core/codal.js reads; they are not copies of live Codal pages,
+// which the cloud cannot reach. Usage: node tests/codal.test.js
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
+
+// 1. the reading code is Finance Hub's, byte for byte
+['codal.js', 'codalwatch.js'].forEach((f) => {
+  const a = fs.readFileSync(path.join(__dirname, '..', 'vendor', f)), b = fs.readFileSync(path.join(__dirname, '..', '..', 'hub', 'js', 'core', f));
+  ok(a.equals(b), 'vendor/' + f + ' is identical to hub/js/core/' + f + ' (copy it again after a change there)');
+});
+
+const M = require('../codal.js');
+ok(M.validSym('فولاد') === 'فولاد' && M.validSym('وبانک') && !M.validSym('<script>') && !M.validSym('') && !M.validSym('x'.repeat(40)), 'symbols: Persian only, 1–20 characters');
+
+// fake Codal: the market list, one company's letters, its 6-month statement page
+function page() {
+  const ends = ['۱۴۰۴/۰۶/۳۱', '۱۴۰۳/۰۶/۳۱', '۱۴۰۳/۱۲/۲۹'], cells = [], rows = [['درآمدهای عملیاتی', '۱۲٬۰۰۰', '۹٬۰۰۰', '۲۰٬۰۰۰'], ['سود (زیان) پایه هر سهم', '۳۰۰', '۲۰۰', '۵۰۰']];
+  rows.forEach((r, i) => { cells.push({ rowSequence: i + 1, value: r[0] }); r.slice(1).forEach((v, j) => cells.push({ rowSequence: i + 1, value: v, periodEndToDate: ends[j] })); });
+  return '<script>var datasource = ' + JSON.stringify({ period: 6, periodEndToDate: ends[0], yearEndToDate: '۱۴۰۴/۱۲/۲۹', sheets: [{ tables: [{ cells }] }] }) + ';</script>';
+}
+const FEED = { Letters: [{ Symbol: 'فولاد', Title: 'اطلاعات و صورت‌های مالی میاندوره‌ای دوره ۶ ماهه', PublishDateTime: '1404/07/29 18:00:00', Url: '/Reports/Decision.aspx?LetterSerial=a1', TracingNo: 11 }] };
+const LET = { Letters: [
+  { Symbol: 'فولاد', Title: 'اطلاعات و صورت‌های مالی میاندوره‌ای دوره ۶ ماهه', PublishDateTime: '1404/07/29 18:00:00', Url: '/Reports/Decision.aspx?LetterSerial=a1', TracingNo: 11 },
+  { Symbol: 'فولاد', Title: 'گزارش فعالیت ماهانه', PublishDateTime: '1404/07/10 10:00:00', Url: '/Reports/Decision.aspx?LetterSerial=a0', TracingNo: 10 }] };
+const DESK = { stores: { 'hub.actiondesk.v1': { items: [{ kind: 'buy', sym: 'شپنا', rank: 1 }] } } };
+function res(body, status) { return { ok: (status || 200) === 200, status: status || 200, json: () => Promise.resolve(typeof body === 'string' ? JSON.parse(body) : body), text: () => Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)) }; }
+function fakeFetch(calls, opt) {
+  opt = opt || {};
+  return (url) => { calls.push(url); const u = new URL(url);
+    if (u.hostname === 'amir6990.github.io') return Promise.resolve(res(DESK));
+    if (opt.down) return Promise.reject(new Error('getaddrinfo EAI_AGAIN search.codal.ir'));
+    if (u.hostname === 'search.codal.ir') { const s = u.searchParams.get('Symbol'); return Promise.resolve(res(s ? (s === 'فولاد' ? LET : { Letters: [] }) : FEED)); }
+    if (u.hostname === 'codal.ir') return Promise.resolve(res(page()));
+    return Promise.resolve(res('no', 404)); };
+}
+function memStore() { const S = {}; return { get: (k, d) => (k in S ? S[k] : d), set: (k, v) => { S[k] = v; return true; }, flush: () => {}, S }; }
+
+(async () => {
+  const calls = [], st = memStore(); let changed = 0;
+  const C = M.create({ fetch: fakeFetch(calls), store: st, version: '1.0.9', onChange: () => changed++ });
+  C._watch.CFG.gap = 0; C._codal._cfg.gap = 0;            // no 2.5 s pauses in the test
+
+  // 2. host guard: the reader fetches Codal and nothing else
+  await assert.rejects(globalThis.Hub.data.web('https://example.com/x'), /فقط کدال/); n++; console.log('PASS other hosts refused');
+  await assert.rejects(globalThis.Hub.data.web('http://search.codal.ir/x'), /فقط کدال/); n++; console.log('PASS plain http refused');
+
+  // 3. one cycle with Codal answering: desk + market list read, both symbols read, EPS from the statement
+  await C.now();
+  const S = C.snapshot();
+  ok(S.store && S.store.data['فولاد'] && S.store.data['فولاد'].eps && S.store.data['فولاد'].eps.ttm === 600, 'TTM EPS read from the statement page: 300 + 500 − 200 = 600');
+  ok(S.store.data['فولاد'].letters.length === 2 && S.store.data['فولاد'].letters[0].url === 'https://codal.ir/Reports/Decision.aspx?LetterSerial=a1', 'letters kept with their Codal links');
+  ok(S.store.data['شپنا'] && S.store.data['شپنا'].eps === null && /صورت مالی/.test(S.store.data['شپنا'].why), 'desk symbol read; no statement → a reason, no number');
+  ok(S.status.by === 'app' && S.status.reach === 'ok' && S.status.lastOk && S.status.symbols === 2 && S.status.withEps === 1 && S.status.app === '1.0.9', 'status in the codal-status.json shape, by: app');
+  ok(changed >= 1, 'the window is told after a cycle');
+  ok(calls.some((u) => u.indexOf('codal.ir/Reports/Decision.aspx') > 0 && u.indexOf('SheetId=1') > 0), 'statement opened on codal.ir, sheet 1');
+
+  // 4. a fresh record is not read again; an opened symbol never read is read at once; bad symbols refused
+  const k = calls.length;
+  const r1 = await C.sym('فولاد'); ok(r1.ok && r1.cached && calls.length === k, 'fresh symbol served from the store, no request');
+  const r2 = await C.sym('خودرو'); ok(r2.ok && !r2.cached && calls.length > k && C.snapshot().store.data['خودرو'], 'a symbol the user opened is read now');
+  const r3 = await C.sym('<b>'); ok(!r3.ok, 'bad symbol refused');
+
+  // 5. Codal not answering (no internet, or a VPN): reach no, a reason, nothing invented
+  const C2calls = [];
+  globalThis.Hub = {}; Object.keys(require.cache).forEach((p) => { if (/vendor[\\/]codal/.test(p)) delete require.cache[p]; });
+  const st2 = memStore(), C2 = M.create({ fetch: fakeFetch(C2calls, { down: true }), store: st2 });
+  await C2.now();
+  const s2 = C2.status();
+  ok(s2.reach === 'no' && /جواب نداد/.test(s2.why) && !s2.lastOk && s2.symbols === 0, 'unreachable: reach no, the reason, no data');
+  ok(s2.next && Date.parse(s2.next) - Date.now() <= 15 * 6e4 + 5e3, 'tries again within 15 minutes');
+
+  // 6. the file store survives a restart
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mktc-')), f = path.join(dir, 'codal-store.json');
+  const fs1 = M.fileStore(f); fs1.set('a', { x: 1 }); fs1.flush();
+  ok(M.fileStore(f).get('a').x === 1, 'store written to the file and read back');
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  console.log(n + ' checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });
