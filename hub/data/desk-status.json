@@ -1,17 +1,40 @@
 {
  "version": 1,
- "at": "2026-12-15T13:19:47.542Z",
+ "at": "2026-12-15T17:17:32.982Z",
  "ok": false,
  "deskAsOf": "2026-12-14",
- "run": "https://github.com/amir6990/Signal/actions/runs/49548463673",
+ "run": "https://github.com/amir6990/Signal/actions/runs/49596815487",
  "checks": [
   {
-   "ok": false,
-   "code": "missing-session",
-   "why": "TSETMC reports session 20261215 but no rows after 20261214 arrived"
+   "ok": true,
+   "code": "ok",
+   "why": "appended sessions [20261215]",
+   "new": [
+    20261215
+   ],
+   "names": [
+    790
+   ],
+   "usual": 782
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "live champion c1-20261214: 37 refits, 18 probability maps"
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "desk 2026-12-15: 379 items, 378 log rows added",
+   "kinds": {
+    "buy": 152,
+    "alloc": 1,
+    "sq": 15,
+    "bq": 211
+   }
   }
  ],
- "code": "missing-session",
- "why": "TSETMC reports session 20261215 but no rows after 20261214 arrived",
- "fa": "میز اقدام امروز منتشر نشد: جلسهٔ تازه اعلام شد ولی قیمت‌هایش نرسید. میز قبلی (2026-12-14) سر جایش است. دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند."
+ "code": "step-failed",
+ "why": "a step of the job failed before its checks ran",
+ "fa": "میز اقدام امروز منتشر نشد: یکی از مرحله‌های ساخت خطا داد. میز قبلی (2026-12-14) سر جایش است."
 }
