@@ -1,8 +1,8 @@
 {
- "at": "2026-12-15T05:29:57.535Z",
+ "at": "2026-12-15T06:55:28.479Z",
  "update": {
   "why": "done",
-  "ms": 461935
+  "ms": 587932
  },
  "engine": {
   "ok": true,
@@ -10,26 +10,26 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1797312575328,
+  "at": 1797317697077,
   "n": 738,
   "r": "done"
  },
  "pulled": [
-  "hub.central.v1",
-  "hub.learn.v1",
-  "hub.missed.v1",
-  "hub.scorecard.v1",
-  "hub.tradedesk.v1",
+  "hub.news.v1",
+  "hub.modellab.v1",
   "hub.sigoptions.v1",
   "hub.sigtemporal.v1",
   "hub.longview.v1",
   "hub.sig-gold.v1",
   "hub.sig-fx.v1",
   "hub.sigglobal.v1",
-  "hub.news.v1",
+  "hub.central.v1",
+  "hub.learn.v1",
+  "hub.missed.v1",
+  "hub.scorecard.v1",
+  "hub.tradedesk.v1",
   "hub.actiondesk.v1",
   "hub.research.v1",
-  "hub.modellab.v1",
   "hub.ammim.v1",
   "hub.ammimnow.v1",
   "hub.sigstocks.v1"
@@ -43,9 +43,9 @@
   },
   "after": {
    "n": 1677,
-   "max": 20261215,
-   "atMax": 91,
-   "within5": 1124
+   "max": 20261214,
+   "atMax": 1050,
+   "within5": 1127
   },
   "tail": {
    "published": false,
