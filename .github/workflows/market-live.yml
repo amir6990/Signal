@@ -6,15 +6,15 @@
 # waits, and when it starts after the close it only makes the final build.
 # It writes market/data/ only. It does not touch the Finance Hub app, its data, models or settings.
 name: market-live
+run-name: "market-live${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
   schedule:
-    - cron: '20 5 * * 0-3,6'
-    - cron: '50 5 * * 0-3,6'
-    - cron: '30 6 * * 0-3,6'
-    - cron: '30 7 * * 0-3,6'
-    - cron: '30 8 * * 0-3,6'
-    - cron: '20 9 * * 0-3,6'
+    # one line: scripts/ops/schedule.cjs reads only the first cron line, and pacer.yml dispatches a slot GitHub's cron drops
+    # (2026-12-15: this workflow had 0 runs in its first session; GitHub dropped every slot, so the platform had no data)
+    - cron: '20 5-9 * * 0-3,6'
   workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
 permissions:
   contents: write
 concurrency:

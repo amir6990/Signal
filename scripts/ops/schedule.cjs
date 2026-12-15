@@ -4,8 +4,8 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 
-const LISTENERS = ['telegram-bot.yml'];   // long-running workflows: a run that is queued or in progress counts as on time for every slot it spans
-const TARGETS = ['cloud-engine.yml', 'push-alerts.yml', 'telegram-bot.yml', 'desk-daily.yml'];   // desk-daily.yml: evening attempts after the close, and the morning Action desk that must be out by 08:30 Tehran   // telegram-bot.yml is paced too: workflow_run does not fire after a cloud-engine run the pacer dispatched with GITHUB_TOKEN (observed 2026-12-09)
+const LISTENERS = ['telegram-bot.yml', 'market-live.yml'];   // market-live: one run reads the whole session; while it runs it covers every later slot   // long-running workflows: a run that is queued or in progress counts as on time for every slot it spans
+const TARGETS = ['cloud-engine.yml', 'push-alerts.yml', 'telegram-bot.yml', 'desk-daily.yml', 'market-live.yml'];   // desk-daily.yml: evening attempts after the close, and the morning Action desk that must be out by 08:30 Tehran   // telegram-bot.yml is paced too: workflow_run does not fire after a cloud-engine run the pacer dispatched with GITHUB_TOKEN (observed 2026-12-09)
 const PACED_MARK = '· paced';                              // run-name suffix of a run the pacer dispatched (inputs are not visible in the runs API, run-name is)
 
 function field(spec, lo, hi) {
