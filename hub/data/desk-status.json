@@ -1,40 +1,17 @@
 {
  "version": 1,
- "at": "2026-12-16T02:43:42.604Z",
+ "at": "2026-12-16T03:06:12.692Z",
  "ok": false,
  "deskAsOf": "2026-12-14",
- "run": "https://github.com/amir6990/Signal/actions/runs/49702212138",
+ "run": "https://github.com/amir6990/Signal/actions/runs/49706386323",
  "checks": [
   {
-   "ok": true,
-   "code": "ok",
-   "why": "appended sessions [20261215]",
-   "new": [
-    20261215
-   ],
-   "names": [
-    790
-   ],
-   "usual": 782
-  },
-  {
-   "ok": true,
-   "code": "ok",
-   "why": "live champion c1-20261214: 37 refits, 18 probability maps"
-  },
-  {
-   "ok": true,
-   "code": "ok",
-   "why": "desk 2026-12-15: 379 items, 378 log rows added",
-   "kinds": {
-    "buy": 152,
-    "alloc": 1,
-    "sq": 15,
-    "bq": 211
-   }
+   "ok": false,
+   "code": "session-mismatch",
+   "why": "last row 20261215 but TSETMC latest session is 20261216"
   }
  ],
- "code": "step-failed",
- "why": "a step of the job failed before its checks ran",
- "fa": "میز اقدام امروز منتشر نشد: یکی از مرحله‌های ساخت خطا داد. میز قبلی (2026-12-14) سر جایش است."
+ "code": "session-mismatch",
+ "why": "last row 20261215 but TSETMC latest session is 20261216",
+ "fa": "میز اقدام امروز منتشر نشد: تاریخ قیمت‌ها با آخرین جلسهٔ بازار نمی‌خواند. میز قبلی (2026-12-14) سر جایش است."
 }
