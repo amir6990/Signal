@@ -1,7 +1,7 @@
 """Tests for scripts/desk/check.py and status.mjs (the daily desk job's own gates), on small synthetic panels.
 Each case must end the way the job relies on: pass (0), nothing new (3) or stop and publish nothing (1)."""
 import os, sys, json, subprocess, tempfile, csv, datetime as dt, numpy as np
-R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); CHK = os.path.join(R, 'scripts', 'desk', 'check.py')
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); CHK = os.path.join(R, os.environ.get('DESK_DIR', 'scripts/desk'), 'check.py')   # DESK_DIR=scripts/market/engine/desk tests the Altis engine copy
 T = tempfile.mkdtemp(); fails = 0
 def ok(name, cond, extra=''):
     global fails; print(('PASS ' if cond else 'FAIL ') + name + ('' if cond else ' ' + str(extra))); fails += 0 if cond else 1

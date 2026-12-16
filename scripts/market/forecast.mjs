@@ -1,5 +1,7 @@
-// دیده‌بان بازار · forecast section data (market/data/forecast.json), read by market/forecast.js (#/fc).
-// It brings together, as published, only outputs that passed their own out-of-sample test; it trains nothing and estimates nothing:
+// Altis · forecast section data (market/data/forecast.json), read by market/forecast.js (#/fc).
+// It brings together, as published, only outputs that passed their own out-of-sample test; it trains nothing and estimates nothing.
+// Each file is read from the Altis engine first (market/data/engine/<same name>, built by market-engine.yml from the engine's own
+// data and its copy of the Finance Hub methods); the Finance Hub path below is read only while the engine has not published that part:
 //   hub/data/actiondesk.json   daily Action desk: orders (walk-forward, after cost), calibrated buy/sell-queue warnings, no-signal reasons
 //   hub/data/desk-status.json  whether today's desk was published, and why not
 //   hub/data/ammim.json        AMMIM: per family × horizon × target the out-of-sample verdict (approved / trial / rejected / none) and
@@ -37,7 +39,7 @@ export function ammimDefs() {
   const ctx = { console };
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'hub', 'js', 'core', 'ammim.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'scripts', 'market', 'engine', 'ammim', 'ammim.js'), 'utf8'), ctx);   // the engine's copy of Finance Hub's module
   return ctx.Hub.ammim;
 }
 
@@ -177,11 +179,15 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
 }
 
 function main() {
+  // Altis engine files first (market/data/engine/, built by market-engine.yml from the engine's own data); a Finance Hub file is read
+  // only for a part the engine has not published yet (before its first run, or a model family still being moved), and src.from says which.
+  const from = {}, eng = (e, h, k) => { const j = rd('market/data/engine/' + e); if (j) { from[k] = 'engine'; return j; } const x = h ? rd('hub/data/' + h) : null; if (x) from[k] = 'hub'; return x; };
   const body = build({
-    desk: rd('hub/data/actiondesk.json'), deskStatus: rd('hub/data/desk-status.json'), am: rd('hub/data/ammim.json'),
-    fc: rd('hub/data/fc-latest.json'), bt: rd('hub/data/fcledger/backtest.json'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW,
-    central: rd('hub/data/central.json'), monitor: rd('hub/data/model-monitor.json'), symta: rd('hub/data/symta.json')
+    desk: eng('actiondesk.json', 'actiondesk.json', 'desk'), deskStatus: eng('desk-status.json', 'desk-status.json', 'deskStatus'), am: eng('ammim.json', 'ammim.json', 'ammim'),
+    fc: eng('fc-latest.json', 'fc-latest.json', 'fc'), bt: eng('fc-backtest.json', 'fcledger/backtest.json', 'bt'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW,
+    central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta')
   });
+  body.src.from = from;
   // a file whose only change is its build time is left as it is
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { /* first build */ }
   if (prev) { const a = Object.assign({}, prev, { builtAt: 0 }), b = Object.assign({}, body, { builtAt: 0 }); if (JSON.stringify(a) === JSON.stringify(b)) { console.log('forecast.json unchanged'); return; } }

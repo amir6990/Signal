@@ -1,7 +1,7 @@
 """Tests for the self-learning loop: scripts/desk/learnlib.py, learn.decide (the promotion rule) and monitor.py, on synthetic data.
 The promotion rule must refuse noise, refuse a challenger that is worse anywhere, and accept a real improvement."""
 import os, sys, json, subprocess, tempfile, numpy as np
-R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = os.path.join(R, 'scripts', 'desk'); sys.path.insert(0, D)
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = os.path.join(R, os.environ.get('DESK_DIR', 'scripts/desk')); sys.path.insert(0, D)   # DESK_DIR=scripts/market/engine/desk tests the Altis engine copy
 import learnlib as L, learn
 fails = 0
 def ok(name, cond, extra=''):
