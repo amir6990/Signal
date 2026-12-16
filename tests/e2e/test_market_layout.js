@@ -1,0 +1,90 @@
+/* Market platform layout: every page section spans the full width of the page.
+ * The page body (<main>) is a 12-column grid; a section that lands in it without a span class takes one column (1/12 of
+ * the width) and its text wraps word by word. This happened on 2026-12-16 to «پیش‌بینی» (#/fc) and «اوراق و اخزا»
+ * (#/bond), whose sections were wrapped in an undefined <div class="grid">. Here each tab of both pages, the empty state
+ * of the bonds page, and the other market pages are opened at desktop and phone width, and every child of <main> must be
+ * at least 90% of <main>'s content width (cards meant to sit side by side, span4/6/8, are exempt).
+ * Bonds are served from a small fixture (market/data/bonds.json is built only by a live read in market hours).
+ * Run: node tests/e2e/test_market_layout.js   (Playwright + Chromium; the repository is served on a local port) */
+const { chromium } = require('playwright');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '../..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const BONDS = {
+  v: 1, builtAt: '2026-12-16T06:00:00.000Z', src: 'fixture', session: { date: 20261216, jdate: '1405/09/25', hEven: 90000, state: 'باز' }, face: 1e6,
+  akhza: [
+    { ins: '1', sym: 'اخزا501', name: 'اسنادخزانه-م1بودجه02-050218', close: 900000, last: 900500, chg: 0.001, vol: 1000, val: 9e8, trades: 12, bp: 899000, ap: 901000, mat: '1405/02/18', days: 140, ytm: 0.3155, simple: 0.2896, ytmAsk: 0.3107, ytmBid: 0.3204 },
+    { ins: '2', sym: 'اخزا502', name: 'اسنادخزانه-م2بودجه02-051020', close: 820000, last: 820000, chg: -0.002, vol: 500, val: 4.1e8, trades: 5, bp: null, ap: 821000, mat: '1405/10/20', days: 390, ytm: 0.2042, simple: 0.2054, ytmAsk: 0.2030, ytmBid: null }
+  ],
+  other: [{ ins: '3', sym: 'مرابحه1', name: 'مرابحه عام دولت1', close: 950000, last: 950000, chg: 0, vol: 100, val: 9.5e7, trades: 2, bp: 949000, ap: 951000, kind: 'مرابحه' }]
+};
+
+function serve() {
+  return new Promise((res) => {
+    const s = http.createServer((q, r) => {
+      const u = decodeURIComponent(q.url.split('?')[0]);
+      const f = path.join(ROOT, u.endsWith('/') ? u + 'index.html' : u);
+      if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
+      fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(b); });
+    });
+    s.listen(0, '127.0.0.1', () => res(s));
+  });
+}
+
+(async () => {
+  const srv = await serve();
+  const base = 'http://127.0.0.1:' + srv.address().port + '/market/index.html';
+  const browser = await chromium.launch();
+  const fails = []; let n = 0;
+  const check = (name, ok, why) => { n++; if (!ok) fails.push(name + (why ? ': ' + why : '')); };
+
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    for (const withBonds of [true, false]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' });
+      await ctx.route('**/market/data/bonds.json*', (rt) => withBonds ? rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BONDS) }) : rt.fulfill({ status: 404, body: '' }));
+      // nothing outside this server is reached
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (rt) => rt.abort());
+      const page = await ctx.newPage();
+      const errs = []; page.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
+      const narrow = async () => page.evaluate(() => {
+        const m = document.querySelector('main'), cs = getComputedStyle(m);
+        const inner = m.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        return [...m.children].filter((c) => c.offsetParent !== null && !/\bspan(4|6|8)\b/.test(c.className))
+          .map((c) => ({ tag: c.tagName.toLowerCase() + '.' + c.className.replace(/\s+/g, '.'), ratio: Math.round(c.getBoundingClientRect().width / inner * 100) }))
+          .filter((x) => x.ratio < 90);
+      });
+      const visit = async (hash, label) => {
+        await page.goto(base + hash, { waitUntil: 'load' }); await page.waitForTimeout(1500);
+        const bad = await narrow(); const kids = await page.evaluate(() => document.querySelector('main').children.length);
+        check(`${label} @${w}px fills the width`, kids > 0 && !bad.length, 'children ' + kids + ' narrow ' + JSON.stringify(bad));
+      };
+      if (withBonds) {
+        await visit('#/fc', 'forecast');
+        for (const tab of ['ord', 'q', 'fc', 'idx', 'more']) {
+          const b = await page.$(`.tabs[data-fct] button[data-v="${tab}"]`);
+          if (b) { await b.click(); await page.waitForTimeout(500); }
+          const bad = await narrow();
+          check(`forecast tab ${tab} @${w}px fills the width`, !!b && !bad.length, (b ? '' : 'no tab button ') + JSON.stringify(bad));
+        }
+        await visit('#/bond', 'bonds');
+        const rows = await page.$$eval('main table tbody tr', (t) => t.length);
+        check(`bonds table shows the fixture @${w}px`, rows >= 2, 'rows ' + rows);
+        const other = await page.$('.tabs[data-bt] button[data-v="other"]');
+        if (other) { await other.click(); await page.waitForTimeout(500); const bad = await narrow(); check(`bonds other tab @${w}px fills the width`, !bad.length, JSON.stringify(bad)); }
+        for (const r of ['', '#/watch', '#/fa', '#/opt', '#/funds', '#/com']) await visit(r, 'page ' + (r || 'home'));
+      } else {
+        await visit('#/bond', 'bonds without a file');
+        const t = await page.$eval('main', (m) => m.innerText);
+        check(`bonds without a file says when it fills @${w}px`, /جلسهٔ بعد/.test(t), t.slice(0, 120));
+      }
+      check(`no page error @${w}px (bonds ${withBonds ? 'served' : 'missing'})`, !errs.length, errs.join(' | '));
+      await ctx.close();
+    }
+  }
+  await browser.close(); srv.close();
+  if (fails.length) { console.error(fails.length + ' of ' + n + ' checks failed:\n  ' + fails.join('\n  ')); process.exit(1); }
+  console.log('market layout: ' + n + ' checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });

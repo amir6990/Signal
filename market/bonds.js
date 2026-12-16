@@ -92,14 +92,14 @@
     if (!el || !D) return;
     var head = '<section class="card span12"><div class="tools"><div class="tabs" data-bt>' + [['akhza', 'اسناد خزانه (اخزا)'], ['other', 'سایر اوراق']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') +
       '</div><button class="btn sm" data-b="xlsx">خروجی اکسل</button></div></section>';
-    el.innerHTML = '<div class="grid">' + head + (S.tab === 'akhza' ? akhza() : others()) + '</div>';
+    el.innerHTML = head + (S.tab === 'akhza' ? akhza() : others());
   }
   function render(R, target) {
     el = target;
     if (R[1] === 'other' || R[1] === 'akhza') S.tab = R[1];
     if (!D) el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن اوراق…</p></div>'; else draw();
     load(false).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) draw(); }, function () {
-      if (!D) el.innerHTML = '<div class="empty">فایل اوراق خوانده نشد. این فایل در هر بار خواندن بازار ساخته می‌شود. <button class="btn sm" data-b="reload">دوباره بخوان</button></div>';
+      if (!D) el.innerHTML = '<section class="card span12"><div class="empty">جدول اوراق و اخزا هنوز ساخته نشده است. این جدول از خواندن تابلوی بازار در ساعت معاملات ساخته می‌شود و از نخستین خواندن جلسهٔ بعد پر می‌شود. <button class="btn sm" data-b="reload">دوباره بخوان</button></div></section>';
     });
   }
   function here() { return el && location.hash.indexOf('#/bond') === 0; }
