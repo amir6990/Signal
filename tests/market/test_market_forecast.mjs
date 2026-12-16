@@ -40,7 +40,8 @@ ok(bo.other.length === 1 && bo.other[0].kind === 'مرابحه' && bo.other[0].y
 
 /* ---------- forecast.json from the published hub files ---------- */
 const inputs = { desk: rd('hub/data/actiondesk.json'), deskStatus: rd('hub/data/desk-status.json'), am: rd('hub/data/ammim.json'), fc: rd('hub/data/fc-latest.json'),
-  bt: rd('hub/data/fcledger/backtest.json'), all: rd('market/data/all.json'), defs: F.ammimDefs() };
+  bt: rd('hub/data/fcledger/backtest.json'), all: rd('market/data/all.json'), defs: F.ammimDefs(),
+  central: rd('hub/data/central.json'), monitor: rd('hub/data/model-monitor.json'), symta: rd('hub/data/symta.json') };
 let out = F.build(Object.assign({ now: Date.now() }, inputs));
 const to = out.src.ammim && out.src.ammim.dataTo;
 const ymdMs = (d) => Date.UTC(Math.floor(d / 1e4), Math.floor(d / 100) % 100 - 1, d % 100);
@@ -55,6 +56,20 @@ const today = Number(new Date(NOW + 3.5 * 36e5).toISOString().slice(0, 10).repla
 ok(out.fc.concat(out.index).filter((r) => r.model === 'FHS').every((r) => r.exp >= today && r.cov80 > 0 && r.p80[0] < r.p80[1]), 'forecast: FHS ranges only before they expire, with their tested coverage');
 ok(out.fc.filter((r) => r.ev != null).every((r) => r.ev <= r.tp - (1 - r.tp) * 0.5 + 1e-9 && r.tgt > r.px && r.stop < r.px), 'forecast: model value is after cost, target above and stop below the price');
 ok(out.orders.filter((o) => o.kind === 'buy').every((o) => o.entry && o.entry.lo <= o.entry.hi && o.exp && o.validation), 'forecast: every buy order carries an entry range, expected return and its validation');
+
+/* ---------- Finance Hub central verdict: only a verdict that passed the hub's own gate becomes an order ---------- */
+const HN = Date.UTC(2026, 11, 16, 9);
+const cv = (st, tier, extra) => Object.assign({ sym: 'نماد' + st + tier, name: 'n', cls: 'stock', st, stFa: st, tier, act: 'wait', actFa: 'a', why: 'شرط', px: 100, dataState: 'fresh', validUntil: 20270101,
+  lv: { buy: [95, 101], stop: 90, tp: [110, 120], rr: 2 }, bt: { hit: 0.55, n: 400, oos: { n: 120, pf: 1.4, avgR: 0.3 } }, conf: 70, xo: { ty: 'limit', ord: 100, fp: 0.7 } }, extra || {});
+const cen = (at, by) => ({ stores: { 'hub.central.v1': { at, upd: 'U', by } } });
+const hubBy = { 's:a': cv('ok', 'ok', { sym: 'الف' }), 's:b': cv('cond', 'wait', { sym: 'ب' }), 's:c': cv('ok', 'ok', { sym: 'ج', dataState: 'sample' }), 's:d': cv('ok', 'ok', { sym: 'د', validUntil: 20261201 }),
+  'g:e': cv('ok', 'ok', { sym: 'طلا', cls: 'gold' }), 's:f': cv('rej', 'wait', { sym: 'و' }), 's:g': cv('ok', 'wait', { sym: 'ز' }), 'o:h': cv('cond', 'none', { sym: 'ح', cls: 'option' }) };
+const hb = F.build({ now: HN, central: cen(HN - 36e5, hubBy) }).hub;
+ok(hb && hb.ok.map((r) => r.sym).sort().join() === ['الف', 'طلا'].sort().join(), 'hub: only status ok, tier ok, fresh data and inside its validity date becomes an order (any asset class)');
+ok(hb.cond.map((r) => r.sym).sort().join() === ['ب', 'ح'].sort().join() && hb.cnt.stock.ok === 4 && hb.cnt.stock.rej === 1 && hb.cnt.option.cond === 1, 'hub: conditional verdicts are listed apart and every status is counted per asset class');
+ok(F.build({ now: HN, central: cen(HN - 4 * 864e5, hubBy) }).hub.ok.length === 0, 'hub: a central snapshot older than three days yields no order');
+ok(out.hub && out.hub.ok.every((r) => r.st === 'ok' && r.data === 'fresh' && r.lv && r.lv.buy), 'hub: the published central file gives orders only from validated verdicts (' + (out.hub ? out.hub.ok.length + ' now, ' + out.hub.cond.length + ' conditional' : 'none') + ')');
+ok(!out.health || (out.health.aucUp && typeof out.health.aucUp.recent === 'number'), 'hub: model health copied from the hub\'s own monitor');
 
 /* ---------- pages in a stand-in browser ---------- */
 function page(file, hash, data, api) {
@@ -83,6 +98,19 @@ if (dJ != null) {
   ['q', 'fc', 'idx', 'more'].forEach((t) => { Q.w.MarketForecast._s.tab = t; Q.w.MarketForecast.render(['fc'], Q.el, Q.api); });
   await tick(40);
   ok(/بیشتر/.test(Q.el.innerHTML) && /اعتبار مدل‌ها/.test(Q.el.innerHTML), 'page: every tab draws');
+}
+{
+  // a validated central verdict reaches the orders tab; a conditional one stays under «بیشتر»
+  const fx = JSON.parse(JSON.stringify(out));
+  fx.hub = F.build({ now: Date.now(), central: cen(Date.now() - 6e4, Object.assign({}, hubBy, { 's:d': cv('ok', 'ok', { sym: 'د', validUntil: 99991231 }) })) }).hub;
+  fx.ta = { 'الف': { d: 20261215, sup: 96, res: 104, floor: 90, ceil: 120, ich: 1, net5: 5e9 } };
+  const HP = page('forecast.js', '#/fc', fx, { asOf: () => null, bySym: () => null });
+  HP.w.MarketForecast._s.tab = 'ord'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
+  ok(HP.el.innerHTML.includes('الف') && HP.el.innerHTML.includes('حکم مرکزی') && !HP.el.innerHTML.includes('>ب<'), 'page: a validated central verdict is an order; a conditional one is not');
+  HP.w.MarketForecast._s.tab = 'more'; HP.w.MarketForecast._s.more = 'hub'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
+  ok(HP.el.innerHTML.includes('شرطی که هنوز برقرار نیست') && HP.el.innerHTML.includes('اختیار معامله') && (!fx.health || HP.el.innerHTML.includes('سلامت مدل')), 'page: «بیشتر» → Finance Hub lists counts, conditional verdicts and model health');
+  const hs = HP.w.MarketForecast._sheets();
+  ok(hs[0][2].some((r) => r[0] === 'الف' && /Finance Hub/.test(r[2])) && hs.some((x) => x[0] === 'Finance Hub مشروط' && x[2].length === fx.hub.cond.length) && hs.every((x) => x[2].every((r) => r.length === x[1].length)), 'page: Excel carries the hub orders and the conditional list');
 }
 const BP = page('bonds.js', '#/bond', bo, null);
 BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);

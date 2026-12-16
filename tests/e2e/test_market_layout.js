@@ -69,6 +69,9 @@ function serve() {
           const bad = await narrow();
           check(`forecast tab ${tab} @${w}px fills the width`, !!b && !bad.length, (b ? '' : 'no tab button ') + JSON.stringify(bad));
         }
+        const hubTab = await page.$('.tabs[data-fcm] button[data-v="hub"]');
+        if (hubTab) { await hubTab.click(); await page.waitForTimeout(500); }
+        { const bad = await narrow(); check(`forecast more → Finance Hub @${w}px fills the width`, !!hubTab && !bad.length, (hubTab ? '' : 'no Finance Hub tab ') + JSON.stringify(bad)); }
         await visit('#/bond', 'bonds');
         const rows = await page.$$eval('main table tbody tr', (t) => t.length);
         check(`bonds table shows the fixture @${w}px`, rows >= 2, 'rows ' + rows);

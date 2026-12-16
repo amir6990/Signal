@@ -5,6 +5,9 @@
  *   AMMIM (hub/data/ammim.json)              per-asset forecasts of the model cells whose holdout test approved them
  *                                            (stocks, equity funds, gold and coins, currencies, oil and metals, world, index)
  *   FHS ranges (hub/data/fc-latest.json)     80% and 95% ranges, shown only with their measured coverage
+ *   Central verdict (hub/data/central.json)  the Finance Hub's verdict for every asset class; only verdicts that passed its
+ *                                            validation gate, on fresh data and inside their validity date, are orders here
+ *   Model health (hub/data/model-monitor.json) and technical levels (hub/data/symta.json) are shown as context only
  * Nothing is added here: no rule, threshold or probability is made by this page. Codal figures (trailing EPS, P/E, the
  * newest letter) are shown beside an order as context; no model was tested with them, and the page says so.
  * Main tabs show only what is valid now. Method, validation tables, the no-signal reasons and the history sit under «بیشتر». */
@@ -67,7 +70,7 @@
   /* ---------- small pieces ---------- */
   function boot(t) { return '<div class="boot"><div class="spin"></div><p>' + (t || 'در حال خواندن…') + '</p></div>'; }
   function card(span, title, sub, body, tools) { return '<section class="card ' + span + '"><div class="hd"><h2>' + title + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + (tools || '') + '</div>' + body + '</section>'; }
-  function jdt(n) { if (!n || !J) return '—'; var x = J.gd(n); return x == null ? '—' : fa(J.toJ(x)); }
+  function jdt(n) { if (!n || !J) return '—'; try { var x = J.gd(n); return x == null ? '—' : fa(J.toJ(x)); } catch (e) { return '—'; } }
   function symCell(sym, ins, name) { var r = row(sym); ins = ins || (r && r.ins); name = name || (r && r.n) || ''; return (ins ? '<a class="symlink" href="#/sym/' + esc(ins) + '">' : '<span>') + '<span class="sym">' + esc(sym) + '</span>' + (name ? '<span class="sn">' + esc(name) + '</span>' : '') + (ins ? '</a>' : '</span>'); }
   function pr(v) { return typeof v === 'number' && isFinite(v) ? b(num(v)) : NA; }
   function p0(v) { return typeof v === 'number' && isFinite(v) ? b(pct(v, 0, false)) : NA; }
@@ -77,16 +80,42 @@
       rows.map(function (r, i) { return '<tr>' + cols.map(function (c) { return '<td' + (c.l ? ' class="l"' : '') + '>' + c.f(r, i) + '</td>'; }).join('') + '</tr>' + (extra ? extra(r, i, cols.length) : ''); }).join('') + '</tbody></table></div>';
   }
   function famFa(f) { return (F && F.fam && F.fam[f] && F.fam[f].fa) || f; }
+  var CLS = { stock: 'سهام', fund: 'صندوق', gold: 'طلا و سکه', commodity: 'کالا', crypto: 'رمزارز', fx: 'ارز', option: 'اختیار معامله' };
+  var STF = [['ok', 'تأییدشده'], ['cond', 'مشروط'], ['review', 'بررسی دوباره'], ['rej', 'رد'], ['exp', 'منقضی'], ['nodata', 'بدون داده']];
+  // central verdicts that are orders now: built only from status «ok» on fresh data; the page drops them again once their
+  // validity date passes or the snapshot is older than three days
+  function hubLive() { var H = F && F.hub; return !!(H && H.fresh && H.at && Date.now() - H.at <= 3 * 864e5); }
+  function hubOrders() {
+    if (!hubLive()) return [];
+    var t = today();
+    return (F.hub.ok || []).filter(function (r) { return !r.until || r.until >= t; }).map(function (r) {
+      var L = r.lv || {}, B = r.bt;
+      return { src: 'hub', kind: 'buy', sym: r.sym, n: r.name, ins: r.ins, cls: r.cls, act: r.actFa || 'خرید', entry: L.buy ? { lo: L.buy[0], hi: L.buy[1] } : null, stop: L.stop, tgt: L.tp || [], rr: L.rr, fill: r.xo ? r.xo.fp : null,
+        hz: r.hz, why: r.why ? [r.why] : [], until: r.until, conf: r.conf,
+        validation: 'حکم مرکزی Finance Hub · ' + (r.stFa || '') + (B ? ' · بک‌تست ' + num(B.n) + ' معامله، موفق ' + pct(B.hit, 0, false) + (B.oosN ? '؛ برون‌نمونه ' + num(B.oosN) + ' معامله، PF ' + num(B.pf, 2) + '، میانگین ' + num(B.avgR, 2) + 'R' : '') : '') };
+    });
+  }
+  // descriptive technical levels (Finance Hub symta): context only, never tested as a signal
+  function taLine(sym) {
+    var t = F && F.ta && F.ta[sym]; if (!t) return '';
+    var ich = t.ich === 1 ? 'بالای ابر' : t.ich === -1 ? 'زیر ابر' : t.ich === 0 ? 'داخل ابر' : null;
+    var a = [];
+    if (t.sup != null || t.res != null) a.push('فیبوناچی: حمایت ' + (t.sup != null ? b(num(t.sup)) : '—') + '، مقاومت ' + (t.res != null ? b(num(t.res)) : '—'));
+    if (t.floor != null || t.ceil != null) a.push('کف ' + (t.floor != null ? b(num(t.floor)) : '—') + '، سقف ' + (t.ceil != null ? b(num(t.ceil)) : '—'));
+    if (ich) a.push('ایچیموکو: ' + ich);
+    if (t.net5 != null) a.push('ورود پول حقیقی ۵ جلسه ' + b(toman(t.net5), tone(t.net5)));
+    return a.length ? '<p><b>سطوح تکنیکال (زمینه؛ به‌عنوان سیگنال آزموده نشده):</b> ' + a.join(' · ') + ' <span class="dim">دادهٔ ' + jdt(t.d) + '</span></p>' : '';
+  }
 
   /* ---------- tab: orders ---------- */
   function orders() {
-    var live = deskLive(), O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; });
+    var live = deskLive(), O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; }).concat(hubOrders());
     var cols = [
-      { h: 'نماد', f: function (o) { return o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
-      { h: 'دستور', f: function (o) { return esc(o.act || ''); } },
+      { h: 'نماد', f: function (o) { return o.src === 'hub' && o.cls !== 'stock' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
+      { h: 'دستور', f: function (o) { return esc(o.act || '') + '<br><span class="dim">' + (o.src === 'hub' ? 'حکم مرکزی' : 'میز اقدام') + '</span>'; } },
       { h: 'بازهٔ ورود', l: 1, f: function (o) { return o.entry ? b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)) : NA; } },
       { h: 'قیمت اکنون', l: 1, f: function (o) { var r = row(o.sym); if (!r || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالای بازه</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; } },
-      { h: 'خروج', f: function (o) { return o.kind === 'alloc' ? esc(o.when || '') : 'پس از ' + b(fa(o.horizon)) + ' جلسه'; } },
+      { h: 'خروج', f: function (o) { return o.kind === 'alloc' ? esc(o.when || '') : o.src === 'hub' ? esc(o.hz || '') + (o.until ? '<br><span class="dim">اعتبار تا ' + jdt(o.until) + '</span>' : '') : 'پس از ' + b(fa(o.horizon)) + ' جلسه'; } },
       { h: 'حد ضرر', l: 1, f: function (o) { return o.kind === 'alloc' ? NA : o.stop ? pr(o.stop) : '<span class="muted">زمانی</span>'; } },
       { h: 'هدف', l: 1, f: function (o) { return o.tgt && o.tgt.length ? o.tgt.map(function (t) { return b(num(t)); }).join('، ') : NA; } },
       { h: 'بازده خالص مورد انتظار', l: 1, f: function (o) { return o.exp ? b(pct(o.exp.m, 1), tone(o.exp.m)) + ' <span class="dim">(' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')</span>' : NA; } },
@@ -102,11 +131,12 @@
       return '<tr class="fcx"><td colspan="' + n + '">' + w +
         (o.why && o.why.length ? '<p><b>چرا:</b></p>' + list(o.why) : '') +
         (o.confirm ? '<p><b>تأیید:</b> ' + esc(o.confirm) + '</p>' : '') + (o.invalid ? '<p><b>ابطال:</b> ' + esc(o.invalid) + '</p>' : '') +
-        (o.risks && o.risks.length ? '<p><b>ریسک‌ها:</b></p>' + list(o.risks) : '') + cc +
+        (o.risks && o.risks.length ? '<p><b>ریسک‌ها:</b></p>' + list(o.risks) : '') + cc + (o.kind === 'alloc' ? '' : taLine(o.sym)) +
         '<p class="dim">اعتبارسنجی: ' + esc(o.validation || '—') + (o.prob != null ? ' · احتمال صف خرید ۵ جلسه ' + pct(o.prob, 0, false) : '') + (o.liq ? ' · نقدشوندگی روزانه ' + toman(o.liq) : '') + '</p></td></tr>';
     };
-    var d = F.src && F.src.desk;
-    return card('span12', 'دستورهای اجرایی', d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', tbl(cols, O, extra));
+    var d = F.src && F.src.desk, H = F.hub;
+    var sub = [d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', H && H.at ? 'حکم مرکزی Finance Hub · ' + b(esc(new Date(H.at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }))) : ''].filter(Boolean).join(' · ');
+    return card('span12', 'دستورهای اجرایی', sub, tbl(cols, O, extra));
   }
 
   /* ---------- tab: queues ---------- */
@@ -166,7 +196,7 @@
 
   /* ---------- tab: more (method, validation, reasons, history, options) ---------- */
   function more() {
-    var t = '<div class="tabs" data-fcm>' + [['val', 'اعتبار مدل‌ها'], ['no', 'نمادهای بدون سیگنال'], ['log', 'سابقه'], ['opt', 'اختیار معامله'], ['src', 'منبع و روش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.more === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var t = '<div class="tabs" data-fcm>' + [['val', 'اعتبار مدل‌ها'], ['hub', 'Finance Hub'], ['no', 'نمادهای بدون سیگنال'], ['log', 'سابقه'], ['opt', 'اختیار معامله'], ['src', 'منبع و روش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.more === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     var body = '';
     if (S.more === 'val') {
       var era = { pre: 'پیش از ۱۴۰۰', y1400: 'از ۱۴۰۰', m12: '۱۲ ماه اخیر' };
@@ -178,6 +208,8 @@
         { h: 'وضعیت', f: function (c) { return c.st === 'approved' ? '<span class="good">تأیید</span>' : c.st === 'trial' ? '<span class="muted">آزمایشی</span>' : c.st === 'rejected' ? '<span class="crit">رد</span>' : '<span class="dim">بدون مدل</span>'; } },
         { h: 'مهارت بیرون از نمونه', l: 1, f: function (c) { return c.skill != null ? b(num(c.skill, 3), tone(c.skill)) : NA; } }, { h: 'p', l: 1, f: function (c) { return c.p != null ? b(num(c.p, 3)) : NA; } },
         { h: 'نمونه', l: 1, f: function (c) { return c.nH != null ? b(num(c.nH)) : NA; } }], (F.cells || []).filter(function (c) { return c.st !== 'none'; }));
+    } else if (S.more === 'hub') {
+      body = hubMore();
     } else if (S.more === 'no') {
       body = tbl([{ h: 'نماد', f: function (x) { return symCell(x.sym, x.ins, x.n); } }, { h: 'چرا سیگنال ندارد', f: function (x) { return '<span class="fcw">' + esc(x.why) + '</span>'; } }], F.noSig || []);
     } else if (S.more === 'log') {
@@ -193,20 +225,52 @@
         (d.deskStatus && d.deskStatus.ok === false ? '<p class="crit">' + esc(d.deskStatus.fa || '') + '</p>' : '') +
         '<p><b>AMMIM:</b> نسخهٔ ' + esc((d.ammim && d.ammim.ver) || '—') + '، دادهٔ تا ' + jdt(d.ammim && d.ammim.dataTo) + '. فقط خانه‌های تأییدشده و فقط پیش‌بینی‌های کمتر از یک هفته.</p>' +
         '<p><b>FHS:</b> به‌روزرسانی ' + jdt(d.fhs && d.fhs.updatedAt) + '؛ هر بازه تا تاریخ اعتبارش نشان داده می‌شود.</p>' +
+        '<p><b>حکم مرکزی Finance Hub:</b> برای همهٔ دارایی‌ها (سهام، صندوق، طلا، کالا، رمزارز، ارز، اختیار معامله). فقط حکمی که از دروازهٔ اعتبار خود Finance Hub گذشته (وضعیت «تأییدشده»)، روی دادهٔ تازه و پیش از تاریخ اعتبارش، دستور حساب می‌شود. حکم‌های مشروط با شرطی که هنوز برقرار نیست در «Finance Hub» آمده‌اند و دستور نیستند.</p>' +
+        '<p><b>سلامت مدل و سطوح تکنیکال:</b> از پایش مدل و بستهٔ تکنیکال Finance Hub؛ فقط زمینه‌اند و هیچ دستوری از آن‌ها ساخته نمی‌شود.</p>' +
         '<p><b>کدال:</b> EPS، P/E و نامه‌ها فقط زمینه‌اند و در هیچ مدلی آزموده نشده‌اند. برای آزمودنشان سابقهٔ صورت‌های مالی کدال لازم است.</p>' +
         '<p class="dim">ساخت فایل: ' + esc(F.builtAt || '—') + '</p>';
     }
     return card('span12', 'بیشتر', '', t + body);
   }
 
+  /* ---------- more → Finance Hub: counts by asset class, conditional verdicts, model health ---------- */
+  function hubMore() {
+    var H = F.hub, M0 = F.health, out = '';
+    if (!H) return '<div class="empty">حکم مرکزی Finance Hub در این فایل نیست.</div>';
+    var cls = Object.keys(H.cnt || {});
+    out += '<h3 class="fch">حکم مرکزی به تفکیک دارایی</h3>' + tbl([{ h: 'دارایی', f: function (c) { return esc(CLS[c] || c); } }].concat(STF.map(function (s) { return { h: s[1], l: 1, f: function (c) { var n = (H.cnt[c] || {})[s[0]] || 0; return n ? b(num(n), s[0] === 'ok' ? 'good' : '') : '<span class="dim">۰</span>'; } }; })), cls) +
+      '<p class="note">به‌روزرسانی ' + esc(H.upd || '—') + (H.fresh ? '' : ' · این برداشت از سه روز قدیمی‌تر است و از آن دستوری ساخته نمی‌شود') + '. فقط «تأییدشده» دستور است.</p>';
+    out += '<h3 class="fch">مشروط و بررسی دوباره (دستور نیستند)</h3>' + tbl([
+      { h: 'دارایی', f: function (r) { return r.cls === 'stock' ? symCell(r.sym, r.ins, r.name) : '<span class="sym">' + esc(r.sym) + '</span><span class="sn">' + esc(CLS[r.cls] || r.cls) + '</span>'; } },
+      { h: 'وضعیت', f: function (r) { return esc(r.stFa) + '<br><span class="dim">' + esc(r.tierFa || r.actFa) + '</span>'; } },
+      { h: 'قیمت', l: 1, f: function (r) { return pr(r.px); } },
+      { h: 'بازهٔ ورود', l: 1, f: function (r) { return r.lv && r.lv.buy ? b(num(r.lv.buy[0]) + ' تا ' + num(r.lv.buy[1])) : NA; } },
+      { h: 'حد ضرر / هدف', l: 1, f: function (r) { return r.lv && r.lv.stop != null ? b(num(r.lv.stop)) + ' / ' + (r.lv.tp || []).map(function (t) { return num(t); }).join('، ') : NA; } },
+      { h: 'بک‌تست', l: 1, f: function (r) { var B = r.bt; return B ? fa(num(B.n)) + ' معامله، موفق ' + b(pct(B.hit, 0, false)) + (B.oosN ? '<br><span class="dim">برون‌نمونه ' + num(B.oosN) + '، PF ' + num(B.pf, 2) + '</span>' : '') : NA; } },
+      { h: 'شرطی که هنوز برقرار نیست', f: function (r) { return '<span class="fcw">' + esc(r.why) + '</span>'; } }], H.cond || []);
+    if (M0) {
+      var aw = function (x) { return x ? b(num(x.recent, 3), x.recent < x.low ? 'crit' : 'good') + ' <span class="dim">(کف عادی ' + num(x.low, 3) + '، میانه ' + num(x.med, 3) + ')</span>' : NA; };
+      var cw = function (x) { return x ? 'پیش‌بینی ' + b(pct(x.pred, 1, false)) + '، رخ‌داده ' + b(pct(x.obs, 1, false), Math.abs(x.z) >= 3 ? 'crit' : '') + ' <span class="dim">(z ' + num(x.z, 2) + '، ' + num(x.n) + ' مورد)</span>' : NA; };
+      var TRG = { 'auc-up5': 'دقت رتبه‌بندی رشد ۵ جلسه زیر کف عادی است', 'auc-dn5': 'دقت رتبه‌بندی افت ۵ جلسه زیر کف عادی است', 'cal-up5': 'احتمال رشد ۵ جلسه واسنجی نیست', 'cal-dn5': 'احتمال افت ۵ جلسه واسنجی نیست' };
+      out += '<h3 class="fch">سلامت مدل رتبه‌بندی Finance Hub</h3>' + tbl([{ h: 'سنجه', f: function (x) { return esc(x[0]); } }, { h: 'مقدار', l: 1, f: function (x) { return x[1]; } }], [
+        ['تاریخ پایش', jdt(M0.asOf) + (M0.win ? ' <span class="dim">(' + num(M0.win.sessions) + ' جلسهٔ اخیر)</span>' : '')],
+        ['AUC رشد ۵ جلسه', aw(M0.aucUp)], ['AUC افت ۵ جلسه', aw(M0.aucDn)],
+        ['واسنجی رشد ۵ جلسه', cw(M0.calUp)], ['واسنجی افت ۵ جلسه', cw(M0.calDn)],
+        ['هشت مورد اول بهتر از کل فهرست؟', M0.edge ? 'احتمال بهتر بودن ' + b(pct(M0.edge.pBetter, 0, false)) + '، بدتر بودن ' + b(pct(M0.edge.pWorse, 0, false)) + ' <span class="dim">(' + num(M0.edge.days) + ' روز)</span>' : NA],
+        ['هشدارهای بازآزمایی', (M0.trig || []).length ? (M0.trig || []).map(function (c) { return esc(TRG[c] || c); }).join('<br>') + (M0.retest ? '<br><span class="dim">بازآزمایی خودکار آغاز شده' + (M0.lastRetest ? ' (' + jdt(M0.lastRetest) + ')' : '') + '</span>' : '') : '<span class="good">هیچ</span>']]) +
+        '<p class="note">این پایش از خود Finance Hub است و در ساخت دستورهای این صفحه دخالت نمی‌دهد؛ فقط نشان می‌دهد مدل الان نسبت به گذشتهٔ خودش چقدر دقیق است.</p>';
+    }
+    return out;
+  }
+
   /* ---------- Excel ---------- */
   function sheets() {
     var live = deskLive(), r = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
-    var O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; });
+    var O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; }).concat(hubOrders());
     var c = function (sym) { var x = row(sym); return cx(sym, x && x.p) || {}; };
     return [
       ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'ورود تا', 'زمان ورود', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
-        O.map(function (o) { var x = row(o.sym), k = o.kind === 'alloc' ? {} : c(o.sym); return [o.sym, o.n || o.name || '', o.act || '', o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), x ? r(x.p) : null, o.horizon, o.stop || null, (o.tgt || []).join('، '),
+        O.map(function (o) { var x = row(o.sym), k = o.kind === 'alloc' ? {} : c(o.sym); return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی Finance Hub)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), x ? r(x.p) : null, o.src === 'hub' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),
           o.exp ? r(o.exp.m) : null, o.exp ? r(o.exp.lo) : null, o.exp ? r(o.exp.hi) : null, r(o.rr), r(o.fill), (o.why || []).join(' | '), o.confirm || '', o.invalid || '', (o.risks || []).join(' | '), o.validation || '', r(k.ttm), r(k.pe)]; }), [11, 12, 13, 15]],
       ['صف خرید', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.bq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['صف فروش', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.sq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
@@ -215,7 +279,9 @@
       ['بازه‌ها و شاخص', ['دارایی', 'مدل', 'افق (جلسه)', 'تاریخ داده', 'قیمت پایه', 'کف', 'سقف', 'بازهٔ ۹۵٪ از', 'بازهٔ ۹۵٪ تا', 'پوشش واقعی ۸۰٪', 'پوشش واقعی ۹۵٪', 'اعتبار تا'],
         (F.index || []).concat((F.fc || []).filter(function (x) { return x.model === 'FHS'; })).map(function (x) { return x.model === 'FHS' ? [x.sym, 'FHS بازهٔ ۸۰٪', x.h, jdt(x.d), r(x.px), x.p80[0], x.p80[1], x.p95[0], x.p95[1], r(x.cov80), r(x.cov95), jdt(x.exp)] : [x.sym, 'AMMIM کف و سقف محتمل', x.h, jdt(x.d), r(x.px), r(x.lo), r(x.hi), null, null, null, null, '']; }), [10, 11]],
       ['اعتبار مدل‌ها', ['گروه', 'افق', 'هدف', 'وضعیت', 'مهارت بیرون از نمونه', 'p', 'نمونه'], (F.cells || []).filter(function (x) { return x.st !== 'none'; }).map(function (x) { return [x.famFa, x.h, x.tFa, { approved: 'تأیید', trial: 'آزمایشی', rejected: 'رد' }[x.st] || x.st, r(x.skill), r(x.p), r(x.nH)]; }), []],
-      ['بدون سیگنال', ['نماد', 'نام', 'چرا'], (F.noSig || []).map(function (x) { return [x.sym, x.n || '', x.why]; }), []]];
+      ['بدون سیگنال', ['نماد', 'نام', 'چرا'], (F.noSig || []).map(function (x) { return [x.sym, x.n || '', x.why]; }), []],
+      ['Finance Hub مشروط', ['دارایی', 'نام', 'نوع', 'وضعیت', 'مرحله', 'قیمت', 'ورود از', 'ورود تا', 'حد ضرر', 'هدف‌ها', 'نسبت سود به زیان', 'بک‌تست (تعداد)', 'بک‌تست (موفق)', 'برون‌نمونه (تعداد)', 'PF برون‌نمونه', 'شرطی که هنوز برقرار نیست'],
+        ((F.hub && F.hub.cond) || []).map(function (x) { var L = x.lv || {}, B = x.bt || {}; return [x.sym, x.name || '', CLS[x.cls] || x.cls, x.stFa, x.tierFa || x.actFa || '', r(x.px), L.buy ? L.buy[0] : null, L.buy ? L.buy[1] : null, r(L.stop), (L.tp || []).join('، '), r(L.rr), r(B.n), r(B.hit), r(B.oosN), r(B.pf), x.why]; }), [13]]];
   }
   function exportXlsx(btn) {
     if (!window.MKX) return;
@@ -223,7 +289,7 @@
       var d = F.src && F.src.desk;
       return { sheets: sheets(), name: 'forecast-' + (J ? J.toJ(J.gd(today())).replace(/\//g, '') : today()) + '.xlsx',
         info: [['ساخت فایل پیش‌بینی', F.builtAt || ''], ['دادهٔ میز اقدام تا', (d && d.dataThrough) || ''], ['دستورهای میز اقدام معتبرند؟', deskLive() ? 'بله' : 'نه؛ جلسهٔ هدفشان گذشته است'],
-          ['کدال', 'EPS و P/E فقط زمینه‌اند و در مدل آزموده نشده‌اند'], ['ارزش مورد انتظار مدل', 'عدد خود مدل AMMIM است و با معامله آزموده نشده؛ دستور نیست']] };
+          ['کدال', 'EPS و P/E فقط زمینه‌اند و در مدل آزموده نشده‌اند'], ['حکم مرکزی Finance Hub', F.hub ? (F.hub.upd || '') + (hubLive() ? '' : ' (قدیمی؛ دستوری از آن ساخته نشد)') : 'در فایل نیست'], ['ارزش مورد انتظار مدل', 'عدد خود مدل AMMIM است و با معامله آزموده نشده؛ دستور نیست']] };
     });
   }
 
