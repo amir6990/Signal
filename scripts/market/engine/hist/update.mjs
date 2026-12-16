@@ -13,12 +13,19 @@ for (const [k, s] of Object.entries(SERIES)) {
   try { const rows = await s.fetch(); if (!rows.length) throw new Error('no rows'); const r = put(S, k, 'px', s.src, rows, now); rep.ok.push(r); console.log(k, 'rows', r.n, 'last', r.last, '+' + r.added); }
   catch (e) { rep.failed.push({ key: k, error: String(e.message || e).slice(0, 120) }); console.log(k, 'failed', e.message); }
 }
-let fo = 0, ff = 0;
-for (const [sym, f] of Object.entries(S.funds)) {
-  if (!f.ins) continue;
+// Funds: 6 reads at a time. If the first 8 reads all fail, TSETMC is not answering from here: stop rather than wait out every
+// fund's timeout (443 funds x 40 s would outlast the job), keep the stored rows, and say so in the report.
+let fo = 0, ff = 0, gaveUp = false;
+const funds = Object.entries(S.funds).filter(([, f]) => f.ins);
+const one = async ([sym, f]) => {
   try { const rows = await daily(f.ins, 30); put(S, 'f:' + sym, 'tse', 'TSETMC ClosingPriceDailyList ' + f.ins, rows, now); fo++; }
   catch (e) { ff++; if (ff <= 5) rep.failed.push({ key: 'f:' + sym, error: String(e.message || e).slice(0, 120) }); }
+};
+for (let i = 0; i < funds.length && !gaveUp; i += 6) {
+  await Promise.all(funds.slice(i, i + 6).map(one));
+  if (!fo && ff >= 8) { gaveUp = true; console.log('TSETMC did not answer the first ' + ff + ' fund reads: fund rows left as stored'); }
 }
+if (gaveUp) rep.funds_skipped = funds.length - fo - ff;
 rep.funds = { ok: fo, failed: ff }; console.log('funds read', fo, 'failed', ff);
 if (!rep.ok.length && !fo) { console.error('no source could be read; store left as it was'); if (REP) fs.writeFileSync(REP, JSON.stringify(rep)); process.exit(3); }
 write(FILE, S); if (REP) fs.writeFileSync(REP, JSON.stringify(rep));

@@ -27,11 +27,14 @@ export function parseTgju(j) {
   }
   return out;
 }
+// A TGJU host that timed out once is not asked again in the same run (14 keys x 2 hosts x the timeout would outlast the job).
+const deadHost = new Set();
 async function tgju(key) {
-  let err;
+  let err = new Error('TGJU hosts did not answer earlier in this run');
   for (const base of TGJU) {
-    try { const r = parseTgju(await get(base + encodeURIComponent(key) + '?lang=fa&order_dir=desc&start=0&length=400', { headers: { referer: 'https://www.tgju.org/' } })); if (r.length) return r; err = new Error('no rows'); }
-    catch (e) { err = e; }
+    if (deadHost.has(base)) continue;
+    try { const r = parseTgju(await get(base + encodeURIComponent(key) + '?lang=fa&order_dir=desc&start=0&length=400', { ms: 25000, headers: { referer: 'https://www.tgju.org/' } })); if (r.length) return r; err = new Error('no rows'); }
+    catch (e) { err = e; if (e.name === 'AbortError' || /fetch failed|ECONN|ETIMEDOUT|ENOTFOUND/.test(String(e.message) + String(e.cause && e.cause.code))) deadHost.add(base); }
   }
   throw err;
 }
@@ -73,7 +76,7 @@ export function parseDaily(j) {
   return ((j && j.closingPriceDaily) || []).filter((r) => r.zTotTran > 0 && r.pClosing > 0)
     .map((r) => [Number(r.dEven), pos(r.priceFirst), pos(r.priceMax), pos(r.priceMin), r.pClosing, pos(r.priceYesterday), r.qTotTran5J || 0, r.qTotCap || 0]);
 }
-export const daily = async (ins, top = 30) => parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + ins + '/' + top));
+export const daily = async (ins, top = 30) => parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + ins + '/' + top, { ms: 20000 }));
 
 // every non-fund series: key → { src, fetch }
 export const SERIES = {};
