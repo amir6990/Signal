@@ -1,0 +1,17 @@
+# A short read of the fixed-income rows of TSETMC's market watch, for planning the bonds page. Prints only; commits nothing.
+name: market-bond-probe
+on:
+  push:
+    branches: [claude/market-bond-probe]
+    paths: ['scripts/market/probe-bonds.mjs', '.github/workflows/market-bond-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node scripts/market/probe-bonds.mjs
