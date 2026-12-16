@@ -72,11 +72,11 @@ ok(out.hub && out.hub.ok.every((r) => r.st === 'ok' && r.data === 'fresh' && r.l
 ok(!out.health || (out.health.aucUp && typeof out.health.aucUp.recent === 'number'), 'hub: model health copied from the hub\'s own monitor');
 
 /* ---------- pages in a stand-in browser ---------- */
-function page(file, hash, data, api) {
+function page(file, hash, data, api, ls) {
   const listeners = {};
   const w = {
     MK: { fa: (x) => String(x), num: (x) => String(x), pct: (x) => String(x), esc: (x) => String(x == null ? '' : x).replace(/[<>&"]/g, ''), tone: () => '', b: (x, c) => '<b>' + x + '</b>', toman: (x) => String(x), get: () => Promise.resolve(JSON.parse(JSON.stringify(data))) },
-    MKJ: J, location: { hash }, addEventListener: () => {}, localStorage: { getItem: () => null, setItem: () => {} }, document: { addEventListener: (t, f) => { listeners[t] = f; }, activeElement: null, hidden: false },
+    MKJ: J, location: { hash }, addEventListener: () => {}, localStorage: ls || { getItem: () => null, setItem: () => {} }, document: { addEventListener: (t, f) => { listeners[t] = f; }, activeElement: null, hidden: false },
     fetch: () => Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve(null) }),
     Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent
   };
@@ -111,6 +111,21 @@ if (dJ != null) {
   ok(HP.el.innerHTML.includes('شرطی که هنوز برقرار نیست') && HP.el.innerHTML.includes('اختیار معامله') && (!fx.health || HP.el.innerHTML.includes('سلامت مدل')), 'page: «بیشتر» → Finance Hub lists counts, conditional verdicts and model health');
   const hs = HP.w.MarketForecast._sheets();
   ok(hs[0][2].some((r) => r[0] === 'الف' && /Finance Hub/.test(r[2])) && hs.some((x) => x[0] === 'Finance Hub مشروط' && x[2].length === fx.hub.cond.length) && hs.every((x) => x[2].every((r) => r.length === x[1].length)), 'page: Excel carries the hub orders and the conditional list');
+  // the Finance Hub link can be switched off from the page head, and the choice is kept on the device
+  const saved = {};
+  HP.w.localStorage = { getItem: (k) => (k in saved ? saved[k] : null), setItem: (k, v) => { saved[k] = String(v); } };
+  HP.w.MarketForecast._s.tab = 'ord'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
+  ok(/data-fc="hub"[^>]*aria-pressed="true"/.test(HP.el.innerHTML) && HP.w.MarketForecast._hub() === true, 'page: the Finance Hub key is on by default');
+  HP.listeners.click({ target: { closest: (sel) => (sel === '[data-fc="hub"]' ? {} : null) } });
+  ok(HP.w.MarketForecast._hub() === false && saved['mk.fc.hub'] === '0', 'page: pressing the key switches Finance Hub off and keeps the choice');
+  ok(!HP.el.innerHTML.includes('حکم مرکزی') && !HP.el.innerHTML.includes('سطوح تکنیکال') && /Finance Hub: خاموش/.test(HP.el.innerHTML), 'page: with Finance Hub off, no central verdict is an order');
+  HP.w.MarketForecast._s.tab = 'more'; HP.w.MarketForecast._s.more = 'hub'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
+  ok(HP.el.innerHTML.includes('خاموش است') && !HP.el.innerHTML.includes('شرطی که هنوز برقرار نیست') && !HP.el.innerHTML.includes('سلامت مدل'), 'page: with Finance Hub off, «بیشتر» shows none of its data');
+  const hs0 = HP.w.MarketForecast._sheets();
+  ok(!hs0.some((x) => x[0] === 'Finance Hub مشروط') && !hs0[0][2].some((r) => /Finance Hub/.test(r[2])) && hs0.every((x) => x[2].every((r) => r.length === x[1].length)), 'page: with Finance Hub off, the Excel file has no hub order or sheet');
+  const HQ = page('forecast.js', '#/fc', fx, { asOf: () => null, bySym: () => null }, { getItem: (k) => (k === 'mk.fc.hub' ? '0' : null), setItem: () => {} });
+  HQ.w.MarketForecast._s.tab = 'ord'; HQ.w.MarketForecast.render(['fc'], HQ.el, HQ.api); await tick(40);
+  ok(HQ.w.MarketForecast._hub() === false && !HQ.el.innerHTML.includes('حکم مرکزی'), 'page: a page opened later keeps Finance Hub off');
 }
 const BP = page('bonds.js', '#/bond', bo, null);
 BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);

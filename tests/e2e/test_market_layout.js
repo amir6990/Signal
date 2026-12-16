@@ -72,6 +72,14 @@ function serve() {
         const hubTab = await page.$('.tabs[data-fcm] button[data-v="hub"]');
         if (hubTab) { await hubTab.click(); await page.waitForTimeout(500); }
         { const bad = await narrow(); check(`forecast more → Finance Hub @${w}px fills the width`, !!hubTab && !bad.length, (hubTab ? '' : 'no Finance Hub tab ') + JSON.stringify(bad)); }
+        { // the Finance Hub key in the page head switches its data off and on again
+          const key = () => page.$('.fctop [data-fc="hub"]');
+          const k1 = await key(); if (k1) { await k1.click(); await page.waitForTimeout(300); }
+          const off = await page.evaluate(() => { const b = document.querySelector('.fctop [data-fc="hub"]'); return !!b && b.getAttribute('aria-pressed') === 'false' && localStorage.getItem('mk.fc.hub') === '0'; });
+          const k2 = await key(); if (k2) { await k2.click(); await page.waitForTimeout(300); }
+          const on = await page.evaluate(() => localStorage.getItem('mk.fc.hub') === '1');
+          check(`forecast Finance Hub key switches off and on @${w}px`, !!k1 && off && on, 'off ' + off + ' on ' + on);
+        }
         await visit('#/bond', 'bonds');
         const rows = await page.$$eval('main table tbody tr', (t) => t.length);
         check(`bonds table shows the fixture @${w}px`, rows >= 2, 'rows ' + rows);

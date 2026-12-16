@@ -202,6 +202,7 @@ table.chain tr.atm td { border-top: 1px solid var(--accent); border-bottom: 1px 
 .fld input { background: var(--panel2); color: var(--fg); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; }
 #cout { margin-top: 12px; }
 .btn.sm { padding: 3px 10px; font-size: 12px; }
+.btn.on { color: var(--fg); border-color: var(--accent); }
 .btn.more { margin-top: 10px; }
 .payoff { width: 100%; height: 300px; margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .payoff text { fill: var(--muted); font-size: 11px; }
