@@ -1,0 +1,138 @@
+# Altis market engine (Amir, 2026-12-16: Finance Hub's forecasting models and methods are to be added to the dashboard's own
+# structure and run on the dashboard's own data; Altis must not depend on Finance Hub). Each trading day after the Tehran close:
+#   1. reference series (TEDPIX, 18k gold, free-market dollar) read by scripts/market/engine/ref.mjs  -> market/data/engine/ref.json
+#   2. the engine's own price panel (release "market-state", built once from the universe-history release) extended with the
+#      latest TSETMC sessions, then the Action-desk models rebuilt with the engine's champion (scripts/market/engine/desk/lock.json),
+#      the model monitor, and the desk                                                              -> market/data/engine/actiondesk.json, model-monitor.json, desk-forecast-log.csv
+#   3. the technical-analysis pack on the engine's bars and TSETMC individual/institutional flows      -> market/data/engine/symta.json
+#   4. the forecast page data rebuilt from those files                                                -> market/data/forecast.json
+# Every check of the Finance Hub desk job runs here too; nothing is published unless all pass. If a step fails, only
+# market/data/engine/desk-status.json is committed with the reason and the previous desk stays. Models, weights and thresholds never
+# change here: they change only through market-learn.yml (pre-registered out-of-sample tests, automatic rollback).
+name: market-engine
+run-name: "market-engine${{ inputs.via == 'pacer' && ' · paced' || '' }}"
+on:
+  schedule:
+    # Same windows as the Finance Hub desk, 15 minutes later: evening 20:45-23:15 Tehran and morning 05:45-07:15 Tehran.
+    # Keep every slot on this one cron line; the pacer reads only the first cron line.
+    - cron: '15,45 2,3,17,18,19 * * 0,1,2,3,4,6'
+  workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: market-engine
+  cancel-in-progress: false
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: /tmp/engine
+      ENG: scripts/market/engine
+      OUTD: market/data/engine
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: pip install -r scripts/market/engine/desk/requirements.txt
+      - name: reference series (TEDPIX, 18k gold, dollar)
+        run: |
+          mkdir -p "$OUTD" "$W/out" "$W/rec"
+          node "$ENG/ref.mjs" "$OUTD/ref.json"
+      - name: load the engine's panel (or build it once from the universe-history release)
+        run: |
+          if gh release download market-state -p panel.npz -D "$W" 2>/dev/null; then echo "panel from market-state"; else
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.tag_name | startswith("universe-history-"))][0].tag_name')
+            echo "building the panel from $TAG"
+            gh release download "$TAG" -p prices-history.jsonl.gz -p universe.json.gz -D "$W/uh"
+            python3 -I "$ENG/desk/panel.py" "$W/uh/prices-history.jsonl.gz" "$W/uh/universe.json.gz" "$W/panel.npz"
+          fi
+          gh release download market-state -p flows.json -D "$W" 2>/dev/null || echo '{}' > "$W/flows.json"
+          python3 -I "$ENG/desk/run/state.py" "$W/panel.npz" > "$W/state.json"
+          python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('panel through', s['last'], s['sessions'], 'sessions;', len(s['codes']), 'names to fetch')" "$W/state.json"
+      - name: fetch the latest sessions from TSETMC
+        run: node "$ENG/desk/fetch-recent.mjs" "$W/state.json" "$W/rec" 30
+      - name: append them and check the data
+        id: data
+        run: |
+          python3 -I "$ENG/desk/run/extend.py" "$W/panel.npz" "$W/rec/px" "$W/new.npz"
+          set +e; python3 -I "$ENG/desk/check.py" data "$W/panel.npz" "$W/new.npz" "$W/rec/fetch-report.json" | tee "$W/check-data.json"; rc=${PIPESTATUS[0]}; set -e
+          if [ "$rc" = 3 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "No new session: nothing to publish."; exit 0; fi
+          exit $rc
+      - name: rebuild the scores and the calibration (engine champion)
+        if: steps.data.outputs.skip != '1'
+        working-directory: /tmp/engine
+        run: |
+          export SCORES_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" CALIB_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json"
+          python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/scores.py" new.npz scores.npz | tee scores.log
+          python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/calib.py" new.npz scores.npz calib.npz calib.json | tee calib.log
+      - name: check that the rebuild used the engine champion (lock.json)
+        if: steps.data.outputs.skip != '1'
+        run: python3 -I "$ENG/desk/check.py" model "$W/scores.log" "$ENG/desk/lock.json" "$W/calib.json" | tee "$W/check-model.json"
+      - name: model health (never blocks the desk)
+        id: monitor
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          python3 -I "$ENG/desk/monitor.py" "$W/new.npz" "$W/scores.npz" "$W/calib.npz" "$ENG/desk/lock.json" "$OUTD/model-monitor.json" > "$W/monitor.log"
+          python3 -c "import json;m=json.load(open('$OUTD/model-monitor.json'));print('start=' + ('1' if m['startRetest'] else '0'))" | tee -a "$GITHUB_OUTPUT"
+      - name: build the desk
+        if: steps.data.outputs.skip != '1'
+        working-directory: /tmp/engine
+        run: |
+          cp "$GITHUB_WORKSPACE/$OUTD/desk-forecast-log.csv" out/forecast_log.csv; cp out/forecast_log.csv log-before.csv
+          BOTH=1 MKREF="$GITHUB_WORKSPACE/$OUTD/ref.json" MKMON="$GITHUB_WORKSPACE/$OUTD/model-monitor.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/deskbuild.py" new.npz out | tee desk.log
+          python3 -I "$GITHUB_WORKSPACE/$ENG/desk/check.py" out out/actiondesk.json new.npz log-before.csv out/forecast_log.csv | tee check-out.json
+          cp out/actiondesk.json "$GITHUB_WORKSPACE/$OUTD/actiondesk.json"; cp out/forecast_log.csv "$GITHUB_WORKSPACE/$OUTD/desk-forecast-log.csv"
+      - name: technical-analysis pack (engine bars + TSETMC flows; descriptive)
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          python3 -I "$ENG/ta/bars.py" "$W/new.npz" "$OUTD/actiondesk.json" "$W/bars.json"
+          node "$ENG/ta/flows.mjs" "$W/bars.json" "$W/flows-new.json" "$W/flows.json" && mv "$W/flows-new.json" "$W/flows.json"
+          node "$ENG/ta/symta.mjs" "$W/bars.json" "$W/flows.json" "$OUTD/actiondesk.json" "$OUTD/symta.json"
+      - name: rebuild the forecast page data and run its tests
+        if: steps.data.outputs.skip != '1'
+        run: |
+          node scripts/market/forecast.mjs
+          node tests/market/test_market_forecast.mjs
+          node tests/market/test_engine_ref.mjs
+      - name: publish (data only)
+        if: steps.data.outputs.skip != '1'
+        run: |
+          node "$ENG/desk/status.mjs" ok "$W" > "$OUTD/desk-status.json"
+          git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUTD" market/data/forecast.json
+          node "$ENG/desk/status.mjs" guard
+          git commit -q -m "data: Altis engine desk $(python3 -c "import json;print(json.load(open('$W/check-data.json'))['new'][-1])") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          gh release view market-state >/dev/null 2>&1 || gh release create market-state --title "market-state" --notes "Price panel and flows used by the Altis market engine. Data only; not an app release." --latest=false
+          mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz" && cp "$W/flows.json" "$W/upload/flows.json"
+          gh release upload market-state "$W/upload/panel.npz" "$W/upload/flows.json" --clobber
+      - name: start a model retest when the monitor asks for one (market-learn.yml)
+        if: steps.data.outputs.skip != '1' && steps.monitor.outputs.start == '1'
+        continue-on-error: true
+        run: |
+          cp "$W/scores.npz" "$W/upload/champion-scores.npz"; cp "$W/calib.npz" "$W/upload/champion-calib.npz"
+          gh release upload market-state "$W/upload/champion-scores.npz" "$W/upload/champion-calib.npz" --clobber
+          gh workflow run market-learn.yml --ref "$GITHUB_REF_NAME"
+      - name: on failure, keep the old desk and record why
+        if: failure()
+        run: |
+          git checkout -- market/data 2>/dev/null || true
+          node "$ENG/desk/status.mjs" fail "$W" > "$OUTD/desk-status.json"
+          git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUTD/desk-status.json"
+          node "$ENG/desk/status.mjs" guard
+          git commit -q -m "data: Altis engine desk not published $(date -u +%F) [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done

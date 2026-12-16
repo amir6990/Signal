@@ -1,8 +1,8 @@
-# «دیده‌بان بازار» · پیش‌بینی: rebuilds market/data/forecast.json from the Finance Hub's published forecast files
-# (hub/data/actiondesk.json, ammim.json, fc-latest.json, fcledger/backtest.json, central.json, model-monitor.json, symta.json)
-# outside the session hours too, so a desk or
-# model published in the evening or the morning reaches the page without waiting for market-live. No network read: it only
-# combines files already in the repository. It writes market/data/forecast.json only, and only when its content changed.
+# Altis · پیش‌بینی: rebuilds market/data/forecast.json outside the session hours too, so a desk or model published in the evening
+# or the morning reaches the page without waiting for market-live. It reads the Altis engine's own files first
+# (market/data/engine/*, built by market-engine.yml from the engine's own data); a Finance Hub file is read only for a part the
+# engine has not published yet, and forecast.json's src.from says which. No network read. It writes market/data/forecast.json only,
+# and only when its content changed.
 name: market-forecast
 on:
   schedule:

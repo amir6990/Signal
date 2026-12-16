@@ -1,0 +1,68 @@
+// Market engine: the dashboard's own reference series (no Finance Hub file is read).
+//   tedpix  TSETMC total index, daily close        cdn.tsetmc.com Index/GetIndexB2History/32097828799138957
+//   gold18  18-carat gold gram, daily close (IRR)  api.tgju.org summary-table-data/geram18
+//   usd     free-market dollar, daily close (IRR)  api.tgju.org summary-table-data/price_dollar_rl
+// Dates are Gregorian yyyymmdd numbers, oldest first. A series that cannot be fetched keeps its last published rows
+// (the file records when each series was last read), so one failed source never blanks the others.
+// Usage: node scripts/market/engine/ref.mjs [out=market/data/engine/ref.json]
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const OUT = process.argv[2] || 'market/data/engine/ref.json';
+const TSE = 'https://cdn.tsetmc.com/api/';
+const TGJU = ['https://api.tgju.org/v1/market/indicator/summary-table-data/', 'https://api.accessban.com/v1/market/indicator/summary-table-data/'];
+const H = { 'user-agent': 'Mozilla/5.0', accept: 'application/json', referer: 'https://www.tgju.org/' };
+
+async function getJson(url, ms = 40000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { headers: H, signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const strip = (v) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').trim();
+const num = (s) => { const x = parseFloat(String(s).replace(/,/g, '')); return Number.isFinite(x) ? x : null; };
+
+// tgju rows: [open, low, high, close, change, pct, jalali date, gregorian date]
+export function parseTgju(j) {
+  const out = new Map();
+  for (const row of (j && j.data) || []) {
+    if (!Array.isArray(row) || row.length < 8) continue;
+    const m = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(strip(row[7])); if (!m || +m[1] < 1900) continue;
+    const d = +m[1] * 10000 + +m[2] * 100 + +m[3], c = num(strip(row[3]));
+    if (c > 0) out.set(d, c);
+  }
+  return [...out.entries()].sort((a, b) => a[0] - b[0]);
+}
+export function parseIndex(j) {
+  const out = new Map();
+  for (const r of (j && j.indexB2) || []) { const d = Number(r.dEven), c = Number(r.xNivInuClMresIbs); if (d > 19000000 && c > 0) out.set(d, c); }
+  return [...out.entries()].sort((a, b) => a[0] - b[0]);
+}
+async function tgju(key) {
+  let err;
+  for (const base of TGJU) {
+    try { const rows = parseTgju(await getJson(base + encodeURIComponent(key) + '?lang=fa&order_dir=desc&start=0&length=6000')); if (rows.length) return rows; err = new Error('no rows'); }
+    catch (e) { err = e; }
+  }
+  throw err;
+}
+const index = async () => { const rows = parseIndex(await getJson(TSE + 'Index/GetIndexB2History/32097828799138957')); if (!rows.length) throw new Error('no rows'); return rows; };
+
+// merge new rows into old ones: a date present in the new read replaces the old value
+export function mergeRows(old, add) { const m = new Map(old || []); for (const [d, c] of add || []) m.set(d, c); return [...m.entries()].sort((a, b) => a[0] - b[0]); }
+
+async function main() {
+  let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
+  const S = { tedpix: index, gold18: () => tgju('geram18'), usd: () => tgju('price_dollar_rl') };
+  const out = { v: 1, builtAt: new Date().toISOString(), src: { tedpix: 'TSETMC GetIndexB2History', gold18: 'TGJU geram18', usd: 'TGJU price_dollar_rl' }, read: {}, series: {} };
+  let ok = 0;
+  for (const [k, f] of Object.entries(S)) {
+    const old = prev && prev.series && prev.series[k];
+    try { const rows = await f(); out.series[k] = mergeRows(old, rows); out.read[k] = { at: out.builtAt, rows: rows.length, last: rows[rows.length - 1][0] }; ok++; }
+    catch (e) { out.series[k] = old || []; out.read[k] = Object.assign({}, prev && prev.read && prev.read[k], { error: String(e.message || e).slice(0, 120), failedAt: out.builtAt }); }
+    console.log(k, out.read[k]);
+  }
+  if (!ok && !prev) { console.error('no reference series could be read'); process.exit(1); }
+  fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out));
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e); process.exit(1); });
