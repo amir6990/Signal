@@ -1,0 +1,17 @@
+# Probe of what TSETMC keeps of expired option contracts (historical walk-forward of the option scanner). Prints only; commits nothing.
+name: opt-probe
+on:
+  push:
+    branches: [claude/opt-walkforward]
+    paths: ['scripts/market/optwf/probe.mjs', '.github/workflows/opt-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node scripts/market/optwf/probe.mjs
