@@ -25,11 +25,12 @@
     optSell: 0.00103,      // selling an option (assumed, not confirmed)
     exercise: 0.0005,      // exercise / settlement fee, on the strike, each side (fitted)
     sellTax: 0.005,        // tax on delivering shares at exercise, on the strike (fitted); 0 for ETFs
-    etfSellTax: 0
+    etfSellTax: 0,
+    baseSell: 0.0088       // selling the underlying in the market at expiry, commission and 0.5% tax (assumed; used only when settling the forward test)
   };
   var SOURCES = {
     baseBuy: 'fitted to Kahkeshan rows, 2026-12-16', optBuy: 'assumed', optSell: 'assumed',
-    exercise: 'fitted to Kahkeshan rows, 2026-12-16', sellTax: 'fitted to Kahkeshan rows, 2026-12-16'
+    exercise: 'fitted to Kahkeshan rows, 2026-12-16', sellTax: 'fitted to Kahkeshan rows, 2026-12-16', baseSell: 'assumed'
   };
   function fees(o) { var f = {}, k; for (k in FEES) f[k] = FEES[k]; if (o) for (k in o) if (o[k] != null) f[k] = o[k]; return f; }
 
@@ -199,7 +200,28 @@
     });
   }
 
-  return { FEES: FEES, SOURCES: SOURCES, META: META, fees: fees, N: N, bs: bs, iv: iv,
+
+  /* ---------- value at expiry, for the forward test (scripts/market/optledger.mjs) ---------- */
+  // What one unit of the strategy is worth per share on the expiry day, net of fees, if the underlying closes at ST: options in the
+  // money are exercised (physical delivery), shares held are sold in the market, nothing is rolled. K = strikes in leg order as the
+  // strategy builds them (spreads: [lower, higher]). Realised return = settle(...) / cost − 1.
+  function settle(key, K, ST, f, etf) {
+    f = fees(f); if (!pos(ST)) return null; var ex = f.exercise, tx = etf ? f.etfSellTax : f.sellTax, sell = ST * (1 - f.baseSell), buy = ST * (1 + f.baseBuy);
+    var callX = function (k) { return Math.max(0, sell - k * (1 + ex)); }, putX = function (k) { return Math.max(0, k * (1 - ex - tx) - buy); };
+    switch (key) {
+      case 'CoveredCall': return ST >= K[0] ? K[0] * (1 - ex - tx) : sell;
+      case 'LongCall': return callX(K[0]);
+      case 'LongPut': return putX(K[0]);
+      case 'ProtectivePut': return Math.max(sell, K[0] * (1 - ex - tx));
+      case 'BullCallSpread': return ST >= K[1] ? K[1] * (1 - ex - tx) - K[0] * (1 + ex) : callX(K[0]);
+      case 'BearPutSpread': return ST <= K[0] ? K[1] * (1 - ex - tx) - K[0] * (1 + ex) : putX(K[1]);
+      case 'LongStraddle': return callX(K[0]) + putX(K[0]);
+      case 'Conversion': return K[0] * (1 - ex - tx);
+    }
+    return null;
+  }
+
+  return { FEES: FEES, SOURCES: SOURCES, META: META, fees: fees, N: N, bs: bs, iv: iv, settle: settle,
     coveredCall: coveredCall, longCall: longCall, longPut: longPut, protectivePut: protectivePut,
     bullCallSpread: bullCallSpread, bearPutSpread: bearPutSpread, longStraddle: longStraddle, conversion: conversion,
     scan: scan, features: features };

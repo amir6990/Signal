@@ -348,12 +348,23 @@
 
 
   /* ---------- 8. strategy scanner (market/optstrat.js): every strategy on every underlying, at executable prices, with fees ---------- */
+  // forward test of the scanner (scripts/market/optledger.mjs): the strategy is a signal under test until its record passes
+  var LG = null, LGt = 0;
+  function ledger() { if (LG && Date.now() - LGt < 6e5) return Promise.resolve(LG); return M.get('optledger.json').then(function (j) { LG = j || {}; LGt = Date.now(); return LG; }, function () { LG = {}; LGt = Date.now(); return LG; }); }
+  function testLine(key) {
+    var st = LG && LG.stats && LG.stats[key], r = LG && LG.rules || {};
+    var head = st && st.status === 'passed' ? '<span class="good">سیگنال تأییدشده در آزمون رو‌به‌جلو</span>' : st && st.status === 'failed' ? '<span class="crit">آزمون رو‌به‌جلو را نگذراند؛ فقط برای مقایسه</span>' : '<span class="accent">سیگنال آزمایشی، در حال آزمون</span>';
+    var rec = st && st.n ? ' · ' + b(num(st.n)) + ' موقعیت بسته‌شده در ' + b(fa(st.expiries)) + ' سررسید، میانگین بازده پس از کارمزد ' + b(pct(st.mean, 1)) + '، سودده ' + b(pct(st.hit, 0, false)) + (st.vsPromised != null ? '، فاصله با بیشترین سود اعلام‌شده ' + b(pct(st.vsPromised, 1)) : '') : ' · هنوز موقعیتی به سررسید نرسیده';
+    var open = LG && LG.open ? LG.open.filter(function (e) { return e.k === key; }).length : 0;
+    return '<p class="note">' + head + rec + (open ? ' · ' + b(num(open)) + ' موقعیت باز' : '') + '. هر جلسه ' + b(fa(r.top || 3)) + ' ردیف اول این جدول با قیمت همان لحظه ثبت و تا سررسید نگه داشته می‌شود و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه می‌شود. تأیید یعنی دست‌کم ' + b(fa(r.minN || 30)) + ' موقعیت در ' + b(fa(r.minExp || 3)) + ' سررسید، میانگین بازده مثبت و مثبت در ۶۰٪ سررسیدها.</p>';
+  }
   var MK = [['', 'همهٔ بازارها'], ['bull', 'صعودی'], ['bear', 'نزولی'], ['neutral', 'خنثی'], ['move', 'جهت‌دار (حرکت بزرگ)']];
   function scan(key) {
     var X = window.OptStrat; if (!X) { el.innerHTML = head('scan') + card('span12', 'اسکنر استراتژی', '', '<div class="empty">موتور استراتژی بار نشد.</div>'); return; }
     var keys = Object.keys(X.META).filter(function (k) { return !S.mk || X.META[k].mkt.indexOf(S.mk) >= 0; });
     if (!key || keys.indexOf(key) < 0) key = keys[0];
     var f = S.nofee ? { baseBuy: 0, optBuy: 0, optSell: 0, exercise: 0, sellTax: 0 } : null;
+    if (!LG) { ledger().then(function () { if (location.hash.indexOf('#/opt/scan') === 0) scan(key); }); }
     var R = X.scan(O.L, { fees: f, keys: [key], minDays: S.mind || 3, minQty: 1 })[key];
     var pc = function (x, d) { return x == null ? '—' : b(pct(x, d == null ? 1 : d)); }, nm = function (x) { return x == null ? '—' : b(num(Math.round(x))); };
     var lg = function (r) { return r.legs.map(function (c) { return '<a class="sym" href="#/opt/calc/' + esc(c.ins) + '">' + esc(c.s) + '</a>'; }).join(' · '); };
@@ -373,6 +384,7 @@
       '<div class="tools"><div class="tabs" data-oset="mk">' + MK.map(function (x) { return '<button class="' + ((S.mk || '') === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="tabs" data-oset="fee">' + [['', 'با کارمزد'], ['0', 'بدون کارمزد']].map(function (x) { return '<button class="' + ((S.nofee ? '0' : '') === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="chips">' + keys.map(function (k) { return '<a class="chip' + (k === key ? ' on' : '') + '" href="#/opt/scan/' + k + '">' + X.META[k].fa + '</a>'; }).join('') + '</div>' +
+      testLine(key) +
       (R.length ? '<div class="scroll"><table class="rows"><thead><tr>' + cols.map(function (c, i) { return '<th' + (i > 1 ? ' class="l"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">الان ترکیبی با خریدار و فروشنده روی همهٔ پاها نیست.</div>') +
       (R.length > S.lim ? '<button class="btn more" data-o="more">' + num(R.length - S.lim) + ' ردیف دیگر</button>' : '') +
       '<p class="note">قیمت هر پا قابل اجراست: پایی که خریده می‌شود با بهترین قیمت فروش و پایی که فروخته می‌شود با بهترین قیمت خرید؛ ردیفی که یکی از پاهایش در صف طرف مقابل خالی است نمی‌آید. سهم پایه با آخرین قیمت خریده می‌شود. ' +

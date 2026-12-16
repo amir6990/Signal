@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const X = require(path.join(ROOT, 'market', 'optstrat.js'));
+import { update as ledgerUpdate } from './optledger.mjs';
 
 export const KEYS = ['ua', 'sym', 'S', 'expiry', 'days', 'contracts', 'atmIV', 'hv', 'ivMinusHv', 'skew', 'oiCall', 'oiPut', 'pcOI', 'pcVal', 'oiChange', 'convYield', 'ccMonthly'];
 const KEEP = 600;                                     // sessions kept in the file (about two and a half years)
@@ -86,16 +87,21 @@ async function main() {
   if (!rows.length) for (const f of [1, 2]) rows = rows.concat(((await getJson('Instrument/GetInstrumentOptionMarketWatch/' + f).catch(() => null)) || {}).instrumentOptMarketWatch || []);
   const L = parseRows(rows);
   if (L.length < 50) throw new Error('TSETMC: only ' + L.length + ' option contracts, not recorded');
-  const uas = [...new Set(L.map((c) => c.ua))], hv = {}; let miss = 0;
+  // the forward-test ledger may hold positions on underlyings whose options have all expired, so their closes are read too
+  const LED = path.resolve(ROOT, 'market/data/optledger.json'), led = fs.existsSync(LED) ? JSON.parse(fs.readFileSync(LED, 'utf8')) : null;
+  const uas = [...new Set(L.map((c) => c.ua).concat(((led && led.open) || []).map((e) => e.ua)))], hv = {}, closes = {}; let miss = 0;
   for (const ua of uas) {
-    try { const d = ((await getJson('ClosingPrice/GetClosingPriceDailyList/' + ua + '/40', 45e3)) || {}).closingPriceDaily || [];
-      const v = hvOf(d.slice().sort((a, b) => a.dEven - b.dEven).map((x) => x.pClosing)); if (v != null) hv[ua] = v; }
+    try { const d = (((await getJson('ClosingPrice/GetClosingPriceDailyList/' + ua + '/40', 45e3)) || {}).closingPriceDaily || []).slice().sort((a, b) => a.dEven - b.dEven);
+      closes[ua] = d.map((x) => [x.dEven, x.pClosing]);
+      const v = hvOf(d.map((x) => x.pClosing)); if (v != null) hv[ua] = v; }
     catch { miss++; }
     await sleep(300);
   }
   const rec = record(date, L, hv), prev = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null;
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(merge(prev, rec)));
+  const nl = ledgerUpdate(led, date, L, closes); fs.writeFileSync(LED, JSON.stringify(nl));
+  console.log(`optledger ${date}: ${nl.open.length} open, ${nl.settled.length} settled, ` + Object.entries(nl.stats).map(([k, v]) => k + ' ' + v.n + '/' + v.status).join(' · '));
   console.log(`optfeat ${date}: ${L.length} contracts, ${rec.rows.length} underlyings, parity pairs ${rec.pairs}, rate ${rec.rate}, HV for ${Object.keys(hv).length}/${uas.length} (${miss} failed)`);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error('optfeat failed: ' + (e.message || e)); process.exit(1); });

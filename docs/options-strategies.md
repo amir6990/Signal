@@ -47,3 +47,16 @@
 
 TSETMC تاریخچهٔ پیشنهادها، نوسان ضمنی و موقعیت باز اختیارها را نگه نمی‌دارد؛ پس این فایل خودش تاریخچه است و از نخستین اجرا جمع می‌شود.
 **هیچ مدلی این شاخص‌ها را نمی‌خواند** تا هر کدام در آزمون پیشروندهٔ خارج از نمونه، بعد از هزینه، ارزش پیش‌بینی نشان دهد؛ همان قاعدهٔ میز اقدام.
+
+## Forward test (signal under test)
+
+The scanner is shown as a signal under test, not as a validated signal. `scripts/market/optledger.mjs`, run by
+`opt-features.yml` after each close, records the first three rows of every strategy at that moment's executable prices
+as paper positions held to expiry (`market/data/optledger.json`). On the first session after an expiry each position is
+settled at the underlying's close on the expiry day with `OptStrat.settle()`: legs in the money are exercised, shares are
+sold at the close, and every fee applies (selling shares in the market uses an assumed 0.88%).
+
+A strategy is labelled validated only with at least 30 settled positions over at least 3 expiry dates, a positive mean
+return after fees and a positive mean in at least 60% of the expiry dates; with enough positions and a weaker record it
+is labelled as having failed. The page shows the record (positions, expiries, mean return, share profitable, and the gap
+between the realised return and the maximum profit the row promised). Nothing else in Altis reads the ledger.

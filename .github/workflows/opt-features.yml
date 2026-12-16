@@ -1,7 +1,9 @@
 # «دیده‌بان بازار» · option features: after the close, records one row per underlying in market/data/optfeat.json
 # (at-the-money implied volatility, IV − HV, skew, put / call open interest and value, best conversion and covered-call
 # yields). TSETMC keeps no history of option quotes, so this file is the history the models can later be tested on.
-# Data only: it writes market/data/optfeat.json and nothing else. No model reads it until a feature passes walk-forward validation.
+# It also keeps the forward test of the strategy scanner in market/data/optledger.json (scripts/market/optledger.mjs): the top
+# rows of each strategy are recorded every session and settled at expiry, so the scanner is shown as a signal under test until
+# its record passes. Data only: it writes those two files and nothing else.
 name: opt-features
 on:
   schedule:
@@ -25,7 +27,7 @@ jobs:
         run: |
           BR=claude/iran-stock-signals-excel-guqwon
           node scripts/market/optfeat.mjs
-          git add market/data/optfeat.json
+          git add market/data/optfeat.json market/data/optledger.json
           if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
           git config user.name "opt-features"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
