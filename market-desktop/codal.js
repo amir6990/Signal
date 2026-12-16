@@ -1,4 +1,4 @@
-/* Codal in Market Watch (دیده‌بان بازار) — the app reads Codal itself, on this computer, with no GitHub token.
+/* Codal in Altis — the app reads Codal itself, on this computer, with no GitHub token.
  *
  * Why here: Codal answers only from inside Iran, so the cloud cannot read it; the user's computer can. Until now only
  * Finance Hub did this and published the result to GitHub with a token. Market Watch now runs the same reader in its own

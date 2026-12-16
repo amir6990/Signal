@@ -1,4 +1,4 @@
-# «دیده‌بان بازار» · پیش‌بینی: rebuilds market/data/forecast.json from the Finance Hub's published forecast files
+# «Altis» · پیش‌بینی: rebuilds market/data/forecast.json from the Finance Hub's published forecast files
 # (hub/data/actiondesk.json, ammim.json, fc-latest.json, fcledger/backtest.json, central.json, model-monitor.json, symta.json)
 # outside the session hours too, so a desk or
 # model published in the evening or the morning reaches the page without waiting for market-live. No network read: it only

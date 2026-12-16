@@ -1,4 +1,4 @@
-// «دیده‌بان بازار» forecast and bonds sections: scripts/market/forecast.mjs, scripts/market/bonds.mjs, market/jcal.js,
+// «Altis» forecast and bonds sections: scripts/market/forecast.mjs, scripts/market/bonds.mjs, market/jcal.js,
 // market/forecast.js and market/bonds.js (pages run in a bare stand-in for the browser, no DOM library). No network.
 // Usage: node tests/market/test_market_forecast.mjs
 import assert from 'node:assert';

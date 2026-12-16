@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · Shamsi (Jalali) dates as day numbers, for the forecast and bonds pages and their builder.
+/* Altis · Shamsi (Jalali) dates as day numbers, for the forecast and bonds pages and their builder.
  * Borkowski's conversion, the same one hub/js/core/jalali.js uses (the user's own effective-rate calculator).
  * Day numbers are integers, so a difference of two dates is the number of days between them.
  * Loaded by the page (window.MKJ) and by scripts/market/forecast.mjs and bonds.mjs (module.exports). */

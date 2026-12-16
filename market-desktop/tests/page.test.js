@@ -33,7 +33,7 @@ function page(app) {
   // 1. in a browser (no mktApp), nothing published yet: the page says Codal has not arrived, as before
   const P0 = page(null);
   P0.win.MarketFundamental.render(['fa', '111'], P0.el, P0.api); await tick(50);
-  ok(/هنوز هیچ دادهٔ کدالی/.test(P0.el.innerHTML) && /دیده‌بان بازار/.test(P0.el.innerHTML), 'browser: «not arrived yet», and it names the Windows app');
+  ok(/هنوز هیچ دادهٔ کدالی/.test(P0.el.innerHTML) && /Altis/.test(P0.el.innerHTML), 'browser: «not arrived yet», and it names the Windows app');
 
   // 2. in the app: its status shows, the symbol is read on the spot, then drawn with its EPS and date
   const asked = []; let upd = null, rec = null;

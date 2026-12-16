@@ -1,4 +1,4 @@
-/* Market Watch (دیده‌بان بازار) — Windows application of the market platform (market/ on GitHub Pages).
+/* Altis (named «Market Watch» before 2026-12-16) — Windows application of the market platform (market/ on GitHub Pages).
  * The window opens the live platform, so every change to the platform reaches the app at once with no new installer.
  * The platform's own service worker (market/sw.js) keeps the last pages and data, so the app still opens without internet.
  * In the app, the symbol pages read TSETMC directly (a CORS header is added to TSETMC answers for this window only).
@@ -12,9 +12,14 @@ const R = require('./rules.js');
 const Codal = require('./codal.js');
 const History = require('./history.js');
 
+// The app was called «Market Watch» until 2026-12-16 (same appId). Its data folder (the Codal store and history, the window size)
+// keeps being used after the rename, so nothing read from Codal on this computer is lost.
+const OLDDATA = path.join(app.getPath('appData'), 'Market Watch');
+try { if (fs.existsSync(OLDDATA)) app.setPath('userData', OLDDATA); } catch (e) {}
+
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
-const TITLE = 'دیده‌بان بازار';
+const TITLE = 'Altis';
 const BG = '#03060d';
 let win = null;
 let quitting = false;
@@ -92,7 +97,7 @@ function smoke(wc) {
 function buildMenu() {
   const wc = () => (win && !win.isDestroyed() ? win.webContents : null);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'دیده‌بان بازار', submenu: [
+    { label: 'Altis', submenu: [
       { label: 'بازخوانی', accelerator: 'F5', click: () => { const w = wc(); if (w) (w.getURL().startsWith('file:') ? goLive() : w.reload()); } },
       { label: 'بازخوانی', accelerator: 'CmdOrCtrl+R', visible: false, click: () => { const w = wc(); if (w) w.reload(); } },
       { label: 'بازخوانی کامل (بدون حافظهٔ موقت)', accelerator: 'CmdOrCtrl+Shift+R', click: () => { const w = wc(); if (w) w.reloadIgnoringCache(); } },
@@ -138,7 +143,7 @@ function setupUpdates() {
     updReady = info.version;
     dialog.showMessageBox(win && !win.isDestroyed() ? win : null, {
       type: 'info', buttons: ['نصب و اجرای دوباره', 'بعداً (هنگام بستن برنامه)'], defaultId: 0, cancelId: 1, title: TITLE,
-      message: 'نسخهٔ تازهٔ دیده‌بان بازار (' + info.version + ') دریافت شد.',
+      message: 'نسخهٔ تازهٔ Altis (' + info.version + ') دریافت شد.',
       detail: 'اگر «بعداً» را بزنید، هنگام بستن برنامه نصب می‌شود.'
     }).then((r) => { if (r.response === 0) { quitting = true; setImmediate(() => au.quitAndInstall(true, true)); } }).catch(() => {});
   });

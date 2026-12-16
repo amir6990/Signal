@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · Excel export shared by the pages: ExcelJS (market/vendor/exceljs.min.js, MIT) is loaded only on the first
+/* Altis · Excel export shared by the pages: ExcelJS (market/vendor/exceljs.min.js, MIT) is loaded only on the first
  * export. A sheet is [name, headers, rows, percent columns (1-based)]; the file is saved through the browser's own download. */
 (function () {
   'use strict';
@@ -15,7 +15,7 @@
     return XL;
   }
   function book(X, sheets, info) {
-    var wb = new X.Workbook(); wb.creator = 'دیده‌بان بازار'; wb.created = new Date();
+    var wb = new X.Workbook(); wb.creator = 'Altis'; wb.created = new Date();
     sheets.forEach(function (s) {
       var ws = wb.addWorksheet(String(s[0]).slice(0, 31), { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
       ws.addRow(s[1]); ws.getRow(1).font = { bold: true };

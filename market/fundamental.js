@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · fundamental analysis and simulated financial statements (phase 5, second half).
+/* Altis · fundamental analysis and simulated financial statements (phase 5, second half).
  * Routes: #/fa            valuation table of every listed share
  *         #/fa/<insCode>  one share: TSETMC's EPS block, Codal letters and a projection model the user fills in
  * Sources, read live by the browser:
@@ -11,7 +11,7 @@
  * user's; it is labelled as a projection. Codal statement figures need the desktop app in Iran, so the page says so.
  *   ../hub/data/codal.json, codal-status.json  what the desktop app in Iran read from Codal (letters with links, trailing EPS
  *   from the statements) and when it last reported; hub/js/core/codalwatch.js publishes both. Absent → said so, nothing guessed.
- *   window.mktApp (only inside the Windows app «دیده‌بان بازار», market-desktop/preload.js): the app's own Codal reader on this
+ *   window.mktApp (only inside the Windows app «Altis», market-desktop/preload.js): the app's own Codal reader on this
  *   computer, no token; its records are merged in (newer per symbol wins), its status replaces the published one, and a symbol
  *   page the reader does not have yet is read on the spot. */
 (function () {
@@ -63,7 +63,7 @@
   }
 
   /* ---------- Codal as read by the user's desktop app in Iran ---------- */
-  // In the Windows app «دیده‌بان بازار» (market-desktop) the app reads Codal itself and hands it over as window.mktApp;
+  // In the Windows app «Altis» (market-desktop) the app reads Codal itself and hands it over as window.mktApp;
   // its records are merged with Finance Hub's published codal.json, the newer record of each symbol wins.
   var APP = window.mktApp && typeof window.mktApp.codal === 'function' ? window.mktApp : null, ASK = {};
   var C = null, Cload = null, Ct = 0, STALE = 26 * 36e5;
@@ -98,8 +98,8 @@
     if (st && st.reach === 'no') return { k: 'down', last: last };
     return { k: 'ok', last: last };
   }
-  var NONE = 'کدال فقط از داخل ایران جواب می‌دهد. برنامهٔ ویندوزی «دیده‌بان بازار» آن را خودش روی رایانهٔ شما می‌خواند و همان‌جا نشان می‌دهد؛ برای این نسخهٔ وب و گوشی، Finance Hub آن را با توکن GitHub منتشر می‌کند. تا آن وقت این بخش خالی می‌ماند و هیچ عددی جایش حدس زده نمی‌شود.';
-  var APPNOTE = 'این بخش را خود «دیده‌بان بازار» روی همین رایانه از کدال می‌خواند: هر ۱۰ دقیقه از ۷ صبح تا نیمه‌شب و ساعتی یک بار در شب، به‌علاوهٔ هر نمادی که صفحه‌اش را باز کنید. توکن GitHub لازم ندارد. کدال فقط از IP ایران جواب می‌دهد، پس فیلترشکن باید خاموش باشد.';
+  var NONE = 'کدال فقط از داخل ایران جواب می‌دهد. برنامهٔ ویندوزی «Altis» آن را خودش روی رایانهٔ شما می‌خواند و همان‌جا نشان می‌دهد؛ برای این نسخهٔ وب و گوشی، Finance Hub آن را با توکن GitHub منتشر می‌کند. تا آن وقت این بخش خالی می‌ماند و هیچ عددی جایش حدس زده نمی‌شود.';
+  var APPNOTE = 'این بخش را خود «Altis» روی همین رایانه از کدال می‌خواند: هر ۱۰ دقیقه از ۷ صبح تا نیمه‌شب و ساعتی یک بار در شب، به‌علاوهٔ هر نمادی که صفحه‌اش را باز کنید. توکن GitHub لازم ندارد. کدال فقط از IP ایران جواب می‌دهد، پس فیلترشکن باید خاموش باشد.';
   // the app's own reader: when it last read Codal, whether Codal answered, how much it holds
   function cstripApp() {
     var st = C.st, tag = !st.lastTry ? '<span class="dim">هنوز نخوانده</span>' : st.reach === 'ok' ? '<span class="good">کدال جواب می‌دهد</span>' : '<span class="crit">کدال جواب نداد</span>';
@@ -151,7 +151,7 @@
       return '<tr><td class="l">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(l.title || '') + '</a>' : esc(l.title || '')) + '</td><td>' + b(jl(l.t)) + '</td></tr>'; }).join('');
     return card('span12', TT, 'این نماد ' + b(ago(E.at)) + ' خوانده شد' + (C.app ? ' · ' + b(when(E.at)) : ' · گزارش رایانه ' + b(ago(x.last))), html +
       (rows ? '<h3 class="sub">اطلاعیه‌های اخیر · ' + num(L.length) + '</h3><table class="rows"><tbody>' + rows + '</tbody></table>' : '<div class="empty">اطلاعیه‌ای برای این نماد خوانده نشد.</div>') +
-      '<p class="note">' + (C.app ? 'این بخش روی همین رایانه در ایران از کدال خوانده شده است (دیده‌بان بازار، یا Finance Hub اگر رکوردش تازه‌تر بود)' : 'این بخش را برنامهٔ Finance Hub روی رایانهٔ شما در ایران از کدال خوانده است') + '؛ عنوان، تاریخ و پیوند همان کدال است. اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
+      '<p class="note">' + (C.app ? 'این بخش روی همین رایانه در ایران از کدال خوانده شده است (Altis، یا Finance Hub اگر رکوردش تازه‌تر بود)' : 'این بخش را برنامهٔ Finance Hub روی رایانهٔ شما در ایران از کدال خوانده است') + '؛ عنوان، تاریخ و پیوند همان کدال است. اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
   }
 
   /* ---------- list ---------- */
