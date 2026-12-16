@@ -3,7 +3,9 @@
 const API = 'https://cdn.tsetmc.com/api/';
 const H = { 'user-agent': 'Mozilla/5.0', accept: 'application/json' };
 const MW = 'ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&paperTypes[1]=2&paperTypes[2]=3&paperTypes[3]=4&paperTypes[4]=5&paperTypes[5]=6&paperTypes[6]=7&paperTypes[7]=8&paperTypes[8]=9&showTraded=false&withBestLimits=true&hEven=0&RefID=0';
-const j = await (await fetch(API + MW, { headers: H, signal: AbortSignal.timeout(40000) })).json();
+let j = null;
+for (let i = 0; i < 6 && !j; i++) { try { j = await (await fetch(API + MW, { headers: H, signal: AbortSignal.timeout(60000) })).json(); } catch (e) { console.log('try', i, e.message, e.cause && e.cause.code); await new Promise((r) => setTimeout(r, 15000)); } }
+if (!j) { console.log('market watch did not answer'); j = {}; }
 const R = j.marketwatch || [];
 console.log('rows', R.length, 'keys', Object.keys(R[0] || {}).join(','));
 const cs = {}; for (const m of R) { const k = String(m.csv); (cs[k] = cs[k] || []).push(m.lva); }
