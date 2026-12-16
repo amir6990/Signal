@@ -104,9 +104,11 @@ jobs:
       - name: rebuild the forecast page data and run its tests
         if: steps.data.outputs.skip != '1'
         run: |
+          node "$ENG/fc/corrisk.mjs"
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
           node tests/market/test_engine_ref.mjs
+          node tests/market/test_index_risk.mjs
       - name: publish (data only)
         if: steps.data.outputs.skip != '1'
         run: |
