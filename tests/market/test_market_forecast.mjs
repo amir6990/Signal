@@ -61,7 +61,7 @@ function page(file, hash, data, api) {
   const listeners = {};
   const w = {
     MK: { fa: (x) => String(x), num: (x) => String(x), pct: (x) => String(x), esc: (x) => String(x == null ? '' : x).replace(/[<>&"]/g, ''), tone: () => '', b: (x, c) => '<b>' + x + '</b>', toman: (x) => String(x), get: () => Promise.resolve(JSON.parse(JSON.stringify(data))) },
-    MKJ: J, location: { hash }, document: { addEventListener: (t, f) => { listeners[t] = f; }, activeElement: null, hidden: false },
+    MKJ: J, location: { hash }, addEventListener: () => {}, localStorage: { getItem: () => null, setItem: () => {} }, document: { addEventListener: (t, f) => { listeners[t] = f; }, activeElement: null, hidden: false },
     fetch: () => Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve(null) }),
     Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent
   };
@@ -88,6 +88,21 @@ const BP = page('bonds.js', '#/bond', bo, null);
 BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);
 ok(BP.el.innerHTML.includes('اخزا702') && BP.el.innerHTML.includes('1407/02/18') && BP.el.innerHTML.includes('<svg'), 'bonds page: the bill, its maturity and the yield curve');
 ok(BP.w.MarketBonds._sheets()[0][2][0][6] === bo.akhza[0].ytm, 'bonds page: the Excel sheet carries the yield');
+
+/* ---------- options: yield locked by a conversion, next to the nearest treasury bill ---------- */
+{
+  const OP = page('options.js', '#/opt/conv', bo, null);
+  const put = { t: 'P', ins: 'p1', s: 'طهرم1', ask: 400, aq: 5 };
+  const call = { t: 'C', ins: 'c1', s: 'ضهرم1', uaS: 'اهرم', bid: 500, bq: 3, S: 10000, K: 10000, days: 100, pair: put };
+  const nobid = { t: 'C', ins: 'c2', s: 'ضهرم2', bid: 0, bq: 0, S: 10000, K: 11000, days: 100, pair: { t: 'P', ask: 900, aq: 1 } };
+  OP.w.MarketOptions._t.setO({ L: [call, put, nobid], U: { u1: {} }, at: new Date(), rImp: { n: 0 } }, bo.akhza);
+  const R = OP.w.MarketOptions._t.convRows();
+  const yr = Math.pow(10000 / 9900, 365 / 100) - 1, bill = bo.akhza.filter((r) => r.ytmAsk != null).sort((a, b) => Math.abs(a.days - 100) - Math.abs(b.days - 100))[0];
+  ok(R.length === 1 && Math.abs(R[0].cost - 9900) < 1e-9 && Math.abs(R[0].ret - (10000 / 9900 - 1)) < 1e-12 && Math.abs(R[0].yr - yr) < 1e-12, 'conversion: cost, return to expiry and compound annual yield; a pair without a buyer is left out');
+  ok(R[0].q === 3 && R[0].bill && R[0].bill.sym === bill.sym && Math.abs(R[0].gap - (yr - bill.ytmAsk)) < 1e-12, 'conversion: tradable size and the gap to the nearest bill that has a seller');
+  OP.w.MarketOptions.render(['opt', 'conv'], OP.el, { tse: () => new Promise(() => {}) }); await tick(40);
+  ok(OP.el.innerHTML.includes('بازده قفل‌شده با کانورژن') && OP.el.innerHTML.includes('ضهرم1') && OP.el.innerHTML.includes(bill.sym), 'conversion page: the pair and its bill are drawn');
+}
 
 /* ---------- the Excel file itself (market/xlsx.js with the bundled ExcelJS) ---------- */
 const X = require(path.join(ROOT, 'market', 'vendor', 'exceljs.min.js'));

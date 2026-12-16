@@ -5,6 +5,7 @@
  *   #/opt/hist[/<ins>]       daily price history of one contract next to its underlying
  *   #/opt/strat[/<ua>/<end>] strategy builder: payoff at expiry and today's model value
  *   #/opt/cc                 covered-call returns
+ *   #/opt/conv               conversion: yield locked by buying the underlying, buying a put and selling a call, next to the treasury-bill yield
  * Source: TSETMC Instrument/GetInstrumentOptionMarketWatch/0 and ClosingPrice/GetClosingPriceDailyList, read by the browser.
  * Model choices are stated on the page: European exercise, Black-Scholes, no dividends, no fees, 365-day year. The rate is
  * either the one implied by put-call parity in today's trades or the user's own figure. Nothing here is a trade call. */
@@ -109,7 +110,7 @@
   }
 
   /* ---------- page shell ---------- */
-  var TABS = [['', 'دیده‌بان اختیار'], ['chain', 'زنجیرهٔ اختیار'], ['calc', 'ماشین حساب'], ['hist', 'تاریخچه'], ['strat', 'استراتژی'], ['cc', 'بازده پوشش‌دار']];
+  var TABS = [['', 'دیده‌بان اختیار'], ['chain', 'زنجیرهٔ اختیار'], ['calc', 'ماشین حساب'], ['hist', 'تاریخچه'], ['strat', 'استراتژی'], ['cc', 'بازده پوشش‌دار'], ['conv', 'بازده قفل‌شده']];
   function nav(cur) { return '<div class="tabs optnav">' + TABS.map(function (t) { return '<a class="' + (t[0] === cur ? 'on' : '') + '" href="#/opt' + (t[0] ? '/' + t[0] : '') + '">' + t[1] + '</a>'; }).join('') + '</div>'; }
   function card(span, title, sub, body) { return '<section class="card ' + span + '"><div class="hd"><h2>' + title + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>' + body + '</section>'; }
   function head(cur) {
@@ -315,19 +316,48 @@
       '<p class="note">فرض: سهم به آخرین قیمت آن خریده و اختیار خرید به بهترین قیمت خرید فعلی فروخته می‌شود. بازده تا سررسید برای حالتی است که قیمت پایه در سررسید هم‌اندازهٔ اعمال یا بالاتر باشد: (اعمال − (قیمت سهم − قیمت اختیار)) ÷ (قیمت سهم − قیمت اختیار). سربه‌سر پایه: افتی که سهم تا سررسید تحمل می‌کند تا موقعیت بی‌زیان بماند. کارمزد، مالیات، وجه تضمین و سود نقدی در نظر گرفته نشده است. این جدول رتبه‌بندی ریاضی است و پیشنهاد معامله نیست.</p>');
   }
 
+  /* ---------- 7. conversion: buy the underlying, buy a put and sell a call at the same strike; the position is worth the strike at expiry ---------- */
+  var B = null, Bt = 0;
+  function bills() {
+    if (B && Date.now() - Bt < 300000) return Promise.resolve(B);
+    return M.get('bonds.json').then(function (j) { B = (j && j.akhza) || []; Bt = Date.now(); return B; }, function () { B = []; Bt = Date.now(); return B; });
+  }
+  function nearBill(days) {   // the treasury bill whose maturity is nearest, with its yield for a buyer at today's best ask
+    var best = null; (B || []).forEach(function (r) { if (r.ytmAsk == null || !(r.days > 0)) return; if (!best || Math.abs(r.days - days) < Math.abs(best.days - days)) best = r; });
+    return best;
+  }
+  function convRows() {
+    return O.L.filter(function (c) { return c.t === 'C' && c.pair && c.bid > 0 && c.pair.ask > 0 && c.S > 0 && c.days > 0; }).map(function (c) {
+      var p = c.pair, cost = c.S + p.ask - c.bid, ret = c.K / cost - 1, bill = nearBill(c.days);
+      var yr = cost > 0 ? Math.pow(c.K / cost, 365 / c.days) - 1 : null;
+      return { c: c, p: p, cost: cost, ret: ret, yr: yr, q: Math.min(c.bq || 0, p.aq || 0), bill: bill, gap: bill && yr != null ? yr - bill.ytmAsk : null };
+    }).filter(function (x) { return x.cost > 0 && x.yr != null; }).sort(function (a, x) { return x.yr - a.yr; });
+  }
+  function conv() {
+    bills().then(function () {
+      if (location.hash.indexOf('#/opt/conv') !== 0) return;
+      var L = convRows();
+      var rows = L.slice(0, S.lim).map(function (x) { var c = x.c, p = x.p; return '<tr><td>' + esc(c.uaS) + '</td><td><a class="sym" href="#/opt/calc/' + esc(c.ins) + '">' + esc(c.s) + '</a> · <a class="sym" href="#/opt/calc/' + esc(p.ins) + '">' + esc(p.s) + '</a></td><td class="l">' + b(num(c.K)) + '</td><td class="l">' + b(num(c.days)) + '</td><td class="l">' + b(num(c.S)) + '</td><td class="l">' + b(num(c.bid)) + '</td><td class="l">' + b(num(p.ask)) + '</td><td class="l">' + b(pct(x.ret, 1), tone(x.ret)) + '</td><td class="l">' + b(pct(x.yr, 0), tone(x.yr)) + '</td><td class="l">' + (x.bill ? b(pct(x.bill.ytmAsk, 0, false)) + ' <span class="dim">' + esc(x.bill.sym) + '</span>' : '—') + '</td><td class="l">' + (x.gap != null ? b(pct(x.gap, 0), tone(x.gap)) : '—') + '</td><td class="l">' + b(num(x.q)) + '</td></tr>'; }).join('');
+      el.innerHTML = head('conv') + card('span12', 'بازده قفل‌شده با کانورژن', num(L.length) + ' جفت با خریدار اختیار خرید و فروشندهٔ اختیار فروش',
+        '<div class="scroll"><table class="rows"><thead><tr><th>پایه</th><th>اختیار خرید · فروش</th><th class="l">اعمال</th><th class="l">روز</th><th class="l">قیمت پایه</th><th class="l">بهترین خرید اختیار خرید</th><th class="l">بهترین فروش اختیار فروش</th><th class="l">بازده تا سررسید</th><th class="l">سالانه (مرکب)</th><th class="l">اخزای هم‌سررسید</th><th class="l">فاصله با اخزا</th><th class="l">حجم در دسترس (قرارداد)</th></tr></thead><tbody>' + (rows || '<tr><td colspan="12" class="muted">اکنون جفتی با هر دو سفارش در دسترس نیست.</td></tr>') + '</tbody></table></div>' +
+        (L.length > S.lim ? '<button class="btn more" data-o="more">' + num(L.length - S.lim) + ' ردیف دیگر</button>' : '') +
+        '<p class="note">کانورژن: خرید سهم، خرید اختیار فروش و فروش اختیار خرید با یک قیمت اعمال و یک سررسید. ارزش این موقعیت در سررسید، هر قیمتی که پایه داشته باشد، برابر قیمت اعمال است؛ پس بازده آن از امروز ثابت می‌شود: اعمال ÷ (قیمت پایه + قیمت اختیار فروش − قیمت اختیار خرید) − ۱. فرض: سهم به آخرین قیمت آن خریده می‌شود (دیده‌بان اختیار بهترین قیمت فروش سهم را نمی‌دهد)، اختیار خرید به بهترین قیمت خرید و اختیار فروش به بهترین قیمت فروش فعلی. حجم در دسترس کمترِ حجم این دو سفارش است. اخزای هم‌سررسید نزدیک‌ترین اسناد خزانه از نظر روز مانده است، با بازده برای خریدار به بهترین قیمت فروش (از بخش «اوراق و اخزا»). کارمزد معامله و اعمال، مالیات، وجه تضمین و سود نقدی در نظر گرفته نشده است و ریسک اعمال‌نشدن یا تحویل‌نگرفتن در سررسید هم هست. این جدول محاسبه است و پیشنهاد معامله نیست.</p>');
+    });
+  }
+
   /* ---------- router ---------- */
   function render(R, target, A) {
     api = A; el = target; if (timer) { clearInterval(timer); timer = null; }
     var go = function () {
       if (location.hash.indexOf('#/opt') !== 0) return;
       var k = R[1] || '';
-      if (k === '') watch(); else if (k === 'chain') chain(R[2], R[3]); else if (k === 'calc') calc(R[2]); else if (k === 'hist') hist(R[2]); else if (k === 'strat') strat(R[2], R[3]); else if (k === 'cc') cc();
+      if (k === '') watch(); else if (k === 'chain') chain(R[2], R[3]); else if (k === 'calc') calc(R[2]); else if (k === 'hist') hist(R[2]); else if (k === 'strat') strat(R[2], R[3]); else if (k === 'cc') cc(); else if (k === 'conv') conv();
       else el.innerHTML = '<div class="empty">این بخش پیدا نشد.</div>';
     };
     if (!O) { el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن دیده‌بان اختیار معامله از TSETMC…</p></div>'; }
     else go();
     if (!O || Date.now() - Ot > 60000) load(!!O).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select') || !O) go(); }).catch(function (e) { if (!O) el.innerHTML = '<section class="card span12"><div class="empty">دیده‌بان اختیار از TSETMC نرسید (' + esc(e.message || '') + '). <button class="btn sm" data-o="reload">دوباره بخوان</button></div></section>'; });
-    if (!R[1] || R[1] === 'chain' || R[1] === 'cc') timer = setInterval(function () { if (!document.hidden && location.hash.indexOf('#/opt') === 0 && !(document.activeElement && document.activeElement.closest('input,select'))) load(true).then(go).catch(function () {}); }, 90000);
+    if (!R[1] || R[1] === 'chain' || R[1] === 'cc' || R[1] === 'conv') timer = setInterval(function () { if (!document.hidden && location.hash.indexOf('#/opt') === 0 && !(document.activeElement && document.activeElement.closest('input,select'))) load(true).then(go).catch(function () {}); }, 90000);
   }
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(decodeURIComponent); }
   function redraw() { render(route(), el, api); }
@@ -343,7 +373,7 @@
     if (!(t = e.target.closest('[data-o]'))) return;
     var a = t.getAttribute('data-o');
     if (a === 'reload') { O = null; Ot = 0; redraw(); return; }
-    if (a === 'more') { S.lim += 120; R[1] === 'cc' ? cc() : watch(); }
+    if (a === 'more') { S.lim += 120; R[1] === 'cc' ? cc() : R[1] === 'conv' ? conv() : watch(); }
     else if (a === 'rate') { var x = rd('or'); S.r = x == null ? null : x / 100; save(); enrich(); redraw(); }
     else if (a === 'rateclr') { S.r = null; save(); enrich(); redraw(); }
     else if (a === 'crun') runCalc();
@@ -367,5 +397,5 @@
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || !el || !el.contains(e.target)) return; var m = { cs: 'cgo', hs: 'hgo', or: 'rate' }[e.target.id]; if (m) { var bt = el.querySelector('[data-o="' + m + '"]'); if (bt) bt.click(); } else if (/^c[SKdrpv]$/.test(e.target.id)) runCalc(); });
   window.addEventListener('hashchange', function () { if (location.hash.indexOf('#/opt') !== 0) { if (timer) { clearInterval(timer); timer = null; } hcharts.forEach(function (h) { try { h.remove(); } catch (x) {} }); hcharts = []; } });
 
-  window.MarketOptions = { render: render, _t: { bs: bs, ivOf: ivOf, parity: parity, N: N } };
+  window.MarketOptions = { render: render, _t: { bs: bs, ivOf: ivOf, parity: parity, N: N, convRows: convRows, nearBill: nearBill, setO: function (o, b) { O = o; B = b; Bt = Date.now(); } } };
 })();
