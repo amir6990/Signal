@@ -1,4 +1,4 @@
-// sets the application icon and version information inside Market Watch.exe (pure JavaScript, no Wine needed on the build machine)
+// sets the application icon and version information inside Altis.exe (pure JavaScript, no Wine needed on the build machine)
 const fs = require('fs'), path = require('path'), ResEdit = require('resedit');
 exports.default = async function (ctx) {
   if (ctx.electronPlatformName !== 'win32') return;
@@ -13,11 +13,11 @@ exports.default = async function (ctx) {
   vi.setFileVersion(a, b, c, 0, 1033);
   vi.setProductVersion(a, b, c, 0, 1033);
   vi.setStringValues({ lang: 1033, codepage: 1200 }, {
-    FileDescription: 'Market Watch (دیده‌بان بازار)',
-    ProductName: 'Market Watch',
+    FileDescription: 'Altis',
+    ProductName: 'Altis',
     CompanyName: 'Amir Darvishi',
-    OriginalFilename: 'Market Watch.exe',
-    InternalName: 'Market Watch',
+    OriginalFilename: 'Altis.exe',
+    InternalName: 'Altis',
     FileVersion: ver,
     ProductVersion: ver,
     LegalCopyright: 'Amir Darvishi'

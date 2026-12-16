@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · پیش‌بینی: the validated forecasts of the Finance Hub engines in one place, with an Excel export.
+/* Altis · پیش‌بینی: the validated forecasts of the Finance Hub engines in one place, with an Excel export.
  * Route #/fc. One file, data/forecast.json (scripts/market/forecast.mjs), built from the hub's own published files:
  *   Action desk (hub/data/actiondesk.json)   buy orders and the allocation rule that passed a walk-forward test after cost in
  *                                            every era, and the calibrated buy-queue / sell-queue warnings

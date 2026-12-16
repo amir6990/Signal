@@ -1,4 +1,4 @@
-# The standalone market platform «دیده‌بان بازار» (market/, served at /Signal/market/), separate from the Finance Hub app.
+# The standalone market platform «Altis» (market/, served at /Signal/market/), separate from the Finance Hub app.
 # While the Tehran session runs (09:00–12:30 Tehran = 05:30–09:00 UTC, Saturday to Wednesday) one job reads TSETMC's public
 # feeds every five minutes (scripts/market/live.mjs), rebuilds market/data/dash.json (build.mjs), adds a row to the day's
 # lines in market/data/day.json (record.mjs), the bond yields in market/data/bonds.json (bonds.mjs), the forecasts in

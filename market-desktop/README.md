@@ -1,8 +1,8 @@
-# Market Watch (دیده‌بان بازار) — Windows app
+# Altis — Windows app (named «Market Watch» / «دیده‌بان بازار» until 2026-12-16)
 
 Windows application of the market platform (`market/`, https://amir6990.github.io/Signal/market/), separate from Finance Hub.
 
-- **Download:** https://github.com/amir6990/Signal/releases/download/market-desktop-latest/MarketWatch-Setup.exe
+- **Download:** https://github.com/amir6990/Signal/releases/download/market-desktop-latest/Altis-Setup.exe
 - The window opens the live platform, so a change to `market/` reaches the app with no new installer. The platform's service worker
   keeps the last pages and data, so after one good start the app also opens without internet; with nothing cached it shows
   `offline.html` and tries again every 30 s.

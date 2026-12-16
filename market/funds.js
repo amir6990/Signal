@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · investment funds (phase 5). Routes:
+/* Altis · investment funds (phase 5). Routes:
  *   #/funds            every fund TSETMC lists, by kind: size, unit price, period returns, asset mix, manager
  *   #/funds/<regNo>    one fund in full
  * Source: TSETMC Fund/GetFunds/{kind}, read live by the browser. TSETMC names each kind only by a number; the kind names
