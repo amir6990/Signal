@@ -13,6 +13,7 @@ node tests/e2e/test_open_fresh.js          # opening the app fetches fresh price
 data pull), a draft survives losing focus, add → restart → delete → restart of a position, a clear message for a bad
 entry, and a second open page no longer erases a position added elsewhere.
 node tests/e2e/test_update_no_reload.js     # a new app version never reloads the page under a half-typed entry (~10 s)
+node tests/e2e/test_market_layout.js       # market platform: every page and tab, forecast and bonds included, spans the page (~30 s)
 
 ## In CI
 

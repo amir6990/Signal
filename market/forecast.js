@@ -233,13 +233,13 @@
     var head = '<div class="tools fctop"><div class="tabs" data-fct>' + TABS.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<button class="btn sm" data-fc="xlsx">خروجی اکسل</button></div>';
     var k = S.tab, body = k === 'ord' ? orders() : k === 'q' ? queues() : k === 'fc' ? assets() : k === 'idx' ? index() : more();
-    el.innerHTML = '<div class="grid">' + '<section class="card span12 fchead">' + head + '</section>' + body + '</div>';
+    el.innerHTML = '<section class="card span12 fchead">' + head + '</section>' + body;
   }
   function render(R, target, A) {
     api = A; el = target;
     if (R[1] && TABS.some(function (x) { return x[0] === R[1]; })) S.tab = R[1];
     if (!F) el.innerHTML = boot('در حال خواندن پیش‌بینی‌ها…'); else draw();
-    load(false).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) draw(); }, function () { if (!F) el.innerHTML = '<div class="empty">فایل پیش‌بینی خوانده نشد. اتصال را بررسی کنید. <button class="btn sm" data-fc="reload">دوباره بخوان</button></div>'; });
+    load(false).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) draw(); }, function () { if (!F) el.innerHTML = '<section class="card span12"><div class="empty">فایل پیش‌بینی خوانده نشد. اتصال را بررسی کنید. <button class="btn sm" data-fc="reload">دوباره بخوان</button></div></section>'; });
     loadC().then(function () { if (F && location.hash.indexOf('#/fc') === 0 && (!document.activeElement || !document.activeElement.closest('input,select'))) draw(); });
   }
   function here() { return el && location.hash.indexOf('#/fc') === 0; }

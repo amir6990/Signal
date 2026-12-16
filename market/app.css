@@ -116,6 +116,7 @@ main > .card { align-self: start; }
 .pagehd h1 { font-size: 18px; font-weight: 500; margin: 0; }
 .pagehd .sub, main > .note { color: var(--dim); font-size: 12px; }
 main > .note { grid-column: 1 / -1; }
+main > .empty { grid-column: 1 / -1; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .tools .tabs { margin: 0; }
 .tools input, .tools select, .pf-form input, .hd select { background: var(--panel2); color: var(--fg); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; min-width: 0; }
