@@ -48,9 +48,19 @@ function create(opt) {
   const onChange = opt.onChange || (() => {});
   const log = opt.log || (() => {});
 
+  // one Codal request at a time, at least opt.gap ms apart (2.5 s), shared by the watch cycle and the history backfill
+  const GAP = opt.gap == null ? 2500 : opt.gap;
+  let lastReq = 0, line = Promise.resolve();
+  function slot() {
+    const p = line.then(() => new Promise((r) => setTimeout(r, Math.max(0, GAP - (now() - lastReq))))).then(() => { lastReq = now(); });
+    line = p.catch(() => {}); return p;
+  }
   function req(url, as) {
     let u; try { u = new URL(url); } catch (e) { return Promise.reject(new Error('نشانی نادرست')); }
     if (u.protocol !== 'https:' || !CODAL_HOSTS.has(u.hostname)) return Promise.reject(new Error('فقط کدال: ' + u.hostname));
+    return slot().then(() => send(u, as));
+  }
+  function send(u, as) {
     const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 25e3);
     return Promise.resolve(fetchFn(u.href, { signal: ac.signal, headers: { accept: as === 'json' ? 'application/json, text/plain, */*' : 'text/html,*/*' } }))
       .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return as === 'json' ? r.json() : r.text(); })
@@ -101,7 +111,7 @@ function create(opt) {
     start(first) { stopped = false; schedule(first == null ? 20e3 : first); },
     stop() { stopped = true; clearTimeout(T); store.flush(); },
     now() { return cycle(true); },
-    sym, snapshot, status, _watch: watch, _codal: codal, _store: store
+    sym, snapshot, status, req, _watch: watch, _codal: codal, _store: store
   };
 }
 
