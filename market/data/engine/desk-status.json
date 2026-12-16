@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "at": "2026-12-16T19:00:22.212Z",
+ "ok": false,
+ "deskAsOf": null,
+ "run": "https://github.com/amir6990/Signal/actions/runs/49878738233",
+ "checks": [],
+ "code": "step-failed",
+ "why": "a step of the job failed before its checks ran",
+ "fa": "میز اقدام امروز منتشر نشد: یکی از مرحله‌های ساخت خطا داد. میز قبلی (—) سر جایش است."
+}
