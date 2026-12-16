@@ -7,6 +7,12 @@
 //   hub/data/fc-latest.json    FHS-POOL range forecasts (index, gold, currencies), with their walk-forward coverage from
 //   hub/data/fcledger/backtest.json
 //   market/data/all.json       the platform's share list (symbol → TSETMC code, industry), for links and Codal joins in the page
+//   hub/data/central.json      the Finance Hub's central verdict for every asset (stocks, funds, gold, commodities, crypto, currencies,
+//                              options). Only a verdict that passed the hub's own validation gate (status «ok», tier «ok»), on fresh
+//                              data and within its validity date, becomes an order; the conditional ones are listed with the condition
+//                              that is still unmet, never as orders.
+//   hub/data/model-monitor.json the hub's own health check of its ranking model (AUC and calibration against their usual range)
+//   hub/data/symta.json        descriptive technical levels per symbol (Fibonacci, Ichimoku, floor / ceiling, money flow); context only
 // Every number written is copied from those files or is the same arithmetic their own pages do (price from quantile × σ√h,
 // expected value of the standard trade); nothing else is computed. Usage: node scripts/market/forecast.mjs [--root <dir>] [--out <file>]
 import fs from 'node:fs';
@@ -39,8 +45,9 @@ export function ammimDefs() {
 const ymd = (d) => { const s = String(d || ''); return s.length === 8 ? Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), 8, 30) : 0; };
 const NAMES = { 'g:silver_999': 'نقرهٔ ۹۹۹' };
 const MAXAGE = 7 * 864e5; // a forecast made on data older than a week is not shown as today's
+const HUBAGE = 3 * 864e5; // a central verdict snapshot older than three days is not treated as today's
 
-export function build({ desk, deskStatus, am, fc, bt, all, defs, now }) {
+export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta }) {
   const out = { v: 1, builtAt: new Date(now).toISOString(), src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [] };
   const ins = {}; if (all && Array.isArray(all.r)) { const k = all.k; all.r.forEach((r) => { const o = {}; k.forEach((x, i) => { o[x] = r[i]; }); ins[o.s] = { ins: o.ins, ind: o.ind, n: o.n, mk: o.mk }; }); }
   const link = (sym) => (ins[sym] ? { ins: ins[sym].ins, ind: ins[sym].ind, n: ins[sym].n } : {});
@@ -123,19 +130,63 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now }) {
       if (x.cls === 'index') out.index.push(Object.assign(r, { sym: (N && N.by && N.by['i:tot'] && N.by['i:tot'].sym) || 'شاخص کل' })); else { const a = (N && N.by && N.by[x.asset]) || {}; out.fc.push(Object.assign(r, { fam: a.fam || (x.cls === 'fx' ? 'fx' : 'gold'), sym: a.sym || NAMES[x.asset] || x.asset })); }
     });
   }
+  /* ---------- 4 · Finance Hub central verdict (all asset classes) ---------- */
+  const CEN = store(central, 'hub.central.v1');
+  if (CEN && CEN.by) {
+    const today = Number(new Date(now + 3.5 * 36e5).toISOString().slice(0, 10).replace(/-/g, ''));
+    const fresh = isF(CEN.at) && now - CEN.at <= HUBAGE;
+    const cnt = {}, ok = [], cond = [];
+    const lvOf = (L) => (L ? { buy: Array.isArray(L.buy) ? L.buy.map(rp) : null, stop: rp(L.stop), tp: (L.tp || []).map(rp), rr: r4(L.rr), rrNow: r4(L.rrNow) } : null);
+    const btOf = (B) => (B ? { hit: r4(B.hit), n: B.n || null, oosN: (B.oos && B.oos.n) || null, pf: B.oos ? r4(B.oos.pf) : null, avgR: B.oos ? r4(B.oos.avgR) : null } : null);
+    Object.keys(CEN.by).forEach((k) => {
+      const r = CEN.by[k]; if (!r || !r.cls) return;
+      (cnt[r.cls] = cnt[r.cls] || {})[r.st] = ((cnt[r.cls] || {})[r.st] || 0) + 1;
+      const base = Object.assign({ key: k, sym: r.sym, name: r.name || '', cls: r.cls, st: r.st, stFa: r.stFa || '', actFa: r.actFa || '', tierFa: r.tierFa || '', why: String(r.why || '').slice(0, 400),
+        px: rp(r.px), pxKind: r.pxKind || '', date: r.date || '', hz: r.hz || '', conf: isF(r.conf) ? r.conf : null, grpFa: r.grpFa || '', lv: lvOf(r.lv), bt: btOf(r.bt),
+        xo: r.xo && r.xo.ty ? { ty: r.xo.ty, ord: rp(r.xo.ord), fp: r4(r.xo.fp) } : null, until: r.validUntil || null, data: r.dataState || null }, r.cls === 'stock' ? link(r.sym) : {});
+      const valid = fresh && r.st === 'ok' && r.tier === 'ok' && r.dataState === 'fresh' && (!r.validUntil || r.validUntil >= today) && base.lv && base.lv.buy;
+      if (valid) ok.push(base);
+      else if (r.st === 'cond' || r.st === 'review') cond.push(base);
+    });
+    ok.sort((a, b) => (b.conf || 0) - (a.conf || 0));
+    cond.sort((a, b) => (a.st === b.st ? (b.conf || 0) - (a.conf || 0) : a.st === 'cond' ? -1 : 1));
+    out.hub = { at: CEN.at || null, upd: CEN.upd || null, fresh, cnt, ok, cond };
+  }
+
+  /* ---------- 5 · the hub's own model health check ---------- */
+  if (monitor && monitor.asOf) {
+    const A = (x) => (x ? { recent: r4(x.recent), low: r4(x.usualLow), med: r4(x.median) } : null), Cc = (x) => (x ? { n: x.n, pred: r4(x.pred), obs: r4(x.obs), z: r4(x.z) } : null);
+    const E = monitor.orderEdge || null;
+    out.health = { asOf: monitor.asOf, champ: monitor.champion || null, win: monitor.window || null, aucUp: A(monitor.auc_up5), aucDn: A(monitor.auc_dn5), calUp: Cc(monitor.cal_up5), calDn: Cc(monitor.cal_dn5),
+      edge: E ? { days: E.days, pBetter: r4(E.p_better), pWorse: r4(E.p_worse), mean: r4(E.meanDiff) } : null, alerts: monitor.alerts || [], trig: (monitor.triggers || []).map((t) => t.code), retest: !!monitor.retest, lastRetest: monitor.lastRetest || null };
+  }
+
+  /* ---------- 6 · descriptive technical levels for the symbols shown (context, not tested) ---------- */
+  const TA = symta && symta.stores ? store(symta, 'hub.symta.v1') : symta;
+  if (TA && TA.by) {
+    const want = new Set(out.orders.map((o) => o.sym).concat(out.queue.bq.map((o) => o.sym), out.queue.sq.map((o) => o.sym), out.hub ? out.hub.ok.concat(out.hub.cond).map((o) => o.sym) : []));
+    out.ta = {}; out.src.ta = (TA.meta && { lastSession: TA.meta.lastSession || null, source: TA.meta.source || '' }) || null;
+    want.forEach((s) => {
+      const t = TA.by[s]; if (!t || !t.ok) return;
+      const f = t.fib || {}, l = t.lv || {}, i = t.ich || {}, m = t.mf || {};
+      out.ta[s] = { d: t.d, px: rp(t.px), atrp: r4(t.atrp), sup: f.sup ? rp(f.sup[1]) : null, res: f.res ? rp(f.res[1]) : null, floor: l.floor ? rp(l.floor[0]) : null, ceil: l.ceil ? rp(l.ceil[0]) : null,
+        ich: isF(i.pos) ? i.pos : null, tk: rp(i.tk), kj: rp(i.kj), net5: isF(m.net5) ? m.net5 : null, net20: isF(m.net20) ? m.net20 : null, sh5: r4(m.sh5), stale: m.stale ? 1 : 0 };
+    });
+  }
   return out;
 }
 
 function main() {
   const body = build({
     desk: rd('hub/data/actiondesk.json'), deskStatus: rd('hub/data/desk-status.json'), am: rd('hub/data/ammim.json'),
-    fc: rd('hub/data/fc-latest.json'), bt: rd('hub/data/fcledger/backtest.json'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW
+    fc: rd('hub/data/fc-latest.json'), bt: rd('hub/data/fcledger/backtest.json'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW,
+    central: rd('hub/data/central.json'), monitor: rd('hub/data/model-monitor.json'), symta: rd('hub/data/symta.json')
   });
   // a file whose only change is its build time is left as it is
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { /* first build */ }
   if (prev) { const a = Object.assign({}, prev, { builtAt: 0 }), b = Object.assign({}, body, { builtAt: 0 }); if (JSON.stringify(a) === JSON.stringify(b)) { console.log('forecast.json unchanged'); return; } }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(body));
-  console.log('forecast.json: orders ' + body.orders.length + ', bq ' + body.queue.bq.length + ', sq ' + body.queue.sq.length + ', forecasts ' + body.fc.length + ', index ' + body.index.length + ', cells ' + body.cells.length);
+  console.log('forecast.json: orders ' + body.orders.length + ', bq ' + body.queue.bq.length + ', sq ' + body.queue.sq.length + ', forecasts ' + body.fc.length + ', index ' + body.index.length + ', cells ' + body.cells.length + ', hub ok ' + (body.hub ? body.hub.ok.length : '-') + ', hub conditional ' + (body.hub ? body.hub.cond.length : '-'));
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
