@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · advanced technical analysis (phase 3)
+/* Altis · advanced technical analysis (phase 3)
  * Route #/ta/<ins>. Daily prices come straight from TSETMC (ClosingPrice/GetClosingPriceDailyList), read by the browser.
  * Prices are adjusted for capital increases and cash dividends the same way the rest of the platform does it: where a
  * session's reference price differs from the previous session's closing price, every earlier price is scaled by that ratio.

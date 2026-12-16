@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · market menu pages (phase 2): watch and portfolio, market map, market tape reading, ready filters, symbol
+/* Altis · market menu pages (phase 2): watch and portfolio, market map, market tape reading, ready filters, symbol
  * ranking, and the symbol page with its order book, individual and institutional trading, shareholders and Codal letters.
  *
  * Two sources:

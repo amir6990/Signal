@@ -1,6 +1,6 @@
-# Windows installer of the market platform app «دیده‌بان بازار» (market-desktop, Electron), separate from Finance Hub.
+# Windows installer of the market platform app «Altis» (market-desktop, Electron), separate from Finance Hub.
 # Every build on the default branch goes to ONE fixed release, tag «market-desktop-latest»:
-#   - MarketWatch-Setup.exe   the installer (stable download link)
+#   - Altis-Setup.exe   the installer (stable download link; it was MarketWatch-Setup.exe before the app was renamed Altis on 2026-12-16)
 #   - latest.yml              what the installed app reads to update itself (electron-updater, generic provider)
 # The app opens the live platform (GitHub Pages), so changes to market/ need no new installer; only market-desktop/ changes rebuild.
 # Before publishing, the unpacked app is started once on the Windows runner (MKT_SMOKE): it must draw the live platform,
@@ -51,7 +51,7 @@ jobs:
         working-directory: market-desktop/dist/win-unpacked
         run: |
           OUT="$RUNNER_TEMP/smoke.json"
-          MKT_SMOKE="$OUT" ./"Market Watch.exe" || true
+          MKT_SMOKE="$OUT" ./Altis.exe || true
           for i in $(seq 1 30); do [ -s "$OUT" ] && break; sleep 3; done
           cat "$OUT"; echo
           node -e "const r=require(process.argv[1]); if(!r.ok){console.error('app did not draw the platform, expose the Codal bridge, or finish a Codal cycle'); process.exit(1)} console.log('ok: '+r.nodes+' elements, '+r.url)" "$OUT"
@@ -60,8 +60,8 @@ jobs:
         run: ls -la && cat latest.yml
       - uses: actions/upload-artifact@v4
         with:
-          name: MarketWatch-Setup-${{ steps.v.outputs.version }}
-          path: market-desktop/dist/MarketWatch-Setup.exe
+          name: Altis-Setup-${{ steps.v.outputs.version }}
+          path: market-desktop/dist/Altis-Setup.exe
           retention-days: 7
       - name: publish to release ${{ env.TAG }}
         if: github.event_name != 'pull_request'
@@ -73,14 +73,14 @@ jobs:
         working-directory: market-desktop/dist
         run: |
           set -e
-          BODY="دیده‌بان بازار (Market Watch) ${VER} for Windows (commit ${SHA}). Download MarketWatch-Setup.exe and run it; installed copies update themselves. Separate from Finance Hub."
+          BODY="Altis ${VER} for Windows (commit ${SHA}). Download Altis-Setup.exe and run it; installed copies (also those installed as Market Watch) update themselves. Separate from Finance Hub."
           ID=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id 2>/dev/null || true)
           case "$ID" in (*[!0-9]*|"") ID="";; esac
           if [ -z "$ID" ]; then
             # not "latest": the repository's latest release stays Finance Hub's
-            ID=$(gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="Market Watch ${VER} (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=false --jq .id)
+            ID=$(gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="Altis ${VER} (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=false --jq .id)
           else
-            gh api -X PATCH "repos/$REPO/releases/$ID" -f name="Market Watch ${VER} (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=false > /dev/null
+            gh api -X PATCH "repos/$REPO/releases/$ID" -f name="Altis ${VER} (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=false > /dev/null
           fi
           del() { for old in $(gh api "repos/$REPO/releases/$ID/assets?per_page=100" --jq ".[] | select(.name==\"$1\") | .id"); do gh api -X DELETE "repos/$REPO/releases/assets/$old"; done; }
           up() { for i in 1 2 3 4; do
@@ -88,8 +88,8 @@ jobs:
                 "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$1" > /dev/null && return 0
               sleep $((i*10)); del "$1"
             done; return 1; }
-          del latest.yml; del MarketWatch-Setup.exe
-          up MarketWatch-Setup.exe application/octet-stream
+          del latest.yml; del MarketWatch-Setup.exe; del Altis-Setup.exe
+          up Altis-Setup.exe application/octet-stream
           up latest.yml text/yaml
           gh api "repos/$REPO/releases/$ID/assets" --jq '.[] | "\(.name) \(.size)"'
-          echo "Download: https://github.com/$REPO/releases/download/$TAG/MarketWatch-Setup.exe"
+          echo "Download: https://github.com/$REPO/releases/download/$TAG/Altis-Setup.exe"

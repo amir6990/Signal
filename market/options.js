@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · options (phase 4). Routes:
+/* Altis · options (phase 4). Routes:
  *   #/opt              options watch: every listed contract, filterable
  *   #/opt/chain/<ua>/<end>   option chain of one underlying and expiry
  *   #/opt/calc[/<ins>]       Black-Scholes calculator (price, implied volatility, Greeks)

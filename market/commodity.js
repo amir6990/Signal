@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · commodity and energy exchange instruments that trade through TSETMC, and the futures watch (phase 6).
+/* Altis · commodity and energy exchange instruments that trade through TSETMC, and the futures watch (phase 6).
  * Route: #/com  (tabs: کالا, انرژی, آتی)
  * Sources, read live by the browser:
  *   ClosingPrice/GetMarketWatch            every listed instrument; flow 7 is the commodity exchange, flow 6 the energy exchange

@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · standalone market platform (market/), separate from the Finance Hub app.
+/* Altis · standalone market platform (market/), separate from the Finance Hub app.
  * Reads data/dash.json (scripts/market/build.mjs) and data/day.json (scripts/market/record.mjs) and draws one session of the
  * Tehran market: headline indices with today's line, the most traded shares and the up / down count, the market view, return
  * tables (day, month, best of each industry), individual money in and out, the day's buying and selling lines, the order

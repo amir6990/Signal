@@ -1,4 +1,4 @@
-/* دیده‌بان بازار · اوراق و اخزا: yields of the treasury bills and the fixed-income papers traded on the exchange.
+/* Altis · اوراق و اخزا: yields of the treasury bills and the fixed-income papers traded on the exchange.
  * Route #/bond. One file, data/bonds.json (scripts/market/bonds.mjs, from TSETMC's market watch at each live read).
  * Treasury bills (اخزا) pay 1,000,000 rial at maturity and nothing before, so their yield follows from the price and the days
  * left: (1,000,000 / price) ^ (365 / days) − 1. It is shown at the closing price, at the best ask (what a buyer pays now) and
