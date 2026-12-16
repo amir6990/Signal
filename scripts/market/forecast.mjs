@@ -15,6 +15,8 @@
 //                              that is still unmet, never as orders.
 //   hub/data/model-monitor.json the hub's own health check of its ranking model (AUC and calibration against their usual range)
 //   hub/data/symta.json        descriptive technical levels per symbol (Fibonacci, Ichimoku, floor / ceiling, money flow); context only
+//   market/data/engine/index-risk.json  probability of an index fall of x % within h sessions (engine only, fc/corrisk.mjs); only cells
+//                              that passed its walk-forward gate (ok) are copied
 // Every number written is copied from those files or is the same arithmetic their own pages do (price from quantile × σ√h,
 // expected value of the standard trade); nothing else is computed. Usage: node scripts/market/forecast.mjs [--root <dir>] [--out <file>]
 import fs from 'node:fs';
@@ -49,7 +51,7 @@ const NAMES = { 'g:silver_999': 'نقرهٔ ۹۹۹' };
 const MAXAGE = 7 * 864e5; // a forecast made on data older than a week is not shown as today's
 const HUBAGE = 3 * 864e5; // a central verdict snapshot older than three days is not treated as today's
 
-export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta }) {
+export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk }) {
   const out = { v: 1, builtAt: new Date(now).toISOString(), src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [] };
   const ins = {}; if (all && Array.isArray(all.r)) { const k = all.k; all.r.forEach((r) => { const o = {}; k.forEach((x, i) => { o[x] = r[i]; }); ins[o.s] = { ins: o.ins, ind: o.ind, n: o.n, mk: o.mk }; }); }
   const link = (sym) => (ins[sym] ? { ins: ins[sym].ins, ind: ins[sym].ind, n: ins[sym].n } : {});
@@ -175,6 +177,12 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
         ich: isF(i.pos) ? i.pos : null, tk: rp(i.tk), kj: rp(i.kj), net5: isF(m.net5) ? m.net5 : null, net20: isF(m.net20) ? m.net20 : null, sh5: r4(m.sh5), stale: m.stale ? 1 : 0 };
     });
   }
+  /* ---------- 7 · index correction risk (engine, walk-forward gated) ---------- */
+  if (risk && Array.isArray(risk.cells)) {
+    const fresh = now - ymd(risk.asOf) <= MAXAGE, cells = risk.cells.filter((c) => c && c.ok && isF(c.p) && isF(c.base));
+    out.src.risk = { asOf: risk.asOf, from: risk.from || null, src: risk.src || '', fresh, tested: risk.cells.length, shown: cells.length };
+    if (fresh && cells.length) out.risk = { asOf: risk.asOf, px: rp(risk.px), cells: cells.map((c) => ({ h: c.h, x: c.x, p: r4(c.p), base: r4(c.base), skill: r4(c.skill), n: c.n, yearsPos: c.yearsPos, years: c.years })) };
+  }
   return out;
 }
 
@@ -185,7 +193,7 @@ function main() {
   const body = build({
     desk: eng('actiondesk.json', 'actiondesk.json', 'desk'), deskStatus: eng('desk-status.json', 'desk-status.json', 'deskStatus'), am: eng('ammim.json', 'ammim.json', 'ammim'),
     fc: eng('fc-latest.json', 'fc-latest.json', 'fc'), bt: eng('fc-backtest.json', 'fcledger/backtest.json', 'bt'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW,
-    central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta')
+    central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta'), risk: eng('index-risk.json', null, 'risk')
   });
   body.src.from = from;
   // a file whose only change is its build time is left as it is
