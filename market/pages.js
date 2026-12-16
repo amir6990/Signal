@@ -416,12 +416,14 @@
     else if (k === 'opt') { if (window.MarketOptions) window.MarketOptions.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ اختیار معامله باز نشد.'); }
     else if (k === 'fa') { if (window.MarketFundamental) window.MarketFundamental.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ تحلیل بنیادی باز نشد.'); }
     else if (k === 'funds') { if (window.MarketFunds) window.MarketFunds.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ صندوق‌ها باز نشد.'); }
+    else if (k === 'fc') { if (window.MarketForecast) window.MarketForecast.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ پیش‌بینی باز نشد.'); }
+    else if (k === 'bond') { if (window.MarketBonds) window.MarketBonds.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ اوراق باز نشد.'); }
     else if (k === 'com') { if (window.MarketCommodity) window.MarketCommodity.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ کالا و آتی باز نشد.'); }
     else el.innerHTML = fail('این بخش پیدا نشد.');
     if (k === 'watch') { timer = setInterval(function () { if (!document.hidden) livePrices(); }, 60000); }
   }
   // the file is rebuilt every five to ten minutes; the page reads it again every two minutes (app.js calls render again)
-  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta' && R[0] !== 'opt' && R[0] !== 'funds' && R[0] !== 'com' && R[0] !== 'fa') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
+  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta' && R[0] !== 'opt' && R[0] !== 'funds' && R[0] !== 'com' && R[0] !== 'fa' && R[0] !== 'fc' && R[0] !== 'bond') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
 
   document.addEventListener('click', function (e) {
     if (!el || !el.contains(e.target)) return;
@@ -462,6 +464,6 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'sq') { var btn = el && el.querySelector('[data-act="sgo"]'); if (btn) btn.click(); } });
 
-  var TAAPI = { tse: tse, rows: function () { return A.rows; }, by: function (i) { return A.by[i]; }, bySym: function (x) { return A.bySym[x]; }, datalist: datalist };
+  var TAAPI = { tse: tse, rows: function () { return A.rows; }, by: function (i) { return A.by[i]; }, bySym: function (x) { return A.bySym[x]; }, asOf: function () { return A && A.asOf; }, datalist: datalist };
   window.MarketPages = { render: render };
 })();

@@ -58,6 +58,17 @@ export function watch(j) {
       n(m.qtj), n(m.qtc), n(m.ztt), n(m.pMax), n(m.pMin), n(m.ztd), n(b.pmd), n(b.qmd), n(b.pmo), n(b.qmo), n(m.hEven), bv, av];
   });
 }
+// fixed-income rows (treasury bills اخزا, murabaha, ijara, sukuk, participation papers): kept with their long name,
+// because a treasury bill's maturity is written only there (e.g. «اسنادخزانه-م5بودجه02-050218», the last six digits YYMMDD)
+export const FIRE = /اخزا|اسناد\s*خزانه|خزانه|مرابح|اجاره|صکوک|مشارکت|منفعت|سلف|گام|استصناع|رهنی/;
+export const FIK = ['ins', 'sym', 'name', 'cs', 'last', 'close', 'yclose', 'vol', 'val', 'trades', 'bp', 'bq', 'ap', 'aq', 'hEven'];
+export function fixedIncome(j) {
+  return ((j && j.marketwatch) || []).filter((m) => m && m.insCode && FIRE.test(String(m.lva || '') + ' ' + String(m.lvc || ''))).map((m) => {
+    const b = (Array.isArray(m.blDs) && m.blDs[0]) || {};
+    return [String(m.insCode), String(m.lva || '').trim(), String(m.lvc || '').trim(), String(m.csv == null ? '' : m.csv).trim(), n(m.pdv), n(m.pcl), n(m.py),
+      n(m.qtj), n(m.qtc), n(m.ztt), n(b.pmd), n(b.qmd), n(b.pmo), n(b.qmo), n(m.hEven)];
+  });
+}
 // the five headline indices whose line of the day is read (Index/GetIndexB1LastDay)
 export const DAYIDX = ['32097828799138957', '67130298613737946', '43685683301327984', '46342955726788357', '10523825119011581'];
 // [hhmm, value] points of today's index line
@@ -83,11 +94,11 @@ if (process.argv[1] && process.argv[1].endsWith('live.mjs')) {
     if (!(ov1.date > 20000000)) throw new Error('session date missing in the market overview');
     if (w.length < 1000) throw new Error(`only ${w.length} instruments in the market watch`);
     const out = { at: new Date().toISOString(), src: API, ov: { 1: ov1, 2: ov2 }, idx: [...indices(i1, 1), ...indices(i2, 2)],
-      mw: { __p: 1, k: MWK, r: w }, ct: c.length >= 300 ? { __p: 1, k: CTK, r: c } : null, day: {} };
+      mw: { __p: 1, k: MWK, r: w }, fi: { __p: 1, k: FIK, r: fixedIncome(mw) }, ct: c.length >= 300 ? { __p: 1, k: CTK, r: c } : null, day: {} };
     // the index lines are optional: a failed one is left out and the tile shows its longer line instead
     for (const id of DAYIDX) { try { const L = dayLine(await retry(() => get('Index/GetIndexB1LastDay/' + id, 20000))); if (L.d === ov1.date && L.p.length >= 2) out.day[id] = L.p; } catch {} }
     fs.writeFileSync(OUT, JSON.stringify(out));
-    console.log(`market live read: session ${ov1.date} ${ov1.hEven} (${ov1.stateFa}), ${w.length} instruments, ${out.idx.length} indices, ${c.length} client-type rows, ${Object.keys(out.day).length} index lines → ${OUT}`);
+    console.log(`market live read: session ${ov1.date} ${ov1.hEven} (${ov1.stateFa}), ${w.length} instruments, ${out.idx.length} indices, ${c.length} client-type rows, ${out.fi.r.length} fixed-income rows, ${Object.keys(out.day).length} index lines → ${OUT}`);
   } catch (e) {
     console.error('market live read failed: ' + (e.message || e) + ' (no file written)');
     try { fs.unlinkSync(OUT); } catch {}

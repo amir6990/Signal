@@ -14,7 +14,8 @@ Windows application of the market platform (`market/`, https://amir6990.github.i
   12 symbols a cycle 2.5 s apart; letters + trailing EPS from the statements. Stored in `userData/codal-store.json`. The window gets
   it through `preload.js` (`window.mktApp`, only on the live platform's pages); `market/fundamental.js` merges it with Finance Hub's
   published `hub/data/codal.json` (newer record per symbol wins), shows the app's own status and last read, and reads a symbol on the
-  spot when its page is opened. Menu: «خواندن کدال همین حالا». Codal answers only from an Iranian IP (VPN off). Nothing is published.
+  spot when its page is opened. `market/forecast.js` («پیش‌بینی») reads the same store to show trailing EPS, P/E and the newest
+  letter beside each order, as context only. Menu: «خواندن کدال همین حالا». Codal answers only from an Iranian IP (VPN off). Nothing is published.
 - Own appId (`ir.amir.marketwatch`), install folder and settings, so it installs beside Finance Hub.
 - Updates of the app shell: `.github/workflows/market-desktop-release.yml` builds on every change to `market-desktop/` and publishes
   to the fixed tag `market-desktop-latest`; installed copies check 15 s after start and every 6 h. Version 1.0.<run number>.

@@ -1,0 +1,101 @@
+// «دیده‌بان بازار» forecast and bonds sections: scripts/market/forecast.mjs, scripts/market/bonds.mjs, market/jcal.js,
+// market/forecast.js and market/bonds.js (pages run in a bare stand-in for the browser, no DOM library). No network.
+// Usage: node tests/market/test_market_forecast.mjs
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const J = require(path.join(ROOT, 'market', 'jcal.js'));
+const F = await import(path.join(ROOT, 'scripts', 'market', 'forecast.mjs'));
+const B = await import(path.join(ROOT, 'scripts', 'market', 'bonds.mjs'));
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
+const rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { return null; } };
+const tick = (ms) => new Promise((r) => setTimeout(r, ms || 20));
+
+/* ---------- Jalali calendar ---------- */
+ok(J.toJ(J.gd(20261216)) === '1405/09/25' && J.toG(J.jd('۱۴۰۵/۰۹/۲۳')) === 20261214, 'jcal: 2026-12-16 is 1405/09/25; Persian digits read');
+ok(J.toJ(J.nextTrading(J.jd('1405/09/23'))) === '1405/09/24' && J.toJ(J.nextTrading(J.gd(20261216))) === '1405/09/28', 'jcal: next trading day skips Thursday and Friday');
+ok(J.jd('1404/12/30') === null && J.jd('1403/12/30') !== null && J.jd('1405/13/01') === null, 'jcal: impossible dates are refused');
+
+/* ---------- bonds: treasury bill maturity and yields ---------- */
+ok(B.maturity('اسنادخزانه-م5بودجه04-070218') === '1407/02/18' && B.maturity('اسنادخزانه-م۳بودجه۰۱-۰۴۱۰۲۱') === '1404/10/21', 'bonds: maturity read from the long name (Latin or Persian digits)');
+ok(B.maturity('مرابحه عام دولت4-ش.خ0411') === null && B.maturity('اسنادخزانه-م1بودجه03-061330') === null, 'bonds: no maturity when the name has no valid YYMMDD');
+ok(Math.abs(B.ytm(800000, 365) - 0.25) < 1e-12 && Math.abs(B.simple(800000, 182.5) - 0.5) < 1e-12, 'bonds: yield formulas');
+ok(B.ytm(1e6, 100) === null && B.ytm(0, 100) === null && B.ytm(900000, 0) === null, 'bonds: no yield at or above face value, without a price, or at maturity');
+const FK = ['ins', 'sym', 'name', 'cs', 'last', 'close', 'yclose', 'vol', 'val', 'trades', 'bp', 'bq', 'ap', 'aq', 'hEven'];
+const live = { ov: { 1: { date: 20261216, hEven: 122959, stateFa: 'بسته' } }, fi: { k: FK, r: [
+  ['1', 'اخزا702', 'اسنادخزانه-م5بودجه04-070218', '69', 600000, 601000, 600500, 100, 82e6, 5, 600000, 10, 602000, 10, 1],
+  ['2', 'اخزا502', 'اسنادخزانه-م5بودجه02-050218', '69', 900000, 900000, 900000, 1, 9e5, 1, 0, 0, 0, 0, 1],
+  ['3', 'اخزا999', 'اسنادخزانه-بی‌تاریخ', '69', 700000, 700000, 700000, 1, 7e5, 1, 0, 0, 0, 0, 1],
+  ['5', 'اخزا612', 'اسنادخزانه-م6بودجه03-061201', '69', 700000, 700000, 700000, 1, 7e5, 1, 0, 0, 0, 0, 1],
+  ['4', 'اراد12', 'مرابحه عام دولت4-ش.خ0411', '69', 950000, 951000, 950000, 10, 9.5e6, 2, 0, 0, 0, 0, 1]] } };
+const bo = B.build(live, new Date(0)), b7 = bo.akhza.find((r) => r.sym === 'اخزا702');
+ok(bo.akhza.length === 2 && bo.akhza[0].sym === 'اخزا612' && b7 && b7.days === 508, 'bonds: only bills with a readable, future maturity get a yield, nearest first (508 days to 1407/02/18)');
+ok(Math.abs(b7.ytm - (Math.pow(1e6 / 601000, 365 / 508) - 1)) < 1e-6 && b7.ytmAsk < b7.ytm && b7.ytmBid > b7.ytm, 'bonds: yield at close, ask (lower) and bid (higher)');
+ok(bo.other.length === 1 && bo.other[0].kind === 'مرابحه' && bo.other[0].ytm === undefined, 'bonds: coupon papers carry market figures only, no invented yield');
+
+/* ---------- forecast.json from the published hub files ---------- */
+const inputs = { desk: rd('hub/data/actiondesk.json'), deskStatus: rd('hub/data/desk-status.json'), am: rd('hub/data/ammim.json'), fc: rd('hub/data/fc-latest.json'),
+  bt: rd('hub/data/fcledger/backtest.json'), all: rd('market/data/all.json'), defs: F.ammimDefs() };
+let out = F.build(Object.assign({ now: Date.now() }, inputs));
+const to = out.src.ammim && out.src.ammim.dataTo;
+const ymdMs = (d) => Date.UTC(Math.floor(d / 1e4), Math.floor(d / 100) % 100 - 1, d % 100);
+const NOW = to ? ymdMs(to) + 864e5 : Date.now();
+out = F.build(Object.assign({ now: NOW }, inputs));
+const cell = {}; out.cells.forEach((c) => { cell[c.fam + '|' + c.h + '|' + c.t] = c.st; });
+const need = { up: 'T1', q: 'T2', hi: 'T3', bot: 'T4', tp: 'T5', dd: 'T6' };
+let bad = 0, am = 0;
+out.fc.concat(out.index).filter((r) => r.model !== 'FHS').forEach((r) => { am++; Object.keys(need).forEach((k) => { if (r[k] != null && cell[r.fam + '|' + r.h + '|' + need[k]] !== 'approved') bad++; }); if (NOW - ymdMs(r.d) > 7 * 864e5) bad++; });
+ok(bad === 0, 'forecast: every AMMIM figure comes from an approved cell and is under a week old (' + am + ' rows)');
+const today = Number(new Date(NOW + 3.5 * 36e5).toISOString().slice(0, 10).replace(/-/g, ''));
+ok(out.fc.concat(out.index).filter((r) => r.model === 'FHS').every((r) => r.exp >= today && r.cov80 > 0 && r.p80[0] < r.p80[1]), 'forecast: FHS ranges only before they expire, with their tested coverage');
+ok(out.fc.filter((r) => r.ev != null).every((r) => r.ev <= r.tp - (1 - r.tp) * 0.5 + 1e-9 && r.tgt > r.px && r.stop < r.px), 'forecast: model value is after cost, target above and stop below the price');
+ok(out.orders.filter((o) => o.kind === 'buy').every((o) => o.entry && o.entry.lo <= o.entry.hi && o.exp && o.validation), 'forecast: every buy order carries an entry range, expected return and its validation');
+
+/* ---------- pages in a stand-in browser ---------- */
+function page(file, hash, data, api) {
+  const listeners = {};
+  const w = {
+    MK: { fa: (x) => String(x), num: (x) => String(x), pct: (x) => String(x), esc: (x) => String(x == null ? '' : x).replace(/[<>&"]/g, ''), tone: () => '', b: (x, c) => '<b>' + x + '</b>', toman: (x) => String(x), get: () => Promise.resolve(JSON.parse(JSON.stringify(data))) },
+    MKJ: J, location: { hash }, document: { addEventListener: (t, f) => { listeners[t] = f; }, activeElement: null, hidden: false },
+    fetch: () => Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve(null) }),
+    Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent
+  };
+  w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', file), 'utf8'), w);
+  return { w, el: { innerHTML: '', contains: () => true }, api, listeners };
+}
+const desk = out.src.desk || {}, dJ = J.jd(desk.dataThrough || '');
+if (dJ != null) {
+  const buy = out.orders.find((o) => o.kind === 'buy');
+  const mkApi = (jdate, open) => ({ asOf: () => ({ jdate, open }), bySym: () => null });
+  const P = page('forecast.js', '#/fc', out, mkApi(J.toJ(dJ), true));
+  P.w.MarketForecast.render(['fc'], P.el, P.api); await tick(40);
+  ok(!buy || P.el.innerHTML.includes(buy.sym), 'page: on the desk\'s data day its buy orders are shown');
+  const Q = page('forecast.js', '#/fc', out, mkApi(J.toJ(J.nextTrading(J.nextTrading(dJ))), true));
+  Q.w.MarketForecast.render(['fc'], Q.el, Q.api); await tick(40);
+  ok(!buy || !Q.el.innerHTML.includes('>' + buy.sym + '<'), 'page: once the session the orders were for has passed, they are not shown');
+  const sh = Q.w.MarketForecast._sheets();
+  ok(sh.length >= 7 && sh.every((s) => s[2].every((r) => r.length === s[1].length)), 'page: Excel sheets, every row as wide as its header');
+  ['q', 'fc', 'idx', 'more'].forEach((t) => { Q.w.MarketForecast._s.tab = t; Q.w.MarketForecast.render(['fc'], Q.el, Q.api); });
+  await tick(40);
+  ok(/بیشتر/.test(Q.el.innerHTML) && /اعتبار مدل‌ها/.test(Q.el.innerHTML), 'page: every tab draws');
+}
+const BP = page('bonds.js', '#/bond', bo, null);
+BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);
+ok(BP.el.innerHTML.includes('اخزا702') && BP.el.innerHTML.includes('1407/02/18') && BP.el.innerHTML.includes('<svg'), 'bonds page: the bill, its maturity and the yield curve');
+ok(BP.w.MarketBonds._sheets()[0][2][0][6] === bo.akhza[0].ytm, 'bonds page: the Excel sheet carries the yield');
+
+/* ---------- the Excel file itself (market/xlsx.js with the bundled ExcelJS) ---------- */
+const X = require(path.join(ROOT, 'market', 'vendor', 'exceljs.min.js'));
+const xw = { document: {}, Promise, JSON, Math, Object, Array, String, Number, Date, setTimeout }; xw.window = xw; vm.createContext(xw);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', 'xlsx.js'), 'utf8'), xw);
+// arrays made inside the stand-in are copied out first: ExcelJS tells a row by `instanceof Array`, which is per realm
+const buf = await xw.MKX.book(X, JSON.parse(JSON.stringify(BP.w.MarketBonds._sheets())), [['منبع', 'TSETMC']]).xlsx.writeBuffer();
+const wb2 = new X.Workbook(); await wb2.xlsx.load(buf);
+const ws = wb2.getWorksheet('اخزا');
+ok(ws && ws.getCell('A2').value === 'اخزا612' && ws.views[0].rightToLeft === true && wb2.getWorksheet('منبع'), 'excel: a right-to-left workbook that opens again with its rows');
+console.log(n + ' checks passed');
