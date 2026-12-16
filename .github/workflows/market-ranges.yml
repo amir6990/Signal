@@ -39,15 +39,17 @@ jobs:
         run: |
           node "$ENG/fc/ledger.mjs"
           node "$ENG/fc/walkforward.mjs"
+          node "$ENG/fc/corrisk.mjs"
       - name: rebuild the forecast page data and run its tests
         run: |
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
           node tests/market/test_engine_ref.mjs
+          node tests/market/test_index_risk.mjs
       - name: publish (data only)
         run: |
           git config user.name "market-ranges"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$OUTD/ref.json" "$OUTD/fcledger" "$OUTD/fc-latest.json" "$OUTD/fc-backtest.json" "$OUTD/scenario.json" market/data/forecast.json
+          git add "$OUTD/ref.json" "$OUTD/fcledger" "$OUTD/fc-latest.json" "$OUTD/fc-backtest.json" "$OUTD/scenario.json" "$OUTD/index-risk.json" market/data/forecast.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           node "$ENG/desk/status.mjs" guard-ranges
           git commit -q -m "data: Altis range forecasts $(date -u +%F) [skip ci]"
