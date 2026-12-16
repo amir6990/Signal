@@ -1,0 +1,34 @@
+# «دیده‌بان بازار» · option features: after the close, records one row per underlying in market/data/optfeat.json
+# (at-the-money implied volatility, IV − HV, skew, put / call open interest and value, best conversion and covered-call
+# yields). TSETMC keeps no history of option quotes, so this file is the history the models can later be tested on.
+# Data only: it writes market/data/optfeat.json and nothing else. No model reads it until a feature passes walk-forward validation.
+name: opt-features
+on:
+  schedule:
+    - cron: '35 9 * * 0-3,6'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: opt-features
+  cancel-in-progress: false
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: record and publish
+        run: |
+          BR=claude/iran-stock-signals-excel-guqwon
+          node scripts/market/optfeat.mjs
+          git add market/data/optfeat.json
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git config user.name "opt-features"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: option features $(date -u +%Y-%m-%d) [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q && exit 0 || sleep 7; done
+          echo "::warning::option features not pushed"

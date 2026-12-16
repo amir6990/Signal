@@ -5,6 +5,7 @@
  *   #/opt/hist[/<ins>]       daily price history of one contract next to its underlying
  *   #/opt/strat[/<ua>/<end>] strategy builder: payoff at expiry and today's model value
  *   #/opt/cc                 covered-call returns
+ *   #/opt/scan[/<key>]       strategy scanner: eight strategies on every underlying, executable prices and fees (market/optstrat.js)
  *   #/opt/conv               conversion: yield locked by buying the underlying, buying a put and selling a call, next to the treasury-bill yield
  * Source: TSETMC Instrument/GetInstrumentOptionMarketWatch/0 and ClosingPrice/GetClosingPriceDailyList, read by the browser.
  * Model choices are stated on the page: European exercise, Black-Scholes, no dividends, no fees, 365-day year. The rate is
@@ -110,7 +111,7 @@
   }
 
   /* ---------- page shell ---------- */
-  var TABS = [['', 'دیده‌بان اختیار'], ['chain', 'زنجیرهٔ اختیار'], ['calc', 'ماشین حساب'], ['hist', 'تاریخچه'], ['strat', 'استراتژی'], ['cc', 'بازده پوشش‌دار'], ['conv', 'بازده قفل‌شده']];
+  var TABS = [['', 'دیده‌بان اختیار'], ['chain', 'زنجیرهٔ اختیار'], ['calc', 'ماشین حساب'], ['hist', 'تاریخچه'], ['strat', 'استراتژی'], ['cc', 'بازده پوشش‌دار'], ['conv', 'بازده قفل‌شده'], ['scan', 'اسکنر استراتژی']];
   function nav(cur) { return '<div class="tabs optnav">' + TABS.map(function (t) { return '<a class="' + (t[0] === cur ? 'on' : '') + '" href="#/opt' + (t[0] ? '/' + t[0] : '') + '">' + t[1] + '</a>'; }).join('') + '</div>'; }
   function card(span, title, sub, body) { return '<section class="card ' + span + '"><div class="hd"><h2>' + title + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>' + body + '</section>'; }
   function head(cur) {
@@ -345,19 +346,53 @@
     });
   }
 
+
+  /* ---------- 8. strategy scanner (market/optstrat.js): every strategy on every underlying, at executable prices, with fees ---------- */
+  var MK = [['', 'همهٔ بازارها'], ['bull', 'صعودی'], ['bear', 'نزولی'], ['neutral', 'خنثی'], ['move', 'جهت‌دار (حرکت بزرگ)']];
+  function scan(key) {
+    var X = window.OptStrat; if (!X) { el.innerHTML = head('scan') + card('span12', 'اسکنر استراتژی', '', '<div class="empty">موتور استراتژی بار نشد.</div>'); return; }
+    var keys = Object.keys(X.META).filter(function (k) { return !S.mk || X.META[k].mkt.indexOf(S.mk) >= 0; });
+    if (!key || keys.indexOf(key) < 0) key = keys[0];
+    var f = S.nofee ? { baseBuy: 0, optBuy: 0, optSell: 0, exercise: 0, sellTax: 0 } : null;
+    var R = X.scan(O.L, { fees: f, keys: [key], minDays: S.mind || 3, minQty: 1 })[key];
+    var pc = function (x, d) { return x == null ? '—' : b(pct(x, d == null ? 1 : d)); }, nm = function (x) { return x == null ? '—' : b(num(Math.round(x))); };
+    var lg = function (r) { return r.legs.map(function (c) { return '<a class="sym" href="#/opt/calc/' + esc(c.ins) + '">' + esc(c.s) + '</a>'; }).join(' · '); };
+    var C = {
+      lim: [['پایه', function (r) { return '<a class="accent" href="#/opt/chain/' + esc(r.legs[0].ua) + '/' + esc(r.legs[0].end) + '">' + esc(r.legs[0].uaS) + '</a>'; }], ['قراردادها', lg], ['اعمال', function (r) { return r.legs.map(function (c) { return b(num(c.K)); }).join(' / '); }],
+        ['روز', function (r) { return b(fa(r.legs[0].days)); }], ['قیمت پایه', function (r) { return nm(r.legs[0].S); }], ['هزینه هر سهم', function (r) { return nm(r.cost); }], ['سربه‌سر', function (r) { return r.bep == null ? '—' : nm(r.bep) + ' <span class="muted">' + pc(r.bepDiffPct) + '</span>'; }],
+        ['بیشترین سود', function (r) { return pc(r.maxProfitPct); }], ['بازده ماهانه', function (r) { return pc(r.monthly); }], ['بازده سالانه', function (r) { return pc(r.ytm, 0); }], ['حجم قابل معامله', function (r) { return b(num(r.qty)) + ' قرارداد'; }]],
+      open: [['پایه', function (r) { return esc(r.legs[0].uaS); }], ['قراردادها', lg], ['اعمال', function (r) { return r.legs.map(function (c) { return b(num(c.K)); }).join(' / '); }], ['روز', function (r) { return b(fa(r.legs[0].days)); }],
+        ['قیمت پایه', function (r) { return nm(r.legs[0].S); }], ['هزینه هر سهم', function (r) { return nm(r.cost); }],
+        ['سربه‌سر', function (r) { return r.lowBEP != null ? nm(r.lowBEP) + ' و ' + nm(r.highBEP) : nm(r.bep); }],
+        ['حرکت لازم پایه', function (r) { return r.moveNeeded != null ? pc(r.moveNeeded) : pc(r.bepDiffPct); }],
+        ['بیشترین زیان', function (r) { return r.maxLossPct != null ? pc(r.maxLossPct) : nm(r.maxLoss); }], ['حجم قابل معامله', function (r) { return b(num(r.qty)) + ' قرارداد'; }]]
+    };
+    var cols = X.META[key].sort === 'monthly' ? C.lim : C.open;
+    var body = R.slice(0, S.lim).map(function (r) { return '<tr>' + cols.map(function (c, i) { return '<td' + (i > 1 ? ' class="l"' : '') + '>' + c[1](r) + '</td>'; }).join('') + '</tr>'; }).join('');
+    el.innerHTML = head('scan') + card('span12', 'اسکنر استراتژی · ' + X.META[key].fa, num(R.length) + ' ترکیب با قیمت قابل اجرا روی همهٔ پاها',
+      '<div class="tools"><div class="tabs" data-oset="mk">' + MK.map(function (x) { return '<button class="' + ((S.mk || '') === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="tabs" data-oset="fee">' + [['', 'با کارمزد'], ['0', 'بدون کارمزد']].map(function (x) { return '<button class="' + ((S.nofee ? '0' : '') === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="chips">' + keys.map(function (k) { return '<a class="chip' + (k === key ? ' on' : '') + '" href="#/opt/scan/' + k + '">' + X.META[k].fa + '</a>'; }).join('') + '</div>' +
+      (R.length ? '<div class="scroll"><table class="rows"><thead><tr>' + cols.map(function (c, i) { return '<th' + (i > 1 ? ' class="l"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">الان ترکیبی با خریدار و فروشنده روی همهٔ پاها نیست.</div>') +
+      (R.length > S.lim ? '<button class="btn more" data-o="more">' + num(R.length - S.lim) + ' ردیف دیگر</button>' : '') +
+      '<p class="note">قیمت هر پا قابل اجراست: پایی که خریده می‌شود با بهترین قیمت فروش و پایی که فروخته می‌شود با بهترین قیمت خرید؛ ردیفی که یکی از پاهایش در صف طرف مقابل خالی است نمی‌آید. سهم پایه با آخرین قیمت خریده می‌شود. ' +
+      'کارمزدها: خرید سهم ' + b(pct(X.FEES.baseBuy, 2, false)) + '، کارمزد اعمال ' + b(pct(X.FEES.exercise, 2, false)) + ' و مالیات تحویل سهم ' + b(pct(X.FEES.sellTax, 1, false)) + ' روی قیمت اعمال (برابر اعداد کهکشان)، کارمزد هر پای اختیار ' + b(pct(X.FEES.optBuy, 3, false)) + ' (فرض، تأییدنشده). ' +
+      'همه‌چیز در سررسید و با اعمال اروپایی حساب شده، برای صندوق‌های اهرمی هم مالیات تحویل لحاظ شده و حجم قابل معامله کوچک‌ترین صف بین پاهاست. این جدول پیشنهاد معامله نیست.</p>');
+  }
+
   /* ---------- router ---------- */
   function render(R, target, A) {
     api = A; el = target; if (timer) { clearInterval(timer); timer = null; }
     var go = function () {
       if (location.hash.indexOf('#/opt') !== 0) return;
       var k = R[1] || '';
-      if (k === '') watch(); else if (k === 'chain') chain(R[2], R[3]); else if (k === 'calc') calc(R[2]); else if (k === 'hist') hist(R[2]); else if (k === 'strat') strat(R[2], R[3]); else if (k === 'cc') cc(); else if (k === 'conv') conv();
+      if (k === '') watch(); else if (k === 'chain') chain(R[2], R[3]); else if (k === 'calc') calc(R[2]); else if (k === 'hist') hist(R[2]); else if (k === 'strat') strat(R[2], R[3]); else if (k === 'cc') cc(); else if (k === 'conv') conv(); else if (k === 'scan') scan(R[2]);
       else el.innerHTML = '<div class="empty">این بخش پیدا نشد.</div>';
     };
     if (!O) { el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن دیده‌بان اختیار معامله از TSETMC…</p></div>'; }
     else go();
     if (!O || Date.now() - Ot > 60000) load(!!O).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select') || !O) go(); }).catch(function (e) { if (!O) el.innerHTML = '<section class="card span12"><div class="empty">دیده‌بان اختیار از TSETMC نرسید (' + esc(e.message || '') + '). <button class="btn sm" data-o="reload">دوباره بخوان</button></div></section>'; });
-    if (!R[1] || R[1] === 'chain' || R[1] === 'cc' || R[1] === 'conv') timer = setInterval(function () { if (!document.hidden && location.hash.indexOf('#/opt') === 0 && !(document.activeElement && document.activeElement.closest('input,select'))) load(true).then(go).catch(function () {}); }, 90000);
+    if (!R[1] || R[1] === 'chain' || R[1] === 'cc' || R[1] === 'conv' || R[1] === 'scan') timer = setInterval(function () { if (!document.hidden && location.hash.indexOf('#/opt') === 0 && !(document.activeElement && document.activeElement.closest('input,select'))) load(true).then(go).catch(function () {}); }, 90000);
   }
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(decodeURIComponent); }
   function redraw() { render(route(), el, api); }
@@ -365,7 +400,7 @@
     if (!el || !el.contains(e.target) || location.hash.indexOf('#/opt') !== 0 || !O) return;
     var t, R = route();
     if ((t = e.target.closest('[data-osort]'))) { var k = t.getAttribute('data-osort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = -1; } watch(); return; }
-    if ((t = e.target.closest('[data-oset] [data-v]'))) { var g = t.parentNode.getAttribute('data-oset'), v = t.getAttribute('data-v'); if (g === 'ct') { S.ct = v; t.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === t); }); runCalc(); return; } S[g] = v; S.lim = 80; watch(); return; }
+    if ((t = e.target.closest('[data-oset] [data-v]'))) { var g = t.parentNode.getAttribute('data-oset'), v = t.getAttribute('data-v'); if (g === 'ct') { S.ct = v; t.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === t); }); runCalc(); return; } if (g === 'mk' || g === 'fee') { if (g === 'mk') S.mk = v; else S.nofee = v === '0'; S.lim = 80; scan(R[2]); return; } S[g] = v; S.lim = 80; watch(); return; }
     if ((t = e.target.closest('[data-ochain] [data-v]'))) { location.hash = '#/opt/chain/' + t.parentNode.getAttribute('data-ochain') + '/' + t.getAttribute('data-v'); return; }
     if ((t = e.target.closest('[data-ostrat] [data-v]'))) { location.hash = '#/opt/strat/' + t.parentNode.getAttribute('data-ostrat') + '/' + t.getAttribute('data-v'); return; }
     if ((t = e.target.closest('[data-opre]'))) { preset(S.sua, S.send, t.getAttribute('data-opre')); strat(S.sua, S.send); return; }
@@ -373,7 +408,7 @@
     if (!(t = e.target.closest('[data-o]'))) return;
     var a = t.getAttribute('data-o');
     if (a === 'reload') { O = null; Ot = 0; redraw(); return; }
-    if (a === 'more') { S.lim += 120; R[1] === 'cc' ? cc() : R[1] === 'conv' ? conv() : watch(); }
+    if (a === 'more') { S.lim += 120; R[1] === 'cc' ? cc() : R[1] === 'conv' ? conv() : R[1] === 'scan' ? scan(R[2]) : watch(); }
     else if (a === 'rate') { var x = rd('or'); S.r = x == null ? null : x / 100; save(); enrich(); redraw(); }
     else if (a === 'rateclr') { S.r = null; save(); enrich(); redraw(); }
     else if (a === 'crun') runCalc();
