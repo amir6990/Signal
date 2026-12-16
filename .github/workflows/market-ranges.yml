@@ -1,0 +1,48 @@
+# Altis range forecasts (Finance Hub's forecast ledger, ported into the dashboard's own engine; Amir, 2026-12-16). Once a day after
+# the close, on the dashboard's own data:
+#   1. reference series read from TSETMC and TGJU (TEDPIX, gold and coins, dollar, tether, euro, dirham) -> market/data/engine/ref.json
+#   2. calibrated 80 % / 95 % ranges for 5 and 20 sessions recorded, due ones graded (append-only)       -> market/data/engine/fcledger/YYYY-MM.json, fc-latest.json, scenario.json
+#   3. walk-forward back-test of the same method (out of sample)                                        -> market/data/engine/fc-backtest.json
+#   4. the forecast page data rebuilt; it shows a range only where step 3 has measured its coverage     -> market/data/forecast.json
+# The method is identical to Finance Hub's (tests/market/test_engine_ranges.mjs checks it). No direction probabilities: none validated.
+name: market-ranges
+on:
+  schedule:
+    - cron: '50 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: market-engine
+  cancel-in-progress: false
+jobs:
+  ranges:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENG: scripts/market/engine
+      OUTD: market/data/engine
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node tests/forecast/test_scenario.js
+      - name: reference series
+        run: mkdir -p "$OUTD" && node "$ENG/ref.mjs" "$OUTD/ref.json"
+      - name: range ledger and walk-forward back-test
+        run: |
+          node "$ENG/fc/ledger.mjs"
+          node "$ENG/fc/walkforward.mjs"
+      - name: rebuild the forecast page data and run its tests
+        run: |
+          node scripts/market/forecast.mjs
+          node tests/market/test_market_forecast.mjs
+          node tests/market/test_engine_ref.mjs
+      - name: publish (data only)
+        run: |
+          git config user.name "market-ranges"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUTD/ref.json" "$OUTD/fcledger" "$OUTD/fc-latest.json" "$OUTD/fc-backtest.json" "$OUTD/scenario.json" market/data/forecast.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          node "$ENG/desk/status.mjs" guard-ranges
+          git commit -q -m "data: Altis range forecasts $(date -u +%F) [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done

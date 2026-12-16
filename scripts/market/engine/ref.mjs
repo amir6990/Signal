@@ -41,20 +41,24 @@ export function parseIndex(j) {
 async function tgju(key) {
   let err;
   for (const base of TGJU) {
-    try { const rows = parseTgju(await getJson(base + encodeURIComponent(key) + '?lang=fa&order_dir=desc&start=0&length=6000')); if (rows.length) return rows; err = new Error('no rows'); }
+    try { const rows = parseTgju(await getJson(base + encodeURIComponent(key) + '?lang=fa&order_dir=desc&start=0&length=10000')); if (rows.length) return rows; err = new Error('no rows'); }
     catch (e) { err = e; }
   }
   throw err;
 }
 const index = async () => { const rows = parseIndex(await getJson(TSE + 'Index/GetIndexB2History/32097828799138957')); if (!rows.length) throw new Error('no rows'); return rows; };
 
+// the other TGJU series the range forecasts pool (the same lists Finance Hub's gold and FX stores carry); geram18 and the dollar are gold18 and usd
+export const EXTRA = { gold: ['ons', 'geram24', 'mesghal', 'sekee', 'sekeb', 'nim', 'rob', 'gerami', 'silver_999'], fx: ['crypto-tether-irr', 'price_eur', 'price_aed'] };
 // merge new rows into old ones: a date present in the new read replaces the old value
 export function mergeRows(old, add) { const m = new Map(old || []); for (const [d, c] of add || []) m.set(d, c); return [...m.entries()].sort((a, b) => a[0] - b[0]); }
 
 async function main() {
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
   const S = { tedpix: index, gold18: () => tgju('geram18'), usd: () => tgju('price_dollar_rl') };
-  const out = { v: 1, builtAt: new Date().toISOString(), src: { tedpix: 'TSETMC GetIndexB2History', gold18: 'TGJU geram18', usd: 'TGJU price_dollar_rl' }, read: {}, series: {} };
+  const src = { tedpix: 'TSETMC GetIndexB2History', gold18: 'TGJU geram18', usd: 'TGJU price_dollar_rl' };
+  for (const sym of [...EXTRA.gold, ...EXTRA.fx]) { S['g:' + sym] = () => tgju(sym); src['g:' + sym] = 'TGJU ' + sym; }
+  const out = { v: 1, builtAt: new Date().toISOString(), src, read: {}, series: {} };
   let ok = 0;
   for (const [k, f] of Object.entries(S)) {
     const old = prev && prev.series && prev.series[k];
