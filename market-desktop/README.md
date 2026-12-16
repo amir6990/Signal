@@ -16,9 +16,19 @@ Windows application of the market platform (`market/`, https://amir6990.github.i
   published `hub/data/codal.json` (newer record per symbol wins), shows the app's own status and last read, and reads a symbol on the
   spot when its page is opened. `market/forecast.js` («پیش‌بینی») reads the same store to show trailing EPS, P/E and the newest
   letter beside each order, as context only. Menu: «خواندن کدال همین حالا». Codal answers only from an Iranian IP (VPN off). Nothing is published.
+- **Codal history backfill** (`history.js`, menu «بازخوانی صورت‌های مالی کدال»): reads, once, every listed company's income
+  statements published since 1399/01/01, for testing fundamental signals with only what was known on each past day. Companies from
+  `market/data/all.json` (largest market value first, funds left out); for each, its statement letters from search.codal.ir (first
+  the query narrowed to statements, `Category=1&LetterType=6` as codalpy uses, kept only if ≥80% of results are statement titles,
+  else the full list filtered by title); the FIRST letter published per (company, period end, consolidated/separate); its income
+  statement page (SheetId=1) kept as rows with labels and numbers by period end, plus Finance Hub's trailing EPS. Newest first.
+  Shares codal.js's request line (one request, 2.5 s apart). Three failures in a row pause it 15 min; a company whose list fails
+  3 times is set aside and named. State in `userData/codal-history/state.json`, one line per statement in `statements.ndjson`;
+  it carries on after the app is closed and reopened. The PC is kept from sleeping while it runs; the taskbar shows progress.
+  «ذخیرهٔ فایل برای ارسال» writes one `.ndjson.gz` (a first line describing the run, then the statements). Nothing is sent anywhere.
 - Own appId (`ir.amir.marketwatch`), install folder and settings, so it installs beside Finance Hub.
 - Updates of the app shell: `.github/workflows/market-desktop-release.yml` builds on every change to `market-desktop/` and publishes
   to the fixed tag `market-desktop-latest`; installed copies check 15 s after start and every 6 h. Version 1.0.<run number>.
 - Keys: F5 reload, Ctrl+Shift+R reload without cache, Alt+Home home, Alt+←/→ back/forward, Ctrl+= / Ctrl+- zoom, F11 full screen.
   Alt shows the menu.
-- Tests: `npm test` (rules, the Codal reader against a fake Codal, the fundamental page with and without the app).
+- Tests: `npm test` (rules, the Codal reader against a fake Codal, the fundamental page with and without the app, the history backfill against a fake Codal).

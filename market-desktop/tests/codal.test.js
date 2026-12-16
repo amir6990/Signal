@@ -42,7 +42,7 @@ function memStore() { const S = {}; return { get: (k, d) => (k in S ? S[k] : d),
 
 (async () => {
   const calls = [], st = memStore(); let changed = 0;
-  const C = M.create({ fetch: fakeFetch(calls), store: st, version: '1.0.9', onChange: () => changed++ });
+  const C = M.create({ fetch: fakeFetch(calls), store: st, version: '1.0.9', gap: 0, onChange: () => changed++ });
   C._watch.CFG.gap = 0; C._codal._cfg.gap = 0;            // no 2.5 s pauses in the test
 
   // 2. host guard: the reader fetches Codal and nothing else
@@ -68,7 +68,7 @@ function memStore() { const S = {}; return { get: (k, d) => (k in S ? S[k] : d),
   // 5. Codal not answering (no internet, or a VPN): reach no, a reason, nothing invented
   const C2calls = [];
   globalThis.Hub = {}; Object.keys(require.cache).forEach((p) => { if (/vendor[\\/]codal/.test(p)) delete require.cache[p]; });
-  const st2 = memStore(), C2 = M.create({ fetch: fakeFetch(C2calls, { down: true }), store: st2 });
+  const st2 = memStore(), C2 = M.create({ fetch: fakeFetch(C2calls, { down: true }), store: st2, gap: 0 });
   await C2.now();
   const s2 = C2.status();
   ok(s2.reach === 'no' && /جواب نداد/.test(s2.why) && !s2.lastOk && s2.symbols === 0, 'unreachable: reach no, the reason, no data');

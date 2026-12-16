@@ -5,11 +5,12 @@
  * Separate from Finance Hub: its own appId, install folder, settings and release (tag market-desktop-latest). */
 'use strict';
 
-const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const R = require('./rules.js');
 const Codal = require('./codal.js');
+const History = require('./history.js');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -21,6 +22,8 @@ let updater = null;
 let updReady = null;
 let retryTimer = null;
 let codal = null;
+let history = null;
+let awake = null;
 
 // ---- window size and place survive a restart ----
 const WFILE = () => path.join(app.getPath('userData'), 'window.json');
@@ -98,6 +101,13 @@ function buildMenu() {
       { label: 'جلو', accelerator: 'Alt+Right', click: () => { const w = wc(); if (w && w.navigationHistory.canGoForward()) w.navigationHistory.goForward(); } },
       { type: 'separator' },
       { label: 'خواندن کدال همین حالا', click: () => codalNow() },
+      { label: 'بازخوانی صورت‌های مالی کدال', submenu: [
+        { label: 'شروع یا ادامه…', click: () => historyStart() },
+        { label: 'توقف موقت', click: () => { if (history) { history.pause(); historyInfo(); } } },
+        { label: 'وضعیت', click: () => historyInfo() },
+        { label: 'ذخیرهٔ فایل برای ارسال…', click: () => historyExport() },
+        { label: 'باز کردن پوشه', click: () => shell.openPath(path.join(app.getPath('userData'), 'codal-history')) }
+      ] },
       { label: 'بررسی نسخهٔ تازهٔ برنامه', click: () => checkNow() },
       { label: 'باز کردن در مرورگر', click: () => { const w = wc(); shell.openExternal(w && R.inside(w.getURL()) && !w.getURL().startsWith('file:') ? w.getURL() : R.SITE); } },
       { type: 'separator' },
@@ -160,6 +170,65 @@ function setupCodal() {
   ipcMain.handle('codal:now', (e) => (fromPlatform(e) ? codal.now().then(() => codal.status()) : null));
   if (!process.env.MKT_SMOKE) codal.start();
 }
+// ---- Codal history (history.js): every company's past income statements, started by the user from the menu ----
+function setupHistory() {
+  history = History.create({
+    req: codal.req, codal: codal._codal, version: app.getVersion(),
+    fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
+    dir: path.join(app.getPath('userData'), 'codal-history'),
+    onChange: historyShown
+  });
+  if (!process.env.MKT_SMOKE) history.resume();
+  historyShown();
+}
+// the taskbar button shows how far it is; the computer does not go to sleep while it runs
+function historyShown() {
+  if (!history) return;
+  const s = history.status(), on = s.on && s.phase !== 'done';
+  if (win && !win.isDestroyed()) win.setProgressBar(on ? Math.max(0.01, s.share) : -1, { mode: s.pausedUntil ? 'paused' : 'normal' });
+  if (on && awake == null) awake = powerSaveBlocker.start('prevent-app-suspension');
+  if (!on && awake != null) { powerSaveBlocker.stop(awake); awake = null; }
+}
+function hours(sec) { if (!(sec > 0)) return '—'; const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return (h ? h + ' ساعت و ' : '') + m + ' دقیقه'; }
+const PHASE = { idle: 'شروع نشده', list: 'گام ۱ از ۲: فهرست صورت‌های مالی هر شرکت', read: 'گام ۲ از ۲: خواندن صورت‌های مالی', done: 'تمام شد' };
+function historyText(s) {
+  const L = ['وضعیت: ' + (PHASE[s.phase] || s.phase) + (s.phase !== 'done' && !s.on && s.phase !== 'idle' ? ' (متوقف)' : '')];
+  if (s.companies) L.push('شرکت‌ها: ' + s.listed + ' از ' + s.companies + ' فهرست شد');
+  if (s.statements) L.push('صورت‌های مالی: ' + (s.read + s.noData) + ' از ' + s.statements + ' خوانده شد (' + s.read + ' با جدول، ' + s.noData + ' بی‌جدول، ' + s.failed + ' باز نشد)');
+  if (s.phase !== 'done' && s.phase !== 'idle') L.push('زمان باقی‌مانده (تخمینی از سرعت همین حالا): ' + hours(s.etaSec));
+  if (s.pausedUntil) L.push('کدال سه بار پشت‌سرهم جواب نداد؛ ۱۵ دقیقه بعد دوباره تلاش می‌کند. آخرین خطا: ' + (s.why || ''));
+  if (s.skipped && s.skipped.length) L.push('شرکت‌هایی که فهرستشان باز نشد: ' + s.skipped.join('، '));
+  return L.join('\n');
+}
+function historyStart() {
+  const w = win && !win.isDestroyed() ? win : null;
+  if (!history) return;
+  const s = history.status();
+  if (s.phase === 'done') return historyInfo();
+  dialog.showMessageBox(w, { type: 'question', title: TITLE, buttons: ['شروع', 'انصراف'], defaultId: 0, cancelId: 1,
+    message: s.phase === 'idle' ? 'بازخوانی صورت‌های مالی همهٔ شرکت‌ها از کدال شروع شود؟' : 'بازخوانی صورت‌های مالی ادامه پیدا کند؟',
+    detail: 'صورت سود و زیان هر شرکت از ۱۳۹۹ به بعد، صفحه‌به‌صفحه و با فاصلهٔ ۲.۵ ثانیه خوانده می‌شود؛ این کار چند ساعت تا بیش از یک روز طول می‌کشد.\n' +
+      'فیلترشکن باید خاموش باشد و برنامه باز بماند. تا وقتی کار ادامه دارد، رایانه به خواب نمی‌رود. اگر برنامه را ببندید، دفعهٔ بعد از همان‌جا ادامه می‌دهد.\n' +
+      'چیزی به جایی فرستاده نمی‌شود؛ در پایان از همین منو «ذخیرهٔ فایل برای ارسال» را بزنید.' })
+    .then((r) => { if (r.response === 0) { history.start(); historyShown(); } }).catch(() => {});
+}
+function historyInfo() {
+  const w = win && !win.isDestroyed() ? win : null;
+  if (!history) return;
+  dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'بازخوانی صورت‌های مالی کدال', detail: historyText(history.status()) }).catch(() => {});
+}
+function historyExport() {
+  const w = win && !win.isDestroyed() ? win : null;
+  if (!history) return;
+  const d = new Date(), name = 'codal-history-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.ndjson.gz';
+  dialog.showSaveDialog(w, { title: TITLE, defaultPath: path.join(app.getPath('desktop'), name), filters: [{ name: 'gzip', extensions: ['gz'] }] }).then((r) => {
+    if (r.canceled || !r.filePath) return;
+    const size = history.export(r.filePath);
+    dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'فایل ذخیره شد.', detail: r.filePath + '\n' + (size / 1048576).toFixed(1) + ' مگابایت' }).catch(() => {});
+    shell.showItemInFolder(r.filePath);
+  }).catch((e) => dialog.showMessageBox(w, { type: 'warning', title: TITLE, message: 'فایل ذخیره نشد.', detail: String(e && e.message || e) }).catch(() => {}));
+}
+
 function codalNow() {
   const w = win && !win.isDestroyed() ? win : null;
   if (!codal) return;
@@ -186,8 +255,9 @@ app.whenReady().then(() => {
   buildMenu();
   setupCodal();
   createMain();
+  setupHistory();
   if (!process.env.MKT_SMOKE) updater = setupUpdates();
 });
 
-app.on('before-quit', () => { quitting = true; if (codal) codal.stop(); });
+app.on('before-quit', () => { quitting = true; if (history) history._save(); if (codal) codal.stop(); });
 app.on('window-all-closed', () => app.quit());
