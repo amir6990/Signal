@@ -1,0 +1,267 @@
+/* دیده‌بان بازار · پیش‌بینی: the validated forecasts of the Finance Hub engines in one place, with an Excel export.
+ * Route #/fc. One file, data/forecast.json (scripts/market/forecast.mjs), built from the hub's own published files:
+ *   Action desk (hub/data/actiondesk.json)   buy orders and the allocation rule that passed a walk-forward test after cost in
+ *                                            every era, and the calibrated buy-queue / sell-queue warnings
+ *   AMMIM (hub/data/ammim.json)              per-asset forecasts of the model cells whose holdout test approved them
+ *                                            (stocks, equity funds, gold and coins, currencies, oil and metals, world, index)
+ *   FHS ranges (hub/data/fc-latest.json)     80% and 95% ranges, shown only with their measured coverage
+ * Nothing is added here: no rule, threshold or probability is made by this page. Codal figures (trailing EPS, P/E, the
+ * newest letter) are shown beside an order as context; no model was tested with them, and the page says so.
+ * Main tabs show only what is valid now. Method, validation tables, the no-signal reasons and the history sit under «بیشتر». */
+(function () {
+  'use strict';
+  var M = window.MK, J = window.MKJ; if (!M) return;
+  var fa = M.fa, num = M.num, pct = M.pct, esc = M.esc, tone = M.tone, b = M.b, toman = M.toman;
+  var F = null, Fload = null, Ft = 0, api = null, el = null;
+  var S = { tab: 'ord', fam: 'stock', h: 5, q: '', lim: 80, qk: 'bq', open: {}, more: 'val' };
+  var NA = '<span class="muted">—</span>';
+  var TABS = [['ord', 'دستورهای اجرایی'], ['q', 'صف خرید و فروش'], ['fc', 'پیش‌بینی دارایی‌ها'], ['idx', 'شاخص'], ['more', 'بیشتر']];
+  var FAMS = [['stock', 'سهام'], ['eqfund', 'صندوق سهامی و شاخصی'], ['gold', 'طلا و سکه'], ['fx', 'ارز'], ['cmdty', 'نفت و فلزات'], ['world', 'جهانی']];
+
+  /* ---------- data ---------- */
+  function load(force) {
+    if (F && !force && Date.now() - Ft < 120000) return Promise.resolve(F);
+    if (Fload) return Fload;
+    Fload = M.get('forecast.json').then(function (j) { F = j; Ft = Date.now(); Fload = null; return j; }, function (e) { Fload = null; throw e; });
+    return Fload;
+  }
+  // Codal: what the desktop app in Iran read (published copy, and the app's own reader when the page runs inside it)
+  var APP = window.mktApp && typeof window.mktApp.codal === 'function' ? window.mktApp : null;
+  var C = null, Cload = null, Ct = 0;
+  function nk(s) { return String(s == null ? '' : s).replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); }).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[‌‍‎‏ـ\s\-–—_]/g, ''); }
+  function getJ(f) { return fetch('../hub/data/' + f + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function loadC() {
+    if (C && Date.now() - Ct < 300000) return Promise.resolve(C);
+    if (Cload) return Cload;
+    Cload = Promise.all([getJ('codal.json').catch(function () { return null; }), APP ? Promise.resolve().then(function () { return APP.codal(); }).catch(function () { return null; }) : null]).then(function (a) {
+      var S1 = a[0] && a[0].stores && a[0].stores['hub.codal.v1'], AS = a[1] && a[1].store, by = {};
+      if (S1 && S1.data) Object.keys(S1.data).forEach(function (k) { by[nk(k)] = S1.data[k]; });
+      if (AS && AS.data) Object.keys(AS.data).forEach(function (k) { var E = AS.data[k], kk = nk(k); if (E && (!by[kk] || (E.at || 0) >= (by[kk].at || 0))) by[kk] = E; });
+      C = { by: by, n: Object.keys(by).length }; Ct = Date.now(); Cload = null; return C;
+    }, function () { Cload = null; return null; });
+    return Cload;
+  }
+  function codalUrl(u) { u = String(u || ''); return /^https:\/\/(www\.)?codal\.ir\//i.test(u) ? u : ''; }
+  // Codal context of one symbol: trailing EPS, P/E at today's price, newest letter, a statement letter in the last 7 days
+  function cx(sym, price) {
+    var E = C && C.by[nk(sym)]; if (!E) return null;
+    var L = (E.letters || []).slice().sort(function (x, y) { return String(y.t || '').localeCompare(String(x.t || '')); }), last = L[0] || null;
+    var ttm = E.eps && E.eps.ok !== false && typeof E.eps.ttm === 'number' ? E.eps.ttm : null;
+    var now = J ? J.jd(J.toJ(J.gd(today()))) : null, st7 = false;
+    if (J && now != null) L.forEach(function (l) { var d = J.jd(String(l.t || '').slice(0, 10)); if (d != null && now - d <= 7 && /صورت|اطلاعات و صورت/.test(l.title || '')) st7 = true; });
+    return { ttm: ttm, pe: ttm > 0 && price > 0 ? price / ttm : null, last: last, st7: st7, url: E.eps && codalUrl(E.eps.url) };
+  }
+  function today() { var d = new Date(Date.now() + 3.5 * 36e5); return d.getUTCFullYear() * 1e4 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); }
+  function row(sym) { try { return api && api.bySym(sym); } catch (e) { return null; } }
+  function asOf() { try { return api && api.asOf && api.asOf(); } catch (e) { return null; } }
+  // the desk's orders are for the session after its data date: valid on the data day itself, and during that next session
+  function deskLive() {
+    var d = F && F.src && F.src.desk; if (!d || !J) return false;
+    var D = J.jd(d.dataThrough), a = asOf(); if (D == null) return false;
+    if (!a || !a.jdate) return true;
+    var A = J.jd(a.jdate); if (A == null) return true;
+    if (A <= D) return true;
+    return A === J.nextTrading(D) && !!a.open;
+  }
+
+  /* ---------- small pieces ---------- */
+  function boot(t) { return '<div class="boot"><div class="spin"></div><p>' + (t || 'در حال خواندن…') + '</p></div>'; }
+  function card(span, title, sub, body, tools) { return '<section class="card ' + span + '"><div class="hd"><h2>' + title + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + (tools || '') + '</div>' + body + '</section>'; }
+  function jdt(n) { if (!n || !J) return '—'; var x = J.gd(n); return x == null ? '—' : fa(J.toJ(x)); }
+  function symCell(sym, ins, name) { var r = row(sym); ins = ins || (r && r.ins); name = name || (r && r.n) || ''; return (ins ? '<a class="symlink" href="#/sym/' + esc(ins) + '">' : '<span>') + '<span class="sym">' + esc(sym) + '</span>' + (name ? '<span class="sn">' + esc(name) + '</span>' : '') + (ins ? '</a>' : '</span>'); }
+  function pr(v) { return typeof v === 'number' && isFinite(v) ? b(num(v)) : NA; }
+  function p0(v) { return typeof v === 'number' && isFinite(v) ? b(pct(v, 0, false)) : NA; }
+  function list(a) { return (a || []).length ? '<ul class="fcl">' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; }
+  function tbl(cols, rows, extra) {
+    return '<div class="scroll"><table class="rows"><thead><tr>' + cols.map(function (c) { return '<th' + (c.l ? ' class="l"' : '') + '>' + c.h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r, i) { return '<tr>' + cols.map(function (c) { return '<td' + (c.l ? ' class="l"' : '') + '>' + c.f(r, i) + '</td>'; }).join('') + '</tr>' + (extra ? extra(r, i, cols.length) : ''); }).join('') + '</tbody></table></div>';
+  }
+  function famFa(f) { return (F && F.fam && F.fam[f] && F.fam[f].fa) || f; }
+
+  /* ---------- tab: orders ---------- */
+  function orders() {
+    var live = deskLive(), O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; });
+    var cols = [
+      { h: 'نماد', f: function (o) { return o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
+      { h: 'دستور', f: function (o) { return esc(o.act || ''); } },
+      { h: 'بازهٔ ورود', l: 1, f: function (o) { return o.entry ? b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)) : NA; } },
+      { h: 'قیمت اکنون', l: 1, f: function (o) { var r = row(o.sym); if (!r || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالای بازه</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; } },
+      { h: 'خروج', f: function (o) { return o.kind === 'alloc' ? esc(o.when || '') : 'پس از ' + b(fa(o.horizon)) + ' جلسه'; } },
+      { h: 'حد ضرر', l: 1, f: function (o) { return o.kind === 'alloc' ? NA : o.stop ? pr(o.stop) : '<span class="muted">زمانی</span>'; } },
+      { h: 'هدف', l: 1, f: function (o) { return o.tgt && o.tgt.length ? o.tgt.map(function (t) { return b(num(t)); }).join('، ') : NA; } },
+      { h: 'بازده خالص مورد انتظار', l: 1, f: function (o) { return o.exp ? b(pct(o.exp.m, 1), tone(o.exp.m)) + ' <span class="dim">(' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')</span>' : NA; } },
+      { h: 'نسبت سود به زیان', l: 1, f: function (o) { return typeof o.rr === 'number' ? b(num(o.rr, 2)) : NA; } },
+      { h: 'احتمال اجرا', l: 1, f: function (o) { return p0(o.fill); } },
+      { h: 'کدال (زمینه)', f: function (o) { if (o.kind === 'alloc') return NA; var r = row(o.sym), c = cx(o.sym, r && r.p); if (!c) return '<span class="dim">نرسیده</span>'; return (c.pe ? 'P/E ' + b(num(c.pe, 1)) : 'EPS ' + (c.ttm != null ? b(num(c.ttm)) : '—')) + (c.st7 ? ' <span class="accent">صورت مالی تازه</span>' : ''); } },
+      { h: '', f: function (o, i) { return '<button class="btn sm" data-fc="open" data-k="o' + i + '">' + (S.open['o' + i] ? 'بستن' : 'جزئیات') + '</button>'; } }];
+    var extra = function (o, i, n) {
+      if (!S.open['o' + i]) return '';
+      var r = row(o.sym), c = o.kind === 'alloc' ? null : cx(o.sym, r && r.p);
+      var w = o.weights ? '<p><b>وزن‌ها:</b> ' + o.weights.map(function (x) { return esc(x[0]) + ' ' + b(pct(x[1], 0, false)); }).join('، ') + '</p>' : '';
+      var cc = c ? '<p><b>کدال (زمینه؛ در مدل آزموده نشده):</b> EPS چهار فصل اخیر ' + (c.ttm != null ? b(num(c.ttm)) : '—') + (c.pe ? '، P/E ' + b(num(c.pe, 1)) : '') + (c.last ? '، آخرین نامه: ' + (codalUrl(c.last.url) ? '<a href="' + esc(codalUrl(c.last.url)) + '" target="_blank" rel="noopener">' + esc(c.last.title) + '</a>' : esc(c.last.title)) + ' <span class="dim">' + esc(fa(String(c.last.t || '').slice(0, 16))) + '</span>' : '') + '</p>' : '';
+      return '<tr class="fcx"><td colspan="' + n + '">' + w +
+        (o.why && o.why.length ? '<p><b>چرا:</b></p>' + list(o.why) : '') +
+        (o.confirm ? '<p><b>تأیید:</b> ' + esc(o.confirm) + '</p>' : '') + (o.invalid ? '<p><b>ابطال:</b> ' + esc(o.invalid) + '</p>' : '') +
+        (o.risks && o.risks.length ? '<p><b>ریسک‌ها:</b></p>' + list(o.risks) : '') + cc +
+        '<p class="dim">اعتبارسنجی: ' + esc(o.validation || '—') + (o.prob != null ? ' · احتمال صف خرید ۵ جلسه ' + pct(o.prob, 0, false) : '') + (o.liq ? ' · نقدشوندگی روزانه ' + toman(o.liq) : '') + '</p></td></tr>';
+    };
+    var d = F.src && F.src.desk;
+    return card('span12', 'دستورهای اجرایی', d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', tbl(cols, O, extra));
+  }
+
+  /* ---------- tab: queues ---------- */
+  function queues() {
+    var Q = (F.queue && F.queue[S.qk]) || [], up = S.qk === 'bq';
+    var t = '<div class="tabs" data-fcq>' + [['bq', 'احتمال صف خرید'], ['sq', 'احتمال صف فروش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.qk === x[0] ? 'on' : '') + '">' + x[1] + ' (' + fa((F.queue[x[0]] || []).length) + ')</button>'; }).join('') + '</div>';
+    var cols = [
+      { h: 'نماد', f: function (o) { return symCell(o.sym, o.ins, o.n); } },
+      { h: 'گروه', f: function (o) { return '<span class="dim">' + esc(o.ind || '') + '</span>'; } },
+      { h: 'احتمال در ۵ جلسه', l: 1, f: function (o) { return b(pct(o.prob, 0, false), up ? 'good' : 'crit'); } },
+      { h: 'احتمال در جلسهٔ بعد', l: 1, f: function (o) { return p0(o.prob1); } },
+      { h: 'نقدشوندگی روزانه', l: 1, f: function (o) { return o.liq ? b(toman(o.liq)) : NA; } },
+      { h: 'هشدار', f: function (o) { return '<span class="dim">' + esc((o.risks && o.risks[0]) || (up ? 'هشدار است، دستور خرید نیست' : 'اگر دارید، ممکن است چند جلسه نتوانید بفروشید')) + '</span>'; } }];
+    var d = F.src && F.src.desk;
+    return card('span12', 'صف خرید و فروش', d ? 'احتمال واسنجی‌شده از ۱۴۰۰ · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', t + tbl(cols, Q.slice(0, S.lim)) + (Q.length > S.lim ? '<button class="btn more" data-fc="more">نمایش بیشتر</button>' : ''));
+  }
+
+  /* ---------- tab: asset forecasts ---------- */
+  function fcRows() {
+    var q = nk(S.q);
+    return (F.fc || []).filter(function (r) { return r.fam === S.fam && r.h === S.h && (!q || nk(r.sym).indexOf(q) >= 0); });
+  }
+  function assets() {
+    var fams = FAMS.filter(function (x) { return (F.fc || []).some(function (r) { return r.fam === x[0]; }); });
+    var tools = '<div class="tools"><div class="chips">' + fams.map(function (x) { return '<button class="chip' + (S.fam === x[0] ? ' on' : '') + '" data-fcf="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="tabs" data-fch>' + [5, 20].map(function (h) { return '<button data-v="' + h + '" class="' + (S.h === h ? 'on' : '') + '">' + fa(h) + ' جلسه</button>'; }).join('') + '</div>' +
+      '<input id="fcq" type="search" placeholder="نماد یا دارایی" value="' + esc(S.q) + '"></div>';
+    var R = fcRows(), am = R.filter(function (r) { return r.model !== 'FHS'; }), fh = R.filter(function (r) { return r.model === 'FHS'; });
+    var has = function (k) { return am.some(function (r) { return r[k] != null; }); };
+    var cols = [{ h: 'دارایی', f: function (r) { return r.fam === 'stock' || r.fam === 'eqfund' ? symCell(r.sym) : '<span class="sym">' + esc(r.sym) + '</span>'; } },
+      { h: 'قیمت پایه', l: 1, f: function (r) { return pr(r.px); } }, { h: 'تاریخ داده', f: function (r) { return '<span class="dim">' + jdt(r.d) + '</span>'; } }];
+    if (has('up')) cols.push({ h: 'احتمال رشد / افت', l: 1, f: function (r) { return r.up != null ? b(pct(r.up, 0, false), 'good') + ' / ' + b(pct(r.dn, 0, false), 'crit') : NA; } });
+    if (has('q')) cols.push({ h: 'قیمت محتمل (۱۰٪ · میانه · ۹۰٪)', l: 1, f: function (r) { return r.q ? b(num(r.q[0]) + ' · ' + num(r.q[1]) + ' · ' + num(r.q[2])) : NA; } });
+    if (has('hi')) cols.push({ h: 'سقف و کف محتمل', l: 1, f: function (r) { return r.hi != null ? b(num(r.hi)) + ' / ' + b(num(r.lo)) : NA; } });
+    if (has('bot')) cols.push({ h: 'احتمال کف / سقف', l: 1, f: function (r) { return r.bot != null ? b(pct(r.bot, 0, false)) + ' / ' + b(pct(r.top, 0, false)) + ' <span class="dim">(پایه ' + pct(r.bot0, 0, false) + ' / ' + pct(r.top0, 0, false) + ')</span>' : NA; } });
+    if (has('tp')) cols.push({ h: 'هدف پیش از حد ضرر', l: 1, f: function (r) { return r.tp != null ? b(pct(r.tp, 0, false)) + ' <span class="dim">(پایه ' + pct(r.tp0, 0, false) + ')</span><br><span class="dim">هدف ' + num(r.tgt) + ' · ضرر ' + num(r.stop) + '</span>' : NA; } });
+    if (has('ev')) cols.push({ h: 'ارزش مورد انتظار مدل', l: 1, f: function (r) { return r.ev != null ? b(pct(r.ev * (r.s || 0), 1), tone(r.ev)) : NA; } });
+    if (has('dd')) cols.push({ h: 'ریسک افت شدید', l: 1, f: function (r) { return r.dd != null ? b(pct(r.dd, 0, false), r.dd > r.dd0 ? 'crit' : '') + ' <span class="dim">(پایه ' + pct(r.dd0, 0, false) + '، زیر ' + num(r.ddAt) + ')</span>' : NA; } });
+    var fcols = [{ h: 'دارایی', f: function (r) { return '<span class="sym">' + esc(r.sym) + '</span>'; } }, { h: 'قیمت پایه', l: 1, f: function (r) { return pr(r.px); } },
+      { h: 'بازهٔ ۸۰٪', l: 1, f: function (r) { return b(num(r.p80[0]) + ' تا ' + num(r.p80[1])); } }, { h: 'بازهٔ ۹۵٪', l: 1, f: function (r) { return b(num(r.p95[0]) + ' تا ' + num(r.p95[1])); } },
+      { h: 'پوشش واقعی ۸۰ / ۹۵', l: 1, f: function (r) { return b(pct(r.cov80, 0, false) + ' / ' + pct(r.cov95, 0, false)) + ' <span class="dim">(' + fa(r.n) + ' مورد)</span>'; } },
+      { h: 'اعتبار تا', f: function (r) { return '<span class="dim">' + jdt(r.exp) + '</span>'; } }];
+    var body = tools + (am.length ? tbl(cols, am.slice(0, S.lim)) + (am.length > S.lim ? '<button class="btn more" data-fc="more">نمایش بیشتر</button>' : '') : '') +
+      (fh.length ? '<h3 class="fch">بازه‌های قیمت (FHS)</h3>' + tbl(fcols, fh) : '') +
+      (!am.length && !fh.length ? '<div class="empty">برای این گروه و این افق، پیش‌بینی تأییدشده‌ای نیست.</div>' : '') +
+      '<p class="note">فقط خروجی خانه‌هایی از مدل که آزمون بیرون از نمونه را گذرانده‌اند. «پایه» نرخ عادی همان رویداد است. «ارزش مورد انتظار مدل» عدد خود مدل است و با معامله آزموده نشده؛ دستور نیست.</p>';
+    return card('span12', 'پیش‌بینی دارایی‌ها', famFa(S.fam) + ' · افق ' + fa(S.h) + ' جلسه', body);
+  }
+
+  /* ---------- tab: index ---------- */
+  function index() {
+    var X = F.index || [], am = X.filter(function (r) { return r.model === 'AMMIM'; }), fh = X.filter(function (r) { return r.model === 'FHS'; });
+    var st = am.map(function (r) { return '<div class="stat"><div class="t">' + esc(r.sym) + ' · ' + fa(r.h) + ' جلسه</div><div class="v">' + b(num(r.lo)) + ' تا ' + b(num(r.hi)) + '</div><div class="s">کف و سقف محتمل · پایه ' + num(r.px) + ' · دادهٔ ' + jdt(r.d) + '</div></div>'; }).join('') +
+      fh.map(function (r) { return '<div class="stat"><div class="t">' + esc(r.sym) + ' · بازهٔ ۸۰٪ ' + fa(r.h) + ' جلسه</div><div class="v">' + b(num(r.p80[0])) + ' تا ' + b(num(r.p80[1])) + '</div><div class="s">۹۵٪: ' + num(r.p95[0]) + ' تا ' + num(r.p95[1]) + ' · پوشش واقعی ' + pct(r.cov80, 0, false) + ' · تا ' + jdt(r.exp) + '</div></div>'; }).join('');
+    return card('span12', 'پیش‌بینی شاخص', '', X.length ? '<div class="stats">' + st + '</div><p class="note">کف و سقف محتمل از مدل AMMIM (خانهٔ تأییدشدهٔ شاخص، افق ۵ جلسه). بازه‌های ۸۰ و ۹۵ درصد از مدل FHS با پوشش واقعی‌شان در گذشته. هیچ‌کدام جهت بازار را پیش‌بینی نمی‌کند.</p>' : '<div class="empty">پیش‌بینی معتبری برای شاخص در دسترس نیست.</div>');
+  }
+
+  /* ---------- tab: more (method, validation, reasons, history, options) ---------- */
+  function more() {
+    var t = '<div class="tabs" data-fcm>' + [['val', 'اعتبار مدل‌ها'], ['no', 'نمادهای بدون سیگنال'], ['log', 'سابقه'], ['opt', 'اختیار معامله'], ['src', 'منبع و روش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.more === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var body = '';
+    if (S.more === 'val') {
+      var era = { pre: 'پیش از ۱۴۰۰', y1400: 'از ۱۴۰۰', m12: '۱۲ ماه اخیر' };
+      body = '<h3 class="fch">قاعده‌های میز اقدام (آزمون رو‌به‌جلو، پس از هزینه)</h3>' + tbl([{ h: 'قاعده', f: function (m) { return esc(m.name); } }, { h: 'دوره', f: function (m) { return (m.eras || []).map(function (e) { return esc(era[e.era] || e.era); }).join('<br>'); } },
+        { h: 'تعداد', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(num(e.n)); }).join('<br>'); } }, { h: 'موفق', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(pct(e.hit, 0, false)); }).join('<br>'); } },
+        { h: 'میانگین خالص', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(pct(e.avg, 1), tone(e.avg)); }).join('<br>'); } }, { h: 'بیشترین افت', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(pct(e.dd, 0)); }).join('<br>'); } },
+        { h: 'توقف', f: function (m) { return '<span class="dim fcw">' + esc(m.stop || '') + '</span>'; } }], F.models || []) +
+        '<h3 class="fch">خانه‌های مدل AMMIM (آزمون بیرون از نمونه)</h3>' + tbl([{ h: 'گروه', f: function (c) { return esc(c.famFa); } }, { h: 'افق', l: 1, f: function (c) { return b(fa(c.h)); } }, { h: 'هدف', f: function (c) { return esc(c.tFa); } },
+        { h: 'وضعیت', f: function (c) { return c.st === 'approved' ? '<span class="good">تأیید</span>' : c.st === 'trial' ? '<span class="muted">آزمایشی</span>' : c.st === 'rejected' ? '<span class="crit">رد</span>' : '<span class="dim">بدون مدل</span>'; } },
+        { h: 'مهارت بیرون از نمونه', l: 1, f: function (c) { return c.skill != null ? b(num(c.skill, 3), tone(c.skill)) : NA; } }, { h: 'p', l: 1, f: function (c) { return c.p != null ? b(num(c.p, 3)) : NA; } },
+        { h: 'نمونه', l: 1, f: function (c) { return c.nH != null ? b(num(c.nH)) : NA; } }], (F.cells || []).filter(function (c) { return c.st !== 'none'; }));
+    } else if (S.more === 'no') {
+      body = tbl([{ h: 'نماد', f: function (x) { return symCell(x.sym, x.ins, x.n); } }, { h: 'چرا سیگنال ندارد', f: function (x) { return '<span class="fcw">' + esc(x.why) + '</span>'; } }], F.noSig || []);
+    } else if (S.more === 'log') {
+      var kind = { buy: 'خرید', bq: 'صف خرید', sq: 'صف فروش', alloc: 'تخصیص' };
+      body = tbl([{ h: 'تاریخ', f: function (x) { return b(esc(x.date)); } }, { h: 'نماد', f: function (x) { return esc(x.sym); } }, { h: 'نوع', f: function (x) { return esc(kind[x.kind] || x.kind); } },
+        { h: 'احتمال', l: 1, f: function (x) { return p0(x.prob); } }, { h: 'نتیجه', l: 1, f: function (x) { return x.outcome == null ? '<span class="dim">هنوز نرسیده</span>' : typeof x.outcome === 'number' ? b(pct(x.outcome, 1), tone(x.outcome)) : esc(String(x.outcome)); } }], F.log || []);
+    } else if (S.more === 'opt') {
+      var und = {}; (F.fc || []).forEach(function (r) { if (r.fam === 'stock' || r.fam === 'eqfund') und[r.sym] = 1; });
+      body = '<p>هیچ مدلی برای خود قراردادهای اختیار معامله آزمون نشده است، پس این صفحه برای قرارداد احتمال یا دستور نمی‌سازد. پیش‌بینی دارایی پایه را در «پیش‌بینی دارایی‌ها» ببینید و زنجیرهٔ قراردادها را در <a href="#/opt">اختیار معامله</a>.</p>';
+    } else {
+      var d = F.src || {};
+      body = '<p><b>میز اقدام:</b> ' + esc((d.desk && d.desk.method) || '—') + '</p>' + (d.desk && d.desk.methodBuy ? '<p>' + esc(d.desk.methodBuy) + '</p>' : '') +
+        (d.deskStatus && d.deskStatus.ok === false ? '<p class="crit">' + esc(d.deskStatus.fa || '') + '</p>' : '') +
+        '<p><b>AMMIM:</b> نسخهٔ ' + esc((d.ammim && d.ammim.ver) || '—') + '، دادهٔ تا ' + jdt(d.ammim && d.ammim.dataTo) + '. فقط خانه‌های تأییدشده و فقط پیش‌بینی‌های کمتر از یک هفته.</p>' +
+        '<p><b>FHS:</b> به‌روزرسانی ' + jdt(d.fhs && d.fhs.updatedAt) + '؛ هر بازه تا تاریخ اعتبارش نشان داده می‌شود.</p>' +
+        '<p><b>کدال:</b> EPS، P/E و نامه‌ها فقط زمینه‌اند و در هیچ مدلی آزموده نشده‌اند. برای آزمودنشان سابقهٔ صورت‌های مالی کدال لازم است.</p>' +
+        '<p class="dim">ساخت فایل: ' + esc(F.builtAt || '—') + '</p>';
+    }
+    return card('span12', 'بیشتر', '', t + body);
+  }
+
+  /* ---------- Excel ---------- */
+  function sheets() {
+    var live = deskLive(), r = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
+    var O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; });
+    var c = function (sym) { var x = row(sym); return cx(sym, x && x.p) || {}; };
+    return [
+      ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'ورود تا', 'زمان ورود', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
+        O.map(function (o) { var x = row(o.sym), k = o.kind === 'alloc' ? {} : c(o.sym); return [o.sym, o.n || o.name || '', o.act || '', o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), x ? r(x.p) : null, o.horizon, o.stop || null, (o.tgt || []).join('، '),
+          o.exp ? r(o.exp.m) : null, o.exp ? r(o.exp.lo) : null, o.exp ? r(o.exp.hi) : null, r(o.rr), r(o.fill), (o.why || []).join(' | '), o.confirm || '', o.invalid || '', (o.risks || []).join(' | '), o.validation || '', r(k.ttm), r(k.pe)]; }), [11, 12, 13, 15]],
+      ['صف خرید', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.bq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
+      ['صف فروش', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.sq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
+      ['پیش‌بینی‌ها', ['دارایی', 'گروه', 'افق (جلسه)', 'تاریخ داده', 'قیمت پایه', 'احتمال رشد', 'احتمال افت', 'قیمت ۱۰٪', 'قیمت میانه', 'قیمت ۹۰٪', 'سقف محتمل', 'کف محتمل', 'احتمال کف', 'احتمال سقف', 'احتمال هدف پیش از ضرر', 'پایهٔ همین احتمال', 'هدف', 'حد ضرر', 'ارزش مورد انتظار مدل (آزموده نشده)', 'احتمال افت شدید', 'پایهٔ افت شدید'],
+        (F.fc || []).filter(function (x) { return x.model !== 'FHS'; }).map(function (x) { return [x.sym, famFa(x.fam), x.h, jdt(x.d), r(x.px), r(x.up), r(x.dn), x.q ? x.q[0] : null, x.q ? x.q[1] : null, x.q ? x.q[2] : null, r(x.hi), r(x.lo), r(x.bot), r(x.top), r(x.tp), r(x.tp0), r(x.tgt), r(x.stop), x.ev != null ? x.ev * (x.s || 0) : null, r(x.dd), r(x.dd0)]; }), [6, 7, 13, 14, 15, 16, 19, 20, 21]],
+      ['بازه‌ها و شاخص', ['دارایی', 'مدل', 'افق (جلسه)', 'تاریخ داده', 'قیمت پایه', 'کف', 'سقف', 'بازهٔ ۹۵٪ از', 'بازهٔ ۹۵٪ تا', 'پوشش واقعی ۸۰٪', 'پوشش واقعی ۹۵٪', 'اعتبار تا'],
+        (F.index || []).concat((F.fc || []).filter(function (x) { return x.model === 'FHS'; })).map(function (x) { return x.model === 'FHS' ? [x.sym, 'FHS بازهٔ ۸۰٪', x.h, jdt(x.d), r(x.px), x.p80[0], x.p80[1], x.p95[0], x.p95[1], r(x.cov80), r(x.cov95), jdt(x.exp)] : [x.sym, 'AMMIM کف و سقف محتمل', x.h, jdt(x.d), r(x.px), r(x.lo), r(x.hi), null, null, null, null, '']; }), [10, 11]],
+      ['اعتبار مدل‌ها', ['گروه', 'افق', 'هدف', 'وضعیت', 'مهارت بیرون از نمونه', 'p', 'نمونه'], (F.cells || []).filter(function (x) { return x.st !== 'none'; }).map(function (x) { return [x.famFa, x.h, x.tFa, { approved: 'تأیید', trial: 'آزمایشی', rejected: 'رد' }[x.st] || x.st, r(x.skill), r(x.p), r(x.nH)]; }), []],
+      ['بدون سیگنال', ['نماد', 'نام', 'چرا'], (F.noSig || []).map(function (x) { return [x.sym, x.n || '', x.why]; }), []]];
+  }
+  function exportXlsx(btn) {
+    if (!window.MKX) return;
+    window.MKX.exportBtn(btn, function () {
+      var d = F.src && F.src.desk;
+      return { sheets: sheets(), name: 'forecast-' + (J ? J.toJ(J.gd(today())).replace(/\//g, '') : today()) + '.xlsx',
+        info: [['ساخت فایل پیش‌بینی', F.builtAt || ''], ['دادهٔ میز اقدام تا', (d && d.dataThrough) || ''], ['دستورهای میز اقدام معتبرند؟', deskLive() ? 'بله' : 'نه؛ جلسهٔ هدفشان گذشته است'],
+          ['کدال', 'EPS و P/E فقط زمینه‌اند و در مدل آزموده نشده‌اند'], ['ارزش مورد انتظار مدل', 'عدد خود مدل AMMIM است و با معامله آزموده نشده؛ دستور نیست']] };
+    });
+  }
+
+  /* ---------- page ---------- */
+  function draw() {
+    if (!el || !F) return;
+    var head = '<div class="tools fctop"><div class="tabs" data-fct>' + TABS.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<button class="btn sm" data-fc="xlsx">خروجی اکسل</button></div>';
+    var k = S.tab, body = k === 'ord' ? orders() : k === 'q' ? queues() : k === 'fc' ? assets() : k === 'idx' ? index() : more();
+    el.innerHTML = '<div class="grid">' + '<section class="card span12 fchead">' + head + '</section>' + body + '</div>';
+  }
+  function render(R, target, A) {
+    api = A; el = target;
+    if (R[1] && TABS.some(function (x) { return x[0] === R[1]; })) S.tab = R[1];
+    if (!F) el.innerHTML = boot('در حال خواندن پیش‌بینی‌ها…'); else draw();
+    load(false).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) draw(); }, function () { if (!F) el.innerHTML = '<div class="empty">فایل پیش‌بینی خوانده نشد. اتصال را بررسی کنید. <button class="btn sm" data-fc="reload">دوباره بخوان</button></div>'; });
+    loadC().then(function () { if (F && location.hash.indexOf('#/fc') === 0 && (!document.activeElement || !document.activeElement.closest('input,select'))) draw(); });
+  }
+  function here() { return el && location.hash.indexOf('#/fc') === 0; }
+  document.addEventListener('click', function (e) {
+    if (!here() || !el.contains(e.target)) return;
+    var t;
+    if ((t = e.target.closest('[data-fct] button'))) { S.tab = t.getAttribute('data-v'); S.lim = 80; draw(); return; }
+    if ((t = e.target.closest('[data-fcq] button'))) { S.qk = t.getAttribute('data-v'); S.lim = 80; draw(); return; }
+    if ((t = e.target.closest('[data-fch] button'))) { S.h = +t.getAttribute('data-v'); S.lim = 80; draw(); return; }
+    if ((t = e.target.closest('[data-fcm] button'))) { S.more = t.getAttribute('data-v'); draw(); return; }
+    if ((t = e.target.closest('[data-fcf]'))) { S.fam = t.getAttribute('data-fcf'); S.lim = 80; draw(); return; }
+    if ((t = e.target.closest('[data-fc="open"]'))) { var k = t.getAttribute('data-k'); S.open[k] = !S.open[k]; draw(); return; }
+    if ((t = e.target.closest('[data-fc="more"]'))) { S.lim += 150; draw(); return; }
+    if ((t = e.target.closest('[data-fc="xlsx"]'))) { exportXlsx(t); return; }
+    if ((t = e.target.closest('[data-fc="reload"]'))) { F = null; render(['fc'], el, api); }
+  });
+  document.addEventListener('input', function (e) {
+    if (!here() || e.target.id !== 'fcq') return;
+    S.q = e.target.value.trim(); S.lim = 80; var pos = e.target.selectionStart; draw(); var i = document.getElementById('fcq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
+  });
+  if (APP && typeof APP.onCodal === 'function') APP.onCodal(function () { Ct = 0; loadC().then(function () { if (here() && F) draw(); }); });
+  // the file is rebuilt every five minutes during the session
+  setInterval(function () { if (here() && !document.hidden) load(true).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) draw(); }, function () {}); }, 300000);
+  window.MarketForecast = { render: render, _s: S, _sheets: function () { return sheets(); }, _live: deskLive };
+})();

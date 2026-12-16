@@ -1,0 +1,34 @@
+# «دیده‌بان بازار» · پیش‌بینی: rebuilds market/data/forecast.json from the Finance Hub's published forecast files
+# (hub/data/actiondesk.json, ammim.json, fc-latest.json, fcledger/backtest.json) outside the session hours too, so a desk or
+# model published in the evening or the morning reaches the page without waiting for market-live. No network read: it only
+# combines files already in the repository. It writes market/data/forecast.json only, and only when its content changed.
+name: market-forecast
+on:
+  schedule:
+    - cron: '45 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: market-forecast
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: build and publish when changed
+        run: |
+          BR=claude/iran-stock-signals-excel-guqwon
+          node scripts/market/forecast.mjs
+          git add market/data/forecast.json
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git config user.name "market-forecast"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: market forecasts $(date -u +%H:%MZ) [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q && exit 0 || sleep 7; done
+          echo "::warning::forecast not pushed"
