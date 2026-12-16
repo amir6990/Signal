@@ -3,11 +3,11 @@
 import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process';
 const [, , mode, W] = process.argv;
 const E = 'market/data/engine/';
-const ALLOWED = new Set(['market/data/forecast.json', E + 'actiondesk.json', E + 'desk-forecast-log.csv', E + 'desk-status.json', E + 'model-monitor.json', E + 'ref.json', E + 'symta.json']);
+const ALLOWED = new Set(['market/data/forecast.json', E + 'actiondesk.json', E + 'desk-forecast-log.csv', E + 'desk-status.json', E + 'model-monitor.json', E + 'ref.json', E + 'symta.json', E + 'index-risk.json']);
 // market-learn.yml may commit only the market champion record, its change log and its own result (scripts/market/engine/desk/learn.py)
 const LEARN = new Set(['scripts/market/engine/desk/lock.json', 'scripts/market/engine/desk/model-changes.jsonl', E + 'model-learn.json']);
-// market-ranges.yml may commit only the reference series, the range-forecast ledger and back-test, and the forecast page data
-const RANGES = new Set(['market/data/forecast.json', E + 'ref.json', E + 'fc-latest.json', E + 'fc-backtest.json', E + 'scenario.json']), RANGES_DIR = /^market\/data\/engine\/fcledger\/\d{4}-\d{2}\.json$/;
+// market-ranges.yml may commit only the reference series, the range-forecast ledger and back-test, the index correction risk, and the forecast page data
+const RANGES = new Set(['market/data/forecast.json', E + 'ref.json', E + 'fc-latest.json', E + 'fc-backtest.json', E + 'scenario.json', E + 'index-risk.json']), RANGES_DIR = /^market\/data\/engine\/fcledger\/\d{4}-\d{2}\.json$/;
 if (mode === 'guard' || mode === 'guard-learn' || mode === 'guard-ranges') {   // the job may only ever commit these files
   const ok = mode === 'guard' ? ALLOWED : mode === 'guard-learn' ? LEARN : { has: f => RANGES.has(f) || RANGES_DIR.test(f) };
   const files = execSync('git diff --cached --name-only', { encoding: 'utf8' }).split('\n').filter(Boolean), bad = files.filter(f => !ok.has(f));
