@@ -112,7 +112,7 @@
 
   /* ---------- page shell ---------- */
   var TABS = [['', 'دیده‌بان اختیار'], ['chain', 'زنجیرهٔ اختیار'], ['calc', 'ماشین حساب'], ['hist', 'تاریخچه'], ['strat', 'استراتژی'], ['cc', 'بازده پوشش‌دار'], ['conv', 'بازده قفل‌شده'], ['scan', 'اسکنر استراتژی']];
-  function nav(cur) { return '<div class="tabs optnav">' + TABS.map(function (t) { return '<a class="' + (t[0] === cur ? 'on' : '') + '" href="#/opt' + (t[0] ? '/' + t[0] : '') + '">' + t[1] + '</a>'; }).join('') + '</div>'; }
+  function nav(cur) { return '<div class="tabs optnav">' + TABS.filter(function (t) { return t[0] !== 'scan' || passed().length; }).map(function (t) { return '<a class="' + (t[0] === cur ? 'on' : '') + '" href="#/opt' + (t[0] ? '/' + t[0] : '') + '">' + t[1] + '</a>'; }).join('') + '</div>'; }
   function card(span, title, sub, body) { return '<section class="card ' + span + '"><div class="hd"><h2>' + title + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>' + body + '</section>'; }
   function head(cur) {
     var r = rate(), ri = O.rImp;
@@ -348,23 +348,25 @@
 
 
   /* ---------- 8. strategy scanner (market/optstrat.js): every strategy on every underlying, at executable prices, with fees ---------- */
-  // forward test of the scanner (scripts/market/optledger.mjs): the strategy is a signal under test until its record passes
+  // the scanner shows a strategy only after its record passed (scripts/market/optledger.mjs: every session the top rows are booked at
+  // that moment's executable prices, held to expiry and settled at the expiry-day close with all fees). Nothing untested is shown.
   var LG = null, LGt = 0;
   function ledger() { if (LG && Date.now() - LGt < 6e5) return Promise.resolve(LG); return M.get('optledger.json').then(function (j) { LG = j || {}; LGt = Date.now(); return LG; }, function () { LG = {}; LGt = Date.now(); return LG; }); }
+  function passed() { var X = window.OptStrat; return !X || !LG || !LG.stats ? [] : Object.keys(X.META).filter(function (k) { return LG.stats[k] && LG.stats[k].status === 'passed'; }); }
   function testLine(key) {
-    var st = LG && LG.stats && LG.stats[key], r = LG && LG.rules || {};
-    var head = st && st.status === 'passed' ? '<span class="good">سیگنال تأییدشده در آزمون رو‌به‌جلو</span>' : st && st.status === 'failed' ? '<span class="crit">آزمون رو‌به‌جلو را نگذراند؛ فقط برای مقایسه</span>' : '<span class="accent">سیگنال آزمایشی، در حال آزمون</span>';
-    var rec = st && st.n ? ' · ' + b(num(st.n)) + ' موقعیت بسته‌شده در ' + b(fa(st.expiries)) + ' سررسید، میانگین بازده پس از کارمزد ' + b(pct(st.mean, 1)) + '، سودده ' + b(pct(st.hit, 0, false)) + (st.vsPromised != null ? '، فاصله با بیشترین سود اعلام‌شده ' + b(pct(st.vsPromised, 1)) : '') : ' · هنوز موقعیتی به سررسید نرسیده';
-    var open = LG && LG.open ? LG.open.filter(function (e) { return e.k === key; }).length : 0;
-    return '<p class="note">' + head + rec + (open ? ' · ' + b(num(open)) + ' موقعیت باز' : '') + '. هر جلسه ' + b(fa(r.top || 3)) + ' ردیف اول این جدول با قیمت همان لحظه ثبت و تا سررسید نگه داشته می‌شود و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه می‌شود. تأیید یعنی دست‌کم ' + b(fa(r.minN || 30)) + ' موقعیت در ' + b(fa(r.minExp || 3)) + ' سررسید، میانگین بازده مثبت و مثبت در ۶۰٪ سررسیدها.</p>';
+    var st = LG.stats[key], r = LG.rules || {};
+    return '<p class="note"><span class="good">آزمون‌شده</span> · ' + b(num(st.n)) + ' موقعیت بسته‌شده در ' + b(fa(st.expiries)) + ' سررسید، میانگین بازده پس از کارمزد ' + b(pct(st.mean, 1)) + '، سودده ' + b(pct(st.hit, 0, false)) + (st.vsPromised != null ? '، فاصله با بیشترین سود اعلام‌شده ' + b(pct(st.vsPromised, 1)) : '') +
+      '. هر جلسه ' + b(fa(r.top || 3)) + ' ردیف اول این جدول با قیمت قابل اجرای همان لحظه ثبت، تا سررسید نگه داشته و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه شده است. شرط نمایش: دست‌کم ' + b(fa(r.minN || 30)) + ' موقعیت در ' + b(fa(r.minExp || 3)) + ' سررسید، میانگین بازده مثبت و مثبت در ۶۰٪ سررسیدها.</p>';
   }
   var MK = [['', 'همهٔ بازارها'], ['bull', 'صعودی'], ['bear', 'نزولی'], ['neutral', 'خنثی'], ['move', 'جهت‌دار (حرکت بزرگ)']];
   function scan(key) {
     var X = window.OptStrat; if (!X) { el.innerHTML = head('scan') + card('span12', 'اسکنر استراتژی', '', '<div class="empty">موتور استراتژی بار نشد.</div>'); return; }
-    var keys = Object.keys(X.META).filter(function (k) { return !S.mk || X.META[k].mkt.indexOf(S.mk) >= 0; });
+    if (!LG) { el.innerHTML = '<div class="boot"><div class="spin"></div></div>'; ledger().then(function () { if (location.hash.indexOf('#/opt/scan') === 0) scan(key); }); return; }
+    var ok = passed(); if (!ok.length) { location.replace('#/opt'); return; }
+    var keys = ok.filter(function (k) { return !S.mk || X.META[k].mkt.indexOf(S.mk) >= 0; });
+    if (!keys.length) { S.mk = ''; keys = ok; }
     if (!key || keys.indexOf(key) < 0) key = keys[0];
     var f = S.nofee ? { baseBuy: 0, optBuy: 0, optSell: 0, exercise: 0, sellTax: 0 } : null;
-    if (!LG) { ledger().then(function () { if (location.hash.indexOf('#/opt/scan') === 0) scan(key); }); }
     var R = X.scan(O.L, { fees: f, keys: [key], minDays: S.mind || 3, minQty: 1 })[key];
     var pc = function (x, d) { return x == null ? '—' : b(pct(x, d == null ? 1 : d)); }, nm = function (x) { return x == null ? '—' : b(num(Math.round(x))); };
     var lg = function (r) { return r.legs.map(function (c) { return '<a class="sym" href="#/opt/calc/' + esc(c.ins) + '">' + esc(c.s) + '</a>'; }).join(' · '); };
@@ -381,7 +383,7 @@
     var cols = X.META[key].sort === 'monthly' ? C.lim : C.open;
     var body = R.slice(0, S.lim).map(function (r) { return '<tr>' + cols.map(function (c, i) { return '<td' + (i > 1 ? ' class="l"' : '') + '>' + c[1](r) + '</td>'; }).join('') + '</tr>'; }).join('');
     el.innerHTML = head('scan') + card('span12', 'اسکنر استراتژی · ' + X.META[key].fa, num(R.length) + ' ترکیب با قیمت قابل اجرا روی همهٔ پاها',
-      '<div class="tools"><div class="tabs" data-oset="mk">' + MK.map(function (x) { return '<button class="' + ((S.mk || '') === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="tools"><div class="tabs" data-oset="mk">' + MK.filter(function (x) { return !x[0] || ok.some(function (k) { return X.META[k].mkt.indexOf(x[0]) >= 0; }); }).map(function (x) { return '<button class="' + ((S.mk || '') === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="tabs" data-oset="fee">' + [['', 'با کارمزد'], ['0', 'بدون کارمزد']].map(function (x) { return '<button class="' + ((S.nofee ? '0' : '') === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="chips">' + keys.map(function (k) { return '<a class="chip' + (k === key ? ' on' : '') + '" href="#/opt/scan/' + k + '">' + X.META[k].fa + '</a>'; }).join('') + '</div>' +
       testLine(key) +
@@ -401,6 +403,7 @@
       if (k === '') watch(); else if (k === 'chain') chain(R[2], R[3]); else if (k === 'calc') calc(R[2]); else if (k === 'hist') hist(R[2]); else if (k === 'strat') strat(R[2], R[3]); else if (k === 'cc') cc(); else if (k === 'conv') conv(); else if (k === 'scan') scan(R[2]);
       else el.innerHTML = '<div class="empty">این بخش پیدا نشد.</div>';
     };
+    if (!LG) ledger().then(function () { if (O && location.hash.indexOf('#/opt') === 0 && passed().length) go(); });
     if (!O) { el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن دیده‌بان اختیار معامله از TSETMC…</p></div>'; }
     else go();
     if (!O || Date.now() - Ot > 60000) load(!!O).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select') || !O) go(); }).catch(function (e) { if (!O) el.innerHTML = '<section class="card span12"><div class="empty">دیده‌بان اختیار از TSETMC نرسید (' + esc(e.message || '') + '). <button class="btn sm" data-o="reload">دوباره بخوان</button></div></section>'; });

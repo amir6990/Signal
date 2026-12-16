@@ -1,4 +1,4 @@
-// Forward test of the option strategy scanner (market/optstrat.js, the eight Kahkeshan strategies): market/data/optledger.json.
+// Walk-forward record of the option strategy scanner (market/optstrat.js, the eight Kahkeshan strategies): market/data/optledger.json.
 // Every session after the close the scanner's top rows per strategy are recorded at the executable prices of that moment, as a
 // paper position held to expiry. On the first session after each expiry the position is settled from the underlying's close on
 // the expiry day (optstrat.settle: in-the-money legs exercised, shares sold, all fees). Nothing is predicted after the entry and
@@ -85,7 +85,7 @@ export function update(file, date, L, closes) {
   const s = settleAll(f.open.filter((e) => e.d !== date), closes, date), settled = (f.settled || []).concat(s.done).slice(-KEEP);   // a re-run of the same session replaces its entries
   const open = s.open.concat(picks(date, L, s.open));
   return {
-    v: 1, note: 'Forward test of the option strategy scanner: top ' + TOP + ' rows per strategy each session, held to expiry, settled at the expiry-day close with all fees. Validated only with ' + MIN_N + '+ positions over ' + MIN_EXP + '+ expiries, mean return > 0 and positive in 60% of expiries.',
+    v: 1, note: 'Walk-forward record of the option strategy scanner: top ' + TOP + ' rows per strategy each session, held to expiry, settled at the expiry-day close with all fees. Validated only with ' + MIN_N + '+ positions over ' + MIN_EXP + '+ expiries, mean return > 0 and positive in 60% of expiries.',
     asOf: date, rules: { top: TOP, minN: MIN_N, minExp: MIN_EXP, fees: X.FEES }, open, settled, lost: (f.lost || 0) + s.lost.length,
     stats: summary(settled)
   };
