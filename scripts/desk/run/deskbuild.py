@@ -7,7 +7,7 @@ Rules that reach the desk:
   ALLOC thirds: TEDPIX, 18k gold (geram18) and the free-market dollar, one third each, rebalanced every 20 sessions; 0.5% per unit traded.
 Writes: actiondesk.json (store hub.actiondesk.v1 inside a data-snapshot wrapper), desk_today.json, forecast_log.csv (appends today's rows).
 Usage: python3 -I deskbuild.py panel.npz out_dir"""
-import sys, json, csv, os, glob, numpy as np, datetime as dt
+import math, sys, json, csv, os, glob, numpy as np, datetime as dt
 BOTH = os.environ.get('BOTH') == '1'; BUYON = os.environ.get('BUY') == '1' or BOTH; OUTD = sys.argv[2]; os.makedirs(OUTD, exist_ok=True)
 S = np.load('scores.npz'); C = np.load('calib.npz'); Z = np.load(sys.argv[1], allow_pickle=True)
 d = Z['dates']; ret = Z['ret'].astype(float); tr = np.isfinite(ret); T, N = ret.shape; meta = Z['meta']; codes = Z['codes']
@@ -233,7 +233,17 @@ for it in items:
 with open(LOG, 'w', encoding='utf-8', newline='') as f:
     w = csv.DictWriter(f, fieldnames=['date', 'sym', 'kind', 'model', 'prob', 'exp', 'horizon', 'outcome']); w.writeheader(); [w.writerow(r) for r in rows]
 store['log'] = [dict(date=fa(jdate(int(r['date']))), sym=r['sym'], kind=r['kind'], prob=float(r['prob']) if r['kind'] in ('bq', 'sq', 'buy') and r['prob'] else None, exp=float(r['exp']) if r['exp'] else None, horizon=int(r['horizon']), outcome=None if r['outcome'] == '' else float(r['outcome'])) for r in rows]
-json.dump(dict(version=3, publishedAt=dt.datetime.now(dt.timezone.utc).isoformat(), by='research', stores={'hub.actiondesk.v1': store}), open(os.path.join(OUTD, 'actiondesk_buy.json' if (BUYON and not BOTH) else 'actiondesk.json'), 'w'), ensure_ascii=False, default=float)
+# the app and the bot read this file with JSON.parse, which refuses NaN and Infinity: a number that could not be computed
+# (for example the 20-session traded value of a name with no trade in the window) is written as null, never as NaN
+def _finite(o):
+    if isinstance(o, dict): return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [_finite(v) for v in o]
+    if isinstance(o, (bool, str)) or o is None: return o
+    try: x = float(o)
+    except (TypeError, ValueError): return o
+    if not math.isfinite(x): return None
+    return o if isinstance(o, int) else x
+json.dump(_finite(dict(version=3, publishedAt=dt.datetime.now(dt.timezone.utc).isoformat(), by='research', stores={'hub.actiondesk.v1': store})), open(os.path.join(OUTD, 'actiondesk_buy.json' if (BUYON and not BOTH) else 'actiondesk.json'), 'w'), ensure_ascii=False, allow_nan=False)
 json.dump(dict(BQ_ALL={k: v for k, v in BQ_ALL.items() if k != 'equity'}, BQ_HI={k: v for k, v in BQ_HI.items() if k != 'equity'}, BQ_LO={k: v for k, v in BQ_LO.items() if k != 'equity'}, ALLOC=AL, ALLOC_YEARS=AL_YEARS, QT=QT), open(os.path.join(OUTD, 'desk_stats.json'), 'w'), indent=1, default=float)
 cnt = {}
 for it in items: cnt[it['kind']] = cnt.get(it['kind'], 0) + 1

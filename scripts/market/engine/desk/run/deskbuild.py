@@ -7,7 +7,7 @@ Rules that reach the desk:
   ALLOC thirds: TEDPIX, 18k gold (geram18) and the free-market dollar, one third each, rebalanced every 20 sessions; 0.5% per unit traded.
 Writes: actiondesk.json (store hub.actiondesk.v1 inside a data-snapshot wrapper), desk_today.json, forecast_log.csv (appends today's rows).
 Usage: python3 -I deskbuild.py panel.npz out_dir"""
-import sys, json, csv, os, glob, numpy as np, datetime as dt
+import math, sys, json, csv, os, glob, numpy as np, datetime as dt
 BOTH = os.environ.get('BOTH') == '1'; BUYON = os.environ.get('BUY') == '1' or BOTH; OUTD = sys.argv[2]; os.makedirs(OUTD, exist_ok=True)
 S = np.load('scores.npz'); C = np.load('calib.npz'); Z = np.load(sys.argv[1], allow_pickle=True)
 d = Z['dates']; ret = Z['ret'].astype(float); tr = np.isfinite(ret); T, N = ret.shape; meta = Z['meta']; codes = Z['codes']
@@ -76,10 +76,13 @@ def recal(pk, x):
 R = os.environ.get('MKREF', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', '..', 'market', 'data', 'engine', 'ref.json'))
 RS = json.load(open(R))['series']
 def ser(k):
-    rows = sorted((int(a), float(b)) for a, b in RS[k] if b and b > 0)
+    rows = sorted((int(a), float(b)) for a, b in (RS.get(k) or []) if b and b > 0)
+    if not rows: return np.array([], int), np.array([], float)   # a series nobody could read: the allocation rule gets no price, not a crash
     dd_ = np.array([a for a, _ in rows]); x = np.array([b for _, b in rows], float); kp = np.r_[True, np.diff(dd_) > 0]; return dd_[kp], x[kp]
 def on_days(dx):
-    dd_, x = dx; i = np.searchsorted(dd_, d, side='right') - 1; o = np.where(i >= 0, x[np.clip(i, 0, None)], np.nan); stale = np.where(i >= 0, d - dd_[np.clip(i, 0, None)], 0); return np.where(stale < 40, o, np.nan)
+    dd_, x = dx
+    if not len(dd_): return np.full(len(d), np.nan)
+    i = np.searchsorted(dd_, d, side='right') - 1; o = np.where(i >= 0, x[np.clip(i, 0, None)], np.nan); stale = np.where(i >= 0, d - dd_[np.clip(i, 0, None)], 0); return np.where(stale < 40, o, np.nan)
 usd = on_days(ser('usd')); g18 = on_days(ser('gold18')); ted = on_days(ser('tedpix'))
 A3 = [ted, g18, usd]; HA = 20
 def alloc_run(off, w=(1/3, 1/3, 1/3)):
@@ -90,7 +93,7 @@ def alloc_run(off, w=(1/3, 1/3, 1/3)):
         drift = np.array(w) * (1 + np.array(r)); post = drift / drift.sum()
         turn = 0.0 if cur is None else float(np.abs(np.array(w) - cur).sum()); cur = post
         rows.append((d[t], float(np.dot(w, r)) - 0.005 * (1.0 if turn == 0 and len(rows) == 0 else turn) / 2))
-    return np.array(rows)
+    return np.array(rows).reshape(-1, 2)
 AL = {}
 for era, lo, hi in ERAS:
     ms, hits, dds, ns, ts_ = [], [], [], [], []
@@ -98,6 +101,7 @@ for era, lo, hi in ERAS:
         Rr = alloc_run(off); m = (Rr[:, 0] >= lo) & (Rr[:, 0] < hi); x = Rr[m, 1]
         if len(x) < 3: continue
         ms.append(x.mean()); hits.append((x > 0).mean()); dds.append(mdd_seq(x)); ns.append(len(x)); ts_.append(tt(x))
+    if not ns: continue   # no price for one of the three series in this era: no record, so no allocation order
     AL[era] = dict(n=int(np.median(ns)), hit=float(np.mean(hits)), avg=float(np.mean(ms)), dd=float(np.median(dds)), t=float(np.median(ts_)), offs_pos=int(sum(v > 0 for v in ms)), offs=len(ms))
 R0 = alloc_run(0); x14 = R0[R0[:, 0] >= 20210321, 1]
 eq = 1.0; AL_EQ = []
@@ -136,11 +140,13 @@ for j in np.where(liq[t] & np.isfinite(p5[t]))[0]:
         nosig.append(dict(sym=str(SYM[j]), why=f'احتمال صف خرید ۵ جلسه {recal("cup5", pu5)[0]*100:.0f}٪ و صف فروش {recal("cdn5", pd5)[0]*100:.0f}٪؛ هیچ قاعدهٔ آزموده‌شده‌ای امروز برای این نماد فعال نیست.'))
 for j in np.where(tr[t] & ~liq[t])[0]:
     nosig.append(dict(sym=str(SYM[j]), why='نقدشوندگی کمتر از حد آزمون (ارزش معاملات روزانه)؛ قاعده‌ها روی این گروه آزموده نشده‌اند.'))
-a, b_ = AL['y1400'], AL['m12']
-items.append(dict(kind='alloc', sym='سبد سه‌بخشی', name='شاخص کل، طلای ۱۸ عیار، دلار آزاد', model='ALLOC3', horizon=HA, weights=[['شاخص کل (صندوق شاخصی یا سبد بزرگ)', 1/3], ['طلای ۱۸ عیار', 1/3], ['دلار آزاد', 1/3]],
-    when='هر ۲۰ جلسه سهم‌ها را دوباره به یک‌سوم برگردانید', exp=dict(m=0.5 * a['avg'] + 0.5 * b_['avg'], lo=float(np.percentile(x14, 10)), hi=float(np.percentile(x14, 90))),
-    why=[f'از ۱۴۰۰: میانگین خالص {a["avg"]*100:+.1f}٪ در هر ۲۰ جلسه، {a["hit"]*100:.0f}٪ دوره‌ها مثبت، بیشترین افت {a["dd"]*100:.0f}٪', 'افت این سبد حدود یک‌سوم افت سهام تنها بوده است'],
-    risks=['این قاعده زمان‌بندی نیست؛ پیش‌بینی جهت بازار نمی‌دهد.', 'در دوره‌های جهش سهام، از سهام تنها عقب می‌ماند.'], validation='آزمون ۲۰۱۴ تا ۲۰۲۶ با ۲۰ نقطهٔ شروع، هزینهٔ ۰٫۵٪ برای هر جابه‌جایی'))
+ALLOC_OK = 'y1400' in AL and 'm12' in AL and len(x14) >= 3   # the allocation order exists only when all three series were read
+if ALLOC_OK:
+    a, b_ = AL['y1400'], AL['m12']
+    items.append(dict(kind='alloc', sym='سبد سه‌بخشی', name='شاخص کل، طلای ۱۸ عیار، دلار آزاد', model='ALLOC3', horizon=HA, weights=[['شاخص کل (صندوق شاخصی یا سبد بزرگ)', 1/3], ['طلای ۱۸ عیار', 1/3], ['دلار آزاد', 1/3]],
+        when='هر ۲۰ جلسه سهم‌ها را دوباره به یک‌سوم برگردانید', exp=dict(m=0.5 * a['avg'] + 0.5 * b_['avg'], lo=float(np.percentile(x14, 10)), hi=float(np.percentile(x14, 90))),
+        why=[f'از ۱۴۰۰: میانگین خالص {a["avg"]*100:+.1f}٪ در هر ۲۰ جلسه، {a["hit"]*100:.0f}٪ دوره‌ها مثبت، بیشترین افت {a["dd"]*100:.0f}٪', 'افت این سبد حدود یک‌سوم افت سهام تنها بوده است'],
+        risks=['این قاعده زمان‌بندی نیست؛ پیش‌بینی جهت بازار نمی‌دهد.', 'در دوره‌های جهش سهام، از سهام تنها عقب می‌ماند.'], validation='آزمون ۲۰۱۴ تا ۲۰۲۶ با ۲۰ نقطهٔ شروع، هزینهٔ ۰٫۵٪ برای هر جابه‌جایی'))
 
 # ---------- priority score: expected net x confidence x (1 - risk); warnings ranked by calibrated odds ----------
 def stab(by_year): ys = [v for y, v in by_year.items() if y >= 2016]; return sum(v > 0 for v in ys) / max(1, len(ys))
@@ -234,7 +240,17 @@ for it in items:
 with open(LOG, 'w', encoding='utf-8', newline='') as f:
     w = csv.DictWriter(f, fieldnames=['date', 'sym', 'kind', 'model', 'prob', 'exp', 'horizon', 'outcome']); w.writeheader(); [w.writerow(r) for r in rows]
 store['log'] = [dict(date=fa(jdate(int(r['date']))), sym=r['sym'], kind=r['kind'], prob=float(r['prob']) if r['kind'] in ('bq', 'sq', 'buy') and r['prob'] else None, exp=float(r['exp']) if r['exp'] else None, horizon=int(r['horizon']), outcome=None if r['outcome'] == '' else float(r['outcome'])) for r in rows]
-json.dump(dict(version=3, publishedAt=dt.datetime.now(dt.timezone.utc).isoformat(), by='research', stores={'hub.actiondesk.v1': store}), open(os.path.join(OUTD, 'actiondesk_buy.json' if (BUYON and not BOTH) else 'actiondesk.json'), 'w'), ensure_ascii=False, default=float)
+# the app and the bot read this file with JSON.parse, which refuses NaN and Infinity: a number that could not be computed
+# (for example the 20-session traded value of a name with no trade in the window) is written as null, never as NaN
+def _finite(o):
+    if isinstance(o, dict): return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [_finite(v) for v in o]
+    if isinstance(o, (bool, str)) or o is None: return o
+    try: x = float(o)
+    except (TypeError, ValueError): return o
+    if not math.isfinite(x): return None
+    return o if isinstance(o, int) else x
+json.dump(_finite(dict(version=3, publishedAt=dt.datetime.now(dt.timezone.utc).isoformat(), by='research', stores={'hub.actiondesk.v1': store})), open(os.path.join(OUTD, 'actiondesk_buy.json' if (BUYON and not BOTH) else 'actiondesk.json'), 'w'), ensure_ascii=False, allow_nan=False)
 json.dump(dict(BQ_ALL={k: v for k, v in BQ_ALL.items() if k != 'equity'}, BQ_HI={k: v for k, v in BQ_HI.items() if k != 'equity'}, BQ_LO={k: v for k, v in BQ_LO.items() if k != 'equity'}, ALLOC=AL, ALLOC_YEARS=AL_YEARS, QT=QT), open(os.path.join(OUTD, 'desk_stats.json'), 'w'), indent=1, default=float)
 cnt = {}
 for it in items: cnt[it['kind']] = cnt.get(it['kind'], 0) + 1

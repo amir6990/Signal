@@ -216,11 +216,13 @@
   }
 
   /* ---------- menu and pages: #/watch, #/map, #/tape, #/filters, #/rank, #/sym/<code> (market/pages.js) ---------- */
-  var MENU = [['', 'خانه'], ['watch', 'دیده‌بان و پرتفوی'], ['map', 'نقشهٔ بازار'], ['tape', 'تابلوخوانی بازار'], ['filters', 'فیلترهای آماده'], ['rank', 'رتبه‌بندی نمادها'], ['ta', 'تحلیل تکنیکال'], ['fa', 'تحلیل بنیادی'], ['fc', 'پیش‌بینی'], ['bond', 'اوراق و اخزا'], ['opt', 'اختیار معامله'], ['funds', 'صندوق‌ها'], ['com', 'کالا و آتی'], ['sym', 'نماد و سهامداران'], ['relay', 'فرستادن داده']];
+  var MENU = [['', 'خانه'], ['fc/sig', 'سیگنال'], ['watch', 'دیده‌بان و پرتفوی'], ['map', 'نقشهٔ بازار'], ['tape', 'تابلوخوانی بازار'], ['filters', 'فیلترهای آماده'], ['rank', 'رتبه‌بندی نمادها'], ['ta', 'تحلیل تکنیکال'], ['fa', 'تحلیل بنیادی'], ['fc', 'پیش‌بینی'], ['bond', 'اوراق و اخزا'], ['opt', 'اختیار معامله'], ['funds', 'صندوق‌ها'], ['com', 'کالا و آتی'], ['sym', 'نماد و سهامداران'], ['relay', 'فرستادن داده']];
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(function (x) { return decodeURIComponent(x); }); }
   function menu() {
-    var r = route()[0] || '', el = document.getElementById('menu'); if (!el) return;
-    el.innerHTML = MENU.map(function (m) { return '<a href="#/' + m[0] + '"' + (m[0] === r ? ' class="on"' : '') + '>' + m[1] + '</a>'; }).join('');
+    var R = route(), r = R[0] || '', two = R.slice(0, 2).join('/'), el = document.getElementById('menu'); if (!el) return;
+    // «سیگنال» is the forecast page's signal tab (#/fc/sig); the plain «پیش‌بینی» item lights up for its other tabs
+    var on = MENU.some(function (m) { return m[0] === two; }) ? two : r;
+    el.innerHTML = MENU.map(function (m) { return '<a href="#/' + m[0] + '"' + (m[0] === on ? ' class="on"' : '') + '>' + m[1] + '</a>'; }).join('');
   }
   window.addEventListener('hashchange', function () { window.scrollTo(0, 0); render(); });
 
