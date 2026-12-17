@@ -354,7 +354,9 @@
   function ledger() { if (LG && Date.now() - LGt < 6e5) return Promise.resolve(LG); return M.get('optledger.json').then(function (j) { LG = j || {}; LGt = Date.now(); return LG; }, function () { LG = {}; LGt = Date.now(); return LG; }); }
   function passed() { var X = window.OptStrat; return !X || !LG || !LG.stats ? [] : Object.keys(X.META).filter(function (k) { return LG.stats[k] && LG.stats[k].status === 'passed'; }); }
   function testLine(key) {
-    var st = LG.stats[key], r = LG.rules || {};
+    var st = LG.stats[key], r = LG.rules || {}, B = LG.back;
+    if (st.by === 'back' && B) return '<p class="note"><span class="good">آزمون‌شده روی قیمت‌های گذشته</span> · ' + b(num(st.n)) + ' موقعیت بسته‌شده در ' + b(fa(st.expiries)) + ' سررسید، از ' + esc(jd(B.from)) + ' تا ' + esc(jd(B.to)) + '، میانگین بازده پس از کارمزد ' + b(pct(st.mean, 1)) + '، سودده ' + b(pct(st.hit, 0, false)) +
+      '. هر جلسهٔ گذشته ' + b(fa(r.top || 3)) + ' ردیف اول این جدول، بدون دیدن روزهای بعد، با قیمت پایانی همان روز و اختلاف خرید و فروش مدل‌شدهٔ ' + b(pct(B.spread, 1, false)) + ' در هر طرف ثبت و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه شده است (قیمت‌ها از TSETMC، خوانده‌شده در ایران با برنامهٔ Altis). شرط نمایش: دست‌کم ' + b(fa(B.rules.minN || 30)) + ' موقعیت در ' + b(fa(B.rules.minExp || 6)) + ' سررسید، میانگین مثبت، مثبت در ۶۰٪ سررسیدها، مثبت با دو برابر اختلاف و در هر دو نیمهٔ دوره. ثبت رو‌به‌جلو هم ادامه دارد و اگر رد شود این استراتژی کنار می‌رود.</p>';
     return '<p class="note"><span class="good">آزمون‌شده</span> · ' + b(num(st.n)) + ' موقعیت بسته‌شده در ' + b(fa(st.expiries)) + ' سررسید، میانگین بازده پس از کارمزد ' + b(pct(st.mean, 1)) + '، سودده ' + b(pct(st.hit, 0, false)) + (st.vsPromised != null ? '، فاصله با بیشترین سود اعلام‌شده ' + b(pct(st.vsPromised, 1)) : '') +
       '. هر جلسه ' + b(fa(r.top || 3)) + ' ردیف اول این جدول با قیمت قابل اجرای همان لحظه ثبت، تا سررسید نگه داشته و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه شده است. شرط نمایش: دست‌کم ' + b(fa(r.minN || 30)) + ' موقعیت در ' + b(fa(r.minExp || 3)) + ' سررسید، میانگین بازده مثبت و مثبت در ۶۰٪ سررسیدها.</p>';
   }

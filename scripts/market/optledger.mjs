@@ -65,8 +65,9 @@ export function settleAll(open, closes, today) {
   return { open: still, done, lost };
 }
 
-/** per-strategy record and verdict */
-export function summary(settled) {
+/** per-strategy record and verdict (minExp: expiry dates needed; the historical test asks for more, see optback.mjs) */
+export function summary(settled, minExp) {
+  const needExp = minExp || MIN_EXP;
   const out = {};
   for (const k of Object.keys(X.META)) {
     const A = settled.filter((x) => x.k === k && typeof x.r === 'number'), byEnd = {};
@@ -76,8 +77,29 @@ export function summary(settled) {
     const posExp = cm.filter((v) => v > 0).length, prom = A.filter((x) => typeof x.mp === 'number');
     const gap = prom.length ? prom.reduce((s, x) => s + (x.r - x.mp), 0) / prom.length : null;
     let status = 'testing';
-    if (A.length >= MIN_N && ends.length >= MIN_EXP) status = mean > 0 && posExp / ends.length >= 0.6 ? 'passed' : 'failed';
+    if (A.length >= MIN_N && ends.length >= needExp) status = mean > 0 && posExp / ends.length >= 0.6 ? 'passed' : 'failed';
     out[k] = { n: A.length, expiries: ends.length, mean: r6(mean), hit: r6(hit), posExp, vsPromised: r6(gap), status };
+  }
+  return out;
+}
+
+/** the verdict shown: the forward record and the historical test (scripts/market/optback.mjs, market/data/optback.json) together.
+ *  A strategy that fails its forward record never gives an order. Otherwise it passes when either record passed (the historical
+ *  test only with its stress and both-halves checks), fails when the historical test failed, and stays under test otherwise.
+ *  The numbers shown are those of the record that decided; both records are kept under live and back. */
+export function combine(live, back) {
+  const out = {}, B = (back && back.stats) || {};
+  for (const k of Object.keys(X.META)) {
+    const l = live[k] || { n: 0, expiries: 0, mean: null, hit: null, posExp: 0, vsPromised: null, status: 'testing' }, b = B[k] || null;
+    let status = 'testing', by = null;
+    if (l.status === 'failed') { status = 'failed'; by = 'live'; }
+    else if (l.status === 'passed') { status = 'passed'; by = 'live'; }
+    else if (b && b.verdict === 'passed') { status = 'passed'; by = 'back'; }
+    else if (b && b.verdict === 'failed') { status = 'failed'; by = 'back'; }
+    const src = by === 'back' ? b : l;
+    out[k] = { n: src.n, expiries: src.expiries, mean: src.mean, hit: src.hit, posExp: src.posExp, vsPromised: src.vsPromised == null ? null : src.vsPromised, status, by,
+      live: { n: l.n, expiries: l.expiries, mean: l.mean, hit: l.hit, status: l.status },
+      back: b ? { n: b.n, expiries: b.expiries, mean: b.mean, hit: b.hit, status: b.status, verdict: b.verdict, stress: b.stress, halves: b.halves, why: b.why || null } : null };
   }
   return out;
 }
@@ -90,6 +112,6 @@ export function update(file, date, L, closes) {
   return {
     v: 1, note: 'Walk-forward record of the option strategy scanner: top ' + TOP + ' rows per strategy each session, held to expiry, settled at the expiry-day close with all fees. Validated only with ' + MIN_N + '+ positions over ' + MIN_EXP + '+ expiries, mean return > 0 and positive in 60% of expiries.',
     asOf: date, rules: { top: TOP, minN: MIN_N, minExp: MIN_EXP, fees: X.FEES }, open, settled, lost: (f.lost || 0) + s.lost.length,
-    stats: summary(settled)
+    back: f.back || null, stats: combine(summary(settled), f.back)
   };
 }

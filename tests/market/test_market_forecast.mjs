@@ -141,6 +141,16 @@ if (dJ != null) {
   ok(!OP.el.innerHTML.includes('اسپرد صعودی با اختیار خرید ·'), 'option order: an entry from an earlier session is not shown');
   OP = opage(led); OP.w.MarketForecast._s.tab = 'more'; OP.w.MarketForecast._s.more = 'opt'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
   ok(OP.el.innerHTML.includes('در حال آزمون') && OP.el.innerHTML.includes('از 30') && OP.el.innerHTML.includes('کانورژن'), '«بیشتر» → options: each strategy\'s record against the 30-position, 3-expiry bar');
+  // a strategy that passed only the historical test on past TSETMC prices (scripts/market/optback.mjs) still gives the day's order
+  const { combine, summary } = await import('../../scripts/market/optledger.mjs');
+  const hist = JSON.parse(JSON.stringify(led));
+  hist.back = { from: 20250601, to: 20261216, spread: 0.06, contracts: 900, expired: 800, rules: { minN: 30, minExp: 6 },
+    stats: { BullCallSpread: { n: 55, expiries: 9, mean: 0.024, hit: 0.58, posExp: 7, status: 'passed', verdict: 'passed', stress: { n: 55, mean: 0.008 }, halves: [0.02, 0.03] } } };
+  hist.stats = combine(summary(hist.settled), hist.back);
+  OP = opage(hist); OP.w.MarketForecast._s.tab = 'ord'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  ok(OP.el.innerHTML.includes('اسپرد صعودی با اختیار خرید · شستا') && OP.el.innerHTML.includes('قیمت‌های گذشتهٔ TSETMC') && OP.el.innerHTML.includes('55'), 'option order from the historical test: its record and source are shown');
+  OP = opage(hist); OP.w.MarketForecast._s.tab = 'more'; OP.w.MarketForecast._s.more = 'opt'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  ok(OP.el.innerHTML.includes('آزمون تاریخی') && OP.el.innerHTML.includes('از 6') && OP.el.innerHTML.includes('قبول؛ دستور می‌دهد'), '«بیشتر» → options: the historical verdict beside the forward record');
 }
 const BP = page('bonds.js', '#/bond', bo, null);
 BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);

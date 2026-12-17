@@ -119,6 +119,7 @@ function buildMenu() {
       { label: 'فرستادن دادهٔ بازار به Altis', submenu: [
         { label: 'ثبت توکن GitHub…', click: () => relayToken() },
         { label: 'خواندن و فرستادن همین حالا', click: () => relayNow() },
+        { label: 'خواندن تاریخچهٔ اختیار معامله و فرستادن', click: () => relayBack() },
         { label: 'وضعیت', click: () => relayInfo() },
         { label: 'پاک کردن توکن', click: () => relayClear() }
       ] },
@@ -275,6 +276,19 @@ function relayText(s) {
   if (s.pending) L.push('در انتظار فرستادن: ' + s.pending);
   if (s.sent) L.push('آخرین فرستادن: جلسهٔ ' + s.sent.session + ' · ' + s.sent.at + (s.sent.engineStarted ? ' · موتور ابری شروع شد' : ''));
   if (s.sendErr) L.push('خطای فرستادن (' + s.sendErr.at + '): ' + s.sendErr.why);
+  const b = s.back;
+  if (b) {
+    L.push('', 'تاریخچهٔ اختیار معامله (برای آزمون روی قیمت‌های گذشته): ' + (b.done ? 'کامل خوانده شد' : 'در حال خواندن، ' + b.left + ' مورد مانده') + ' · ' + b.at);
+    L.push('قراردادها: ' + b.contracts + ' (فعال ' + b.live + '، سررسیدشده ' + b.expired + '، با قیمت ' + b.withRows + ') · ردیف‌های روزانه: ' + b.rows + (b.first ? ' · از ' + b.first : ''));
+    const bs = b.bySource || {};
+    L.push('جست‌وجوی قراردادهای سررسیدشده: TSETMC جدید ' + (bs.cdn ? bs.cdn.expired : 0) + ' قرارداد' + (bs.cdn && bs.cdn.err ? ' (' + bs.cdn.err + ' خطا)' : '') + ' · TSETMC قدیم ' + (bs.old ? bs.old.expired : 0) + ' قرارداد' + (bs.old && bs.old.err ? ' (' + bs.old.err + ' خطا)' : ''));
+    if (b.rowsFrom) L.push('قیمت روزانه از TSETMC جدید: ' + b.rowsFrom.cdn + ' قرارداد · از TSETMC قدیم: ' + b.rowsFrom.old + ' قرارداد');
+    if (b.check && b.check.contracts) L.push('مقایسهٔ دو منبع: ' + b.check.contracts + ' قرارداد، ' + b.check.same + ' از ' + b.check.rows + ' ردیف یکسان');
+  }
+  if (s.backErr) L.push('خطای خواندن تاریخچه (' + s.backErr.at + '): ' + s.backErr.why);
+  if (s.backPending) L.push('تاریخچه در انتظار فرستادن: ' + s.backPending);
+  if (s.backSent) L.push('آخرین فرستادن تاریخچه: ' + s.backSent.at + (s.backSent.testStarted ? ' · آزمون ابری شروع شد' : ''));
+  if (s.backSendErr) L.push('خطای فرستادن تاریخچه (' + s.backSendErr.at + '): ' + s.backSendErr.why);
   L.push('هر ۳۰ دقیقه بررسی می‌کند؛ جلسهٔ هر روز بعد از ساعت ۱۳ خوانده می‌شود. برای خواندن بورس فیلترشکن باید خاموش باشد.');
   return L.join('\n');
 }
@@ -285,11 +299,24 @@ function relayInfo() {
 function relayNow() {
   if (!relay) return;
   if (!relay.hasToken()) return relayToken();
-  relay.cycle().then((r) => {
+  relay.cycle({ history: false }).then((r) => {
     const s = relay.status(), bad = r.readErr || r.sendErr;
     dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: bad ? 'warning' : 'info', title: TITLE,
       message: r.sent ? 'داده خوانده و فرستاده شد.' : r.skipped ? r.skipped : bad ? 'کار کامل نشد.' : 'انجام شد.', detail: relayText(s) }).catch(() => {});
   }).catch(() => {});
+}
+function relayBack() {
+  if (!relay) return;
+  if (!relay.hasToken()) return relayToken();
+  dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'info', title: TITLE, message: 'خواندن تاریخچهٔ اختیار معامله شروع شد.',
+    detail: 'هر بار تا ۲۵ دقیقه می‌خواند و دفعهٔ بعد از همان‌جا ادامه می‌دهد. پیشرفت در «وضعیت» دیده می‌شود. وقتی کامل شد، خودش فایل را می‌فرستد و آزمون ابری را شروع می‌کند. برنامه هر ۳۰ دقیقه هم خودش ادامه می‌دهد.' }).catch(() => {});
+  relay.backNow().then((r) => {
+    const s = relay.status(), done = r.backSent || (r.back && r.back.done);
+    dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'info', title: TITLE,
+      message: r.backSent ? 'تاریخچه خوانده و فرستاده شد.' : r.backSkipped ? r.backSkipped : done ? 'تاریخچه کامل خوانده شد.' : 'بخشی خوانده شد؛ ادامه خودکار است.', detail: relayText(s) }).catch(() => {});
+  }, (e) => {
+    dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'warning', title: TITLE, message: 'خواندن تاریخچه کامل نشد.', detail: String(e && e.message || e) + '\n\n' + relayText(relay.status()) }).catch(() => {});
+  });
 }
 function relayClear() {
   if (!relay) return;
