@@ -27,6 +27,12 @@ tuned here. The fixed-income family keeps its frozen pre-registered result (`fro
 - US Treasury daily par yield curve: 10-year.
 - TSETMC: total and equal-weight index history; each fund's last 30 sessions.
 
+The store is append-only: a source only adds days after the store's last stored day and never rewrites earlier ones. This
+keeps the seeded history exactly as the Hub studied it. It matters because CNBC labels some 2025-2026 days of WTI, natural gas
+and aluminium one trading day later than the Hub's own series; splicing those in would mix two date conventions. Before it
+appends, a source's close for the store's last day must agree with the stored close within 1%, or nothing is appended and the
+run reports the series as failed. To rebuild the store from the repository's raw prices, run the workflow with `reseed`.
+
 If no source answers, the store is left as it was and the run reports it; forecasts are not made from a stale family
 (an asset more than 10 days behind its family's newest bar gets no forecast).
 

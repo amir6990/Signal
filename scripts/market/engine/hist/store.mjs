@@ -33,10 +33,22 @@ export function merge(kind, old, add) {
   const m = new Map(); for (const r of clean(kind, old)) m.set(r[0], r); for (const r of clean(kind, add)) m.set(r[0], r);
   return [...m.values()].sort((a, b) => a[0] - b[0]);
 }
+// put: append-only. Rows dated on or before the store's last date are never changed or added, so the seeded history (the
+// Finance Hub's own series, which the AMMIM models were studied on) keeps its dates and closes exactly; a source that labels
+// its days differently (for example one trading day apart) can only extend the series, never rewrite it. Before appending,
+// the source's row for the store's last date, when it has one, must agree with the stored close within 1%; otherwise nothing
+// is appended and the result says why (mismatch), so a source that changed convention is caught rather than spliced in.
 export function put(S, key, kind, src, rows, ok) {
   const s = S.series[key] || (S.series[key] = { kind, src, ok: 0, rows: [] });
-  if (s.kind !== kind) throw new Error('series ' + key + ' changes kind'); s.src = src || s.src;
-  const before = s.rows.length, last = before ? s.rows[before - 1][0] : 0;
-  s.rows = merge(kind, s.rows, rows); if (ok) s.ok = ok;
-  return { key, n: s.rows.length, added: s.rows.length - before, last: s.rows.length ? s.rows[s.rows.length - 1][0] : 0, was: last };
+  if (s.kind !== kind) throw new Error('series ' + key + ' changes kind');
+  const before = s.rows.length, last = before ? s.rows[before - 1][0] : 0, add = clean(kind, rows);
+  const res = { key, n: before, added: 0, last, was: last };
+  if (before) {
+    const same = add.find((r) => r[0] === last), lc = s.rows[before - 1][4];
+    if (same && Math.abs(same[4] / lc - 1) > 0.01) { res.mismatch = { date: last, stored: lc, source: same[4] }; return res; }
+  }
+  const fresh = add.filter((r) => r[0] > last);
+  s.rows = merge(kind, s.rows, fresh); s.src = src || s.src; if (ok) s.ok = ok;
+  res.n = s.rows.length; res.added = s.rows.length - before; res.last = res.n ? s.rows[res.n - 1][0] : 0;
+  return res;
 }
