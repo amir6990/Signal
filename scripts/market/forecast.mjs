@@ -30,7 +30,8 @@ const ROOT = path.resolve(arg('--root', path.join(HERE, '..', '..')));
 const OUT = path.resolve(arg('--out', path.join(ROOT, 'market', 'data', 'forecast.json')));
 const NOW = Number(arg('--now', Date.now()));
 
-const rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch (e) { return null; } };
+// a bare NaN/Infinity written by a Python json.dump (not valid JSON) is read as null, so one bad number cannot hide a whole file
+const rd = (f) => { let t; try { t = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return null; } try { return JSON.parse(t); } catch (e) { try { return JSON.parse(t.replace(/(:\s*|\[\s*|,\s*)-?(?:NaN|Infinity)(?=\s*[,}\]])/g, '$1null')); } catch (e2) { return null; } } };
 const store = (j, k) => (j && j.stores && j.stores[k]) || null;
 const isF = (x) => typeof x === 'number' && isFinite(x);
 const r4 = (x) => (isF(x) ? Math.round(x * 1e4) / 1e4 : null);
