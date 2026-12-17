@@ -85,7 +85,7 @@ function serve() {
         check(`bonds table shows the fixture @${w}px`, rows >= 2, 'rows ' + rows);
         const other = await page.$('.tabs[data-bt] button[data-v="other"]');
         if (other) { await other.click(); await page.waitForTimeout(500); const bad = await narrow(); check(`bonds other tab @${w}px fills the width`, !bad.length, JSON.stringify(bad)); }
-        for (const r of ['', '#/watch', '#/fa', '#/opt', '#/funds', '#/com']) await visit(r, 'page ' + (r || 'home'));
+        for (const r of ['', '#/watch', '#/fa', '#/opt', '#/funds', '#/com', '#/relay']) await visit(r, 'page ' + (r || 'home'));
       } else {
         await visit('#/bond', 'bonds without a file');
         const t = await page.$eval('main', (m) => m.innerText);

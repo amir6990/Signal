@@ -96,6 +96,8 @@ jobs:
         run: node tests/market/test_engine_relay.mjs
       - name: BrsApi as the engine's third source (desk/brs-in.mjs, then relay-in.mjs, extend.py and check.py)
         run: node tests/market/test_engine_brs.mjs
+      - name: Altis page relay (market/relaycore.js through relay-in.mjs, and the altis-relay-data branch)
+        run: node tests/market/test_altis_web_relay.mjs
 
   browser:
     name: Browser tests (${{ matrix.group }})
