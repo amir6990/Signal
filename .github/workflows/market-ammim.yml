@@ -21,6 +21,10 @@ on:
         description: 'run the full walk-forward refit now'
         type: boolean
         default: false
+      reseed:
+        description: 'rebuild the price-history store from the raw prices in the repository before the update'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -56,7 +60,9 @@ jobs:
           python3 -I "$ENG/ammim/shares.py" "$W/panel.npz" "$W/shares.json.gz"
       - name: the engine's price-history store, updated from the public sources
         run: |
-          if gh release download market-state -p ammim-hist.json.gz -D "$W" 2>/dev/null; then echo "store from market-state"; else
+          if [ "${{ inputs.reseed }}" = "true" ]; then
+            echo "reseed asked: rebuilding the store from the raw prices in the repository"; node "$ENG/hist/seed.mjs" hub/data "$W/ammim-hist.json.gz"
+          elif gh release download market-state -p ammim-hist.json.gz -D "$W" 2>/dev/null; then echo "store from market-state"; else
             echo "no store yet: seeding it once from the raw prices in the repository"; node "$ENG/hist/seed.mjs" hub/data "$W/ammim-hist.json.gz"
           fi
           set +e; node "$ENG/hist/update.mjs" "$W/ammim-hist.json.gz" "$W/update-report.json"; rc=$?; set -e

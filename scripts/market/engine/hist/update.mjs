@@ -10,7 +10,7 @@ const FILE = process.argv[2], REP = process.argv[3];
 if (!FILE) { console.error('usage: update.mjs <store>'); process.exit(2); }
 const S = read(FILE), now = Date.now(), rep = { at: new Date(now).toISOString(), ok: [], failed: [] };
 for (const [k, s] of Object.entries(SERIES)) {
-  try { const rows = await s.fetch(); if (!rows.length) throw new Error('no rows'); const r = put(S, k, 'px', s.src, rows, now); rep.ok.push(r); console.log(k, 'rows', r.n, 'last', r.last, '+' + r.added); }
+  try { const rows = await s.fetch(); if (!rows.length) throw new Error('no rows'); const r = put(S, k, 'px', s.src, rows, now); if (r.mismatch) throw new Error('source disagrees with the stored close on ' + r.mismatch.date + ' (' + r.mismatch.stored + ' vs ' + r.mismatch.source + '): not appended'); rep.ok.push(r); console.log(k, 'rows', r.n, 'last', r.last, '+' + r.added); }
   catch (e) { rep.failed.push({ key: k, error: String(e.message || e).slice(0, 120) }); console.log(k, 'failed', e.message); }
 }
 // Funds: 6 reads at a time. If the first 8 reads all fail, TSETMC is not answering from here: stop rather than wait out every
@@ -18,7 +18,7 @@ for (const [k, s] of Object.entries(SERIES)) {
 let fo = 0, ff = 0, gaveUp = false;
 const funds = Object.entries(S.funds).filter(([, f]) => f.ins);
 const one = async ([sym, f]) => {
-  try { const rows = await daily(f.ins, 30); put(S, 'f:' + sym, 'tse', 'TSETMC ClosingPriceDailyList ' + f.ins, rows, now); fo++; }
+  try { const rows = await daily(f.ins, 30); const r = put(S, 'f:' + sym, 'tse', 'TSETMC ClosingPriceDailyList ' + f.ins, rows, now); if (r.mismatch) throw new Error('disagrees with the stored close on ' + r.mismatch.date); fo++; }
   catch (e) { ff++; if (ff <= 5) rep.failed.push({ key: 'f:' + sym, error: String(e.message || e).slice(0, 120) }); }
 };
 for (let i = 0; i < funds.length && !gaveUp; i += 6) {
