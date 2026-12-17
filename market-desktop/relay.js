@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const OptHist = require('./opthist.js');
 
 const REPO = 'amir6990/Signal';
 const TAG = 'altis-relay';
@@ -32,7 +33,8 @@ const K = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val
 // TSETMC option market watch, trimmed to the fields scripts/market/optfeat.mjs reads (parseRows): one array per strike row
 const OPT_K = ['uaInsCode', 'pDrCotVal_UA', 'pClosing_UA', 'lval30_UA', 'strikePrice', 'endDate', 'remainedDay', 'contractSize'].concat(['_C', '_P'].reduce(function (a, s) { return a.concat(['insCode', 'lVal18AFC', 'pDrCotVal', 'pClosing', 'zTotTran', 'qTotCap', 'oP', 'yesterdayOP', 'pMeDem', 'qTitMeDem', 'pMeOf', 'qTitMeOf'].map(function (f) { return f + s; })); }, []));
 function trimOpt(j) { return ((j && j.instrumentOptMarketWatch) || []).filter(function (x) { return x && x.uaInsCode && x.strikePrice > 0; }).map(function (x) { return OPT_K.map(function (f) { var v = x[f]; return v == null ? null : v; }); }); }
-const READ_HOSTS = new Set(['cdn.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'github.com', 'amir6990.github.io']);
+// old.tsetmc.com: the older TSETMC site, read only by opthist.js as a second source of past option prices
+const READ_HOSTS = new Set(['cdn.tsetmc.com', 'old.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'github.com', 'amir6990.github.io']);
 const TOKEN_HOSTS = new Set(['api.github.com', 'uploads.github.com']);
 const HDR_TSE = { Accept: 'application/json', Referer: 'https://www.tsetmc.com/' };
 const HDR_TGJU = { Accept: 'application/json', Referer: 'https://www.tgju.org/' };
@@ -80,17 +82,21 @@ function create(opt) {
   let busy = null, timer = null;
   function save() { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(SFILE + '.tmp', JSON.stringify(S)); fs.renameSync(SFILE + '.tmp', SFILE); } catch (e) { /* read-only profile */ } onChange(); }
 
-  async function get(url, headers, ms, tries) {
+  async function fetchAs(url, headers, ms, tries, kind) {
     const u = new URL(url); if (u.protocol !== 'https:' || !READ_HOSTS.has(u.hostname)) throw new Error('نشانی مجاز نیست: ' + u.hostname);
     let err;
     for (let i = 0; i < (tries || 1); i++) {
       const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 30e3);
-      try { const r = await fetchFn(url, { headers: headers || {}, signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+      try { const r = await fetchFn(url, { headers: headers || {}, signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return kind === 'text' ? await r.text() : await r.json(); }
       catch (e) { err = e; if (i + 1 < (tries || 1)) await sleep(2000 * (i + 1)); }
       finally { clearTimeout(t); }
     }
     throw err;
   }
+  const get = (url, headers, ms, tries) => fetchAs(url, headers, ms, tries, 'json');
+  const getText = (url, headers, ms, tries) => fetchAs(url, headers, ms, tries, 'text');
+  // past option prices for the historical test (opthist.js); it reads only after the market read and the send of each cycle
+  const hist = OptHist.create({ get, getText, dir, now, gap: GAP, workers: opt.workers, maxMs: opt.histMs, log });
 
   // ---- the token ----
   function hasToken() { return fs.existsSync(TFILE); }
@@ -174,34 +180,66 @@ function create(opt) {
     fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), zlib.gzipSync(JSON.stringify(b)));
     for (const f of fs.readdirSync(dir).filter((f) => /^relay-\d{8}-.*\.json\.gz$/.test(f)).sort().slice(0, -10)) { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* */ } }
     S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length, options: optRead.rows.length };
+    if (optRead.rows.length) { try { fs.writeFileSync(path.join(dir, 'optwatch.json'), JSON.stringify({ session, rows: optRead.rows })); } catch (e) { /* */ } }
     S.pending = name; save();
     return { read: S.read };
   }
 
   // ---- send the newest file to the release; older relay files there are removed after the new one is up ----
-  async function send() {
-    if (!S.pending) return { skipped: 'چیزی برای فرستادن نیست' };
-    const file = path.join(dir, S.pending); if (!fs.existsSync(file)) { S.pending = null; save(); return { skipped: 'فایل پیدا نشد' }; }
+  // upload one file to the release, then remove the older files of the same kind there (the cloud reads the newest name)
+  async function upload(name, kind) {
+    const file = path.join(dir, name);
     let r = await gh('GET', 'https://api.github.com/repos/' + REPO + '/releases/tags/' + TAG);
     if (r.status === 404) throw new Error('انتشار altis-relay هنوز ساخته نشده است؛ موتور ابری در اجرای بعدی آن را می‌سازد.');
     if (r.status === 401 || r.status === 403) throw new Error('GitHub توکن را نپذیرفت (HTTP ' + r.status + '). توکن باید دسترسی «Contents: Read and write» به مخزن داشته باشد.');
     if (!r.ok) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
     const rel = await r.json();
-    r = await gh('POST', 'https://uploads.github.com/repos/' + REPO + '/releases/' + rel.id + '/assets?name=' + encodeURIComponent(S.pending), fs.readFileSync(file), { 'Content-Type': 'application/gzip' });
+    r = await gh('POST', 'https://uploads.github.com/repos/' + REPO + '/releases/' + rel.id + '/assets?name=' + encodeURIComponent(name), fs.readFileSync(file), { 'Content-Type': 'application/gzip' });
     if (!r.ok) throw new Error('فرستادن فایل انجام نشد: HTTP ' + r.status);
-    const up = await r.json();
-    for (const a of rel.assets || []) if (/^relay-.*\.json\.gz$/.test(a.name) && a.id !== up.id) { try { await gh('DELETE', 'https://api.github.com/repos/' + REPO + '/releases/assets/' + a.id); } catch (e) { /* the cloud reads the newest name */ } }
+    const up = await r.json(), re = new RegExp('^' + kind + '-.*\\.json\\.gz$');
+    for (const a of rel.assets || []) if (re.test(a.name) && a.id !== up.id) { try { await gh('DELETE', 'https://api.github.com/repos/' + REPO + '/releases/assets/' + a.id); } catch (e) { /* */ } }
+    return up;
+  }
+  async function dispatch(wf, inputs) {
+    try { const d = await gh('POST', 'https://api.github.com/repos/' + REPO + '/actions/workflows/' + wf + '/dispatches', JSON.stringify(inputs ? { ref: BRANCH, inputs } : { ref: BRANCH }), { 'Content-Type': 'application/json' }); return d.status === 204; } catch (e) { return false; }
+  }
+  async function send() {
+    if (!S.pending) return { skipped: 'چیزی برای فرستادن نیست' };
+    const file = path.join(dir, S.pending); if (!fs.existsSync(file)) { S.pending = null; save(); return { skipped: 'فایل پیدا نشد' }; }
+    await upload(S.pending, 'relay');
     // ask the cloud engine to run now; a token without the Actions permission only means the next scheduled run picks it up
-    let started = false;
-    try { const d = await gh('POST', 'https://api.github.com/repos/' + REPO + '/actions/workflows/market-engine.yml/dispatches', JSON.stringify({ ref: BRANCH, inputs: { via: 'altis-relay' } }), { 'Content-Type': 'application/json' }); started = d.status === 204; } catch (e) { /* */ }
+    const started = await dispatch('market-engine.yml', { via: 'altis-relay' });
     S.sent = { at: new Date(now()).toISOString(), asset: S.pending, session: S.read && S.read.session, engineStarted: started };
     S.pending = null; S.sendErr = null; save();
     return { sent: S.sent };
   }
 
+  // ---- past option prices: read a part each cycle (resumable); when the read is complete, send it and start the cloud test ----
+  async function readBack() {
+    let w = null; try { w = JSON.parse(fs.readFileSync(path.join(dir, 'optwatch.json'), 'utf8')); } catch (e) { /* none yet */ }
+    if (!w || !w.rows || !w.rows.length) return { backSkipped: 'دیده‌بان اختیار معامله هنوز خوانده نشده است' };
+    const prev = S.back || {};
+    if (prev.session === w.session && prev.done && prev.file) return { backSkipped: 'تاریخچهٔ جلسهٔ ' + w.session + ' قبلاً خوانده شده است' };
+    const st = await hist.run(w.rows, OPT_K, w.session);
+    S.back = Object.assign({}, st, { file: null });
+    if (st.done) { const f = hist.write(opt.version); S.back.file = f.name; S.backPending = f.name; }
+    save();
+    return { back: S.back };
+  }
+  async function sendBack() {
+    if (!S.backPending) return { backSkipped: 'چیزی برای فرستادن نیست' };
+    if (!fs.existsSync(path.join(dir, S.backPending))) { S.backPending = null; save(); return { backSkipped: 'فایل پیدا نشد' }; }
+    await upload(S.backPending, 'optback');
+    const started = await dispatch('opt-back.yml');
+    S.backSent = { at: new Date(now()).toISOString(), asset: S.backPending, testStarted: started };
+    S.backPending = null; S.backSendErr = null; save();
+    return { backSent: S.backSent };
+  }
+
   // ---- the schedule: every 30 minutes, read when a new closed session is out, send whatever waits ----
-  function cycle() {
+  function cycle(x) {
     if (busy) return busy;
+    const withHistory = opt.history !== false && !(x && x.history === false);
     busy = (async () => {
       const out = {};
       if (!hasToken()) { S.why = 'توکن ثبت نشده است'; save(); return out; }
@@ -209,6 +247,12 @@ function create(opt) {
       catch (e) { S.readErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.readErr = S.readErr.why; }
       try { if (S.pending) Object.assign(out, await send()); }
       catch (e) { S.sendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.sendErr = S.sendErr.why; }
+      if (withHistory) {
+        try { Object.assign(out, await readBack()); S.backErr = null; }
+        catch (e) { S.backErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.backErr = S.backErr.why; }
+        try { if (S.backPending) Object.assign(out, await sendBack()); }
+        catch (e) { S.backSendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.backSendErr = S.backSendErr.why; }
+      }
       S.why = null; save(); return out;
     })().finally(() => { busy = null; });
     return busy;
@@ -216,7 +260,21 @@ function create(opt) {
   function start() { stop(); timer = setTimeout(function tick() { cycle().catch(() => {}); timer = setTimeout(tick, 30 * 60e3); }, opt.firstDelay == null ? 90e3 : opt.firstDelay); }
   function stop() { clearTimeout(timer); timer = null; }
   function status() { return Object.assign({ token: hasToken(), busy: !!busy }, JSON.parse(JSON.stringify(S))); }
-  return { start, stop, cycle, readNow: readMarket, sendNow: send, setToken, clearToken, hasToken, status, _codes: codes };
+  // the menu's «history now»: one part of the past-price read, then the send when it is complete
+  function backNow() {
+    if (busy) return busy;
+    busy = (async () => {
+      if (!hasToken()) throw new Error('توکن GitHub ثبت نشده است');
+      const out = {};
+      try { Object.assign(out, await readBack()); S.backErr = null; }
+      catch (e) { S.backErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; save(); throw e; }
+      try { if (S.backPending) Object.assign(out, await sendBack()); }
+      catch (e) { S.backSendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; save(); throw e; }
+      save(); return out;
+    })().finally(() => { busy = null; });
+    return busy;
+  }
+  return { start, stop, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, _codes: codes };
 }
 
 module.exports = { create, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO };

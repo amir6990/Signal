@@ -270,22 +270,29 @@
       '<p><b>چه کار کنید (به همین ترتیب، برای هر یک قرارداد):</b></p>' + optSteps(e) +
       '<p><b>خروج:</b> تا سررسید ' + jdt(+e.end) + ' (' + fa(e.days) + ' روز) نگه دارید؛ در سررسید قراردادهای در سود اعمال می‌شوند و نتیجه با قیمت پایانی روز سررسید حساب می‌شود. نقطهٔ سربه‌سر قیمت پایه: ' + be + '.</p>' +
       '<p><b>بیشترین زیان:</b> ' + b(num(Math.round(Math.abs(e.ml || 0) * shares))) + ' ریال برای هر قرارداد · <b>بیشترین سود:</b> ' + gain + ' · کارمزدها و مالیات فروش در این عددها حساب شده است.</p>' +
-      '<p class="dim">سابقهٔ آزمون رو‌به‌جلو: ' + fa(st.n) + ' موقعیت بسته‌شده در ' + fa(st.expiries) + ' سررسید، میانگین بازده پس از کارمزد ' + pct(st.mean, 1) + '، سودده ' + pct(st.hit, 0, false) + '. با این قیمت‌ها در صف حداکثر ' + fa(e.qty) + ' قرارداد بود؛ حجم را خودتان انتخاب کنید. وجه تضمین فروش اختیار را کارگزار می‌گیرد و اینجا حساب نشده است. سود تضمینی نیست.</p></div>';
+      '<p class="dim">' + optSrc(st) + ': ' + fa(st.n) + ' موقعیت بسته‌شده در ' + fa(st.expiries) + ' سررسید، میانگین بازده پس از کارمزد ' + pct(st.mean, 1) + '، سودده ' + pct(st.hit, 0, false) + '. با این قیمت‌ها در صف حداکثر ' + fa(e.qty) + ' قرارداد بود؛ حجم را خودتان انتخاب کنید. وجه تضمین فروش اختیار را کارگزار می‌گیرد و اینجا حساب نشده است. سود تضمینی نیست.</p></div>';
   }
 
+  // which record gave the verdict: the forward record (optledger.mjs) or the historical test on past TSETMC prices (optback.mjs)
+  function optSrc(st) {
+    var B = LG.back;
+    if (st.by !== 'back' || !B) return 'سابقهٔ آزمون رو‌به‌جلو';
+    return 'آزمون پیش‌رونده روی قیمت‌های گذشتهٔ TSETMC (' + jdt(B.from) + ' تا ' + jdt(B.to) + '، با قیمت پایانی هر روز و اختلاف خرید و فروش مدل‌شدهٔ ' + pct(B.spread, 1, false) + ' در هر طرف؛ با دو برابر این اختلاف و در هر دو نیمهٔ دوره هم مثبت بوده است)';
+  }
   function optMore() {
     var X = window.OptStrat;
     if (!LG) { loadL().then(function () { if (here()) draw(); }); return '<div class="boot"><div class="spin"></div></div>'; }
     var r = LG.rules || { minN: 30, minExp: 3 }, stf = { passed: '<span class="good">قبول؛ دستور می‌دهد</span>', failed: '<span class="crit">رد</span>', testing: '<span class="muted">در حال آزمون</span>' };
-    var head = '<p>دستور اختیار معامله فقط از استراتژی‌ای ساخته می‌شود که آزمون رو‌به‌جلویش قبول شده باشد: هر جلسه پس از پایان معاملات، ' + fa(r.top || 3) + ' ردیف اول هر استراتژی با قیمت قابل اجرای همان لحظه ثبت، تا سررسید نگه داشته و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه می‌شود. شرط قبول: دست‌کم ' + fa(r.minN) + ' موقعیت بسته‌شده در ' + fa(r.minExp) + ' سررسید، میانگین بازده مثبت و مثبت در ۶۰٪ سررسیدها. TSETMC سابقهٔ قیمت قراردادها را نگه نمی‌دارد، پس این سابقه فقط از روزی که ثبت شروع شده ساخته می‌شود.</p>';
+    var head = '<p>دستور اختیار معامله فقط از استراتژی‌ای ساخته می‌شود که آزمون رو‌به‌جلویش قبول شده باشد: هر جلسه پس از پایان معاملات، ' + fa(r.top || 3) + ' ردیف اول هر استراتژی با قیمت قابل اجرای همان لحظه ثبت، تا سررسید نگه داشته و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه می‌شود. شرط قبول: دست‌کم ' + fa(r.minN) + ' موقعیت بسته‌شده در ' + fa(r.minExp) + ' سررسید، میانگین بازده مثبت و مثبت در ۶۰٪ سررسیدها. کنار این ثبت، همین کار روی قیمت‌های گذشتهٔ قراردادها هم انجام می‌شود (آزمون تاریخی): برنامهٔ ویندوز Altis در ایران قراردادهای جاری و سررسیدشده را از TSETMC (سایت جدید و قدیم) می‌خواند و همین قاعده روز‌به‌روز و بدون دیدن آینده اجرا می‌شود. چون TSETMC بهترین قیمت خرید و فروش گذشته را نگه نمی‌دارد، قیمت هر روز قیمت پایانی آن روز است و اختلاف خرید و فروش مدل می‌شود؛ برای همین شرط قبول آزمون تاریخی سخت‌تر است: دست‌کم ' + fa((LG.back && LG.back.rules && LG.back.rules.minExp) || 6) + ' سررسید، و مثبت با دو برابر اختلاف و در هر دو نیمهٔ دوره. اگر ثبت رو‌به‌جلو رد شود، استراتژی دستور نمی‌دهد.</p>';
     if (!X || !LG.stats) return head + '<p class="note">ثبت هنوز شروع نشده است. دیده‌بان اختیار را برنامهٔ ویندوز Altis یا صفحهٔ «فرستادن داده» در گوشی، پس از هر جلسه از TSETMC می‌خواند و می‌فرستد؛ با اولین فایل، ثبت شروع می‌شود.</p>';
     var first = (LG.open || []).concat(LG.settled || []).reduce(function (m, e) { return !m || e.d < m ? e.d : m; }, null);
     return head + '<p class="dim">ثبت از ' + jdt(first) + ' · آخرین جلسهٔ ثبت‌شده ' + jdt(LG.asOf) + ' · ' + fa((LG.open || []).length) + ' موقعیت باز</p>' +
       tbl([{ h: 'استراتژی', f: function (k) { return esc(X.META[k].fa); } }, { h: 'وضعیت', f: function (k) { return stf[LG.stats[k].status] || '—'; } },
         { h: 'بسته‌شده', l: 1, f: function (k) { return b(fa(LG.stats[k].n)) + ' <span class="dim">از ' + fa(r.minN) + '</span>'; } },
-        { h: 'سررسید', l: 1, f: function (k) { return b(fa(LG.stats[k].expiries)) + ' <span class="dim">از ' + fa(r.minExp) + '</span>'; } },
+        { h: 'سررسید', l: 1, f: function (k) { return b(fa(LG.stats[k].expiries)) + ' <span class="dim">از ' + fa(LG.stats[k].by === 'back' && LG.back ? LG.back.rules.minExp : r.minExp) + '</span>'; } },
         { h: 'میانگین بازده', l: 1, f: function (k) { return LG.stats[k].mean != null ? b(pct(LG.stats[k].mean, 1), tone(LG.stats[k].mean)) : NA; } },
-        { h: 'سودده', l: 1, f: function (k) { return LG.stats[k].hit != null ? b(pct(LG.stats[k].hit, 0, false)) : NA; } }], Object.keys(X.META).filter(function (k) { return LG.stats[k]; }));
+        { h: 'سودده', l: 1, f: function (k) { return LG.stats[k].hit != null ? b(pct(LG.stats[k].hit, 0, false)) : NA; } },
+        { h: 'آزمون تاریخی', f: function (k) { var bk = LG.stats[k].back; return bk ? (stf[bk.verdict] || '—') + ' <span class="dim">' + fa(bk.n) + ' موقعیت، ' + fa(bk.expiries) + ' سررسید' + (bk.mean != null ? '، ' + pct(bk.mean, 1) : '') + '</span>' : '<span class="dim">هنوز فایلی نرسیده</span>'; } }], Object.keys(X.META).filter(function (k) { return LG.stats[k]; }));
   }
 
   /* ---------- tab: orders ---------- */

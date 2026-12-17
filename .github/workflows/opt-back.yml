@@ -1,0 +1,43 @@
+# «دیده‌بان بازار» · historical walk-forward test of the option strategy scanner (scripts/market/optback.mjs).
+# TSETMC answers only from Iran, so the past option prices come from the Windows app Altis: its menu item «خواندن تاریخچهٔ
+# اختیار معامله و فرستادن» (market-desktop/opthist.js) searches TSETMC (cdn.tsetmc.com and old.tsetmc.com) for every live and
+# expired contract, reads each one's daily prices and its underlying's closes, and uploads optback-*.json.gz to the release
+# «altis-relay». The app starts this workflow when the upload is done; the daily slot picks up a file sent while it could not.
+# Data only: it writes market/data/optback.json and the historical part of market/data/optledger.json, nothing else.
+name: opt-back
+on:
+  schedule:
+    - cron: '20 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: opt-features
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: replay and publish
+        run: |
+          BR=claude/iran-stock-signals-excel-guqwon
+          mkdir -p /tmp/back
+          gh release download altis-relay -p 'optback-*.json.gz' -D /tmp/back 2>/dev/null || true
+          F=$(ls /tmp/back/optback-*.json.gz 2>/dev/null | sort | tail -1)
+          if [ -z "$F" ]; then echo "::notice::no option history from Altis yet; nothing tested"; exit 0; fi
+          echo "file: $(basename "$F")"
+          node scripts/market/optback.mjs "$F" | tee -a "$GITHUB_STEP_SUMMARY"
+          git add market/data/optback.json market/data/optledger.json
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git config user.name "opt-back"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: option historical test $(date -u +%Y-%m-%d) [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q && exit 0 || sleep 7; done
+          echo "::warning::option historical test not pushed"

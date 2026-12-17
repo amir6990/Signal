@@ -1,7 +1,7 @@
 // Altis engine technical-analysis pack (scripts/market/engine/ta/symta.mjs) on synthetic bars and flows. No network.
 import assert from 'node:assert/strict';
 import { build } from '../../scripts/market/engine/ta/symta.mjs';
-import { rowsOf } from '../../scripts/market/engine/ta/flows.mjs';
+import { rowsOf, readAll, STOP_AFTER } from '../../scripts/market/engine/ta/flows.mjs';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const rows = []; let p = 1000;
 for (let i = 0; i < 300; i++) { const d = 20250101 + Math.floor(i / 28) * 100 + (i % 28); p *= 1 + Math.sin(i / 9) * 0.02; rows.push([d, p * 0.99, p * 1.02, p * 0.98, Math.round(p), null]); }
@@ -16,4 +16,12 @@ ok(S.missing === 1 && !S.by['ج'], 'a desk name with no bars is counted as missi
 ok(build(bars, null, desk).stores['hub.symta.v1'].by['الف'].ok, 'no flows file: prices still analysed');
 const f = rowsOf({ clientType: [{ recDate: 20261216, buy_I_Value: 10, sell_I_Value: 5, buy_N_Value: 1, sell_N_Value: 2, buy_I_Count: 3, sell_I_Count: 4 }, { recDate: 20261215, buy_I_Value: 0, sell_I_Value: 0 }, { recDate: 20261214, buy_I_Value: 7, sell_I_Value: 0 }] });
 ok(f.length === 2 && f[0][0] === 20261214 && f[1][6] === 4, 'flow rows: empty days dropped, oldest first, counts kept');
+// TSETMC silent: the read stops after the first few failures and every name keeps its previous rows
+const codes = Array.from({ length: 300 }, (_, i) => String(1000 + i)), prev = { '1000': [[20261216, 1, 1, 0, 0, 1, 1]], '1299': [[20261216, 2, 2, 0, 0, 1, 1]] };
+let calls = 0;
+const dead = await readAll(codes, async () => { calls++; throw new Error('timeout'); }, prev, 0);
+ok(dead.stopped && calls <= STOP_AFTER + 1 && dead.kept === 2 && dead.by['1299'] && dead.ok === 0, 'TSETMC silent: stops after ' + STOP_AFTER + ' failed calls and keeps the previous rows of every name');
+calls = 0;
+const live = await readAll(codes.slice(0, 20), async (c) => { calls++; if (c === '1003') throw new Error('HTTP 500'); return { clientType: [{ recDate: 20261217, buy_I_Value: 1, sell_I_Value: 1 }] }; }, prev, 0);
+ok(!live.stopped && calls === 20 && live.ok === 19 && Object.keys(live.fail).length === 1 && live.by['1000'][0][0] === 20261217, 'TSETMC answering: one failed name does not stop the read');
 console.log('engine TA: ' + n + ' checks passed');
