@@ -20,8 +20,7 @@ jobs:
             'https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0' \
             'http://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1' \
             'https://rahavard365.com/api/v2/market/overview' \
-            'https://www.sahamyab.com/api/proxy/symbol/getSymbolExtInfo?v=0.1&code=IRO1FOLD0001' \
-            'https://search.codal.ir/api/search/v2/q?PageNumber=1' ; do
-            r=$(curl -s -L -o /tmp/b -w '%{http_code} %{size_download}B %{time_total}s' -m 25 -A 'Mozilla/5.0' "$u" 2>&1) || true
+            'https://www.sahamyab.com/api/proxy/symbol/getSymbolExtInfo?v=0.1&code=IRO1FOLD0001' ; do
+            rm -f /tmp/b; r=$(curl -s -L -o /tmp/b -w '%{http_code} %{size_download}B %{time_total}s' -m 25 -A 'Mozilla/5.0' "$u" 2>&1) || true
             echo "$r  $u  | $(head -c 80 /tmp/b 2>/dev/null | tr -d '\n\r')"
           done
