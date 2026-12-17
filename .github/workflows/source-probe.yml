@@ -1,4 +1,4 @@
-# One-off reachability probe (2026-12-17): which Iranian market-data endpoints answer a GitHub runner abroad.
+# One-off reachability probe (2026-12-17, round 2): which Iranian market-data endpoints answer a GitHub runner abroad.
 # Read-only GETs, status code and size only. Runs on pushes to its own branch; never on the default branch.
 name: source-probe
 on:
@@ -13,18 +13,15 @@ jobs:
       - run: |
           curl -s -m 10 https://ipinfo.io/json | head -c 300; echo
           for u in \
-            'https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1' \
-            'https://cdn.tsetmc.com/api/Index/GetIndexB2History/32097828799138957' \
-            'https://old.tsetmc.com/tsev2/data/MarketWatchInit.aspx?h=0&r=0' \
-            'https://tsetmc.com/' 'https://www.tsetmc.com/' 'https://members.tsetmc.com/' 'https://tsetmc.ir/' \
-            'https://api.tgju.org/v1/market/indicator/summary-table-data/geram18' \
-            'https://call1.tgju.org/ajax.json' 'https://www.tgju.org/' \
-            'https://api.accessban.com/v1/market/indicator/summary-table-data/geram18' \
-            'https://brsapi.ir/' 'https://api.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls' \
-            'https://rahavard365.com/' 'https://www.sahamyab.com/' 'https://fipiran.ir/' 'https://www.fipiran.com/' \
-            'https://www.ifb.ir/' 'https://www.tse.ir/' 'https://www.irbourse.com/' 'https://www.ime.co.ir/' \
-            'https://www.bonbast.com/' 'https://www.navasan.tech/' 'https://api.navasan.tech/' \
-            'https://www.arvancloud.ir/' 'https://parspack.com/' 'https://www.google.com/' ; do
+            'https://Api.BrsApi.ir/Tsetmc/AllSymbols.php?key=test&type=1' \
+            'https://brsapi.ir/Api/Tsetmc/AllSymbols.php?key=test&type=1' \
+            'https://BrsApi.ir/Api/Tsetmc/AllSymbols.php?key=test&type=1' \
+            'https://api.tgju.org/v1/market/indicator/summary-table-data/price_dollar_rl' \
+            'https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0' \
+            'http://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1' \
+            'https://rahavard365.com/api/v2/market/overview' \
+            'https://www.sahamyab.com/api/proxy/symbol/getSymbolExtInfo?v=0.1&code=IRO1FOLD0001' \
+            'https://search.codal.ir/api/search/v2/q?PageNumber=1' ; do
             r=$(curl -s -L -o /tmp/b -w '%{http_code} %{size_download}B %{time_total}s' -m 25 -A 'Mozilla/5.0' "$u" 2>&1) || true
             echo "$r  $u  | $(head -c 80 /tmp/b 2>/dev/null | tr -d '\n\r')"
           done
