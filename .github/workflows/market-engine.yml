@@ -6,6 +6,8 @@
 #      the model monitor, and the desk                                                              -> market/data/engine/actiondesk.json, model-monitor.json, desk-forecast-log.csv
 #   3. the technical-analysis pack on the engine's bars and TSETMC individual/institutional flows      -> market/data/engine/symta.json
 #   4. the forecast page data rebuilt from those files                                                -> market/data/forecast.json
+# When TSETMC or TGJU do not answer the runner (since 2026-12-16 19:44 UTC), the sessions the Altis desktop app read in Iran
+# (release "altis-relay", market-desktop/relay.js) are used instead, through ref.mjs and desk/relay-in.mjs; every check still applies.
 # Every check of the Finance Hub desk job runs here too; nothing is published unless all pass. If a step fails, only
 # market/data/engine/desk-status.json is committed with the reason and the previous desk stays. Models, weights and thresholds never
 # change here: they change only through market-learn.yml (pre-registered out-of-sample tests, automatic rollback).
@@ -45,10 +47,16 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - run: pip install -r scripts/market/engine/desk/requirements.txt
+      - name: the Altis relay file (sessions read in Iran by the Altis app; used only where the runner's own read fails)
+        run: |
+          mkdir -p "$W/relay"
+          if gh release download altis-relay -p 'relay-*.json.gz' -D "$W/relay" 2>/dev/null && ls "$W/relay"/relay-*.json.gz >/dev/null 2>&1; then
+            R=$(ls "$W/relay"/relay-*.json.gz | sort | tail -1); echo "RELAY=$R" >> "$GITHUB_ENV"; echo "Altis relay file: $(basename "$R")"
+          else echo "no Altis relay file"; fi
       - name: reference series (TEDPIX, 18k gold, dollar)
         run: |
           mkdir -p "$OUTD" "$W/out" "$W/rec"
-          node "$ENG/ref.mjs" "$OUTD/ref.json"
+          MK_RELAY="${RELAY:-}" node "$ENG/ref.mjs" "$OUTD/ref.json"
       - name: load the engine's panel (or build it once from the universe-history release)
         run: |
           if gh release download market-state -p panel.npz -D "$W" 2>/dev/null; then echo "panel from market-state"; else
@@ -60,8 +68,14 @@ jobs:
           gh release download market-state -p flows.json -D "$W" 2>/dev/null || echo '{}' > "$W/flows.json"
           python3 -I "$ENG/desk/run/state.py" "$W/panel.npz" > "$W/state.json"
           python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('panel through', s['last'], s['sessions'], 'sessions;', len(s['codes']), 'names to fetch')" "$W/state.json"
+          # the names the Altis app reads in Iran (market-desktop/relay.js reads codes.json), and the release it sends them to
+          python3 -c "import json,sys; s=json.load(open(sys.argv[1])); json.dump({'last': s['last'], 'codes': s['codes']}, open(sys.argv[2], 'w'))" "$W/state.json" "$W/codes.json"
+          gh release upload market-state "$W/codes.json" --clobber || echo "codes.json not uploaded"
+          gh release view altis-relay >/dev/null 2>&1 || gh release create altis-relay --target "$GITHUB_REF_NAME" --latest=false --title "altis-relay" --notes "Market sessions read in Iran by the Altis desktop app (market-desktop/relay.js) and used by market-engine.yml only when TSETMC or TGJU do not answer the runner. Data only; not an app release." || echo "altis-relay release not created"
       - name: fetch the latest sessions from TSETMC
         run: node "$ENG/desk/fetch-recent.mjs" "$W/state.json" "$W/rec" 30
+      - name: if TSETMC did not answer, use the sessions the Altis app read in Iran (same checks follow)
+        run: node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "${RELAY:-}"
       - name: append them and check the data
         id: data
         run: |
@@ -108,6 +122,7 @@ jobs:
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
           node tests/market/test_engine_ref.mjs
+          node tests/market/test_engine_relay.mjs
           node tests/market/test_index_risk.mjs
       - name: publish (data only)
         if: steps.data.outputs.skip != '1'

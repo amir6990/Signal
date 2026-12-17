@@ -25,6 +25,8 @@ const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${proc
 let lastDesk = null; try { lastDesk = JSON.parse(fs.readFileSync(E + 'actiondesk.json', 'utf8')).stores['hub.actiondesk.v1'].meta.asOf; } catch (e) {}
 const checks = ['check-data.json', 'check-model.json', 'check-out.json'].map(rd).filter(Boolean);
 const out = { version: 1, at: new Date().toISOString(), ok: mode === 'ok', deskAsOf: lastDesk, run, checks };
+// where the day's prices came from: the runner's own TSETMC read, or the Altis app in Iran (desk/relay-in.mjs)
+try { const fr = JSON.parse(fs.readFileSync(path.join(W, 'rec', 'fetch-report.json'), 'utf8')); out.source = fr.source || 'tsetmc'; if (fr.relay) out.relayReadAt = fr.relay.readAt; } catch (e) { /* no fetch yet */ }
 if (mode === 'fail') { const f = checks.find(c => !c.ok); out.code = f ? f.code : 'step-failed'; out.why = f ? f.why : 'a step of the job failed before its checks ran';
   out.fa = 'میز اقدام امروز منتشر نشد: ' + (f && FA[f.code] || 'یکی از مرحله‌های ساخت خطا داد') + '. میز قبلی (' + (lastDesk || '—') + ') سر جایش است.';
   // short data is usually TSETMC still filling the day's lists after the close: the next slot (evening or morning) retries by itself

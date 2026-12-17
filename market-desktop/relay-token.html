@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Altis · توکن GitHub</title>
+<style>
+  body { margin: 0; padding: 20px 22px; background: #03060d; color: #dbe4f3; font: 14px/1.8 Tahoma, 'Segoe UI', sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 8px; color: #fff; }
+  p, li { color: #a9b6cc; margin: 4px 0; }
+  ol { padding-right: 18px; margin: 6px 0 12px; }
+  input { width: 100%; box-sizing: border-box; direction: ltr; padding: 9px 10px; border-radius: 6px; border: 1px solid #22314d; background: #0a1220; color: #fff; font: 13px Consolas, monospace; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { padding: 8px 16px; border-radius: 6px; border: 1px solid #2c4a7a; background: #13305c; color: #fff; font: inherit; cursor: pointer; }
+  button.quiet { background: transparent; border-color: #22314d; color: #a9b6cc; }
+  #msg { min-height: 22px; margin-top: 10px; }
+  .bad { color: #ff8a8a; } .good { color: #7ee2a8; }
+  code { direction: ltr; unicode-bidi: embed; color: #cfe0ff; }
+</style>
+</head>
+<body>
+<h1>فرستادن دادهٔ بازار از این رایانه به Altis</h1>
+<p>این برنامه از رایانهٔ شما (با نشانی ایران و فیلترشکن خاموش) قیمت‌های بورس و طلا و ارز را می‌خواند و برای موتور ابری Altis می‌فرستد.</p>
+<ol>
+  <li>در GitHub یک توکن از نوع <b>Fine-grained</b> بسازید که فقط به مخزن <code>amir6990/Signal</code> دسترسی دارد.</li>
+  <li>دسترسی‌ها: <b>Contents: Read and write</b> و (اختیاری، برای اجرای فوری موتور) <b>Actions: Read and write</b>.</li>
+  <li>توکن را همین‌جا بچسبانید. در گفت‌وگو یا جای دیگری نفرستید.</li>
+</ol>
+<input id="tk" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+<div class="row"><button id="save">بررسی و ذخیره</button><button id="close" class="quiet">بستن</button></div>
+<div id="msg"></div>
+<p>توکن با رمزگذاری ویندوز روی همین رایانه نگه داشته می‌شود و فقط برای GitHub فرستاده می‌شود.</p>
+<script src="relay-token.js"></script>
+</body>
+</html>
