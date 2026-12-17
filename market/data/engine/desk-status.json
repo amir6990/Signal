@@ -1,11 +1,40 @@
 {
  "version": 1,
- "at": "2026-12-17T17:48:22.976Z",
+ "at": "2026-12-17T18:00:14.982Z",
  "ok": false,
  "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/50117736853",
- "checks": [],
- "source": "tsetmc",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50118394607",
+ "checks": [
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "appended sessions [20261209, 20261212, 20261213, 20261214, 20261215, 20261216]",
+   "new": [
+    20261209,
+    20261212,
+    20261213,
+    20261214,
+    20261215,
+    20261216
+   ],
+   "names": [
+    789,
+    783,
+    778,
+    779,
+    790,
+    782
+   ],
+   "usual": 783
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "live champion c1-20261214: 37 refits, 18 probability maps"
+  }
+ ],
+ "source": "altis-relay",
+ "relayReadAt": "2026-12-17T15:03:52.335Z",
  "code": "step-failed",
  "why": "a step of the job failed before its checks ran",
  "fa": "میز اقدام امروز منتشر نشد: یکی از مرحله‌های ساخت خطا داد. میز قبلی (—) سر جایش است."
