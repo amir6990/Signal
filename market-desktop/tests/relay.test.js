@@ -105,6 +105,16 @@ const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now:
   out = await r.cycle();
   ok(out.readErr && !uploads.length && r.status().read.session === SESSION, 'TSETMC down: error kept, previous read kept, nothing sent');
 
+  // 7b. a complete read made by a version that did not read the option watch is read again; a complete read with it is not
+  tseUp = true; const sf = path.join(dir, 'status.json'), saved = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  fs.writeFileSync(sf, JSON.stringify(Object.assign({}, saved, { read: { session: SESSION, complete: true, ok: 3, asked: 3 } })));
+  calls.length = 0; out = await mk().readNow();
+  ok(!out.skipped && calls.some((c) => /ClosingPrice/.test(c.url)), 'old read without options: the session is read again');
+  fs.writeFileSync(sf, JSON.stringify(Object.assign({}, saved, { read: { session: SESSION, complete: true, ok: 3, asked: 3, options: 0 } })));
+  calls.length = 0; out = await mk().readNow();
+  ok(/قبلاً کامل/.test(out.skipped) && !calls.some((c) => /ClosingPrice/.test(c.url)), 'complete read with the option watch: not read again');
+  fs.writeFileSync(sf, JSON.stringify(saved));
+
   // 8. clearing the token stops everything
   tseUp = true; r.clearToken(); calls.length = 0;
   await r.cycle();

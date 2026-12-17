@@ -73,11 +73,30 @@ export function relayRows(b, key, nowMs = Date.now(), old = null) {
   return (Array.isArray(rows) ? rows : []).filter((r) => Array.isArray(r) && r.length === 2 && r[0] > 19000000 && r[1] > 0 && Number.isFinite(r[1])).sort((a, b) => a[0] - b[0]);
 }
 
+// The repo's own TGJU store (hub/data/tgju.json), refreshed in the cloud by cloud-engine.yml several times a day. Used only when
+// neither the direct read nor a relay file has the series; its rows are used only when the store was published in the last 5 days.
+const STORE_KEYS = { 'hub.sig-gold.v1': 1, 'hub.sig-fx.v1': 1 };
+export function storeRows(j, key, nowMs = Date.now()) {
+  if (!j || !j.stores) return [];
+  const at = Date.parse(j.publishedAt); if (!Number.isFinite(at) || nowMs - at > 5 * 864e5 || at - nowMs > 36e5) return [];
+  const sym = key === 'gold18' ? 'geram18' : key === 'usd' ? 'price_dollar_rl' : key.startsWith('g:') ? key.slice(2) : null;
+  if (!sym) return [];
+  for (const sk of Object.keys(STORE_KEYS)) {
+    const rows = j.stores[sk] && j.stores[sk].data && j.stores[sk].data[sym];
+    if (!Array.isArray(rows) || !rows.length) continue;
+    const m = new Map();
+    for (const r of rows) { const d = Number(r && r.date), c = Number(r && r.close); if (d > 19000000 && d < 21000000 && c > 0 && Number.isFinite(c)) m.set(d, c); }
+    return [...m.entries()].sort((a, b) => a[0] - b[0]);
+  }
+  return [];
+}
+
 async function main() {
   // MK_RELAY: the Altis relay file; MK_RELAY2: the BrsApi file (desk/brs-in.mjs). The first that has the series is used.
   const relays = [];
   for (const f of [process.env.MK_RELAY, process.env.MK_RELAY2]) { if (!f || !fs.existsSync(f)) continue; try { relays.push(JSON.parse(zlib.gunzipSync(fs.readFileSync(f)))); } catch (e) { console.log('relay file unreadable:', e.message); } }
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
+  let store = null; try { store = JSON.parse(fs.readFileSync(process.env.MK_TGJU_STORE || 'hub/data/tgju.json', 'utf8')); } catch {}
   const S = { tedpix: index, gold18: () => tgju('geram18'), usd: () => tgju('price_dollar_rl') };
   const src = { tedpix: 'TSETMC GetIndexB2History', gold18: 'TGJU geram18', usd: 'TGJU price_dollar_rl' };
   for (const sym of [...EXTRA.gold, ...EXTRA.fx]) { S['g:' + sym] = () => tgju(sym); src['g:' + sym] = 'TGJU ' + sym; }
@@ -89,7 +108,11 @@ async function main() {
     catch (e) {
       let rr = [], relay = null; for (const b of relays) { rr = relayRows(b, k, Date.now(), old); if (rr.length) { relay = b; break; } }
       if (rr.length) { out.series[k] = mergeRows(old, rr); out.read[k] = { at: out.builtAt, rows: rr.length, last: rr[rr.length - 1][0], via: relay.by === 'brsapi' ? 'brsapi' : 'altis-relay', relayAt: relay.at, directError: String(e.message || e).slice(0, 120) }; ok++; }
-      else { out.series[k] = old || []; out.read[k] = Object.assign({}, prev && prev.read && prev.read[k], { error: String(e.message || e).slice(0, 120), failedAt: out.builtAt }); }
+      else {
+        const sr = storeRows(store, k);
+        if (sr.length) { out.series[k] = mergeRows(old, sr); out.read[k] = { at: out.builtAt, rows: sr.length, last: sr[sr.length - 1][0], via: 'tgju-store', storeAt: store.publishedAt, directError: String(e.message || e).slice(0, 120) }; ok++; }
+        else { out.series[k] = old || []; out.read[k] = Object.assign({}, prev && prev.read && prev.read[k], { error: String(e.message || e).slice(0, 120), failedAt: out.builtAt }); }
+      }
     }
     console.log(k, out.read[k]);
   }
