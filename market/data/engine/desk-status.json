@@ -1,9 +1,9 @@
 {
  "version": 1,
- "at": "2026-12-17T02:16:48.676Z",
+ "at": "2026-12-17T02:46:41.990Z",
  "ok": false,
  "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/49957801982",
+ "run": "https://github.com/amir6990/Signal/actions/runs/49962018734",
  "checks": [],
  "code": "step-failed",
  "why": "a step of the job failed before its checks ran",
