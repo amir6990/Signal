@@ -68,6 +68,27 @@ export function merge(file, rec) {
   return { note: 'Daily option features per underlying (scripts/market/optfeat.mjs). Research input only: not used by any model until validated walk-forward.', k: KEYS, days };
 }
 
+/** a session read in Iran by the Altis relay (market-desktop/relay.js, market/relaycore.js): the option rows it carries, the
+ *  closes of every underlying (from its price read, or the extra read it made for the option record) and their volatility.
+ *  Used when TSETMC does not answer the runner. null when the file carries no usable option read. */
+export function fromBundle(b, nowMs = Date.now()) {
+  const o = b && b.opt;
+  if (!b || b.v !== 1 || !o || !Array.isArray(o.k) || !Array.isArray(o.rows) || !(b.session > 20000000)) return null;
+  if (nowMs - Date.parse(b.at) > 5 * 86400e3) return null;                                  // older than five days: not used
+  const rows = o.rows.map((r) => Object.fromEntries(o.k.map((f, i) => [f, r[i]])));
+  const L = parseRows(rows);
+  if (L.length < 50) return null;
+  const ci = (b.k || []).indexOf('close'), di = (b.k || []).indexOf('date'), closes = {}, hv = {};
+  for (const ua of new Set(L.map((c) => c.ua))) {
+    const s = b.px && b.px[ua] && ci >= 0 ? b.px[ua].map((r) => [r[di], r[ci]]) : (o.ua && o.ua[ua]) || null;
+    if (!s || !s.length) continue;
+    closes[ua] = s.slice().sort((x, y) => x[0] - y[0]);
+    const v = hvOf(closes[ua].slice(-40).map((x) => x[1])); if (v != null) hv[ua] = v;
+  }
+  for (const ua of Object.keys(b.px || {})) if (!closes[ua] && ci >= 0) closes[ua] = b.px[ua].map((r) => [r[di], r[ci]]);   // ledger positions on underlyings with no open series
+  return { date: b.session, L, closes, hv };
+}
+
 /* ---------- run ---------- */
 const API = 'https://cdn.tsetmc.com/api/', HDR = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36', Accept: 'application/json', Referer: 'https://www.tsetmc.com/' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -78,30 +99,8 @@ async function getJson(p, ms = 90e3) {
     catch (e) { if (i === 2) throw e; await sleep(3000 * (i + 1) * (i + 1)); }
   }
 }
-async function main() {
-  const out = path.resolve(ROOT, (process.argv.indexOf('--out') > 0 ? process.argv[process.argv.indexOf('--out') + 1] : 'market/data/optfeat.json'));
-  const ov = await getJson('MarketData/GetMarketOverview/1');
-  const date = Number(ov && ov.marketOverview && ov.marketOverview.marketActivityDEven);
-  if (!(date > 20000000)) throw new Error('TSETMC: no session date');
-  let rows = ((await getJson('Instrument/GetInstrumentOptionMarketWatch/0')) || {}).instrumentOptMarketWatch || [];
-  if (!rows.length) for (const f of [1, 2]) rows = rows.concat(((await getJson('Instrument/GetInstrumentOptionMarketWatch/' + f).catch(() => null)) || {}).instrumentOptMarketWatch || []);
-  const L = parseRows(rows);
-  if (L.length < 50) throw new Error('TSETMC: only ' + L.length + ' option contracts, not recorded');
-  // the forward-test ledger may hold positions on underlyings whose options have all expired, so their closes are read too
+function save(out, date, L, closes, hv, by) {
   const LED = path.resolve(ROOT, 'market/data/optledger.json'), led = fs.existsSync(LED) ? JSON.parse(fs.readFileSync(LED, 'utf8')) : null;
-  const uas = [...new Set(L.map((c) => c.ua).concat(((led && led.open) || []).map((e) => e.ua)))], hv = {}, closes = {}; let miss = 0;
-  for (const ua of uas) {
-    try { const d = (((await getJson('ClosingPrice/GetClosingPriceDailyList/' + ua + '/40', 45e3)) || {}).closingPriceDaily || []).slice().sort((a, b) => a.dEven - b.dEven);
-      closes[ua] = d.map((x) => [x.dEven, x.pClosing]);
-      const v = hvOf(d.map((x) => x.pClosing)); if (v != null) hv[ua] = v; }
-    catch { miss++; }
-    await sleep(300);
-  }
-  const rec = record(date, L, hv), prev = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null;
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(merge(prev, rec)));
-  const nl = ledgerUpdate(led, date, L, closes); fs.writeFileSync(LED, JSON.stringify(nl));
-  console.log(`optledger ${date}: ${nl.open.length} open, ${nl.settled.length} settled, ` + Object.entries(nl.stats).map(([k, v]) => k + ' ' + v.n + '/' + v.status).join(' · '));
-  console.log(`optfeat ${date}: ${L.length} contracts, ${rec.rows.length} underlyings, parity pairs ${rec.pairs}, rate ${rec.rate}, HV for ${Object.keys(hv).length}/${uas.length} (${miss} failed)`);
+  save(out, date, L, closes, hv, 'TSETMC, HV for ' + Object.keys(hv).length + '/' + uas.length + ', ' + miss + ' failed');
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error('optfeat failed: ' + (e.message || e)); process.exit(1); });

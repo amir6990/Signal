@@ -29,7 +29,10 @@ export function picks(date, L, open, o) {
       if (n >= TOP) break;
       if (!(r.cost > 0)) continue;
       const c0 = r.legs[0], e = { d: date, k, ua: c0.ua, uaS: c0.uaS || '', end: c0.end, K: r.legs.map((c) => c.K), ins: r.legs.map((c) => c.ins), s: r.legs.map((c) => c.s || ''),
-        S: r6(c0.S), cost: r6(r.cost), mp: r6(r.maxProfitPct), days: c0.days, qty: r.qty };
+        S: r6(c0.S), cost: r6(r.cost), mp: r6(r.maxProfitPct), days: c0.days, qty: r.qty,
+        // the order as booked: each step's executable price at that moment (fees not included), for the page's order card
+        o: (X.STEPS[k] || []).map(([g, side]) => g === 'base' ? ['base', side, r6(c0.uaAsk > 0 ? c0.uaAsk : c0.S)] : [g, side, r6(side === 'buy' ? r.legs[g].ask : r.legs[g].bid)]),
+        t: r.legs.map((c) => c.t), size: c0.size || 1000, ml: r6(r.maxLoss), mx: r6(r.maxProfit), bep: r6(r.bep), lb: r6(r.lowBEP), hb: r6(r.highBEP) };
       if (k === 'LongStraddle') e.K = [c0.K];
       if (have.has(combo(e))) continue;
       have.add(combo(e)); out.push(e); n++;

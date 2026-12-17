@@ -137,6 +137,11 @@
   /* ---------- scanner over a whole option list ---------- */
   // L: contracts as built by market/options.js (each with ua, end, K, t and, when both exist, pair = the other type at the same strike).
   // o: { fees, minDays (default 3), minQty (default 1), keys (strategy names), maxPerKey (default 400) }
+  // what to do with each leg of a row, in order: 'base' is the underlying share, a number is the index in row.legs
+  var STEPS = {
+    CoveredCall: [['base', 'buy'], [0, 'sell']], LongCall: [[0, 'buy']], LongPut: [[0, 'buy']], ProtectivePut: [['base', 'buy'], [0, 'buy']],
+    BullCallSpread: [[0, 'buy'], [1, 'sell']], BearPutSpread: [[1, 'buy'], [0, 'sell']], LongStraddle: [[0, 'buy'], [1, 'buy']], Conversion: [['base', 'buy'], [1, 'buy'], [0, 'sell']]
+  };
   function scan(L, o) {
     o = o || {}; var f = fees(o.fees), minDays = o.minDays == null ? 3 : o.minDays, minQty = o.minQty == null ? 1 : o.minQty, want = o.keys || Object.keys(META), out = {};
     want.forEach(function (k) { out[k] = []; });
@@ -221,7 +226,7 @@
     return null;
   }
 
-  return { FEES: FEES, SOURCES: SOURCES, META: META, fees: fees, N: N, bs: bs, iv: iv, settle: settle,
+  return { FEES: FEES, SOURCES: SOURCES, META: META, STEPS: STEPS, fees: fees, N: N, bs: bs, iv: iv, settle: settle,
     coveredCall: coveredCall, longCall: longCall, longPut: longPut, protectivePut: protectivePut,
     bullCallSpread: bullCallSpread, bearPutSpread: bearPutSpread, longStraddle: longStraddle, conversion: conversion,
     scan: scan, features: features };

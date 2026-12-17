@@ -238,6 +238,56 @@
     return ch + (plain && plain.length ? '<ul class="fcl">' + plain.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '') + (extra || '') + link;
   }
 
+  /* ---------- option orders: only strategies whose walk-forward record passed (scripts/market/optledger.mjs) ---------- */
+  var LG = null, LGt = 0, LGload = null;
+  function loadL() {
+    if (LG && Date.now() - LGt < 600000) return Promise.resolve(LG);
+    if (LGload) return LGload;
+    LGload = M.get('optledger.json').then(function (j) { LG = j || {}; LGt = Date.now(); LGload = null; return LG; }, function () { LG = LG || {}; LGt = Date.now(); LGload = null; return LG; });
+    return LGload;
+  }
+  function optPassed() { var X = window.OptStrat; return !X || !LG || !LG.stats ? [] : Object.keys(X.META).filter(function (k) { return LG.stats[k] && LG.stats[k].status === 'passed'; }); }
+  function optOrders() {
+    if (!LG) { loadL().then(function () { if (here()) draw(); }); return []; }
+    var ok = optPassed();
+    return ok.length ? (LG.open || []).filter(function (e) { return e.d === LG.asOf && ok.indexOf(e.k) >= 0 && e.o; }) : [];
+  }
+  function optSteps(e) {
+    var tn = { C: 'اختیار خرید', P: 'اختیار فروش' };
+    return '<ol class="fcl">' + e.o.map(function (x) {
+      var buy = x[1] === 'buy', verb = buy ? '<b class="good">بخرید</b>' : '<b class="crit">بفروشید</b>', lim = buy ? 'حداکثر' : 'حداقل';
+      if (x[0] === 'base') return '<li>' + verb + ': سهم پایه <b>' + esc(e.uaS) + '</b>، ' + b(fa(e.size)) + ' سهم برای هر قرارداد، با قیمت ' + lim + ' ' + b(num(x[2])) + ' ریال.</li>';
+      var i = x[0];
+      return '<li>' + verb + ': <b>' + esc(e.s[i] || '') + '</b> (' + (tn[(e.t || [])[i]] || 'قرارداد') + '، اعمال ' + b(num(e.K[Math.min(i, e.K.length - 1)])) + '، سررسید ' + jdt(+e.end) + ')، با سفارش محدود به قیمت ' + lim + ' ' + b(num(x[2])) + ' ریال.</li>';
+    }).join('') + '</ol>';
+  }
+  function optCard(e) {
+    var X = window.OptStrat, st = LG.stats[e.k], m = X.META[e.k], shares = e.size || 1000;
+    var gain = e.mx != null ? b(num(Math.round(e.mx * shares))) + ' ریال (' + pct(e.mp, 1) + ')' : 'بدون سقف';
+    var be = e.lb != null ? b(num(e.lb)) + ' و ' + b(num(e.hb)) : e.bep != null ? b(num(e.bep)) : '—';
+    return '<div class="fcpanel optord"><h3 class="fch">' + esc(m.fa) + ' · ' + esc(e.uaS) + '</h3>' +
+      '<p><b>کی:</b> در اولین جلسهٔ معاملاتی بعد از ' + jdt(e.d) + '، از شروع معاملات. اگر قیمت هر پا بدتر از عدد همان پا بود، وارد نشوید؛ آزمون با همین قیمت‌ها انجام شده است. این دستور فقط برای همان یک جلسه است.</p>' +
+      '<p><b>چه کار کنید (به همین ترتیب، برای هر یک قرارداد):</b></p>' + optSteps(e) +
+      '<p><b>خروج:</b> تا سررسید ' + jdt(+e.end) + ' (' + fa(e.days) + ' روز) نگه دارید؛ در سررسید قراردادهای در سود اعمال می‌شوند و نتیجه با قیمت پایانی روز سررسید حساب می‌شود. نقطهٔ سربه‌سر قیمت پایه: ' + be + '.</p>' +
+      '<p><b>بیشترین زیان:</b> ' + b(num(Math.round(Math.abs(e.ml || 0) * shares))) + ' ریال برای هر قرارداد · <b>بیشترین سود:</b> ' + gain + ' · کارمزدها و مالیات فروش در این عددها حساب شده است.</p>' +
+      '<p class="dim">سابقهٔ آزمون رو‌به‌جلو: ' + fa(st.n) + ' موقعیت بسته‌شده در ' + fa(st.expiries) + ' سررسید، میانگین بازده پس از کارمزد ' + pct(st.mean, 1) + '، سودده ' + pct(st.hit, 0, false) + '. با این قیمت‌ها در صف حداکثر ' + fa(e.qty) + ' قرارداد بود؛ حجم را خودتان انتخاب کنید. وجه تضمین فروش اختیار را کارگزار می‌گیرد و اینجا حساب نشده است. سود تضمینی نیست.</p></div>';
+  }
+
+  function optMore() {
+    var X = window.OptStrat;
+    if (!LG) { loadL().then(function () { if (here()) draw(); }); return '<div class="boot"><div class="spin"></div></div>'; }
+    var r = LG.rules || { minN: 30, minExp: 3 }, stf = { passed: '<span class="good">قبول؛ دستور می‌دهد</span>', failed: '<span class="crit">رد</span>', testing: '<span class="muted">در حال آزمون</span>' };
+    var head = '<p>دستور اختیار معامله فقط از استراتژی‌ای ساخته می‌شود که آزمون رو‌به‌جلویش قبول شده باشد: هر جلسه پس از پایان معاملات، ' + fa(r.top || 3) + ' ردیف اول هر استراتژی با قیمت قابل اجرای همان لحظه ثبت، تا سررسید نگه داشته و با قیمت پایانی روز سررسید و همهٔ کارمزدها تسویه می‌شود. شرط قبول: دست‌کم ' + fa(r.minN) + ' موقعیت بسته‌شده در ' + fa(r.minExp) + ' سررسید، میانگین بازده مثبت و مثبت در ۶۰٪ سررسیدها. TSETMC سابقهٔ قیمت قراردادها را نگه نمی‌دارد، پس این سابقه فقط از روزی که ثبت شروع شده ساخته می‌شود.</p>';
+    if (!X || !LG.stats) return head + '<p class="note">ثبت هنوز شروع نشده است. دیده‌بان اختیار را برنامهٔ ویندوز Altis یا صفحهٔ «فرستادن داده» در گوشی، پس از هر جلسه از TSETMC می‌خواند و می‌فرستد؛ با اولین فایل، ثبت شروع می‌شود.</p>';
+    var first = (LG.open || []).concat(LG.settled || []).reduce(function (m, e) { return !m || e.d < m ? e.d : m; }, null);
+    return head + '<p class="dim">ثبت از ' + jdt(first) + ' · آخرین جلسهٔ ثبت‌شده ' + jdt(LG.asOf) + ' · ' + fa((LG.open || []).length) + ' موقعیت باز</p>' +
+      tbl([{ h: 'استراتژی', f: function (k) { return esc(X.META[k].fa); } }, { h: 'وضعیت', f: function (k) { return stf[LG.stats[k].status] || '—'; } },
+        { h: 'بسته‌شده', l: 1, f: function (k) { return b(fa(LG.stats[k].n)) + ' <span class="dim">از ' + fa(r.minN) + '</span>'; } },
+        { h: 'سررسید', l: 1, f: function (k) { return b(fa(LG.stats[k].expiries)) + ' <span class="dim">از ' + fa(r.minExp) + '</span>'; } },
+        { h: 'میانگین بازده', l: 1, f: function (k) { return LG.stats[k].mean != null ? b(pct(LG.stats[k].mean, 1), tone(LG.stats[k].mean)) : NA; } },
+        { h: 'سودده', l: 1, f: function (k) { return LG.stats[k].hit != null ? b(pct(LG.stats[k].hit, 0, false)) : NA; } }], Object.keys(X.META).filter(function (k) { return LG.stats[k]; }));
+  }
+
   /* ---------- tab: orders ---------- */
   function orders() {
     var live = deskLive(), O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; }).concat(hubOrders());
@@ -271,7 +321,8 @@
     var sub = [d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', HUB && H && H.at ? 'حکم مرکزی · ' + b(esc(new Date(H.at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }))) : ''].filter(Boolean).join(' · ');
     var st = F.src && F.src.deskStatus, why = '';
     if (!live && d) why = 'دستورهای خرید میز اقدام برای ' + esc(d.forDay || ('جلسهٔ پس از ' + (d.dataThrough || ''))) + ' بودند و آن جلسه گذشته است، پس اینجا نیستند. دادهٔ بازار در سامانه فقط تا ' + b(esc(d.dataThrough || '—')) + ' رسیده است؛ با رسیدن دادهٔ تازه، دستورهای جلسهٔ بعد خودکار اینجا می‌آیند.' + (st && st.ok === false && st.fa ? ' ' + esc(st.fa) : '');
-    return card('span12', 'دستورهای اجرایی', sub, (O.length ? tbl(cols, O, extra, function (o, i) { return 'o' + i; }) : '') + (why ? '<p class="note">' + why + '</p>' : ''));
+    var OP = optOrders(), oc = OP.length ? '<h3 class="fch">اختیار معامله · ' + fa(OP.length) + ' دستور</h3>' + OP.map(optCard).join('') : '';
+    return card('span12', 'دستورهای اجرایی', sub, (O.length ? tbl(cols, O, extra, function (o, i) { return 'o' + i; }) : '') + oc + (why ? '<p class="note">' + why + '</p>' : ''));
   }
 
   /* ---------- tab: queues ---------- */
@@ -364,8 +415,7 @@
       body = tbl([{ h: 'تاریخ', f: function (x) { return b(esc(x.date)); } }, { h: 'نماد', f: function (x) { return esc(x.sym); } }, { h: 'نوع', f: function (x) { return esc(kind[x.kind] || x.kind); } },
         { h: 'احتمال', l: 1, f: function (x) { return p0(x.prob); } }, { h: 'نتیجه', l: 1, f: function (x) { return x.outcome == null ? '<span class="dim">هنوز نرسیده</span>' : typeof x.outcome === 'number' ? b(pct(x.outcome, 1), tone(x.outcome)) : esc(String(x.outcome)); } }], F.log || []);
     } else if (S.more === 'opt') {
-      var und = {}; (F.fc || []).forEach(function (r) { if (r.fam === 'stock' || r.fam === 'eqfund') und[r.sym] = 1; });
-      body = '<p>هیچ مدلی برای خود قراردادهای اختیار معامله آزمون نشده است، پس این صفحه برای قرارداد احتمال یا دستور نمی‌سازد. پیش‌بینی دارایی پایه را در «پیش‌بینی دارایی‌ها» ببینید و زنجیرهٔ قراردادها را در <a href="#/opt">اختیار معامله</a>.</p>';
+      body = optMore();
     } else {
       var d = F.src || {};
       body = '<p><b>میز اقدام:</b> ' + esc((d.desk && d.desk.method) || '—') + '</p>' + (d.desk && d.desk.methodBuy ? '<p>' + esc(d.desk.methodBuy) + '</p>' : '') +

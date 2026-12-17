@@ -120,6 +120,28 @@ if (dJ != null) {
   HQ.w.MarketForecast._s.tab = 'ord'; HQ.w.MarketForecast.render(['fc'], HQ.el, HQ.api); await tick(40);
   ok(HQ.el.innerHTML.includes('الف') && HQ.el.innerHTML.includes('حکم مرکزی') && !/Finance Hub: /.test(HQ.el.innerHTML), 'page: central verdicts are always used, whatever was saved before');
 }
+{
+  // option orders: only a strategy whose walk-forward record passed, only for the latest recorded session, every step spelled out
+  const { update: ledUp } = await import('../../scripts/market/optledger.mjs');
+  const mkC = (ins, t, K, bid, ask) => ({ ins, s: 'ضنمو' + ins, ua: 'U1', uaS: 'شستا', S: 1000, K, end: '20270120', days: 30, t, bid, ask, bq: 5, aq: 5, tr: 4, last: (bid + ask) / 2, size: 1000 });
+  const OL = [mkC('c9', 'C', 900, 110, 115), mkC('c10', 'C', 1000, 40, 45), mkC('c11', 'C', 1100, 12, 15), mkC('p10', 'P', 1000, 30, 34)];
+  OL[1].pair = OL[3]; OL[3].pair = OL[1];
+  const led = ledUp(null, 20261216, OL, {});
+  const pass = JSON.parse(JSON.stringify(led)); pass.stats.BullCallSpread = { n: 42, expiries: 4, mean: 0.031, hit: 0.62, posExp: 3, status: 'passed' };
+  const opage = (L) => { const P = page('forecast.js', '#/fc', out, { asOf: () => null, bySym: () => null }); vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', 'optstrat.js'), 'utf8'), P.w);
+    P.w.MK.get = (f) => Promise.resolve(JSON.parse(JSON.stringify(f === 'optledger.json' ? L : out))); return P; };
+  let OP = opage(pass); OP.w.MarketForecast._s.tab = 'ord'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  const h = OP.el.innerHTML, bc = pass.open.find((e) => e.k === 'BullCallSpread');
+  ok(h.includes('اسپرد صعودی با اختیار خرید · شستا') && h.includes('بخرید') && h.includes('بفروشید') && h.includes(bc.s[0]) && h.includes(bc.s[1]) && h.includes(String(bc.o[0][2])) && h.includes(String(bc.o[1][2])),
+    'option order: the strategy, which contract to buy and which to sell, each at its limit price');
+  ok(h.includes('اولین جلسهٔ معاملاتی بعد از') && h.includes('سررسید') && h.includes('بیشترین زیان') && h.includes('۴۲'.replace('۴۲', '42')) && !h.includes('خرید اختیار خرید ·'),
+    'option order: when, until when, the maximum loss and its record; strategies still under test give no order');
+  const stale = JSON.parse(JSON.stringify(pass)); stale.asOf = 20261217;
+  OP = opage(stale); OP.w.MarketForecast._s.tab = 'ord'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  ok(!OP.el.innerHTML.includes('اسپرد صعودی با اختیار خرید ·'), 'option order: an entry from an earlier session is not shown');
+  OP = opage(led); OP.w.MarketForecast._s.tab = 'more'; OP.w.MarketForecast._s.more = 'opt'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  ok(OP.el.innerHTML.includes('در حال آزمون') && OP.el.innerHTML.includes('از 30') && OP.el.innerHTML.includes('کانورژن'), '«بیشتر» → options: each strategy\'s record against the 30-position, 3-expiry bar');
+}
 const BP = page('bonds.js', '#/bond', bo, null);
 BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);
 ok(BP.el.innerHTML.includes('اخزا702') && BP.el.innerHTML.includes('1407/02/18') && BP.el.innerHTML.includes('<svg'), 'bonds page: the bill, its maturity and the yield curve');
