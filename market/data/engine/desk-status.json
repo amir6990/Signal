@@ -1,10 +1,11 @@
 {
  "version": 1,
- "at": "2026-12-17T09:05:54.528Z",
+ "at": "2026-12-17T17:18:32.495Z",
  "ok": false,
  "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/50016370088",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50111508708",
  "checks": [],
+ "source": "tsetmc",
  "code": "step-failed",
  "why": "a step of the job failed before its checks ran",
  "fa": "میز اقدام امروز منتشر نشد: یکی از مرحله‌های ساخت خطا داد. میز قبلی (—) سر جایش است."
