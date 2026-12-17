@@ -64,7 +64,7 @@ function serve() {
       };
       if (withBonds) {
         await visit('#/fc', 'forecast');
-        for (const tab of ['ord', 'q', 'fc', 'idx', 'more']) {
+        for (const tab of ['sig', 'ord', 'q', 'fc', 'idx', 'more']) {
           const b = await page.$(`.tabs[data-fct] button[data-v="${tab}"]`);
           if (b) { await b.click(); await page.waitForTimeout(500); }
           const bad = await narrow();

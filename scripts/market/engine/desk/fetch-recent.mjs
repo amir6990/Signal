@@ -14,9 +14,13 @@ const K = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val
 const sleep = ms => new Promise(r => setTimeout(r, ms)), n = v => { v = Number(v); return Number.isFinite(v) ? v : 0; };
 async function getJson(url) {
   for (let i = 0; i < 3; i++) {
-    try { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30e3); const r = await fetch(url, { headers: HDR, signal: ac.signal }); clearTimeout(to);
-      if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
-    catch (e) { if (i === 2) throw e; await sleep(3000 * (i + 1) * (i + 1)); } }
+    // the 30-second limit covers the body too: TSETMC can send the headers and then stall (seen 2026-12-16 and 17, when a run
+    // waited two hours on one name until GitHub cancelled it)
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30e3);
+    try { const r = await fetch(url, { headers: HDR, signal: ac.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status); return JSON.parse(await r.text()); }
+    catch (e) { if (i === 2) throw e; await sleep(3000 * (i + 1) * (i + 1)); }
+    finally { clearTimeout(to); } }
 }
 const st = JSON.parse(fs.readFileSync(STATE, 'utf8')); fs.mkdirSync(path.join(OUT, 'px'), { recursive: true });
 const ov = await getJson(API + 'MarketData/GetMarketOverview/1').catch(e => ({ err: String(e.message || e) }));

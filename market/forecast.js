@@ -19,10 +19,10 @@
   var M = window.MK, J = window.MKJ; if (!M) return;
   var fa = M.fa, num = M.num, pct = M.pct, esc = M.esc, tone = M.tone, b = M.b, toman = M.toman;
   var F = null, Fload = null, Ft = 0, api = null, el = null;
-  var S = { tab: 'ord', fam: 'stock', h: 5, q: '', lim: 80, qk: 'bq', open: {}, more: 'val' };
+  var S = { tab: 'sig', fam: 'stock', h: 5, q: '', lim: 80, qk: 'bq', open: {}, more: 'val' };
   var NA = '<span class="muted">—</span>';
   var HUB = true; try { localStorage.removeItem('mk.fc.hub'); } catch (e) {}
-  var TABS = [['ord', 'دستورهای اجرایی'], ['q', 'صف خرید و فروش'], ['fc', 'پیش‌بینی دارایی‌ها'], ['idx', 'شاخص'], ['more', 'بیشتر']];
+  var TABS = [['sig', 'سیگنال'], ['ord', 'دستورهای اجرایی'], ['q', 'صف خرید و فروش'], ['fc', 'پیش‌بینی دارایی‌ها'], ['idx', 'شاخص'], ['more', 'بیشتر']];
   var FAMS = [['stock', 'سهام'], ['eqfund', 'صندوق سهامی و شاخصی'], ['gold', 'طلا و سکه'], ['fx', 'ارز'], ['cmdty', 'نفت و فلزات'], ['world', 'جهانی']];
 
   /* ---------- data ---------- */
@@ -295,9 +295,104 @@
         { h: 'آزمون تاریخی', f: function (k) { var bk = LG.stats[k].back; return bk ? (stf[bk.verdict] || '—') + ' <span class="dim">' + fa(bk.n) + ' موقعیت، ' + fa(bk.expiries) + ' سررسید' + (bk.mean != null ? '، ' + pct(bk.mean, 1) : '') + '</span>' : '<span class="dim">هنوز فایلی نرسیده</span>'; } }], Object.keys(X.META).filter(function (k) { return LG.stats[k]; }));
   }
 
+  /* ---------- tab: signals: every signal valid now, in one place ----------
+   * buy: the desk's trades while their session is live, fresh central verdicts and the allocation rule;
+   * sell: the time exits of the desk's earlier buy lists (the tested rule sells after its holding period);
+   * options: orders of option strategies whose walk-forward record passed. Nothing else is called a signal here:
+   * forecasts are ranges and probabilities, and queue warnings are warnings. */
+  function sessFa(k) { return J ? fa(J.toJ(k)) : '—'; }
+  // positions the desk's earlier buy lists opened that the rule still holds: entered at the close of the session after the
+  // list's date, sold at the close of the horizon-th session after that. The page's calendar counts official holidays as
+  // trading days, so an exit date can fall a session or two later in fact.
+  function exitsDue() {
+    if (!J || !F || !F.opens) return [];
+    var t = J.gd(today()), R = [];
+    F.opens.forEach(function (r) {
+      var D = J.jd(r.date); if (D == null || t == null) return;
+      var h = r.horizon || 10, e = J.nextTrading(D), x = e, k, n = 0;
+      for (k = 0; k < h; k++) x = J.nextTrading(x);
+      if (!(e < t && x >= t)) return;
+      for (k = e; k < t; k = J.nextTrading(k)) n++;
+      R.push({ sym: r.sym, date: r.date, entry: e, exit: x, h: h, held: Math.min(n, h), due: x === t, exp: r.exp, ins: r.ins, n: r.n });
+    });
+    return R.sort(function (a, c) { return a.exit - c.exit || (a.sym < c.sym ? -1 : a.sym > c.sym ? 1 : 0); });
+  }
+  function modelOf(id) { return (F.models || []).filter(function (m) { return m.id === id; })[0] || null; }
+  function ruleRec(o) {
+    var m = o.model && modelOf(o.model), e = m && (m.eras || []).filter(function (x) { return x.era === 'm12'; })[0];
+    return e ? b(pct(e.hit, 0, false)) + ' موفق · ' + b(pct(e.avg, 1), tone(e.avg)) + '<br><span class="dim">' + fa(e.n) + ' معاملهٔ ۱۲ ماه اخیر</span>' : o.src === 'hub' ? '<span class="dim">' + esc(o.validation || '').slice(0, 80) + '</span>' : NA;
+  }
+  function sigWhy(B, X, OP) {
+    var d = F.src && F.src.desk, st = F.src && F.src.deskStatus, H = F.hub, a = [];
+    if (!B) {
+      if (d && !deskLive()) a.push('<b>خرید:</b> فهرست خرید میز اقدام برای ' + esc(d.forDay || ('جلسهٔ پس از ' + (d.dataThrough || ''))) + ' بود و آن جلسه گذشته است. دادهٔ تازه‌تری از ' + b(esc(d.dataThrough || '—')) + ' در سامانه نیست' + (st && !st.ok && st.fa ? ' (' + esc(st.fa) + ')' : '') + '؛ با رسیدن داده، فهرست تازه اینجا می‌آید.');
+      else a.push('<b>خرید:</b> قاعدهٔ آزموده‌شدهٔ «خرید پیش از صف خرید» برای جلسهٔ پیش رو روی هیچ نمادی فعال نشد.');
+      if (H && H.cnt) a.push('<b>حکم مرکزی:</b> هیچ دارایی‌ای امروز وضعیت «تأییدشده» ندارد؛ ' + Object.keys(H.cnt).map(function (k) { var c = H.cnt[k]; return esc(CLS[k] || k) + ' ' + fa(Object.keys(c).reduce(function (s, x) { return s + c[x]; }, 0)); }).join('، ') + ' بررسی شدند.');
+    }
+    if (!X) a.push('<b>فروش:</b> از فهرست‌های خرید ۱۰ جلسهٔ اخیر موقعیتی نمانده که موعد فروشش نرسیده باشد.');
+    if (!OP) a.push('<b>اختیار معامله:</b> ' + (!LG ? 'در حال خواندن…' : !LG.stats ? 'ثبت قیمت اختیارها هنوز شروع نشده است؛ دستور اختیار فقط از استراتژی‌ای ساخته می‌شود که آزمون رو‌به‌جلو یا آزمون تاریخی روی قیمت‌های گذشته را قبول کرده باشد.' : optPassed().length ? 'استراتژی‌های قبول‌شده امروز موقعیت تازه‌ای ندارند.' : 'هنوز هیچ استراتژی اختیاری آزمون را قبول نکرده است.'));
+    a.push('پیش‌بینی‌های بازه و احتمال (تب «پیش‌بینی دارایی‌ها») و هشدارهای صف (تب «صف خرید و فروش») سیگنال معامله نیستند و اینجا نمی‌آیند.');
+    return '<details class="fcwhy"><summary>چرا بعضی بخش‌ها امروز خالی‌اند</summary><ul class="fcl">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></details>';
+  }
+  function signals() {
+    var O = liveOrders(), B = O.filter(function (o) { return o.kind === 'buy'; }), AL = O.filter(function (o) { return o.kind === 'alloc'; }), X = exitsDue(), OP = optOrders();
+    var nb = B.length, nx = X.length, no = OP.length, d = F.src && F.src.desk;
+    var top = '<div class="sigsum">' +
+      '<div><span class="dim">خرید</span><b class="good">' + fa(nb) + '</b></div>' +
+      '<div><span class="dim">فروش (موعد خروج)</span><b class="crit">' + fa(nx) + '</b></div>' +
+      '<div><span class="dim">اختیار معامله</span><b>' + fa(no) + '</b></div></div>' +
+      '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
+    var bc = [
+      { h: 'نماد', f: function (o) { return o.src === 'hub' && o.cls !== 'stock' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
+      { h: 'سیگنال', f: function (o) { return (o.kind === 'alloc' ? '<b class="accent">سبد</b>' : '<b class="good">خرید</b>') + '<br><span class="dim">' + (o.src === 'hub' ? 'حکم مرکزی' : o.kind === 'alloc' ? 'بازتنظیم دوره‌ای' : 'میز اقدام') + '</span>'; } },
+      { h: 'کی و چطور', f: function (o) { return esc((o.entry && o.entry.when) || o.when || o.act || ''); } },
+      { h: 'بازهٔ ورود', l: 1, f: function (o) { return o.entry ? b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)) : NA; } },
+      { h: 'قیمت اکنون', l: 1, f: function (o) { var r = row(o.sym); if (!r || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالای بازه</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; } },
+      { h: 'فروش', f: function (o) { return o.kind === 'alloc' ? NA : o.src === 'hub' ? esc(o.hz || '') + (o.stop ? '<br><span class="dim">حد ضرر ' + num(o.stop) + '</span>' : '') : 'پایانی جلسهٔ ' + b(fa(o.horizon)) + ' پس از ورود'; } },
+      { h: 'بازده خالص مورد انتظار', l: 1, f: function (o) { return o.exp ? b(pct(o.exp.m, 1), tone(o.exp.m)) + ' <span class="dim">(' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')</span>' : NA; } },
+      { h: 'سابقهٔ قاعده', l: 1, f: ruleRec }];
+    var xc = [
+      { h: 'نماد', f: function (x) { return symCell(x.sym, x.ins, x.n); } },
+      { h: 'سیگنال', f: function (x) { return '<b class="crit">فروش</b>' + (x.due ? ' <b class="crit">امروز</b>' : '') + '<br><span class="dim">خروج زمانی قاعده</span>'; } },
+      { h: 'کی', f: function (x) { return 'پایانی ' + b(sessFa(x.exit)) + '<br><span class="dim">جلسهٔ ' + fa(x.h) + ' پس از ورود</span>'; } },
+      { h: 'برای چه کسی', f: function (x) { return 'اگر طبق فهرست خرید ' + esc(x.date) + '، در پایانی ' + sessFa(x.entry) + ' خریدید'; } },
+      { h: 'جلسه‌های گذشته', l: 1, f: function (x) { return b(fa(x.held)) + ' از ' + fa(x.h); } }];
+    var xx = function (x, i, n) {
+      if (!S.open['x' + i]) return '';
+      var r = row(x.sym);
+      return '<tr class="fcx"><td colspan="' + n + '">' + panel('s:' + x.sym, x.ins || (r && r.ins), taOv({ base: null, px: 0, h: 0, fan: [], lines: [] }, x.sym), null) +
+        '<p>قاعدهٔ آزموده‌شده بعد از ' + fa(x.h) + ' جلسه، در قیمت پایانی، می‌فروشد؛ حد ضرر یا هدف قیمتی در آزمون نبود و این فروش زمانی است. اگر هنگام فروش صف فروش بود، فروش ممکن است چند جلسه طول بکشد.</p>' +
+        '<p class="dim">تاریخ فروش با تقویم صفحه شمرده شده که تعطیلات رسمی را نمی‌شناسد؛ اگر در این بازه تعطیلی بود، جلسهٔ ' + fa(x.h) + 'م یک یا چند روز دیرتر است. بازده خالص مورد انتظار هنگام خرید: ' + (x.exp != null ? pct(x.exp, 1) : '—') + '.</p></td></tr>';
+    };
+    var out = top;
+    if (B.length || AL.length) out += '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
+    if (X.length) out += '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
+    if (OP.length) out += '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + OP.map(optCard).join('');
+    out += sigWhy(nb, nx, no);
+    return card('span12', 'سیگنال‌ها', 'خرید، فروش و اختیار معامله؛ فقط معتبرها', out);
+  }
+
   /* ---------- tab: orders ---------- */
+  // the orders valid now: the desk's trades only while their session is live, the allocation rule, and fresh central verdicts
+  function liveOrders() { var live = deskLive(); return (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; }).concat(hubOrders()); }
+  // the panel under an order row: chart with entry band, targets and stop, then the reasons, risks and validation
+  function ordExtra(pfx) {
+    return function (o, i, n) {
+      if (!S.open[pfx + i]) return '';
+      var r = row(o.sym), c = o.kind === 'alloc' ? null : cx(o.sym, r && r.p);
+      var w = o.weights ? '<p><b>وزن‌ها:</b> ' + o.weights.map(function (x) { return esc(x[0]) + ' ' + b(pct(x[1], 0, false)); }).join('، ') + '</p>' : '';
+      var cc = c ? '<p><b>کدال (زمینه؛ در مدل آزموده نشده):</b> EPS چهار فصل اخیر ' + (c.ttm != null ? b(num(c.ttm)) : '—') + (c.pe ? '، P/E ' + b(num(c.pe, 1)) : '') + (c.last ? '، آخرین نامه: ' + (codalUrl(c.last.url) ? '<a href="' + esc(codalUrl(c.last.url)) + '" target="_blank" rel="noopener">' + esc(c.last.title) + '</a>' : esc(c.last.title)) + ' <span class="dim">' + esc(fa(String(c.last.t || '').slice(0, 16))) + '</span>' : '') + '</p>' : '';
+      var ck = o.kind === 'alloc' ? null : o.src === 'hub' ? (/^[sgxi]:/.test(o.key || '') ? o.key : o.cls === 'stock' || o.cls === 'fund' ? 's:' + o.sym : null) : 's:' + o.sym;
+      var ch = ck ? panel(ck, o.ins || (r && r.ins), taOv(ordOv(o), o.sym), null) : '';
+      return '<tr class="fcx"><td colspan="' + n + '">' + ch + w +
+        (o.why && o.why.length ? '<p><b>چرا:</b></p>' + list(o.why) : '') +
+        (o.confirm ? '<p><b>تأیید:</b> ' + esc(o.confirm) + '</p>' : '') + (o.invalid ? '<p><b>ابطال:</b> ' + esc(o.invalid) + '</p>' : '') +
+        (o.risks && o.risks.length ? '<p><b>ریسک‌ها:</b></p>' + list(o.risks) : '') + cc + (o.kind === 'alloc' ? '' : taLine(o.sym)) +
+        '<p class="dim">اعتبارسنجی: ' + esc(o.validation || '—') + (o.prob != null ? ' · احتمال صف خرید ۵ جلسه ' + pct(o.prob, 0, false) : '') + (o.liq ? ' · نقدشوندگی روزانه ' + toman(o.liq) : '') + '</p></td></tr>';
+    };
+  }
   function orders() {
-    var live = deskLive(), O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; }).concat(hubOrders());
+    var live = deskLive(), O = liveOrders();
     var cols = [
       { h: 'نماد', f: function (o) { return o.src === 'hub' && o.cls !== 'stock' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
       { h: 'دستور', f: function (o) { return esc(o.act || '') + '<br><span class="dim">' + (o.src === 'hub' ? 'حکم مرکزی' : 'میز اقدام') + '</span>'; } },
@@ -311,19 +406,7 @@
       { h: 'احتمال اجرا', l: 1, f: function (o) { return p0(o.fill); } },
       { h: 'کدال (زمینه)', f: function (o) { if (o.kind === 'alloc') return NA; var r = row(o.sym), c = cx(o.sym, r && r.p); if (!c) return '<span class="dim">نرسیده</span>'; return (c.pe ? 'P/E ' + b(num(c.pe, 1)) : 'EPS ' + (c.ttm != null ? b(num(c.ttm)) : '—')) + (c.st7 ? ' <span class="accent">صورت مالی تازه</span>' : ''); } },
       { h: '', f: function (o, i) { return '<button class="btn sm" data-fc="open" data-k="o' + i + '">' + (S.open['o' + i] ? 'بستن' : 'جزئیات') + '</button>'; } }];
-    var extra = function (o, i, n) {
-      if (!S.open['o' + i]) return '';
-      var r = row(o.sym), c = o.kind === 'alloc' ? null : cx(o.sym, r && r.p);
-      var w = o.weights ? '<p><b>وزن‌ها:</b> ' + o.weights.map(function (x) { return esc(x[0]) + ' ' + b(pct(x[1], 0, false)); }).join('، ') + '</p>' : '';
-      var cc = c ? '<p><b>کدال (زمینه؛ در مدل آزموده نشده):</b> EPS چهار فصل اخیر ' + (c.ttm != null ? b(num(c.ttm)) : '—') + (c.pe ? '، P/E ' + b(num(c.pe, 1)) : '') + (c.last ? '، آخرین نامه: ' + (codalUrl(c.last.url) ? '<a href="' + esc(codalUrl(c.last.url)) + '" target="_blank" rel="noopener">' + esc(c.last.title) + '</a>' : esc(c.last.title)) + ' <span class="dim">' + esc(fa(String(c.last.t || '').slice(0, 16))) + '</span>' : '') + '</p>' : '';
-      var ck = o.kind === 'alloc' ? null : o.src === 'hub' ? (/^[sgxi]:/.test(o.key || '') ? o.key : o.cls === 'stock' || o.cls === 'fund' ? 's:' + o.sym : null) : 's:' + o.sym;
-      var ch = ck ? panel(ck, o.ins || (r && r.ins), taOv(ordOv(o), o.sym), null) : '';
-      return '<tr class="fcx"><td colspan="' + n + '">' + ch + w +
-        (o.why && o.why.length ? '<p><b>چرا:</b></p>' + list(o.why) : '') +
-        (o.confirm ? '<p><b>تأیید:</b> ' + esc(o.confirm) + '</p>' : '') + (o.invalid ? '<p><b>ابطال:</b> ' + esc(o.invalid) + '</p>' : '') +
-        (o.risks && o.risks.length ? '<p><b>ریسک‌ها:</b></p>' + list(o.risks) : '') + cc + (o.kind === 'alloc' ? '' : taLine(o.sym)) +
-        '<p class="dim">اعتبارسنجی: ' + esc(o.validation || '—') + (o.prob != null ? ' · احتمال صف خرید ۵ جلسه ' + pct(o.prob, 0, false) : '') + (o.liq ? ' · نقدشوندگی روزانه ' + toman(o.liq) : '') + '</p></td></tr>';
-    };
+    var extra = ordExtra('o');
     var d = F.src && F.src.desk, H = F.hub;
     var sub = [d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', HUB && H && H.at ? 'حکم مرکزی · ' + b(esc(new Date(H.at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }))) : ''].filter(Boolean).join(' · ');
     var st = F.src && F.src.deskStatus, why = '';
@@ -469,13 +552,18 @@
 
   /* ---------- Excel ---------- */
   function sheets() {
-    var live = deskLive(), r = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
-    var O = (F.orders || []).filter(function (o) { return o.kind === 'alloc' || live; }).concat(hubOrders());
+    var r = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
+    var O = liveOrders();
     var c = function (sym) { var x = row(sym); return cx(sym, x && x.p) || {}; };
     return [
       ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'ورود تا', 'زمان ورود', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
         O.map(function (o) { var x = row(o.sym), k = o.kind === 'alloc' ? {} : c(o.sym); return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), x ? r(x.p) : null, o.src === 'hub' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),
           o.exp ? r(o.exp.m) : null, o.exp ? r(o.exp.lo) : null, o.exp ? r(o.exp.hi) : null, r(o.rr), r(o.fill), (o.why || []).join(' | '), o.confirm || '', o.invalid || '', (o.risks || []).join(' | '), o.validation || '', r(k.ttm), r(k.pe)]; }), [11, 12, 13, 15]],
+      ['فروش (موعد خروج)', ['نماد', 'نام', 'سیگنال', 'فروش در پایانی (تقریبی)', 'از فهرست خرید', 'ورود در پایانی', 'جلسه‌های گذشته', 'افق (جلسه)', 'بازده خالص مورد انتظار هنگام خرید'],
+        exitsDue().map(function (x) { return [x.sym, x.n || '', x.due ? 'فروش امروز' : 'فروش', sessFa(x.exit), x.date, sessFa(x.entry), x.held, x.h, r(x.exp)]; }), [8]],
+      ['اختیار معامله', ['دارایی پایه', 'استراتژی', 'پاها (خرید یا فروش، قرارداد، قیمت حدی)', 'ورود', 'سررسید', 'بیشترین زیان هر قرارداد (ریال)', 'بیشترین سود هر قرارداد (ریال)'],
+        (LG && LG.stats ? optOrders() : []).map(function (e) { var X = window.OptStrat, m = X && X.META[e.k], sh = e.size || 1000;
+          return [e.uaS, m ? m.fa : e.k, e.o.map(function (x) { return (x[1] === 'buy' ? 'خرید ' : 'فروش ') + (x[0] === 'base' ? 'سهم پایه' : (e.s[x[0]] || '')) + ' ' + x[2]; }).join(' | '), 'اولین جلسهٔ پس از ' + jdt(e.d), jdt(+e.end), e.ml != null ? Math.round(Math.abs(e.ml) * sh) : null, e.mx != null ? Math.round(e.mx * sh) : null]; }), []],
       ['صف خرید', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.bq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['صف فروش', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.sq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['پیش‌بینی‌ها', ['دارایی', 'گروه', 'افق (جلسه)', 'تاریخ داده', 'قیمت پایه', 'احتمال رشد', 'احتمال افت', 'قیمت ۱۰٪', 'قیمت میانه', 'قیمت ۹۰٪', 'سقف محتمل', 'کف محتمل', 'احتمال کف', 'احتمال سقف', 'احتمال هدف پیش از ضرر', 'پایهٔ همین احتمال', 'هدف', 'حد ضرر', 'ارزش مورد انتظار مدل (آزموده نشده)', 'احتمال افت شدید', 'پایهٔ افت شدید'],
@@ -504,7 +592,7 @@
     if (!el || !F) return;
     var head = '<div class="tools fctop"><div class="tabs" data-fct>' + TABS.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<button class="btn sm" data-fc="xlsx">خروجی اکسل</button></div>';
-    var k = S.tab, body = k === 'ord' ? orders() : k === 'q' ? queues() : k === 'fc' ? assets() : k === 'idx' ? index() : more();
+    var k = S.tab, body = k === 'sig' ? signals() : k === 'ord' ? orders() : k === 'q' ? queues() : k === 'fc' ? assets() : k === 'idx' ? index() : more();
     el.innerHTML = '<section class="card span12 fchead">' + head + '</section>' + body;
   }
   function render(R, target, A) {

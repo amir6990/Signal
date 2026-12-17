@@ -77,6 +77,11 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
     });
     out.noSig = (D.noSig || []).map((x) => Object.assign({ sym: x.sym, why: x.why }, link(x.sym)));
     out.log = (D.log || []).slice(-300);
+    // the buy lists of the last twelve desk dates: the page works out which of their positions the rule still holds and
+    // when it sells them (time exit after the rule's horizon); the cumulative log holds every list in date order
+    const buys = (D.log || []).filter((r) => r.kind === 'buy');
+    const ds = [...new Set(buys.map((r) => r.date))].slice(-12);
+    out.opens = buys.filter((r) => ds.includes(r.date)).map((r) => Object.assign({ date: r.date, sym: r.sym, horizon: r.horizon, exp: r.exp }, link(r.sym)));
   }
   if (deskStatus) out.src.deskStatus = { ok: !!deskStatus.ok, at: deskStatus.at || null, deskAsOf: deskStatus.deskAsOf || null, fa: deskStatus.ok ? null : deskStatus.fa || deskStatus.why || null };
 

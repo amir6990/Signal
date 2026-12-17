@@ -93,15 +93,22 @@ if (dJ != null) {
   P.w.MarketForecast.render(['fc'], P.el, P.api); await tick(40);
   ok(!buy || P.el.innerHTML.includes(buy.sym), 'page: on the desk\'s data day its buy orders are shown');
   const Q = page('forecast.js', '#/fc', out, mkApi(J.toJ(J.nextTrading(J.nextTrading(dJ))), true));
-  Q.w.MarketForecast.render(['fc'], Q.el, Q.api); await tick(40);
+  Q.w.MarketForecast._s.tab = 'ord'; Q.w.MarketForecast.render(['fc'], Q.el, Q.api); await tick(40);
   ok(!buy || !Q.el.innerHTML.includes('>' + buy.sym + '<'), 'page: once the session the orders were for has passed, they are not shown');
   ok(Q.el.innerHTML.includes('گذشته است') && Q.el.innerHTML.includes(desk.dataThrough), 'page: when the orders have expired, one line says why and how far the data reaches');
   ok(!/data-fc="hub"/.test(Q.el.innerHTML) && !/Finance Hub: /.test(Q.el.innerHTML), 'page: no Finance Hub on/off key in the page head');
   const sh = Q.w.MarketForecast._sheets();
   ok(sh.length >= 7 && sh.every((s) => s[2].every((r) => r.length === s[1].length)), 'page: Excel sheets, every row as wide as its header');
-  ['q', 'fc', 'idx', 'more'].forEach((t) => { Q.w.MarketForecast._s.tab = t; Q.w.MarketForecast.render(['fc'], Q.el, Q.api); });
+  ['sig', 'q', 'fc', 'idx', 'more'].forEach((t) => { Q.w.MarketForecast._s.tab = t; Q.w.MarketForecast.render(['fc'], Q.el, Q.api); });
   await tick(40);
   ok(/بیشتر/.test(Q.el.innerHTML) && /اعتبار مدل‌ها/.test(Q.el.innerHTML), 'page: every tab draws');
+
+  /* the signal tab: every valid signal in one place */
+  const SP = page('forecast.js', '#/fc/sig', out, mkApi(J.toJ(dJ), true));
+  SP.w.MarketForecast.render(['fc', 'sig'], SP.el, SP.api); await tick(40);
+  ok(SP.w.MarketForecast._s.tab === 'sig' && SP.el.innerHTML.includes('سیگنال‌ها'), 'signals: #/fc/sig opens the signal tab');
+  ok(!buy || (SP.el.innerHTML.includes(buy.sym) && SP.el.innerHTML.includes('>خرید<')), 'signals: on the desk\'s data day its buys are listed as buy signals');
+  ok(/چرا بعضی بخش‌ها امروز خالی‌اند/.test(SP.el.innerHTML) && /<details/.test(SP.el.innerHTML), 'signals: why a section is empty sits folded under one line, not as a banner');
 }
 {
   // a validated central verdict reaches the orders tab; a conditional one stays under «بیشتر»
@@ -256,5 +263,22 @@ ok(ws && ws.getCell('A2').value === 'اخزا612' && ws.views[0].rightToLeft ===
   ok(openNow(A, at('2026-12-17T15:30:00Z')) === false, 'top bar: Thursday 19:00 Tehran with Wednesday\'s file → closed');
   ok(openNow(A, at('2026-12-16T10:00:00Z')) === false, 'top bar: Wednesday 13:30 Tehran → closed');
   ok(openNow({ open: false, date: 20261216 }, at('2026-12-16T07:00:00Z')) === false, 'top bar: TSETMC said closed → closed');
+}
+
+/* ---------- signal tab: the time exits of earlier buy lists ---------- */
+{
+  const now = new Date(Date.now() + 3.5 * 36e5), tg = now.getUTCFullYear() * 1e4 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate(), T = J.gd(tg);
+  // a list dated so its entry session is three sessions before today → still held (10-session rule); one 40 days back → already sold
+  let D = T; for (let k = 0; k < 4; k++) { D -= 1; while (!J.trading(D)) D -= 1; }
+  const data = { v: 1, src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [], fam: {},
+    opens: [{ date: J.toJ(D), sym: 'نگه', horizon: 10, exp: 0.04 }, { date: J.toJ(T - 40), sym: 'قدیمی', horizon: 10, exp: 0.04 }] };
+  const X = page('forecast.js', '#/fc/sig', data, { asOf: () => null, bySym: () => null });
+  X.w.MarketForecast.render(['fc', 'sig'], X.el, X.api); await tick(40);
+  ok(X.el.innerHTML.includes('نگه') && X.el.innerHTML.includes('>فروش<'), 'signals: a position an earlier buy list opened is listed with its sell session');
+  ok(!X.el.innerHTML.includes('قدیمی'), 'signals: a position whose sell session has passed is not listed');
+  let E = J.nextTrading(D); for (let k = 0; k < 10; k++) E = J.nextTrading(E);
+  ok(X.el.innerHTML.includes(J.toJ(E)), 'signals: the sell session is the tenth session after the entry session');
+  const sh = X.w.MarketForecast._sheets().filter(Boolean), xs = sh.find((q) => q[0] === 'فروش (موعد خروج)');
+  ok(xs && xs[2].length === 1 && xs[2][0][0] === 'نگه' && xs[2][0][3] === J.toJ(E), 'signals: the Excel file carries the sell sheet');
 }
 console.log(n + ' checks passed');
