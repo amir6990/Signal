@@ -409,17 +409,34 @@
     if (!A) { el.innerHTML = boot(); all().then(function () { if (R === route) draw(); }).catch(function () { el.innerHTML = '<div class="boot"><p>فهرست نمادها خوانده نشد. اتصال را بررسی کنید.</p></div>'; }); return; }
     draw();
   }
+  /* ---------- the pages that live in their own files ----------
+   * When a page's script did not load or stopped with an error, the page is fetched once more (a fresh copy, past any cache);
+   * if it still does not come up, the actual reason is shown, with a button to try again. */
+  var PG = { ta: ['MarketTA', 'ta.js', 'تحلیل تکنیکال'], opt: ['MarketOptions', 'options.js', 'اختیار معامله'], fa: ['MarketFundamental', 'fundamental.js', 'تحلیل بنیادی'],
+    funds: ['MarketFunds', 'funds.js', 'صندوق‌ها'], fc: ['MarketForecast', 'forecast.js', 'پیش‌بینی'], bond: ['MarketBonds', 'bonds.js', 'اوراق'], com: ['MarketCommodity', 'commodity.js', 'کالا و آتی'],
+    relay: ['MarketRelay', 'relay.js', 'فرستادن داده'] };
+  var SERR = {}, RETRY = {};
+  function scriptName(u) { return String(u || '').split('#')[0].split('?')[0].split('/').pop(); }
+  window.addEventListener('error', function (e) {
+    var t = e && e.target, f;
+    if (t && t.tagName === 'SCRIPT') { f = scriptName(t.src); if (f) SERR[f] = 'فایل صفحه بارگیری نشد (اتصال یا حافظهٔ موقت)'; return; }
+    f = scriptName(e && e.filename); if (f) SERR[f] = String((e && e.message) || 'خطای ناشناخته') + (e && e.lineno ? ' · خط ' + e.lineno : '');
+  }, true);
+  function page(k) {
+    var p = PG[k], X = window[p[0]];
+    if (X && X.render) { try { X.render(R, el, TAAPI); } catch (err) { el.innerHTML = fail('صفحهٔ ' + p[2] + ' هنگام نمایش خطا داد: ' + esc(String(err && err.message || err)) + ' <button class="btn sm" data-pg-retry="' + k + '">دوباره</button>'); } return; }
+    if (RETRY[p[1]] === 2) { el.innerHTML = fail('صفحهٔ ' + p[2] + ' باز نشد' + (SERR[p[1]] ? ': ' + esc(SERR[p[1]]) : '.') + ' <button class="btn sm" data-pg-retry="' + k + '">دوباره بارگیری کن</button>'); return; }
+    if (RETRY[p[1]] === 1) { el.innerHTML = boot(); return; }
+    RETRY[p[1]] = 1; el.innerHTML = boot();
+    var s = document.createElement('script'), route = R;
+    s.src = p[1] + '?r=' + Date.now();
+    s.onload = s.onerror = function () { RETRY[p[1]] = window[p[0]] ? 0 : 2; if (R === route) draw(); };
+    document.head.appendChild(s);
+  }
   function draw() {
     var k = R[0];
     if (k === 'watch') watch(); else if (k === 'map') map(); else if (k === 'tape') tape(); else if (k === 'filters') filters(); else if (k === 'rank') ranking(); else if (k === 'sym') sym(R[1]);
-    else if (k === 'ta') { if (window.MarketTA) window.MarketTA.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ تحلیل تکنیکال باز نشد.'); }
-    else if (k === 'opt') { if (window.MarketOptions) window.MarketOptions.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ اختیار معامله باز نشد.'); }
-    else if (k === 'fa') { if (window.MarketFundamental) window.MarketFundamental.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ تحلیل بنیادی باز نشد.'); }
-    else if (k === 'funds') { if (window.MarketFunds) window.MarketFunds.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ صندوق‌ها باز نشد.'); }
-    else if (k === 'fc') { if (window.MarketForecast) window.MarketForecast.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ پیش‌بینی باز نشد.'); }
-    else if (k === 'bond') { if (window.MarketBonds) window.MarketBonds.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ اوراق باز نشد.'); }
-    else if (k === 'relay') { if (window.MarketRelay) window.MarketRelay.render(R, el); else el.innerHTML = fail('صفحهٔ فرستادن داده باز نشد.'); }
-    else if (k === 'com') { if (window.MarketCommodity) window.MarketCommodity.render(R, el, TAAPI); else el.innerHTML = fail('صفحهٔ کالا و آتی باز نشد.'); }
+    else if (PG[k]) page(k);
     else el.innerHTML = fail('این بخش پیدا نشد.');
     if (k === 'watch') { timer = setInterval(function () { if (!document.hidden) livePrices(); }, 60000); }
   }
@@ -427,6 +444,8 @@
   setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta' && R[0] !== 'opt' && R[0] !== 'funds' && R[0] !== 'com' && R[0] !== 'fa' && R[0] !== 'fc' && R[0] !== 'bond' && R[0] !== 'relay') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
 
   document.addEventListener('click', function (e) {
+    var pg = e.target.closest && e.target.closest('[data-pg-retry]');
+    if (pg) { var q = PG[pg.getAttribute('data-pg-retry')]; if (q) { RETRY[q[1]] = 0; delete SERR[q[1]]; draw(); } return; }
     if (!el || !el.contains(e.target)) return;
     var t;
     if ((t = e.target.closest('[data-sort]'))) { var k = t.getAttribute('data-sort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = -1; } draw(); return; }

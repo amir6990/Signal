@@ -51,6 +51,16 @@ function create(opt) {
   // one Codal request at a time, at least opt.gap ms apart (2.5 s), shared by the watch cycle and the history backfill
   const GAP = opt.gap == null ? 2500 : opt.gap;
   let lastReq = 0, line = Promise.resolve();
+  // HTTP 429 = Codal limits how many requests this computer sends. The app then sends NOTHING to Codal until the wait it
+  // asks for (Retry-After) or, without one, 10 minutes, doubling after each new 429 up to 2 hours; a normal answer resets it.
+  const HOLD = { first: 10 * 6e4, max: 2 * 36e5 };
+  let holdUntil = 0, backoff = 0;
+  function limitErr(until) { const e = new Error('HTTP 429'); e.limited = true; e.until = until; return e; }
+  function retryAfter(r) {
+    const v = r && r.headers && typeof r.headers.get === 'function' ? r.headers.get('retry-after') : null; if (v == null || v === '') return 0;
+    if (/^\s*\d+\s*$/.test(v)) return +v * 1e3;
+    const t = Date.parse(v); return isFinite(t) ? Math.max(0, t - now()) : 0;
+  }
   function slot() {
     const p = line.then(() => new Promise((r) => setTimeout(r, Math.max(0, GAP - (now() - lastReq))))).then(() => { lastReq = now(); });
     line = p.catch(() => {}); return p;
@@ -58,12 +68,22 @@ function create(opt) {
   function req(url, as) {
     let u; try { u = new URL(url); } catch (e) { return Promise.reject(new Error('نشانی نادرست')); }
     if (u.protocol !== 'https:' || !CODAL_HOSTS.has(u.hostname)) return Promise.reject(new Error('فقط کدال: ' + u.hostname));
-    return slot().then(() => send(u, as));
+    if (now() < holdUntil) return Promise.reject(limitErr(holdUntil));
+    return slot().then(() => (now() < holdUntil ? Promise.reject(limitErr(holdUntil)) : send(u, as)));
   }
   function send(u, as) {
     const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 25e3);
     return Promise.resolve(fetchFn(u.href, { signal: ac.signal, headers: { accept: as === 'json' ? 'application/json, text/plain, */*' : 'text/html,*/*' } }))
-      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return as === 'json' ? r.json() : r.text(); })
+      .then((r) => {
+        if (r.status === 429) {
+          backoff = backoff ? Math.min(HOLD.max, backoff * 2) : HOLD.first;
+          holdUntil = now() + Math.min(HOLD.max, Math.max(backoff, retryAfter(r)));
+          log('codal: HTTP 429, nothing is sent to Codal until ' + new Date(holdUntil).toISOString());
+          throw limitErr(holdUntil);
+        }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        backoff = 0; return as === 'json' ? r.json() : r.text();
+      })
       .finally(() => clearTimeout(tm));
   }
 
@@ -87,6 +107,10 @@ function create(opt) {
   function status() {
     const s = watch.status(watch.state(), store.get(codal.KEY, null), now(), opt.version || null);
     s.by = 'app'; s.next = watch.state().next ? new Date(watch.state().next).toISOString() : null;
+    if (now() < holdUntil) {
+      s.holdUntil = new Date(holdUntil).toISOString();
+      if (!s.next || Date.parse(s.next) < holdUntil) s.next = s.holdUntil;
+    }
     return s;
   }
   function snapshot() { const S = store.get(codal.KEY, null); return { store: S && S.cv === 'codal1' ? S : null, status: status() }; }
@@ -95,7 +119,7 @@ function create(opt) {
   }
   function schedule(ms) {
     clearTimeout(T); if (stopped) return;
-    T = setTimeout(() => cycle(false).then((st) => schedule(Math.max(6e4, ((st && st.next) || 0) - now()) || watch.CFG.every), () => schedule(watch.CFG.retry)), ms);
+    T = setTimeout(() => cycle(false).then((st) => schedule(Math.max(6e4, Math.max((st && st.next) || 0, holdUntil) - now()) || watch.CFG.every), () => schedule(watch.CFG.retry)), ms);
   }
   // one symbol the user opened: read it now if it was never read or its record is older than 12 hours; one at a time
   let Q = Promise.resolve(), last = 0;
@@ -111,7 +135,7 @@ function create(opt) {
     start(first) { stopped = false; schedule(first == null ? 20e3 : first); },
     stop() { stopped = true; clearTimeout(T); store.flush(); },
     now() { return cycle(true); },
-    sym, snapshot, status, req, _watch: watch, _codal: codal, _store: store
+    sym, snapshot, status, req, limitedUntil: () => (now() < holdUntil ? holdUntil : 0), _watch: watch, _codal: codal, _store: store
   };
 }
 

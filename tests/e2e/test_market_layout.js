@@ -4,7 +4,8 @@
  * (#/bond), whose sections were wrapped in an undefined <div class="grid">. Here each tab of both pages, the empty state
  * of the bonds page, and the other market pages are opened at desktop and phone width, and every child of <main> must be
  * at least 90% of <main>'s content width (cards meant to sit side by side, span4/6/8, are exempt).
- * Bonds are served from a small fixture (market/data/bonds.json is built only by a live read in market hours).
+ * Bonds are served from a small fixture (the page reads TSETMC itself on a device in Iran; here TSETMC is blocked, so the
+ * page falls back to the published file, the fixture).
  * Run: node tests/e2e/test_market_layout.js   (Playwright + Chromium; the repository is served on a local port) */
 const { chromium } = require('playwright');
 const http = require('http');
@@ -71,25 +72,24 @@ function serve() {
         }
         const hubTab = await page.$('.tabs[data-fcm] button[data-v="hub"]');
         if (hubTab) { await hubTab.click(); await page.waitForTimeout(500); }
-        { const bad = await narrow(); check(`forecast more → Finance Hub @${w}px fills the width`, !!hubTab && !bad.length, (hubTab ? '' : 'no Finance Hub tab ') + JSON.stringify(bad)); }
-        { // the Finance Hub key in the page head switches its data off and on again
-          const key = () => page.$('.fctop [data-fc="hub"]');
-          const k1 = await key(); if (k1) { await k1.click(); await page.waitForTimeout(300); }
-          const off = await page.evaluate(() => { const b = document.querySelector('.fctop [data-fc="hub"]'); return !!b && b.getAttribute('aria-pressed') === 'false' && localStorage.getItem('mk.fc.hub') === '0'; });
-          const k2 = await key(); if (k2) { await k2.click(); await page.waitForTimeout(300); }
-          const on = await page.evaluate(() => localStorage.getItem('mk.fc.hub') === '1');
-          check(`forecast Finance Hub key switches off and on @${w}px`, !!k1 && off && on, 'off ' + off + ' on ' + on);
+        { const bad = await narrow(); check(`forecast more → central verdicts @${w}px fills the width`, !!hubTab && !bad.length, (hubTab ? '' : 'no central verdicts tab ') + JSON.stringify(bad)); }
+        { // the central verdicts are always on: no Finance Hub on/off key in the page head
+          const key = await page.$('.fctop [data-fc="hub"]');
+          check(`forecast has no Finance Hub on/off key @${w}px`, !key, key ? 'key still there' : '');
         }
         await visit('#/bond', 'bonds');
         const rows = await page.$$eval('main table tbody tr', (t) => t.length);
         check(`bonds table shows the fixture @${w}px`, rows >= 2, 'rows ' + rows);
         const other = await page.$('.tabs[data-bt] button[data-v="other"]');
         if (other) { await other.click(); await page.waitForTimeout(500); const bad = await narrow(); check(`bonds other tab @${w}px fills the width`, !bad.length, JSON.stringify(bad)); }
+        const hist = await page.$('.tabs[data-bt] button[data-v="hist"]');
+        if (hist) { await hist.click(); await page.waitForTimeout(1500); }
+        { const bad = await narrow(); const t = await page.$eval('main', (m) => m.innerText); check(`bonds yield-history tab @${w}px draws and fills the width`, !!hist && !bad.length && /روند بازده/.test(t), (hist ? '' : 'no history tab ') + JSON.stringify(bad)); }
         for (const r of ['', '#/watch', '#/fa', '#/opt', '#/funds', '#/com', '#/relay']) await visit(r, 'page ' + (r || 'home'));
       } else {
         await visit('#/bond', 'bonds without a file');
         const t = await page.$eval('main', (m) => m.innerText);
-        check(`bonds without a file says when it fills @${w}px`, /جلسهٔ بعد/.test(t), t.slice(0, 120));
+        check(`bonds without TSETMC or a file says why @${w}px`, /TSETMC/.test(t) && /VPN/.test(t), t.slice(0, 160));
       }
       check(`no page error @${w}px (bonds ${withBonds ? 'served' : 'missing'})`, !errs.length, errs.join(' | '));
       await ctx.close();

@@ -110,6 +110,14 @@
   // open positions of the portfolio (Hub.portfolio.holdings() → {rows: [{sym, …}]})
   function holdings() { try { var H = Hub.portfolio && Hub.portfolio.holdings && Hub.portfolio.holdings(); return ((H && H.rows) || []).map(function (x) { return x && x.sym; }).filter(Boolean); } catch (e) { return []; } }
 
+  // why a cycle failed, in words that point at the real cause: HTTP 429 is Codal limiting this computer's requests,
+  // not a VPN or a non-Iranian IP; any other HTTP code means Codal itself answered with an error
+  function failWhy(e) {
+    var m = String(e && e.message || e || '');
+    if (/HTTP 429/.test(m)) return 'کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429). مشکل از اینترنت یا فیلترشکن نیست؛ برنامه صبر می‌کند و بعد خودش دوباره می‌خواند.';
+    if (/HTTP \d{3}/.test(m)) return 'کدال با خطا جواب داد (' + m + '). برنامه بعداً دوباره می‌خواند.';
+    return 'کدال جواب نداد (اینترنت قطع است یا IP ایران نیست، مثلاً فیلترشکن روشن است): ' + m;
+  }
   var RUN = null, T = null;
   function tick(force) {
     if (RUN) return RUN;
@@ -119,19 +127,19 @@
     RUN = Hub.data.web(FEED, 'codal').then(function (j) {
       var feed = null; try { feed = parseFeed(j); } catch (e) { st.feedWhy = e.message; }
       st.reach = 'ok'; st.why = null;
-      var C = get(Hub.codal.KEY, null) || { cv: 'codal1', at: 0, data: {} }, list = watchList(get('hub.actiondesk.v1', null), holdings(), feed), todo = plan(list, C.data, feed, now), done = 0, fails = 0, i = 0;
+      var C = get(Hub.codal.KEY, null) || { cv: 'codal1', at: 0, data: {} }, list = watchList(get('hub.actiondesk.v1', null), holdings(), feed), todo = plan(list, C.data, feed, now), done = 0, fails = 0, i = 0, lastErr = null;
       function one() { if (i >= todo.length || fails >= CFG.failStop) return Promise.resolve();
-        var r = todo[i++]; return wait(CFG.gap).then(function () { return Hub.codal.get(r.sym, true); }).then(function () { done++; fails = 0; }, function () { fails++; }).then(one); }
+        var r = todo[i++]; return wait(CFG.gap).then(function () { return Hub.codal.get(r.sym, true); }).then(function () { done++; fails = 0; }, function (e) { fails++; lastErr = e; if (e && e.limited) fails = CFG.failStop; }).then(one); }
       return one().then(function () {
         var S = get(Hub.codal.KEY, null); if (S) { var P = prune(S, list, Date.now()); put(Hub.codal.KEY, P.S); }
-        if (fails >= CFG.failStop) { st.reach = 'no'; st.why = 'کدال وسط کار جواب نداد'; }
+        if (fails >= CFG.failStop) { st.reach = 'no'; st.why = /HTTP 429/.test(String(lastErr && lastErr.message)) ? failWhy(lastErr) : 'کدال وسط کار جواب نداد'; }
         st.read += done; st.log.push({ at: Date.now(), feed: feed ? feed.length : null, todo: todo.length, done: done, fail: fails });
         if (done) try { root.dispatchEvent(new Event('hub:codal-updated')); } catch (e) { /* ignore */ }
         if (fails < CFG.failStop) st.lastOk = Date.now();
         if (done) st.dirty = true;
         return st.dirty ? publish(st) : null;
       });
-    }, function (e) { st.reach = 'no'; st.why = 'کدال جواب نداد (اینترنت قطع است یا IP ایران نیست، مثلاً فیلترشکن روشن است): ' + (e && e.message || e); st.log.push({ at: Date.now(), err: String(e && e.message || e).slice(0, 160) }); })
+    }, function (e) { st.reach = 'no'; st.why = failWhy(e); st.log.push({ at: Date.now(), err: String(e && e.message || e).slice(0, 160) }); })
       .then(function () { return news(st); })
       .then(function () { return beat(st); })
       .then(function () { st.next = Date.now() + nextDelay(st.reach === 'ok', Date.now()); save(st); RUN = null; return st; }, function (e) { st.why = String(e && e.message || e); st.next = Date.now() + CFG.retry; save(st); RUN = null; return st; });
@@ -160,7 +168,7 @@
   function start() { if (T || !root.document || !(Hub.desktop && Hub.desktop.ui)) return false; schedule(CFG.first); return true; }
   function setOn(v) { var st = state(); st.on = !!v; save(st); }
 
-  Hub.codalWatch = { KEY: KEY, FEED: FEED, CFG: CFG, start: start, tick: tick, state: state, setOn: setOn, status: status, parseFeed: parseFeed, watchList: watchList, plan: plan, prune: prune, nextDelay: nextDelay };
+  Hub.codalWatch = { KEY: KEY, FEED: FEED, CFG: CFG, start: start, tick: tick, state: state, setOn: setOn, status: status, parseFeed: parseFeed, watchList: watchList, plan: plan, prune: prune, nextDelay: nextDelay, failWhy: failWhy };
   if (typeof module !== 'undefined' && module.exports) module.exports = Hub.codalWatch;
   if (root.document) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0); }
 })(typeof window !== 'undefined' ? window : globalThis);

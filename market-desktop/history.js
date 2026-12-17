@@ -16,7 +16,8 @@
  *      still leaves the most recent years for every company.
  *
  * Pace: Codal blocks bursts, so every request waits its turn in codal.js (2.5 s apart, shared with the 10-minute watch).
- * Three failures in a row (no internet, a VPN, Codal down) pause it for 15 minutes. It survives closing the app: the state
+ * Three failures in a row (no internet, a VPN, Codal down) pause it for 15 minutes; an HTTP 429 (Codal limiting this
+ * computer) pauses it, without counting against any company, until codal.js lets requests through again. It survives closing the app: the state
  * is a small JSON file and each statement is one line appended to statements.ndjson in the app's folder.
  * Nothing is sent anywhere. «ذخیرهٔ فایل» writes one .ndjson.gz the user can send on.
  *
@@ -152,6 +153,8 @@ function create(opt) {
         S.si++; S.page = 1; S.typed = null;
         if (S.si % CFG.saveEvery === 0) save();
       }, (err) => {
+        // Codal limiting this computer (HTTP 429) is not this company's fault: nothing is counted against it
+        if (err && err.limited) throw err;
         // one company whose list will not open after 3 tries is set aside (named in the status), so it cannot stop the rest
         if (++S.symFail >= CFG.retries) { S.skipped.push(sym); S.si++; S.page = 1; S.typed = null; S.symFail = 0; save(); }
         throw err;
@@ -170,6 +173,7 @@ function create(opt) {
         if (fromRetry) delete S.retry[String(L.tn)]; else S.qi++;
         if ((S.nOk + S.nNoData) % CFG.saveEvery === 0) save();
       }, (err) => {
+        if (err && err.limited) throw err;
         // the page did not open: try it again at the end, up to 3 times; the error also counts toward the pause
         const k = String(L.tn), R = S.retry[k] || { L, n: 0 }; R.n++;
         if (fromRetry && R.n >= CFG.retries) { delete S.retry[k]; S.nFail++; append({ sym: L.sym, tn: L.tn, title: L.title, pub: L.pub, url: L.url, end: L.end, ok: false, why: 'باز نشد: ' + (err && err.message || err) }); }
@@ -186,8 +190,12 @@ function create(opt) {
     if (!S.on || running) return;
     if (S.phase === 'done') { onChange(); return; }
     running = true; const t0 = now();
-    step().then(() => { fails = 0; why = null; spent.push(now() - t0); if (spent.length > 50) spent.shift(); }, (e) => { fails++; why = String(e && e.message || e); log('history: ' + why); })
+    let until = 0;
+    step().then(() => { fails = 0; why = null; spent.push(now() - t0); if (spent.length > 50) spent.shift(); }, (e) => {
+      if (e && e.limited) { until = e.until || now() + CFG.pause; why = 'کدال تعداد درخواست‌ها را محدود کرده است (HTTP 429)؛ بازخوانی تا پایان این مهلت صبر می‌کند.'; log('history: HTTP 429, waiting'); return; }
+      fails++; why = String(e && e.message || e); log('history: ' + why); })
       .then(() => { running = false; onChange();
+        if (until > now()) { fails = 0; save(); since = until; T = setTimeout(loop, until - now()); return; }
         if (fails >= CFG.failStop) { fails = 0; save(); since = now() + CFG.pause; T = setTimeout(loop, CFG.pause); return; }
         since = 0; T = setTimeout(loop, 0); });
   }
