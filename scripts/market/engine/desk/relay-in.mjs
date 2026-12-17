@@ -2,7 +2,9 @@
 // Since 2026-12-16 19:44 UTC TSETMC and TGJU have not answered GitHub's runners; they do answer a computer in Iran. The Altis
 // desktop app (market-desktop/relay.js) reads the same TSETMC lists as fetch-recent.mjs there and uploads them as
 // relay-<session>-<time>.json.gz to the release "altis-relay".
-// Usage: node relay-in.mjs <state.json> <rec dir with fetch-recent's output> [relay.json.gz]
+// Since 2026-12-17 the same goes for a session read from BrsApi by brs-in.mjs (by: 'brsapi'), which is tried after the relay.
+// Usage: node relay-in.mjs <state.json> <rec dir with fetch-recent's output> [relay.json.gz] [brsapi.json.gz]
+// The first file that is usable is used.
 // The direct read always wins. The relay file is used only when the direct read failed (no market overview, a stop other than
 // "no session after the panel", or more than 5% of the names failed) AND the relay holds a closed session after the panel's last
 // one AND it was read in the last 5 days. Then rec/px is rewritten from the relay for the panel's own names, and
@@ -20,7 +22,9 @@ export function directOk(rep) {
 const ymd = (ms) => { const d = new Date(ms); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
 // a bundle is usable when it is shaped as relay.js writes it, recent, and its session is a real past-or-today date
 export function relayUsable(b, panelLast, nowMs) {
-  if (!b || b.v !== 1 || b.by !== 'altis') return 'not an Altis relay file';
+  if (!b || b.v !== 1 || (b.by !== 'altis' && b.by !== 'brsapi')) return 'not an Altis relay or BrsApi file';
+  // brs-in.mjs proved continuity against one panel only: its file is for that panel and no other
+  if (b.by === 'brsapi' && Number(b.indexPrev) !== Number(panelLast)) return 'BrsApi file was checked against panel ' + b.indexPrev + ', not ' + panelLast;
   if (JSON.stringify(b.k) !== JSON.stringify(K)) return 'unexpected row layout';
   const s = Number(b.session), at = Date.parse(b.at);
   if (!(s > 19000000 && s <= ymd(nowMs + 864e5))) return 'session date out of range: ' + b.session;
@@ -46,19 +50,25 @@ export function ingest(st, recDir, bundle, asset, nowMs = Date.now()) {
     fs.writeFileSync(path.join(px, code + '.json.gz'), zlib.gzipSync(JSON.stringify({ insCode: code, k: K, r: rows })));
     const d = rows[rows.length - 1][0]; latest[d] = (latest[d] || 0) + 1; ok++;
   }
-  const report = { at: new Date(nowMs).toISOString(), source: 'altis-relay', relay: { asset: asset || null, readAt: bundle.at, app: bundle.app || null, codesFrom: bundle.codesFrom || null },
+  const src = bundle.by === 'brsapi' ? 'brsapi' : 'altis-relay';
+  const report = { at: new Date(nowMs).toISOString(), source: src, relay: { asset: asset || null, readAt: bundle.at, app: bundle.app || null, codesFrom: bundle.codesFrom || null },
     direct: direct ? { session: direct.session, overviewError: direct.overviewError, stopped: direct.stopped, asked: direct.asked, failed: direct.failed } : null,
     panelLast: st.last, session: s, overviewError: null, stopped: null, asked: st.codes.length, ok, failed: Object.keys(fail).length, failures: fail, latestRowDates: latest };
   fs.writeFileSync(path.join(recDir, 'fetch-report.json'), JSON.stringify(report, null, 1));
-  return { used: true, why: 'TSETMC did not answer the runner; using the Altis relay read at ' + bundle.at, report };
+  return { used: true, why: 'TSETMC did not answer the runner; using the ' + (src === 'brsapi' ? 'BrsApi read' : 'Altis relay read') + ' at ' + bundle.at, report };
 }
 
 async function main() {
-  const [, , STATE, REC, FILE] = process.argv;
+  const [, , STATE, REC, ...FILES] = process.argv;
   const st = JSON.parse(fs.readFileSync(STATE, 'utf8'));
-  let b = null; if (FILE && fs.existsSync(FILE)) { try { b = JSON.parse(zlib.gunzipSync(fs.readFileSync(FILE))); } catch (e) { console.log('relay file unreadable:', e.message); } }
-  const r = ingest(st, REC, b, FILE ? path.basename(FILE) : null);
-  console.log(r.used ? 'USED' : 'not used', '-', r.why);
+  const files = FILES.filter((f) => f && fs.existsSync(f)); let r = null;
+  if (!files.length) files.push('');
+  for (const FILE of files) {
+    let b = null; if (FILE) { try { b = JSON.parse(zlib.gunzipSync(fs.readFileSync(FILE))); } catch (e) { console.log(path.basename(FILE), 'unreadable:', e.message); } }
+    r = ingest(st, REC, b, FILE ? path.basename(FILE) : null);
+    console.log(FILE ? path.basename(FILE) + ':' : '', r.used ? 'USED' : 'not used', '-', r.why);
+    if (r.used || r.why === 'direct TSETMC read is fine') break;
+  }
   if (r.used) console.log('session', r.report.session, 'asked', r.report.asked, 'ok', r.report.ok, 'failed', r.report.failed, 'latest rows', JSON.stringify(r.report.latestRowDates));
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e); process.exit(1); });

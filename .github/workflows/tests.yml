@@ -94,6 +94,8 @@ jobs:
         run: DESK_DIR=scripts/market/engine/desk python tests/desk/test_checks.py && DESK_DIR=scripts/market/engine/desk python tests/desk/test_learn.py
       - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)
         run: node tests/market/test_engine_relay.mjs
+      - name: BrsApi as the engine's third source (desk/brs-in.mjs, then relay-in.mjs, extend.py and check.py)
+        run: node tests/market/test_engine_brs.mjs
 
   browser:
     name: Browser tests (${{ matrix.group }})
