@@ -53,10 +53,6 @@ jobs:
           if gh release download altis-relay -p 'relay-*.json.gz' -D "$W/relay" 2>/dev/null && ls "$W/relay"/relay-*.json.gz >/dev/null 2>&1; then
             R=$(ls "$W/relay"/relay-*.json.gz | sort | tail -1); echo "RELAY=$R" >> "$GITHUB_ENV"; echo "Altis relay file: $(basename "$R")"
           else echo "no Altis relay file"; fi
-      - name: reference series (TEDPIX, 18k gold, dollar)
-        run: |
-          mkdir -p "$OUTD" "$W/out" "$W/rec"
-          MK_RELAY="${RELAY:-}" node "$ENG/ref.mjs" "$OUTD/ref.json"
       - name: load the engine's panel (or build it once from the universe-history release)
         run: |
           if gh release download market-state -p panel.npz -D "$W" 2>/dev/null; then echo "panel from market-state"; else
@@ -72,6 +68,13 @@ jobs:
           python3 -c "import json,sys; s=json.load(open(sys.argv[1])); json.dump({'last': s['last'], 'codes': s['codes']}, open(sys.argv[2], 'w'))" "$W/state.json" "$W/codes.json"
           gh release upload market-state "$W/codes.json" --clobber || echo "codes.json not uploaded"
           gh release view altis-relay >/dev/null 2>&1 || gh release create altis-relay --target "$GITHUB_REF_NAME" --latest=false --title "altis-relay" --notes "Market sessions read in Iran by the Altis desktop app (market-desktop/relay.js) and used by market-engine.yml only when TSETMC or TGJU do not answer the runner. Data only; not an app release." || echo "altis-relay release not created"
+      # The reference series come after the panel step on purpose: that step publishes codes.json and creates
+      # the altis-relay release, which the Altis app needs before it can send anything. Placed first, a day on which
+      # neither TSETMC nor TGJU answers the runner would stop the run before the relay could ever be set up.
+      - name: reference series (TEDPIX, 18k gold, dollar)
+        run: |
+          mkdir -p "$OUTD" "$W/out" "$W/rec"
+          MK_RELAY="${RELAY:-}" node "$ENG/ref.mjs" "$OUTD/ref.json"
       - name: fetch the latest sessions from TSETMC
         run: node "$ENG/desk/fetch-recent.mjs" "$W/state.json" "$W/rec" 30
       - name: if TSETMC did not answer, use the sessions the Altis app read in Iran (same checks follow)
