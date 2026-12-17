@@ -8,7 +8,7 @@ const ALLOWED = new Set(['market/data/forecast.json', E + 'actiondesk.json', E +
 const LEARN = new Set(['scripts/market/engine/desk/lock.json', 'scripts/market/engine/desk/model-changes.jsonl', E + 'model-learn.json']);
 // market-ranges.yml may commit only the reference series, the range-forecast ledger and back-test, the index correction risk, and the forecast page data
 // market-ammim.yml may commit only the AMMIM file (verdicts, models, today's forecasts) and the forecast page data
-const AMMIM = new Set([E + 'ammim.json', 'market/data/forecast.json']);
+const AMMIM = new Set([E + 'ammim.json', 'market/data/forecast.json', 'market/data/fchist.json']);
 const RANGES = new Set(['market/data/forecast.json', E + 'ref.json', E + 'fc-latest.json', E + 'fc-backtest.json', E + 'scenario.json', E + 'index-risk.json']), RANGES_DIR = /^market\/data\/engine\/fcledger\/\d{4}-\d{2}\.json$/;
 if (mode === 'guard' || mode === 'guard-learn' || mode === 'guard-ranges' || mode === 'guard-ammim') {   // the job may only ever commit these files
   const ok = mode === 'guard' ? ALLOWED : mode === 'guard-learn' ? LEARN : mode === 'guard-ammim' ? AMMIM : { has: f => RANGES.has(f) || RANGES_DIR.test(f) };

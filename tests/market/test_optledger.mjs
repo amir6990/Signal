@@ -58,4 +58,31 @@ ok(f1.open.length === P.length && f2.open.length === P.length, 'a re-run of the 
 const f3 = update(f1, 20261231, [], { U1: [[20261230, 1150], [20261231, 1160]] });
 ok(f3.open.length === 0 && f3.settled.length === P.length && f3.stats.Conversion.status === 'testing', 'next session after expiry: settled and still under test');
 
+/* ---------- the order as booked: each step, side and executable price, for the page's order card ---------- */
+const bc = P.find((e) => e.k === 'BullCallSpread'), cv = P.find((e) => e.k === 'CoveredCall');
+const leg = (i) => L.find((c) => c.ins === i);
+ok(bc && JSON.stringify(bc.o) === JSON.stringify([[0, 'buy', leg(bc.ins[0]).ask], [1, 'sell', leg(bc.ins[1]).bid]]) && bc.t.join() === 'C,C' && bc.size === 1000, 'bull spread: buy the lower call at its ask, sell the upper call at its bid');
+ok(cv && cv.o[0][0] === 'base' && cv.o[0][1] === 'buy' && cv.o[0][2] === 1000 && cv.o[1][1] === 'sell' && cv.o[1][2] === L.find((c) => c.ins === cv.ins[0]).bid, 'covered call: buy the share, sell the call at its bid');
+ok(P.every((e) => e.o.length === (X.STEPS[e.k] || []).length && e.o.every((x) => x[2] > 0) && typeof e.ml === 'number'), 'every entry carries all its steps with a price and its maximum loss');
+
+/* ---------- the option read inside an Altis relay file (scripts/market/optfeat.mjs fromBundle) ---------- */
+const { fromBundle } = await import('../../scripts/market/optfeat.mjs');
+const RC = require(path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), 'market', 'relaycore.js'));
+const RD = require(path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), 'market-desktop', 'relay.js'));
+ok(JSON.stringify(RC.OPT_K) === JSON.stringify(RD.OPT_K), 'the iPhone page and the Windows app keep the same option fields');
+const watch = []; for (let i = 0; i < 30; i++) watch.push({ uaInsCode: i < 15 ? '111' : '222', pDrCotVal_UA: 1000, pClosing_UA: 1000, lval30_UA: i < 15 ? 'پایه۱' : 'پایه۲', strikePrice: 800 + i * 20, endDate: '20270120', remainedDay: 30, contractSize: 1000,
+  insCode_C: 'c' + i, lVal18AFC_C: 'ضپا' + i, pDrCotVal_C: 50, pClosing_C: 50, zTotTran_C: 5, qTotCap_C: 1e8, oP_C: 100, yesterdayOP_C: 90, pMeDem_C: 48, qTitMeDem_C: 10, pMeOf_C: 52, qTitMeOf_C: 10,
+  insCode_P: 'p' + i, lVal18AFC_P: 'طپا' + i, pDrCotVal_P: 30, pClosing_P: 30, zTotTran_P: 5, qTotCap_P: 1e8, oP_P: 100, yesterdayOP_P: 90, pMeDem_P: 28, qTitMeDem_P: 10, pMeOf_P: 32, qTitMeOf_P: 10, extra: 'x' });
+const rows = RC.trimOpt({ instrumentOptMarketWatch: watch.concat([{ uaInsCode: '', strikePrice: 0 }]) });
+ok(rows.length === 30 && rows[0].length === RC.OPT_K.length && JSON.stringify(rows).indexOf('"x"') < 0, 'the relay keeps only the option fields and drops broken rows');
+const AT = Date.parse('2026-12-16T12:00:00Z'), BK = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'];
+const px111 = []; for (let i = 0; i < 45; i++) px111.push([20261001 + i, 0, 0, 0, 1000 + (i % 3) * 10, 0, 0, 0, 0, 0]);
+const bundle = { v: 1, by: 'altis', at: new Date(AT).toISOString(), session: 20261216, k: BK, px: { 111: px111 }, opt: { k: RC.OPT_K, rows, ua: { 222: [[20261215, 2000], [20261216, 2010]] } } };
+const fb = fromBundle(bundle, AT + 3600e3);
+ok(fb && fb.date === 20261216 && fb.L.length === 60 && fb.L[0].pair && fb.closes['111'].length === 45 && fb.closes['222'][1][1] === 2010 && typeof fb.hv['111'] === 'number', 'a relay file rebuilds the contracts, the closes and the volatility');
+ok(fromBundle(bundle, AT + 6 * 86400e3) === null && fromBundle(Object.assign({}, bundle, { opt: { k: RC.OPT_K, rows: rows.slice(0, 20), ua: {} } }), AT) === null && fromBundle(Object.assign({}, bundle, { opt: undefined }), AT) === null,
+  'an old file, a thin read or no option read is not used');
+const led = update(null, fb.date, fb.L, fb.closes);
+ok(led.open.length > 0 && led.open.every((e) => e.d === 20261216 && e.o.length > 0), 'the record starts from the relay file');
+
 console.log(`all ${n} option-ledger checks passed`);

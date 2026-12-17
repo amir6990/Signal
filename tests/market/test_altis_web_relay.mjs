@@ -44,6 +44,7 @@ function market(over) {
         if (o.broken.includes(m[1])) return resp(500, {});
         return resp(200, { closingPriceDaily: DAYS.filter((d) => d <= o.session).map((d, i) => ({ dEven: d, priceFirst: 1000 + i, priceMax: 1010 + i, priceMin: 990 + i, pClosing: 1000 + i, pDrCotVal: 1000 + i, priceYesterday: 999 + i, qTotTran5J: 1000, qTotCap: 1e7, zTotTran: 30 })).reverse() });
       }
+      if (/GetInstrumentOptionMarketWatch/.test(u.pathname)) return resp(200, { instrumentOptMarketWatch: [{ uaInsCode: CODES[0], strikePrice: 1000, endDate: '20270120', insCode_C: '9001', pMeDem_C: 40, other: 1 }, { uaInsCode: '777000', strikePrice: 900, endDate: '20270120', insCode_P: '9002' }] });
       if (/GetIndexB2History/.test(u.pathname)) return resp(200, { indexB2: DAYS.map((d, i) => ({ dEven: d, xNivInuClMresIbs: 3000000 + i * 1000 })) });
     }
     if (u.hostname === 'api.tgju.org' || u.hostname === 'api.accessban.com') {
@@ -79,6 +80,8 @@ ok(out.name === C.fileName(20261216, NOW) && /^relay-20261216-20261217T120000\.j
 ok(b.asked === 40 && b.ok === 40 && b.failed === 0 && b.atSession === 40 && out.complete && b.codesFrom === 'engine+all.json', '40 names read: 30 from the engine list, 10 more from the platform list');
 ok(JSON.stringify(b.k) === JSON.stringify(C.K) && b.px[CODES[0]][0][0] === 20261208 && b.px[CODES[0]].length === 7, 'rows in date order in the engine\'s layout');
 ok(b.index.length === 7 && b.tgju.geram18 && b.tgju.price_dollar_rl[0][0] === 20261215, 'total index and TGJU series read too');
+ok(b.opt && b.opt.rows.length === 2 && JSON.stringify(b.opt.k) === JSON.stringify(C.OPT_K) && b.opt.rows[0][C.OPT_K.indexOf('pMeDem_C')] === 40 && Object.keys(b.opt.ua).join() === '777000' && b.opt.ua['777000'].length === 7,
+  'the option market watch is in the file, with closes for an underlying the read above did not cover');
 ok(gh.calls.every((c) => c.auth === 'Bearer ' + TOKEN) && mk.seen.every((u) => !/github/.test(u)), 'the token goes only to api.github.com');
 
 // 2. that file through the cloud engine: relay-in.mjs, extend.py and check.py accept the six missed sessions

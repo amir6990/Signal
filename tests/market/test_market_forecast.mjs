@@ -120,6 +120,28 @@ if (dJ != null) {
   HQ.w.MarketForecast._s.tab = 'ord'; HQ.w.MarketForecast.render(['fc'], HQ.el, HQ.api); await tick(40);
   ok(HQ.el.innerHTML.includes('الف') && HQ.el.innerHTML.includes('حکم مرکزی') && !/Finance Hub: /.test(HQ.el.innerHTML), 'page: central verdicts are always used, whatever was saved before');
 }
+{
+  // option orders: only a strategy whose walk-forward record passed, only for the latest recorded session, every step spelled out
+  const { update: ledUp } = await import('../../scripts/market/optledger.mjs');
+  const mkC = (ins, t, K, bid, ask) => ({ ins, s: 'ضنمو' + ins, ua: 'U1', uaS: 'شستا', S: 1000, K, end: '20270120', days: 30, t, bid, ask, bq: 5, aq: 5, tr: 4, last: (bid + ask) / 2, size: 1000 });
+  const OL = [mkC('c9', 'C', 900, 110, 115), mkC('c10', 'C', 1000, 40, 45), mkC('c11', 'C', 1100, 12, 15), mkC('p10', 'P', 1000, 30, 34)];
+  OL[1].pair = OL[3]; OL[3].pair = OL[1];
+  const led = ledUp(null, 20261216, OL, {});
+  const pass = JSON.parse(JSON.stringify(led)); pass.stats.BullCallSpread = { n: 42, expiries: 4, mean: 0.031, hit: 0.62, posExp: 3, status: 'passed' };
+  const opage = (L) => { const P = page('forecast.js', '#/fc', out, { asOf: () => null, bySym: () => null }); vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', 'optstrat.js'), 'utf8'), P.w);
+    P.w.MK.get = (f) => Promise.resolve(JSON.parse(JSON.stringify(f === 'optledger.json' ? L : out))); return P; };
+  let OP = opage(pass); OP.w.MarketForecast._s.tab = 'ord'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  const h = OP.el.innerHTML, bc = pass.open.find((e) => e.k === 'BullCallSpread');
+  ok(h.includes('اسپرد صعودی با اختیار خرید · شستا') && h.includes('بخرید') && h.includes('بفروشید') && h.includes(bc.s[0]) && h.includes(bc.s[1]) && h.includes(String(bc.o[0][2])) && h.includes(String(bc.o[1][2])),
+    'option order: the strategy, which contract to buy and which to sell, each at its limit price');
+  ok(h.includes('اولین جلسهٔ معاملاتی بعد از') && h.includes('سررسید') && h.includes('بیشترین زیان') && h.includes('۴۲'.replace('۴۲', '42')) && !h.includes('خرید اختیار خرید ·'),
+    'option order: when, until when, the maximum loss and its record; strategies still under test give no order');
+  const stale = JSON.parse(JSON.stringify(pass)); stale.asOf = 20261217;
+  OP = opage(stale); OP.w.MarketForecast._s.tab = 'ord'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  ok(!OP.el.innerHTML.includes('اسپرد صعودی با اختیار خرید ·'), 'option order: an entry from an earlier session is not shown');
+  OP = opage(led); OP.w.MarketForecast._s.tab = 'more'; OP.w.MarketForecast._s.more = 'opt'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  ok(OP.el.innerHTML.includes('در حال آزمون') && OP.el.innerHTML.includes('از 30') && OP.el.innerHTML.includes('کانورژن'), '«بیشتر» → options: each strategy\'s record against the 30-position, 3-expiry bar');
+}
 const BP = page('bonds.js', '#/bond', bo, null);
 BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);
 ok(BP.el.innerHTML.includes('اخزا702') && BP.el.innerHTML.includes('1407/02/18') && BP.el.innerHTML.includes('<svg'), 'bonds page: the bill, its maturity and the yield curve');
@@ -174,6 +196,36 @@ ok(BP.w.MarketBonds._sheets()[0][2][0][6] === bo.akhza[0].ytm, 'bonds page: the 
   ok(R[0].q === 3 && R[0].bill && R[0].bill.sym === bill.sym && Math.abs(R[0].gap - (yr - bill.ytmAsk)) < 1e-12, 'conversion: tradable size and the gap to the nearest bill that has a seller');
   OP.w.MarketOptions.render(['opt', 'conv'], OP.el, { tse: () => new Promise(() => {}) }); await tick(40);
   ok(OP.el.innerHTML.includes('بازده قفل‌شده با کانورژن') && OP.el.innerHTML.includes('ضهرم1') && OP.el.innerHTML.includes(bill.sym), 'conversion page: the pair and its bill are drawn');
+}
+
+/* ---------- a tap on an asset opens its chart and plain explanation (market/forecast.js, scripts/market/fchist.mjs) ---------- */
+{
+  const FH = await import(path.join(ROOT, 'scripts', 'market', 'fchist.mjs'));
+  // a fund with a 2:1 split on its third row: the history is back-adjusted like the models read it
+  const store = { series: { geram18: { rows: [[20261213, 0, 0, 0, 100], [20261214, 0, 0, 0, 102], [20261215, 0, 0, 0, 104]] },
+    'f:صندوق': { rows: [[20261213, 200, 200, 200, 200, 200, 1, 1], [20261214, 210, 210, 210, 210, 200, 1, 1], [20261215, 106, 106, 106, 106, 105, 1, 1]] } }, funds: { 'صندوق': { ins: '111' } } };
+  const fcIn = { fc: [{ key: 'g:geram18', fam: 'gold', sym: 'طلای ۱۸ عیار', h: 5, d: 20261215, px: 104, s: 0.03, q: [100, 105, 110], tgt: 107, stop: 102, tp: 0.6, tp0: 0.4, ev: 0.2 },
+    { key: 's:صندوق', fam: 'eqfund', sym: 'صندوق', h: 5, d: 20261215, px: 106, s: 0.02, hi: 110, lo: 103 }], orders: [{ kind: 'buy', sym: 'نبود', ins: '9' }], index: [{ key: 'i:tedpix', model: 'FHS' }] };
+  const fh = FH.build(fcIn, store, null, Date.UTC(2026, 11, 17));
+  ok(fh.s['g:geram18'].c.join() === '100,102,104' && fh.s['s:صندوق'].ins === '111', 'chart history: TGJU series as stored, a fund with its TSETMC code');
+  ok(fh.s['s:صندوق'].c.join() === '100,105,106', 'chart history: a fund\'s rows are split-adjusted as the models read them');
+  ok(fh.miss.includes('s:نبود') && fh.miss.includes('i:tot') && !fh.s['s:نبود'], 'chart history: an asset with no stored history is listed as missing, not made up');
+  const data = { 'forecast.json': Object.assign(JSON.parse(JSON.stringify(out)), { fc: fcIn.fc, ta: { 'صندوق': { d: 20261215, sup: 101, res: 111 } } }), 'fchist.json': fh };
+  const CP = page('forecast.js', '#/fc', data['forecast.json'], { asOf: () => null, bySym: () => null });
+  CP.w.MK.get = (f) => Promise.resolve(JSON.parse(JSON.stringify(data[f])));
+  const asked = [];
+  CP.w.fetch = (u) => { asked.push(u); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ closingPriceDaily: [{ dEven: 20261213, pClosing: 200, priceYesterday: 200 }, { dEven: 20261214, pClosing: 210, priceYesterday: 200 }, { dEven: 20261215, pClosing: 106, priceYesterday: 105 }, { dEven: 20261216, pClosing: 108, priceYesterday: 106 }] }) }); };
+  const FS = CP.w.MarketForecast._s; FS.tab = 'fc'; FS.fam = 'gold'; FS.h = 5;
+  CP.w.MarketForecast.render(['fc'], CP.el, CP.api); await tick(40);
+  ok(/class="clk" data-fc="open"/.test(CP.el.innerHTML) && CP.el.innerHTML.includes('نمودار و توضیح'), 'chart: every asset row opens with a tap');
+  FS.open['fg:geram18|5|'] = true; CP.w.MarketForecast.render(['fc'], CP.el, CP.api); await tick(60);
+  let h = CP.el.innerHTML;
+  ok(/<svg class="fcchart"/.test(h) && /class="hist"/.test(h) && /class="fan /.test(h) && /class="ln tg"/.test(h) && /class="ln sl"/.test(h), 'chart: history line, forecast band, target and stop drawn');
+  ok(h.includes('با احتمال ۸۰٪ بین <b>100</b> و <b>110</b>') && h.includes('احتمال رسیدن به هدف <b>107</b> پیش از حد ضرر <b>102</b>'), 'chart: the forecast is explained in plain sentences with the row\'s own numbers');
+  FS.fam = 'eqfund'; FS.open['fs:صندوق|5|'] = true; CP.w.MarketForecast.render(['fc'], CP.el, CP.api); await tick(60);
+  CP.w.MarketForecast.render(['fc'], CP.el, CP.api); h = CP.el.innerHTML;
+  ok(asked.some((u) => u === 'https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/111/0'), 'chart: a fund\'s newest rows are read from TSETMC by its code');
+  ok(/class="real"/.test(h) && h.includes('همین حالا از TSETMC') && h.includes('href="#/sym/111"') && /class="ln ta"/.test(h), 'chart: the sessions after the forecast\'s base date are drawn as what really happened, with a link to the symbol page and the technical levels');
 }
 
 /* ---------- the Excel file itself (market/xlsx.js with the bundled ExcelJS) ---------- */

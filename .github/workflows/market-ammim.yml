@@ -137,10 +137,12 @@ jobs:
         run: |
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
+      - name: price history behind the forecast page's charts
+        run: node --max-old-space-size=4096 scripts/market/fchist.mjs market/data/forecast.json "$W/ammim-hist.json.gz" "$W/shares.json.gz" market/data/fchist.json
       - name: publish (data only)
         run: |
           git config user.name "market-ammim"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add market/data/engine/ammim.json market/data/forecast.json
+          git add market/data/engine/ammim.json market/data/forecast.json market/data/fchist.json
           node "$ENG/desk/status.mjs" guard-ammim
           git commit -q -m "data: Altis AMMIM $([ '${{ needs.data.outputs.refit }}' = true ] && echo refit || echo forecasts) $(date -u +%F) [skip ci]" || { echo "nothing changed"; exit 0; }
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done

@@ -22,6 +22,8 @@
   var TGJU = ['https://api.tgju.org/v1/market/indicator/summary-table-data/', 'https://api.accessban.com/v1/market/indicator/summary-table-data/'];
   var TGJU_KEYS = ['geram18', 'price_dollar_rl', 'ons', 'geram24', 'mesghal', 'sekee', 'sekeb', 'nim', 'rob', 'gerami', 'silver_999', 'crypto-tether-irr', 'price_eur', 'price_aed'];
   var K = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'];
+  // TSETMC option market watch, trimmed to the fields scripts/market/optfeat.mjs reads (parseRows): one array per strike row
+  var OPT_K = ['uaInsCode', 'pDrCotVal_UA', 'pClosing_UA', 'lval30_UA', 'strikePrice', 'endDate', 'remainedDay', 'contractSize'].concat(['_C', '_P'].reduce(function (a, s) { return a.concat(['insCode', 'lVal18AFC', 'pDrCotVal', 'pClosing', 'zTotTran', 'qTotCap', 'oP', 'yesterdayOP', 'pMeDem', 'qTitMeDem', 'pMeOf', 'qTitMeOf'].map(function (f) { return f + s; })); }, []));
   var READ_HOSTS = { 'cdn.tsetmc.com': 1, 'api.tgju.org': 1, 'api.accessban.com': 1 };
   var TEHRAN_MIN = 210, CLOSED = 13 * 60, KEEP = 5;
 
@@ -49,6 +51,7 @@
     });
     return Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (d) { return [d, m[d]]; });
   }
+  function trimOpt(j) { return ((j && j.instrumentOptMarketWatch) || []).filter(function (x) { return x && x.uaInsCode && x.strikePrice > 0; }).map(function (x) { return OPT_K.map(function (f) { var v = x[f]; return v == null ? null : v; }); }); }
   function fileName(session, ms) { return 'relay-' + session + '-' + new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json.gz'; }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function b64(bytes) {   // Uint8Array → base64, in pieces so a large file does not overflow the call stack
@@ -146,9 +149,25 @@
               return tryBase().then(nextKey);
             }
             return nextKey().then(function () {
+              // the option market watch and the closes of underlyings the read above did not cover (for the option record)
+              prog({ step: 'options' });
+              var ob = { k: OPT_K, rows: [], ua: {}, err: null };
+              return get(TSE + 'Instrument/GetInstrumentOptionMarketWatch/0', 60e3, 2).then(trimOpt, function (e) { ob.err = String(e.message || e).slice(0, 100); return []; }).then(function (rows) {
+                ob.rows = rows;
+                var ui = OPT_K.indexOf('uaInsCode'), need = {}; rows.forEach(function (r) { var u = String(r[ui]); if (validCode(u) && !px[u]) need[u] = 1; });
+                var ul = Object.keys(need), j = 0;
+                function nextUa() {
+                  if (j >= ul.length) return Promise.resolve();
+                  var u = ul[j++];
+                  return get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + u + '/60', 30e3, 2).then(function (x) { var r = parseDaily(x); if (r.length) ob.ua[u] = r.map(function (y) { return [y[0], y[4]]; }); }, function () {})
+                    .then(function () { return GAP ? sleep(GAP) : null; }).then(nextUa);
+                }
+                return nextUa().then(function () { return ob; });
+              });
+            }).then(function (ob) {
               var at = now(), atLast = Object.keys(px).filter(function (c) { var r = px[c]; return r[r.length - 1][0] === session; }).length;
               var ok = Object.keys(px).length, failed = Object.keys(fail).length;
-              var bundle = { v: 1, by: 'altis', app: 'altis-web', at: new Date(at).toISOString(), session: session, codesFrom: c.from, asked: list.length, ok: ok, failed: failed, atSession: atLast, k: K, px: px, fail: fail, index: index, indexErr: indexErr, tgju: tgju, tgjuErr: tgjuErr };
+              var bundle = { v: 1, by: 'altis', app: 'altis-web', at: new Date(at).toISOString(), session: session, codesFrom: c.from, asked: list.length, ok: ok, failed: failed, atSession: atLast, k: K, px: px, fail: fail, index: index, indexErr: indexErr, tgju: tgju, tgjuErr: tgjuErr, opt: ob };
               return { bundle: bundle, name: fileName(session, at), complete: failed <= list.length * 0.02 && ok > 0 };
             });
           });
@@ -174,5 +193,5 @@
     return { check: check, read: read, send: send, codes: codes };
   }
 
-  return { create: create, parseDaily: parseDaily, parseIndex: parseIndex, parseTgju: parseTgju, tehran: tehran, fileName: fileName, validToken: validToken, b64: b64, K: K, REPO: REPO, BRANCH: BRANCH, TGJU_KEYS: TGJU_KEYS };
+  return { create: create, parseDaily: parseDaily, parseIndex: parseIndex, parseTgju: parseTgju, tehran: tehran, fileName: fileName, validToken: validToken, b64: b64, trimOpt: trimOpt, OPT_K: OPT_K, K: K, REPO: REPO, BRANCH: BRANCH, TGJU_KEYS: TGJU_KEYS };
 });

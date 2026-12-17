@@ -29,6 +29,9 @@ const ALL_URL = 'https://amir6990.github.io/Signal/market/data/all.json';
 // the series ref.mjs reads (gold18 = geram18, usd = price_dollar_rl, then EXTRA.gold and EXTRA.fx)
 const TGJU_KEYS = ['geram18', 'price_dollar_rl', 'ons', 'geram24', 'mesghal', 'sekee', 'sekeb', 'nim', 'rob', 'gerami', 'silver_999', 'crypto-tether-irr', 'price_eur', 'price_aed'];
 const K = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'];
+// TSETMC option market watch, trimmed to the fields scripts/market/optfeat.mjs reads (parseRows): one array per strike row
+const OPT_K = ['uaInsCode', 'pDrCotVal_UA', 'pClosing_UA', 'lval30_UA', 'strikePrice', 'endDate', 'remainedDay', 'contractSize'].concat(['_C', '_P'].reduce(function (a, s) { return a.concat(['insCode', 'lVal18AFC', 'pDrCotVal', 'pClosing', 'zTotTran', 'qTotCap', 'oP', 'yesterdayOP', 'pMeDem', 'qTitMeDem', 'pMeOf', 'qTitMeOf'].map(function (f) { return f + s; })); }, []));
+function trimOpt(j) { return ((j && j.instrumentOptMarketWatch) || []).filter(function (x) { return x && x.uaInsCode && x.strikePrice > 0; }).map(function (x) { return OPT_K.map(function (f) { var v = x[f]; return v == null ? null : v; }); }); }
 const READ_HOSTS = new Set(['cdn.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'github.com', 'amir6990.github.io']);
 const TOKEN_HOSTS = new Set(['api.github.com', 'uploads.github.com']);
 const HDR_TSE = { Accept: 'application/json', Referer: 'https://www.tsetmc.com/' };
@@ -156,12 +159,20 @@ function create(opt) {
       for (const base of TGJU) { try { rows = parseTgju(await get(base + encodeURIComponent(k) + '?lang=fa&order_dir=desc&start=0&length=400', HDR_TGJU, 40e3, 1)); if (rows.length) break; } catch (e) { tgjuErr[k] = String(e.message || e).slice(0, 100); } }
       if (rows.length) { tgju[k] = rows; delete tgjuErr[k]; }
     }
+    // the option market watch and the closes of underlyings the read above did not cover (for the option record)
+    const optRead = { k: OPT_K, rows: [], ua: {}, err: null };
+    try { optRead.rows = trimOpt(await get(TSE + 'Instrument/GetInstrumentOptionMarketWatch/0', HDR_TSE, 60e3, 2)); } catch (e) { optRead.err = String(e.message || e).slice(0, 100); }
+    const ui = OPT_K.indexOf('uaInsCode');
+    for (const u of [...new Set(optRead.rows.map((r) => String(r[ui])))].filter((u) => validCode(u) && !px[u])) {
+      try { const r = parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + u + '/60', HDR_TSE, 30e3, 2)); if (r.length) optRead.ua[u] = r.map((y) => [y[0], y[4]]); } catch (e) { /* the record skips it */ }
+      if (GAP) await sleep(GAP);
+    }
     const atLast = Object.values(px).filter((r) => r[r.length - 1][0] === session).length;
-    const b = { v: 1, by: 'altis', app: opt.version || null, at: new Date(now()).toISOString(), session, codesFrom: from, asked: list.length, ok: Object.keys(px).length, failed: Object.keys(fail).length, atSession: atLast, k: K, px, fail, index, indexErr, tgju, tgjuErr };
+    const b = { v: 1, by: 'altis', app: opt.version || null, at: new Date(now()).toISOString(), session, codesFrom: from, asked: list.length, ok: Object.keys(px).length, failed: Object.keys(fail).length, atSession: atLast, k: K, px, fail, index, indexErr, tgju, tgjuErr, opt: optRead };
     const name = 'relay-' + session + '-' + new Date(now()).toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json.gz';
     fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), zlib.gzipSync(JSON.stringify(b)));
     for (const f of fs.readdirSync(dir).filter((f) => /^relay-\d{8}-.*\.json\.gz$/.test(f)).sort().slice(0, -10)) { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* */ } }
-    S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length };
+    S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length, options: optRead.rows.length };
     S.pending = name; save();
     return { read: S.read };
   }
@@ -207,4 +218,4 @@ function create(opt) {
   return { start, stop, cycle, readNow: readMarket, sendNow: send, setToken, clearToken, hasToken, status, _codes: codes };
 }
 
-module.exports = { create, parseDaily, parseIndex, parseTgju, tehran, TGJU_KEYS, K, TAG, REPO };
+module.exports = { create, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO };
