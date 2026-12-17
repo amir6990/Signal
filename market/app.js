@@ -188,12 +188,20 @@
       '<li>بنر تبلیغاتی و ورود و ثبت‌نام: این سامانه حساب کاربری ندارد.</li></ul></section>';
   }
 
+  // "open" in the file is TSETMC's state when the file was built; it stays true in a file built mid-session. Show the market
+  // as open only if that file is from today (Tehran) and the clock is inside the session (Sat–Wed, 08:45–12:35 Tehran).
+  function openNow(a, t) {
+    if (!a || !a.open) return false;
+    var z = new Date((t == null ? Date.now() : t) + 3.5 * 36e5), wd = z.getUTCDay(), m = z.getUTCHours() * 60 + z.getUTCMinutes();
+    var today = z.getUTCFullYear() * 1e4 + (z.getUTCMonth() + 1) * 100 + z.getUTCDate();
+    return +a.date === today && wd !== 4 && wd !== 5 && m >= 525 && m <= 755;
+  }
   function render() {
     var d = D, el = document.getElementById('view');
     if (!d) return;
-    var a = d.asOf || {};
-    document.getElementById('state').textContent = a.open ? 'بازار باز' : 'بازار بسته';
-    document.getElementById('state').className = 'pill' + (a.open ? ' open' : '');
+    var a = d.asOf || {}, isOpen = openNow(a);
+    document.getElementById('state').textContent = isOpen ? 'بازار باز' : 'بازار بسته';
+    document.getElementById('state').className = 'pill' + (isOpen ? ' open' : '');
     document.getElementById('asof').innerHTML = 'دادهٔ ' + b(fa(a.jdate || '')) + ' ساعت ' + b(fa(a.time || '—'));
     menu();
     var R = route();
@@ -233,5 +241,5 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
   window.MarketPlatform = { render: render, set: function (d, day) { D = d; DAY = day; render(); } };
-  window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, dash: function () { return D; } };
+  window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, openNow: openNow, dash: function () { return D; } };
 })();

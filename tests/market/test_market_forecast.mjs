@@ -185,4 +185,14 @@ const buf = await xw.MKX.book(X, JSON.parse(JSON.stringify(BP.w.MarketBonds._she
 const wb2 = new X.Workbook(); await wb2.xlsx.load(buf);
 const ws = wb2.getWorksheet('اخزا');
 ok(ws && ws.getCell('A2').value === 'اخزا612' && ws.views[0].rightToLeft === true && wb2.getWorksheet('منبع'), 'excel: a right-to-left workbook that opens again with its rows');
+// the top bar: a file built mid-session says open; it is open only on that day inside the session hours (Tehran)
+{
+  const src = fs.readFileSync(path.join(ROOT, 'market', 'app.js'), 'utf8'), m = /function openNow\(a, t\) \{[\s\S]*?\n  \}/.exec(src);
+  const openNow = new Function(m[0] + '; return openNow;')();
+  const A = { open: true, date: 20261216 }, at = (iso) => Date.parse(iso);
+  ok(openNow(A, at('2026-12-16T07:00:00Z')) === true, 'top bar: Wednesday 10:30 Tehran, file of the day → open');
+  ok(openNow(A, at('2026-12-17T15:30:00Z')) === false, 'top bar: Thursday 19:00 Tehran with Wednesday\'s file → closed');
+  ok(openNow(A, at('2026-12-16T10:00:00Z')) === false, 'top bar: Wednesday 13:30 Tehran → closed');
+  ok(openNow({ open: false, date: 20261216 }, at('2026-12-16T07:00:00Z')) === false, 'top bar: TSETMC said closed → closed');
+}
 console.log(n + ' checks passed');
