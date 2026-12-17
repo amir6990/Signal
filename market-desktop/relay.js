@@ -139,7 +139,8 @@ function create(opt) {
     const tn = tehran(now());
     if (session === tn.ymd && tn.min < CLOSED) return { skipped: 'جلسهٔ امروز هنوز بسته نشده است (بعد از ساعت ۱۳ خوانده می‌شود)', session };
     const prev = S.read || {};
-    if (prev.session === session && prev.complete) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده شده است', session };
+    // a read by a version without the option watch (no options count) is read again, so the options reach the cloud the same day
+    if (prev.session === session && prev.complete && prev.options != null) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده شده است', session };
     const { codes: list, from } = await codes();
     const px = {}, fail = {}; let i = 0;
     const work = async () => {

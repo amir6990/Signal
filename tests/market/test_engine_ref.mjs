@@ -1,6 +1,6 @@
 // Unit checks for the market engine's own reference series reader (scripts/market/engine/ref.mjs). No network.
 import assert from 'node:assert/strict';
-import { parseTgju, parseIndex, mergeRows, relayRows } from '../../scripts/market/engine/ref.mjs';
+import { parseTgju, parseIndex, mergeRows, relayRows, storeRows } from '../../scripts/market/engine/ref.mjs';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 
 const tg = { data: [
@@ -31,4 +31,11 @@ ok(relayRows(B, 'gold18', NOW)[0][1] === 125e5 && relayRows(B, 'usd', NOW)[0][1]
 ok(relayRows(B, 'g:sekee', NOW).length === 0 && relayRows(B, 'g:nim', NOW).length === 0, 'relay: a bad or missing series gives nothing');
 ok(relayRows(Object.assign({}, B, { at: '2026-12-10T00:00:00Z' }), 'tedpix', NOW).length === 0, 'relay: a file read more than 5 days ago is not used');
 ok(relayRows(Object.assign({}, B, { by: 'x' }), 'tedpix', NOW).length === 0 && relayRows(null, 'tedpix', NOW).length === 0, 'relay: not an Altis file, or none');
+
+// the repo's TGJU store (hub/data/tgju.json), used only when the direct read and the relay files have nothing
+const ST = { publishedAt: '2026-12-17T10:00:00Z', stores: { 'hub.sig-gold.v1': { data: { geram18: [{ date: 20261216, close: 2.5e8 }, { date: 20261215, close: 2.4e8 }, { date: 0, close: 9 }, { date: 20261214, close: 0 }], ons: [{ date: 20261216, close: 3600 }] } }, 'hub.sig-fx.v1': { data: { price_dollar_rl: [{ date: 20261216, close: 2.86e6 }] } } } };
+ok(JSON.stringify(storeRows(ST, 'gold18', NOW)) === JSON.stringify([[20261215, 2.4e8], [20261216, 2.5e8]]), 'store: gold rows sorted, bad rows dropped');
+ok(storeRows(ST, 'usd', NOW)[0][1] === 2.86e6 && storeRows(ST, 'g:ons', NOW).length === 1, 'store: dollar and extra keys map to the TGJU names');
+ok(storeRows(ST, 'tedpix', NOW).length === 0 && storeRows(ST, 'g:nim', NOW).length === 0, 'store: no index, a missing series gives nothing');
+ok(storeRows(Object.assign({}, ST, { publishedAt: '2026-12-10T00:00:00Z' }), 'gold18', NOW).length === 0 && storeRows(null, 'gold18', NOW).length === 0, 'store: a store older than 5 days, or none, is not used');
 console.log('engine ref: ' + n + ' checks passed');
