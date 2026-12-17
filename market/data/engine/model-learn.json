@@ -1,0 +1,17 @@
+{
+ "at": "2026-12-17T19:42:25+00:00",
+ "asOf": 20261216,
+ "champion": "c1-20261214",
+ "rules": {
+  "HOLD": 60,
+  "ROLL": 40,
+  "ALPHA": 0.05,
+  "WORSE_P": 0.05,
+  "MIN_AUC": 0.005,
+  "MIN_LL_REL": 0.01,
+  "BLOCK": 5
+ },
+ "test": "skipped: the last change (20261214) falls inside the holdout",
+ "changes": [],
+ "championAfter": "c1-20261214"
+}

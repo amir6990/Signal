@@ -1,9 +1,9 @@
 {
  "version": 1,
- "at": "2026-12-17T18:28:30.719Z",
- "ok": false,
+ "at": "2026-12-17T19:41:39.509Z",
+ "ok": true,
  "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/50123882561",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50136389464",
  "checks": [
   {
    "ok": true,
@@ -31,11 +31,19 @@
    "ok": true,
    "code": "ok",
    "why": "live champion c1-20261214: 37 refits, 18 probability maps"
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "desk 2026-12-16: 448 items, 447 log rows added",
+   "kinds": {
+    "buy": 198,
+    "alloc": 1,
+    "sq": 3,
+    "bq": 246
+   }
   }
  ],
  "source": "altis-relay",
- "relayReadAt": "2026-12-17T15:03:52.335Z",
- "code": "step-failed",
- "why": "a step of the job failed before its checks ran",
- "fa": "میز اقدام امروز منتشر نشد: یکی از مرحله‌های ساخت خطا داد. میز قبلی (—) سر جایش است."
+ "relayReadAt": "2026-12-17T19:18:00.940Z"
 }
