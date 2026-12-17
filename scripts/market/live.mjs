@@ -21,6 +21,8 @@
  *   node scripts/market/live.mjs [--out /tmp/marketlive.json]
  * ===================================================================== */
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const BC = createRequire(import.meta.url)('../../market/bondcore.js');
 
 const API = 'https://cdn.tsetmc.com/api/';
 const MW = 'ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&paperTypes[1]=2&paperTypes[2]=3&paperTypes[3]=4&paperTypes[4]=5&paperTypes[5]=6&paperTypes[6]=7&paperTypes[7]=8&paperTypes[8]=9&showTraded=false&withBestLimits=true&hEven=0&RefID=0';
@@ -58,17 +60,9 @@ export function watch(j) {
       n(m.qtj), n(m.qtc), n(m.ztt), n(m.pMax), n(m.pMin), n(m.ztd), n(b.pmd), n(b.qmd), n(b.pmo), n(b.qmo), n(m.hEven), bv, av];
   });
 }
-// fixed-income rows (treasury bills اخزا, murabaha, ijara, sukuk, participation papers): kept with their long name,
-// because a treasury bill's maturity is written only there (e.g. «اسنادخزانه-م5بودجه02-050218», the last six digits YYMMDD)
-export const FIRE = /اخزا|اسناد\s*خزانه|خزانه|مرابح|اجاره|صکوک|مشارکت|منفعت|سلف|گام|استصناع|رهنی/;
-export const FIK = ['ins', 'sym', 'name', 'cs', 'last', 'close', 'yclose', 'vol', 'val', 'trades', 'bp', 'bq', 'ap', 'aq', 'hEven'];
-export function fixedIncome(j) {
-  return ((j && j.marketwatch) || []).filter((m) => m && m.insCode && FIRE.test(String(m.lva || '') + ' ' + String(m.lvc || ''))).map((m) => {
-    const b = (Array.isArray(m.blDs) && m.blDs[0]) || {};
-    return [String(m.insCode), String(m.lva || '').trim(), String(m.lvc || '').trim(), String(m.csv == null ? '' : m.csv).trim(), n(m.pdv), n(m.pcl), n(m.py),
-      n(m.qtj), n(m.qtc), n(m.ztt), n(b.pmd), n(b.qmd), n(b.pmo), n(b.qmo), n(m.hEven)];
-  });
-}
+// fixed-income rows (treasury bills اخزا, murabaha, ijara, sukuk, participation papers): market/bondcore.js, shared with the page
+export const FIRE = BC.FIRE, FIK = BC.FIK;
+export const fixedIncome = BC.fixedIncome;
 // the five headline indices whose line of the day is read (Index/GetIndexB1LastDay)
 export const DAYIDX = ['32097828799138957', '67130298613737946', '43685683301327984', '46342955726788357', '10523825119011581'];
 // [hhmm, value] points of today's index line
