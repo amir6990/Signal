@@ -297,15 +297,26 @@ function relayClear() {
     .then((r) => { if (r.response === 0) relay.clearToken(); }).catch(() => {});
 }
 
+function tehranClock(t) {
+  try { return new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }).format(new Date(t)); }
+  catch (e) { const d = new Date(t + 3.5 * 36e5); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); }
+}
 function codalNow() {
   const w = win && !win.isDestroyed() ? win : null;
   if (!codal) return;
+  // while Codal limits this computer (HTTP 429) the app sends nothing; say until when, instead of trying again
+  const hold = codal.limitedUntil ? codal.limitedUntil() : 0;
+  if (hold) {
+    dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'کدال فعلاً درخواست تازه نمی‌پذیرد.',
+      detail: 'کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429). مشکل از اینترنت، IP یا فیلترشکن نیست. برنامه تا حدود ساعت ' + tehranClock(hold) + ' چیزی به کدال نمی‌فرستد و بعد خودش دوباره می‌خواند.' }).catch(() => {});
+    return;
+  }
   codal.now().then(() => {
     const s = codal.status();
     const ok = s.reach === 'ok';
     dialog.showMessageBox(w, { type: ok ? 'info' : 'warning', title: TITLE,
       message: ok ? 'کدال خوانده شد.' : 'کدال جواب نداد.',
-      detail: ok ? ('نمادهای خوانده‌شده: ' + s.symbols + ' · با EPS از صورت مالی: ' + s.withEps + ' · اطلاعیه‌ها: ' + s.letters) : (s.why || '') }).catch(() => {});
+      detail: ok ? ('نمادهای خوانده‌شده: ' + s.symbols + ' · با EPS از صورت مالی: ' + s.withEps + ' · اطلاعیه‌ها: ' + s.letters) : ((s.why || '') + (s.holdUntil ? ' خواندن دوباره: حدود ساعت ' + tehranClock(Date.parse(s.holdUntil)) + '.' : '')) }).catch(() => {});
   }).catch(() => {});
 }
 

@@ -74,6 +74,31 @@ function memStore() { const S = {}; return { get: (k, d) => (k in S ? S[k] : d),
   ok(s2.reach === 'no' && /جواب نداد/.test(s2.why) && !s2.lastOk && s2.symbols === 0, 'unreachable: reach no, the reason, no data');
   ok(s2.next && Date.parse(s2.next) - Date.now() <= 15 * 6e4 + 5e3, 'tries again within 15 minutes');
 
+  // 5b. HTTP 429 = Codal limits this computer's requests: the reason says so (not "VPN / not Iran"), and the app sends
+  //     nothing to Codal until the wait is over (Retry-After, else 10 minutes doubling); a normal answer resets the wait
+  const C3calls = []; let t3 = Date.now(), limit = true;
+  globalThis.Hub = {}; Object.keys(require.cache).forEach((p) => { if (/vendor[\\/]codal/.test(p)) delete require.cache[p]; });
+  const base3 = fakeFetch(C3calls);
+  const f3 = (url) => { const u = new URL(url); if (limit && /codal\.ir$/.test(u.hostname)) { C3calls.push(url); return Promise.resolve({ ok: false, status: 429, headers: { get: (h) => (h === 'retry-after' ? '120' : null) } }); } return base3(url); };
+  const C3 = M.create({ fetch: f3, store: memStore(), gap: 0, now: () => t3 });
+  await C3.now();
+  const s3 = C3.status(), sent3 = C3calls.filter((u) => /codal\.ir/.test(new URL(u).hostname)).length;
+  ok(s3.reach === 'no' && /HTTP 429/.test(s3.why) && /محدود/.test(s3.why) && !/IP ایران نیست/.test(s3.why), '429: the reason names the request limit, not a VPN or a non-Iranian IP');
+  ok(sent3 === 1, '429: after the first refusal no further request reaches Codal in that cycle (' + sent3 + ')');
+  ok(s3.holdUntil && Date.parse(s3.holdUntil) - t3 === 10 * 6e4, '429: waits 10 minutes (Retry-After 120 s is shorter, the longer wait holds)');
+  ok(Date.parse(s3.next) >= Date.parse(s3.holdUntil), '429: the next cycle is not before the wait ends');
+  ok(C3.limitedUntil() === Date.parse(s3.holdUntil), 'limitedUntil() gives the same moment for the menu');
+  let e3 = null; try { await C3.req('https://search.codal.ir/api/search/v2/q?x=1', 'json'); } catch (e) { e3 = e; }
+  ok(e3 && e3.limited && C3calls.filter((u) => /codal\.ir/.test(new URL(u).hostname)).length === 1, '429: during the wait a request is refused here and never sent');
+  ok(/HTTP 429/.test(C3._watch.failWhy(e3)) && /کدال جواب نداد/.test(C3._watch.failWhy(new Error('getaddrinfo EAI_AGAIN'))) && /با خطا/.test(C3._watch.failWhy(new Error('HTTP 503'))), 'reasons: 429 limit · no answer (internet/VPN) · another HTTP error');
+  t3 += 10 * 6e4 + 1; let e4 = null; try { await C3.req('https://search.codal.ir/api/search/v2/q?x=2', 'json'); } catch (e) { e4 = e; }
+  ok(e4 && e4.limited && Math.abs(C3.limitedUntil() - t3 - 20 * 6e4) < 2, 'a second 429 doubles the wait to 20 minutes');
+  t3 = C3.limitedUntil() + 1; limit = false;
+  const j3 = await C3.req('https://search.codal.ir/api/search/v2/q?x=3', 'json');
+  ok(j3 && !C3.limitedUntil(), 'after the wait a request goes through and the wait is cleared');
+  limit = true; let e5 = null; try { await C3.req('https://search.codal.ir/api/search/v2/q?x=4', 'json'); } catch (e) { e5 = e; }
+  ok(e5 && e5.limited && Math.abs(C3.limitedUntil() - t3 - 10 * 6e4) < 2, 'a normal answer resets the wait to 10 minutes');
+
   // 6. the file store survives a restart
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mktc-')), f = path.join(dir, 'codal-store.json');
   const fs1 = M.fileStore(f); fs1.set('a', { x: 1 }); fs1.flush();

@@ -110,6 +110,18 @@ async function drain(Hx, max) { for (let i = 0; i < (max || 60) && Hx._state().p
   ok(sd.skipped.length === 1, 'a company whose list fails 3 times is set aside and named');
   Hd.pause();
 
+  // Codal limiting this computer (HTTP 429): one request, then a wait with that reason; no company is set aside for it
+  const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'mkth-')), c3 = [];
+  const f3 = (url, o) => { const u = new URL(url); if (/codal\.ir$/.test(u.hostname)) { c3.push(url); return Promise.resolve({ ok: false, status: 429, headers: { get: () => null } }); } return fake([])(url, o); };
+  const Cl = C.create({ fetch: f3, store: memStore(), gap: 0 });
+  const Hl = H.create({ req: Cl.req, fetch: f3, codal: Cl._codal, dir: dir3 });
+  Hl.start();
+  await new Promise((r) => setTimeout(r, 300));
+  const sl = Hl.status();
+  ok(c3.length === 1 && sl.pausedUntil && /429/.test(sl.why) && sl.skipped.length === 0 && Hl._state().symFail === 0, '429: one request, paused with the reason, no company set aside (' + c3.length + ' sent)');
+  ok(Math.abs(Date.parse(sl.pausedUntil) - Cl.limitedUntil()) < 1000, '429: the backfill waits exactly as long as the Codal reader');
+  Hl.pause(); fs.rmSync(dir3, { recursive: true, force: true });
+
   // the request line: only Codal, https
   await assert.rejects(Cx.req('https://example.com/x', 'json'), /فقط کدال/); n++; console.log('PASS other hosts refused');
   console.log(n + ' checks passed');
