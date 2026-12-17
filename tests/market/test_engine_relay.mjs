@@ -1,0 +1,80 @@
+// The cloud engine's use of the Altis relay (scripts/market/engine/desk/relay-in.mjs), end to end with the real extend.py and
+// check.py on a small panel built for this test. No network. The panel and the relay file are WRITTEN FOR THIS TEST.
+// Usage: node tests/market/test_engine_relay.mjs   (needs python3 with numpy)
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { ingest, directOk, relayUsable } from '../../scripts/market/engine/desk/relay-in.mjs';
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
+const ENG = 'scripts/market/engine/desk';
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'relayin-'));
+const NOW = Date.parse('2026-12-17T12:00:00Z');   // 15:30 Tehran
+
+// a panel of 40 names through 20261208, every name trading every day
+const CODES = Array.from({ length: 40 }, (_, i) => String(10000 + i));
+const DATES = [20261124, 20261125, 20261126, 20261129, 20261130, 20261201, 20261202, 20261203, 20261206, 20261207, 20261208,
+  20261117, 20261118, 20261119, 20261120, 20261121, 20261122, 20261123, 20261115, 20261116, 20261114, 20261113].sort();
+execFileSync('python3', ['-I', '-c', `
+import numpy as np, sys
+codes = np.array(sys.argv[2].split(','), dtype=object); dates = np.array([int(x) for x in sys.argv[3].split(',')], dtype=np.int64)
+T, N = len(dates), len(codes); c = np.full((T, N), 1000, np.float32)
+np.savez_compressed(sys.argv[1], dates=dates, codes=codes, ret=np.zeros((T, N), np.float32), close=c, op=c, hi=c + 5, lo=c - 5, val=np.full((T, N), 1e7, np.float32))
+`, path.join(W, 'panel.npz'), CODES.join(','), DATES.join(',')]);
+const st = JSON.parse(execFileSync('python3', ['-I', path.join(ENG, 'run/state.py'), path.join(W, 'panel.npz')], { encoding: 'utf8' }));
+ok(st.last === 20261208 && st.codes.length === 40, 'state of the test panel: 40 names through 20261208');
+
+const NEW = [20261209, 20261212, 20261213, 20261214, 20261215, 20261216];
+const row = (d, c) => [d, c, c + 10, c - 10, c, c, c - 5, 1000, 1e7, 30];
+function bundle(over) {
+  const px = {}; for (const c of CODES) px[c] = [row(20261208, 1000), ...NEW.map((d, i) => row(d, 1010 + i))];
+  return Object.assign({ v: 1, by: 'altis', app: '1.0.99', at: '2026-12-17T11:00:00Z', session: 20261216, codesFrom: 'market-state', k: ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'], px, fail: {} }, over || {});
+}
+function rec(report) { const d = fs.mkdtempSync(path.join(W, 'rec-')); fs.mkdirSync(path.join(d, 'px')); fs.writeFileSync(path.join(d, 'fetch-report.json'), JSON.stringify(report)); return d; }
+const DOWN = { session: null, overviewError: 'fetch failed', stopped: 'no market overview', asked: 40, ok: 0, failed: 0 };
+function check(recDir) {
+  execFileSync('python3', ['-I', path.join(ENG, 'run/extend.py'), path.join(W, 'panel.npz'), path.join(recDir, 'px'), path.join(recDir, 'new.npz')]);
+  const r = spawnSync('python3', ['-I', path.join(ENG, 'check.py'), 'data', path.join(W, 'panel.npz'), path.join(recDir, 'new.npz'), path.join(recDir, 'fetch-report.json')], { encoding: 'utf8', env: Object.assign({}, process.env, { CHECK_NOW: '202612171530' }) });
+  return { code: r.status, out: JSON.parse(r.stdout.trim().split('\n').pop()) };
+}
+
+// 1. when to use it
+ok(!directOk(DOWN) && !directOk({ session: 20261216, stopped: 'time budget', asked: 40, failed: 0 }) && !directOk({ session: 20261216, asked: 40, failed: 3 }), 'direct read counted failed: no overview, a time stop, more than 5% names failed');
+ok(directOk({ session: 20261216, asked: 40, failed: 2 }) && directOk({ session: 20261208, stopped: 'no session after 20261208', asked: 40, failed: 0 }), 'direct read fine: 5% or fewer failed, or simply no new session');
+ok(/too long ago/.test(relayUsable(bundle({ at: '2026-12-10T00:00:00Z' }), 20261208, NOW)), 'a relay read more than 5 days ago is not used');
+ok(/no session after/.test(relayUsable(bundle({ session: 20261208 }), 20261208, NOW)), 'a relay without a session after the panel is not used');
+ok(/out of range/.test(relayUsable(bundle({ session: 20261230 }), 20261208, NOW)), 'a relay dated in the future is not used');
+ok(/layout/.test(relayUsable(bundle({ k: ['date'] }), 20261208, NOW)) && /not an Altis/.test(relayUsable({ v: 1 }, 20261208, NOW)), 'a file of another shape is not used');
+
+// 2. direct read fine: the relay is ignored and nothing is rewritten
+let d = rec({ session: 20261216, asked: 40, ok: 40, failed: 0 });
+let r = ingest(st, d, bundle(), 'x', NOW);
+ok(!r.used && JSON.parse(fs.readFileSync(path.join(d, 'fetch-report.json'))).ok === 40, 'direct read wins');
+
+// 3. TSETMC down on the runner, full relay: six sessions appended and every check passes
+d = rec(DOWN);
+r = ingest(st, d, bundle(), 'relay-20261216-x.json.gz', NOW);
+ok(r.used && r.report.source === 'altis-relay' && r.report.asked === 40 && r.report.failed === 0 && r.report.session === 20261216, 'relay used: report in fetch-recent shape, marked as from the Altis relay');
+let c = check(d);
+ok(c.code === 0 && c.out.ok && JSON.stringify(c.out.new) === JSON.stringify(NEW), 'extend.py + check.py: the six missed sessions appended and accepted: ' + c.out.why);
+
+// 4. the relay lacks 5 of 40 names (12.5%): check.py refuses to publish, as for a partial direct read
+const part = bundle(); for (const x of CODES.slice(0, 5)) delete part.px[x]; part.fail[CODES[0]] = 'HTTP 500';
+d = rec(DOWN); r = ingest(st, d, part, 'p', NOW);
+ok(r.used && r.report.failed === 5 && /relay: HTTP 500/.test(r.report.failures[CODES[0]]) && r.report.failures[CODES[1]] === 'not in the Altis relay', 'missing names counted as failed, with the reason');
+c = check(d);
+ok(c.code === 1 && c.out.code === 'fetch', 'check.py refuses a relay with too many missing names');
+
+// 5. rows after the relay's own session, or malformed rows, never enter the panel
+const odd = bundle(); odd.px[CODES[0]].push(row(20261217, 2000)); odd.px[CODES[1]].push([20261216, 'x', 1, 1, 1, 1, 1, 1, 1, 1]);
+d = rec(DOWN); r = ingest(st, d, odd, 'o', NOW);
+const z = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(d, 'px', CODES[0] + '.json.gz'))));
+ok(z.r[z.r.length - 1][0] === 20261216 && z.insCode === CODES[0], 'a row dated after the relay session is dropped');
+c = check(d);
+ok(c.code === 0 && c.out.new[c.out.new.length - 1] === 20261216, 'the panel ends at the relay session');
+
+// 6. a relay naming an old session over a down runner is not used, so check.py still reports the failure honestly
+d = rec(DOWN); r = ingest(st, d, bundle({ session: 20261208 }), 'old', NOW);
+ok(!r.used && JSON.parse(fs.readFileSync(path.join(d, 'fetch-report.json'))).session === null, 'stale relay: the direct report stays, nothing invented');
+
+fs.rmSync(W, { recursive: true, force: true });
+console.log('\nengine relay: ' + n + ' checks passed');

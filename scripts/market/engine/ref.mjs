@@ -4,8 +4,11 @@
 //   usd     free-market dollar, daily close (IRR)  api.tgju.org summary-table-data/price_dollar_rl
 // Dates are Gregorian yyyymmdd numbers, oldest first. A series that cannot be fetched keeps its last published rows
 // (the file records when each series was last read), so one failed source never blanks the others.
-// Usage: node scripts/market/engine/ref.mjs [out=market/data/engine/ref.json]
+// When a series cannot be read from the runner, the rows the Altis app read in Iran (MK_RELAY = a relay-*.json.gz from the release
+// "altis-relay", written by market-desktop/relay.js) are used instead, if that file was read in the last 5 days; read[k].via says so.
+// Usage: [MK_RELAY=relay.json.gz] node scripts/market/engine/ref.mjs [out=market/data/engine/ref.json]
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,7 +56,16 @@ export const EXTRA = { gold: ['ons', 'geram24', 'mesghal', 'sekee', 'sekeb', 'ni
 // merge new rows into old ones: a date present in the new read replaces the old value
 export function mergeRows(old, add) { const m = new Map(old || []); for (const [d, c] of add || []) m.set(d, c); return [...m.entries()].sort((a, b) => a[0] - b[0]); }
 
+// the relay's rows for one ref.json key; [] when the file is missing, old, or lacks the series
+export function relayRows(b, key, nowMs = Date.now()) {
+  if (!b || b.v !== 1 || b.by !== 'altis') return [];
+  const at = Date.parse(b.at); if (!Number.isFinite(at) || nowMs - at > 5 * 864e5 || at - nowMs > 36e5) return [];
+  const t = b.tgju || {}, rows = key === 'tedpix' ? b.index : key === 'gold18' ? t.geram18 : key === 'usd' ? t.price_dollar_rl : key.startsWith('g:') ? t[key.slice(2)] : null;
+  return (Array.isArray(rows) ? rows : []).filter((r) => Array.isArray(r) && r.length === 2 && r[0] > 19000000 && r[1] > 0 && Number.isFinite(r[1])).sort((a, b) => a[0] - b[0]);
+}
+
 async function main() {
+  let relay = null; try { if (process.env.MK_RELAY) relay = JSON.parse(zlib.gunzipSync(fs.readFileSync(process.env.MK_RELAY))); } catch (e) { console.log('relay file unreadable:', e.message); }
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
   const S = { tedpix: index, gold18: () => tgju('geram18'), usd: () => tgju('price_dollar_rl') };
   const src = { tedpix: 'TSETMC GetIndexB2History', gold18: 'TGJU geram18', usd: 'TGJU price_dollar_rl' };
@@ -63,7 +75,11 @@ async function main() {
   for (const [k, f] of Object.entries(S)) {
     const old = prev && prev.series && prev.series[k];
     try { const rows = await f(); out.series[k] = mergeRows(old, rows); out.read[k] = { at: out.builtAt, rows: rows.length, last: rows[rows.length - 1][0] }; ok++; }
-    catch (e) { out.series[k] = old || []; out.read[k] = Object.assign({}, prev && prev.read && prev.read[k], { error: String(e.message || e).slice(0, 120), failedAt: out.builtAt }); }
+    catch (e) {
+      const rr = relayRows(relay, k);
+      if (rr.length) { out.series[k] = mergeRows(old, rr); out.read[k] = { at: out.builtAt, rows: rr.length, last: rr[rr.length - 1][0], via: 'altis-relay', relayAt: relay.at, directError: String(e.message || e).slice(0, 120) }; ok++; }
+      else { out.series[k] = old || []; out.read[k] = Object.assign({}, prev && prev.read && prev.read[k], { error: String(e.message || e).slice(0, 120), failedAt: out.builtAt }); }
+    }
     console.log(k, out.read[k]);
   }
   if (!ok && !prev) { console.error('no reference series could be read'); process.exit(1); }

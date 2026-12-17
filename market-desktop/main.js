@@ -5,12 +5,13 @@
  * Separate from Finance Hub: its own appId, install folder, settings and release (tag market-desktop-latest). */
 'use strict';
 
-const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const R = require('./rules.js');
 const Codal = require('./codal.js');
 const History = require('./history.js');
+const Relay = require('./relay.js');
 
 // The app was called «Market Watch» until 2026-12-16 (same appId). Its data folder (the Codal store and history, the window size)
 // keeps being used after the rename, so nothing read from Codal on this computer is lost.
@@ -29,6 +30,8 @@ let retryTimer = null;
 let codal = null;
 let history = null;
 let awake = null;
+let relay = null;
+let tokenWin = null;
 
 // ---- window size and place survive a restart ----
 const WFILE = () => path.join(app.getPath('userData'), 'window.json');
@@ -112,6 +115,12 @@ function buildMenu() {
         { label: 'وضعیت', click: () => historyInfo() },
         { label: 'ذخیرهٔ فایل برای ارسال…', click: () => historyExport() },
         { label: 'باز کردن پوشه', click: () => shell.openPath(path.join(app.getPath('userData'), 'codal-history')) }
+      ] },
+      { label: 'فرستادن دادهٔ بازار به Altis', submenu: [
+        { label: 'ثبت توکن GitHub…', click: () => relayToken() },
+        { label: 'خواندن و فرستادن همین حالا', click: () => relayNow() },
+        { label: 'وضعیت', click: () => relayInfo() },
+        { label: 'پاک کردن توکن', click: () => relayClear() }
       ] },
       { label: 'بررسی نسخهٔ تازهٔ برنامه', click: () => checkNow() },
       { label: 'باز کردن در مرورگر', click: () => { const w = wc(); shell.openExternal(w && R.inside(w.getURL()) && !w.getURL().startsWith('file:') ? w.getURL() : R.SITE); } },
@@ -234,6 +243,60 @@ function historyExport() {
   }).catch((e) => dialog.showMessageBox(w, { type: 'warning', title: TITLE, message: 'فایل ذخیره نشد.', detail: String(e && e.message || e) }).catch(() => {}));
 }
 
+// ---- data relay (relay.js): this computer reads TSETMC and TGJU from Iran and sends them to the cloud engine ----
+function setupRelay() {
+  relay = Relay.create({
+    fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
+    dir: path.join(app.getPath('userData'), 'relay'),
+    version: app.getVersion(),
+    safe: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) }
+  });
+  ipcMain.handle('relay:token', (e, t) => {
+    if (!tokenWin || tokenWin.isDestroyed() || e.sender !== tokenWin.webContents) return { ok: false, why: 'نامعتبر' };
+    return relay.setToken(t).then(() => { setTimeout(() => relay.cycle().catch(() => {}), 3000); return { ok: true }; }, (x) => ({ ok: false, why: String(x && x.message || x) }));
+  });
+  if (!process.env.MKT_SMOKE) relay.start();
+}
+function relayToken() {
+  if (tokenWin && !tokenWin.isDestroyed()) { tokenWin.focus(); return; }
+  tokenWin = new BrowserWindow({ width: 560, height: 500, parent: win && !win.isDestroyed() ? win : undefined, modal: false, title: TITLE, backgroundColor: BG, autoHideMenuBar: true, resizable: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'relay-preload.js') } });
+  tokenWin.setMenu(null);
+  tokenWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  tokenWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  tokenWin.on('closed', () => { tokenWin = null; });
+  tokenWin.loadFile(path.join(__dirname, 'relay-token.html')).catch(() => {});
+}
+function relayText(s) {
+  const L = [s.token ? 'توکن: ثبت شده' : 'توکن: ثبت نشده (از همین منو «ثبت توکن GitHub…»)'];
+  if (s.busy) L.push('همین حالا در حال خواندن یا فرستادن است.');
+  if (s.read) L.push('آخرین خواندن: جلسهٔ ' + s.read.session + ' · ' + s.read.ok + ' از ' + s.read.asked + ' نماد' + (s.read.failed ? ' (' + s.read.failed + ' نماد باز نشد)' : '') + ' · ' + s.read.at);
+  if (s.readErr) L.push('خطای خواندن (' + s.readErr.at + '): ' + s.readErr.why);
+  if (s.pending) L.push('در انتظار فرستادن: ' + s.pending);
+  if (s.sent) L.push('آخرین فرستادن: جلسهٔ ' + s.sent.session + ' · ' + s.sent.at + (s.sent.engineStarted ? ' · موتور ابری شروع شد' : ''));
+  if (s.sendErr) L.push('خطای فرستادن (' + s.sendErr.at + '): ' + s.sendErr.why);
+  L.push('هر ۳۰ دقیقه بررسی می‌کند؛ جلسهٔ هر روز بعد از ساعت ۱۳ خوانده می‌شود. برای خواندن بورس فیلترشکن باید خاموش باشد.');
+  return L.join('\n');
+}
+function relayInfo() {
+  if (!relay) return;
+  dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'info', title: TITLE, message: 'فرستادن دادهٔ بازار به Altis', detail: relayText(relay.status()) }).catch(() => {});
+}
+function relayNow() {
+  if (!relay) return;
+  if (!relay.hasToken()) return relayToken();
+  relay.cycle().then((r) => {
+    const s = relay.status(), bad = r.readErr || r.sendErr;
+    dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: bad ? 'warning' : 'info', title: TITLE,
+      message: r.sent ? 'داده خوانده و فرستاده شد.' : r.skipped ? r.skipped : bad ? 'کار کامل نشد.' : 'انجام شد.', detail: relayText(s) }).catch(() => {});
+  }).catch(() => {});
+}
+function relayClear() {
+  if (!relay) return;
+  dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'question', title: TITLE, buttons: ['پاک کن', 'انصراف'], defaultId: 1, cancelId: 1, message: 'توکن GitHub از این رایانه پاک شود؟', detail: 'بعد از آن چیزی فرستاده نمی‌شود تا دوباره توکن ثبت کنید.' })
+    .then((r) => { if (r.response === 0) relay.clearToken(); }).catch(() => {});
+}
+
 function codalNow() {
   const w = win && !win.isDestroyed() ? win : null;
   if (!codal) return;
@@ -261,8 +324,9 @@ app.whenReady().then(() => {
   setupCodal();
   createMain();
   setupHistory();
+  setupRelay();
   if (!process.env.MKT_SMOKE) updater = setupUpdates();
 });
 
-app.on('before-quit', () => { quitting = true; if (history) history._save(); if (codal) codal.stop(); });
+app.on('before-quit', () => { quitting = true; if (history) history._save(); if (codal) codal.stop(); if (relay) relay.stop(); });
 app.on('window-all-closed', () => app.quit());

@@ -1,0 +1,210 @@
+/* Altis data relay: this computer reads the market from Iran and sends it to the cloud engine.
+ *
+ * Why (Amir, 2026-12-17: «باید همه داده ها به روز باشد»): since 2026-12-16 19:44 UTC TSETMC and TGJU do not answer GitHub's
+ * runners, so the cloud engine (market-engine.yml) cannot add new sessions. TSETMC and TGJU do answer a computer in Iran.
+ * This module, in the app's main process, does what the cloud's own fetch does (scripts/market/engine/desk/fetch-recent.mjs and
+ * ref.mjs), on this computer:
+ *   - TSETMC: the latest session date (market overview), then the last daily rows of every name the engine follows, and the
+ *     total index history;
+ *   - TGJU: the gold, coin and currency series the engine's reference file uses;
+ * keeps the result in the app's folder (relay/), and sends it when GitHub can be reached (store and forward) as one file in the
+ * release "altis-relay" of amir6990/Signal. The cloud engine uses that file only when its own TSETMC read fails, and every check
+ * of the cloud job (coverage, session date, unchanged history) still applies to it.
+ *
+ * It does nothing until the user saves a GitHub token from the menu. The token is kept encrypted by the operating system
+ * (Electron safeStorage); without that encryption it is not kept at all. It is sent only to api.github.com and uploads.github.com,
+ * never written to a log, a file in plain text or the page. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+
+const REPO = 'amir6990/Signal';
+const TAG = 'altis-relay';
+const BRANCH = 'claude/iran-stock-signals-excel-guqwon';
+const TSE = 'https://cdn.tsetmc.com/api/';
+const TGJU = ['https://api.tgju.org/v1/market/indicator/summary-table-data/', 'https://api.accessban.com/v1/market/indicator/summary-table-data/'];
+const CODES_URL = 'https://github.com/' + REPO + '/releases/download/market-state/codes.json';
+const ALL_URL = 'https://amir6990.github.io/Signal/market/data/all.json';
+// the series ref.mjs reads (gold18 = geram18, usd = price_dollar_rl, then EXTRA.gold and EXTRA.fx)
+const TGJU_KEYS = ['geram18', 'price_dollar_rl', 'ons', 'geram24', 'mesghal', 'sekee', 'sekeb', 'nim', 'rob', 'gerami', 'silver_999', 'crypto-tether-irr', 'price_eur', 'price_aed'];
+const K = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'];
+const READ_HOSTS = new Set(['cdn.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'github.com', 'amir6990.github.io']);
+const TOKEN_HOSTS = new Set(['api.github.com', 'uploads.github.com']);
+const HDR_TSE = { Accept: 'application/json', Referer: 'https://www.tsetmc.com/' };
+const HDR_TGJU = { Accept: 'application/json', Referer: 'https://www.tgju.org/' };
+const TEHRAN_MIN = 210;           // Tehran is UTC+03:30 all year
+const CLOSED = 13 * 60;           // after 13:00 Tehran today's session has its closing rows (check.py uses the same minute)
+
+const n = (v) => { v = Number(v); return Number.isFinite(v) ? v : 0; };
+const strip = (v) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').trim();
+function tehran(ms) { const d = new Date(ms + TEHRAN_MIN * 60e3); return { ymd: d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
+
+// TSETMC daily list → rows in fetch-recent.mjs's order, oldest first, only rows with a close and a high
+function parseDaily(j) {
+  return ((j && j.closingPriceDaily) || []).map((d) => [n(d.dEven), n(d.priceFirst), n(d.priceMax), n(d.priceMin), n(d.pClosing), n(d.pDrCotVal), n(d.priceYesterday), n(d.qTotTran5J), n(d.qTotCap), n(d.zTotTran)])
+    .filter((x) => x[0] > 19000000 && x[4] > 0 && x[2] > 0).sort((a, b) => a[0] - b[0]);
+}
+function parseIndex(j) {
+  const m = new Map();
+  for (const r of (j && j.indexB2) || []) { const d = Number(r.dEven), c = Number(r.xNivInuClMresIbs); if (d > 19000000 && c > 0) m.set(d, c); }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]);
+}
+// TGJU rows: [open, low, high, close, change, pct, jalali date, gregorian date] (same reading as ref.mjs parseTgju)
+function parseTgju(j) {
+  const m = new Map();
+  for (const row of (j && j.data) || []) {
+    if (!Array.isArray(row) || row.length < 8) continue;
+    const g = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(strip(row[7])); if (!g || +g[1] < 1900) continue;
+    const c = parseFloat(strip(row[3]).replace(/,/g, '')); if (c > 0) m.set(+g[1] * 10000 + +g[2] * 100 + +g[3], c);
+  }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]);
+}
+const validCode = (c) => /^\d{5,25}$/.test(String(c));
+
+/* create({fetch, dir, version, safe, now, gap, workers, log, onChange}) → {start, stop, cycle, readNow, sendNow, setToken, clearToken, hasToken, status}
+ * fetch(url, {method, headers, body, signal}) → a WHATWG Response (Electron net.fetch in the app, a fake in the tests)
+ * safe = {available(), encrypt(string) → Buffer, decrypt(Buffer) → string} (Electron safeStorage) */
+function create(opt) {
+  const fetchFn = opt.fetch, dir = opt.dir, safe = opt.safe;
+  const now = opt.now || (() => Date.now());
+  const GAP = opt.gap == null ? 400 : opt.gap;
+  const log = opt.log || (() => {});
+  const onChange = opt.onChange || (() => {});
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const TFILE = path.join(dir, 'token.bin'), SFILE = path.join(dir, 'status.json');
+  let S = {}; try { S = JSON.parse(fs.readFileSync(SFILE, 'utf8')) || {}; } catch (e) { S = {}; }
+  let busy = null, timer = null;
+  function save() { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(SFILE + '.tmp', JSON.stringify(S)); fs.renameSync(SFILE + '.tmp', SFILE); } catch (e) { /* read-only profile */ } onChange(); }
+
+  async function get(url, headers, ms, tries) {
+    const u = new URL(url); if (u.protocol !== 'https:' || !READ_HOSTS.has(u.hostname)) throw new Error('نشانی مجاز نیست: ' + u.hostname);
+    let err;
+    for (let i = 0; i < (tries || 1); i++) {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 30e3);
+      try { const r = await fetchFn(url, { headers: headers || {}, signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+      catch (e) { err = e; if (i + 1 < (tries || 1)) await sleep(2000 * (i + 1)); }
+      finally { clearTimeout(t); }
+    }
+    throw err;
+  }
+
+  // ---- the token ----
+  function hasToken() { return fs.existsSync(TFILE); }
+  function token() { try { return safe.decrypt(fs.readFileSync(TFILE)); } catch (e) { return null; } }
+  async function gh(method, url, body, headers) {
+    const u = new URL(url); if (u.protocol !== 'https:' || !TOKEN_HOSTS.has(u.hostname)) throw new Error('نشانی مجاز نیست: ' + u.hostname);
+    const tk = token(); if (!tk) throw new Error('توکن GitHub ثبت نشده است');
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 120e3);
+    try {
+      return await fetchFn(url, { method, body, signal: ac.signal, headers: Object.assign({ Authorization: 'Bearer ' + tk, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, headers || {}) });
+    } finally { clearTimeout(t); }
+  }
+  // checks the token can read the relay release before keeping it; nothing is kept if the check fails
+  async function setToken(tk) {
+    tk = String(tk || '').trim();
+    if (!/^(github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{30,})$/.test(tk)) throw new Error('این متن شبیه توکن GitHub نیست (باید با github_pat_ شروع شود).');
+    if (!safe || !safe.available()) throw new Error('رمزگذاری ویندوز در دسترس نیست، پس توکن ذخیره نمی‌شود.');
+    const r = await fetchFn('https://api.github.com/repos/' + REPO, { headers: { Authorization: 'Bearer ' + tk, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+    if (r.status === 401) throw new Error('GitHub این توکن را نپذیرفت (۴۰۱).');
+    if (r.status === 404) throw new Error('این توکن به مخزن ' + REPO + ' دسترسی ندارد.');
+    if (!r.ok) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
+    fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(TFILE, safe.encrypt(tk));
+    S.tokenAt = new Date(now()).toISOString(); save();
+    return true;
+  }
+  function clearToken() { try { fs.unlinkSync(TFILE); } catch (e) { /* none */ } S.tokenAt = null; save(); }
+
+  // ---- what to read ----
+  async function codes() {
+    const out = new Set(); let from = [];
+    try { const j = await get(CODES_URL, {}, 60e3, 2); for (const c of j.codes || []) if (validCode(c)) out.add(String(c)); if (out.size) from.push('market-state'); } catch (e) { log('codes.json: ' + e.message); }
+    try {
+      const j = await get(ALL_URL, {}, 60e3, 2), ki = (j.k || []).indexOf('ins');
+      if (ki >= 0) { const b = out.size; for (const r of j.r || []) if (validCode(r[ki])) out.add(String(r[ki])); if (out.size > b) from.push('all.json'); }
+    } catch (e) { log('all.json: ' + e.message); }
+    const cache = path.join(dir, 'codes.json');
+    if (out.size) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache, JSON.stringify([...out])); } catch (e) { /* */ } return { codes: [...out], from: from.join('+') }; }
+    try { return { codes: JSON.parse(fs.readFileSync(cache, 'utf8')), from: 'cache' }; } catch (e) { throw new Error('فهرست نمادها دریافت نشد'); }
+  }
+
+  // ---- one full read on this computer ----
+  async function readMarket() {
+    const ov = await get(TSE + 'MarketData/GetMarketOverview/1', HDR_TSE, 30e3, 3);
+    const session = n(ov && ov.marketOverview && ov.marketOverview.marketActivityDEven) || 0;
+    if (!session) throw new Error('TSETMC تاریخ آخرین جلسه را نداد');
+    const tn = tehran(now());
+    if (session === tn.ymd && tn.min < CLOSED) return { skipped: 'جلسهٔ امروز هنوز بسته نشده است (بعد از ساعت ۱۳ خوانده می‌شود)', session };
+    const prev = S.read || {};
+    if (prev.session === session && prev.complete) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده شده است', session };
+    const { codes: list, from } = await codes();
+    const px = {}, fail = {}; let i = 0;
+    const work = async () => {
+      while (i < list.length) {
+        const c = list[i++];
+        try { const r = parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + c + '/60', HDR_TSE, 30e3, 3)); if (r.length) px[c] = r; }
+        catch (e) { fail[c] = String(e && e.message || e).slice(0, 100); }
+        if (GAP) await sleep(GAP);
+      }
+    };
+    await Promise.all(Array.from({ length: opt.workers || 2 }, work));
+    let index = [], indexErr = null;
+    try { index = parseIndex(await get(TSE + 'Index/GetIndexB2History/32097828799138957', HDR_TSE, 60e3, 3)); } catch (e) { indexErr = String(e.message || e); }
+    const tgju = {}, tgjuErr = {};
+    for (const k of TGJU_KEYS) {
+      let rows = [];
+      for (const base of TGJU) { try { rows = parseTgju(await get(base + encodeURIComponent(k) + '?lang=fa&order_dir=desc&start=0&length=400', HDR_TGJU, 40e3, 1)); if (rows.length) break; } catch (e) { tgjuErr[k] = String(e.message || e).slice(0, 100); } }
+      if (rows.length) { tgju[k] = rows; delete tgjuErr[k]; }
+    }
+    const atLast = Object.values(px).filter((r) => r[r.length - 1][0] === session).length;
+    const b = { v: 1, by: 'altis', app: opt.version || null, at: new Date(now()).toISOString(), session, codesFrom: from, asked: list.length, ok: Object.keys(px).length, failed: Object.keys(fail).length, atSession: atLast, k: K, px, fail, index, indexErr, tgju, tgjuErr };
+    const name = 'relay-' + session + '-' + new Date(now()).toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json.gz';
+    fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), zlib.gzipSync(JSON.stringify(b)));
+    for (const f of fs.readdirSync(dir).filter((f) => /^relay-\d{8}-.*\.json\.gz$/.test(f)).sort().slice(0, -10)) { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* */ } }
+    S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length };
+    S.pending = name; save();
+    return { read: S.read };
+  }
+
+  // ---- send the newest file to the release; older relay files there are removed after the new one is up ----
+  async function send() {
+    if (!S.pending) return { skipped: 'چیزی برای فرستادن نیست' };
+    const file = path.join(dir, S.pending); if (!fs.existsSync(file)) { S.pending = null; save(); return { skipped: 'فایل پیدا نشد' }; }
+    let r = await gh('GET', 'https://api.github.com/repos/' + REPO + '/releases/tags/' + TAG);
+    if (r.status === 404) throw new Error('انتشار altis-relay هنوز ساخته نشده است؛ موتور ابری در اجرای بعدی آن را می‌سازد.');
+    if (r.status === 401 || r.status === 403) throw new Error('GitHub توکن را نپذیرفت (HTTP ' + r.status + '). توکن باید دسترسی «Contents: Read and write» به مخزن داشته باشد.');
+    if (!r.ok) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
+    const rel = await r.json();
+    r = await gh('POST', 'https://uploads.github.com/repos/' + REPO + '/releases/' + rel.id + '/assets?name=' + encodeURIComponent(S.pending), fs.readFileSync(file), { 'Content-Type': 'application/gzip' });
+    if (!r.ok) throw new Error('فرستادن فایل انجام نشد: HTTP ' + r.status);
+    const up = await r.json();
+    for (const a of rel.assets || []) if (/^relay-.*\.json\.gz$/.test(a.name) && a.id !== up.id) { try { await gh('DELETE', 'https://api.github.com/repos/' + REPO + '/releases/assets/' + a.id); } catch (e) { /* the cloud reads the newest name */ } }
+    // ask the cloud engine to run now; a token without the Actions permission only means the next scheduled run picks it up
+    let started = false;
+    try { const d = await gh('POST', 'https://api.github.com/repos/' + REPO + '/actions/workflows/market-engine.yml/dispatches', JSON.stringify({ ref: BRANCH, inputs: { via: 'altis-relay' } }), { 'Content-Type': 'application/json' }); started = d.status === 204; } catch (e) { /* */ }
+    S.sent = { at: new Date(now()).toISOString(), asset: S.pending, session: S.read && S.read.session, engineStarted: started };
+    S.pending = null; S.sendErr = null; save();
+    return { sent: S.sent };
+  }
+
+  // ---- the schedule: every 30 minutes, read when a new closed session is out, send whatever waits ----
+  function cycle() {
+    if (busy) return busy;
+    busy = (async () => {
+      const out = {};
+      if (!hasToken()) { S.why = 'توکن ثبت نشده است'; save(); return out; }
+      try { Object.assign(out, await readMarket()); S.readErr = null; }
+      catch (e) { S.readErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.readErr = S.readErr.why; }
+      try { if (S.pending) Object.assign(out, await send()); }
+      catch (e) { S.sendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.sendErr = S.sendErr.why; }
+      S.why = null; save(); return out;
+    })().finally(() => { busy = null; });
+    return busy;
+  }
+  function start() { stop(); timer = setTimeout(function tick() { cycle().catch(() => {}); timer = setTimeout(tick, 30 * 60e3); }, opt.firstDelay == null ? 90e3 : opt.firstDelay); }
+  function stop() { clearTimeout(timer); timer = null; }
+  function status() { return Object.assign({ token: hasToken(), busy: !!busy }, JSON.parse(JSON.stringify(S))); }
+  return { start, stop, cycle, readNow: readMarket, sendNow: send, setToken, clearToken, hasToken, status, _codes: codes };
+}
+
+module.exports = { create, parseDaily, parseIndex, parseTgju, tehran, TGJU_KEYS, K, TAG, REPO };

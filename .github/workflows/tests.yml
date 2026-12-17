@@ -92,6 +92,8 @@ jobs:
         run: python tests/desk/test_learn.py
       - name: Altis engine copy of the desk gates and the learning loop (scripts/market/engine/desk)
         run: DESK_DIR=scripts/market/engine/desk python tests/desk/test_checks.py && DESK_DIR=scripts/market/engine/desk python tests/desk/test_learn.py
+      - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)
+        run: node tests/market/test_engine_relay.mjs
 
   browser:
     name: Browser tests (${{ matrix.group }})

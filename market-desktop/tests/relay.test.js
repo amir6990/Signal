@@ -1,0 +1,114 @@
+// Altis data relay (market-desktop/relay.js) against a fake TSETMC, TGJU and GitHub: no network, no Electron.
+// The answers are WRITTEN FOR THIS TEST in the field layout the cloud engine already reads (fetch-recent.mjs and ref.mjs);
+// they are not copies of live answers.
+// Usage: node tests/relay.test.js
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
+const R = require('../relay.js');
+
+// a fake "now": 2026-12-17 15:00 Tehran = 11:30 UTC
+let NOW = Date.UTC(2026, 11, 17, 11, 30);
+const SESSION = 20261217;
+const day = (d, c) => ({ dEven: d, priceFirst: c, priceMax: c + 10, priceMin: c - 10, pClosing: c, pDrCotVal: c, priceYesterday: c - 5, qTotTran5J: 1000, qTotCap: 1e7, zTotTran: 30 });
+const calls = [], uploads = [], deleted = [], dispatched = [];
+let tseUp = true, released = true;
+function res(status, body) { return { ok: status >= 200 && status < 300, status, json: async () => body }; }
+async function fakeFetch(url, o) {
+  o = o || {}; calls.push({ url, auth: !!(o.headers && o.headers.Authorization), method: o.method || 'GET' });
+  const u = new URL(url);
+  if (u.hostname === 'cdn.tsetmc.com') {
+    if (!tseUp) throw new Error('net::ERR_CONNECTION_RESET');
+    if (/GetMarketOverview/.test(url)) return res(200, { marketOverview: { marketActivityDEven: SESSION } });
+    if (/GetIndexB2History/.test(url)) return res(200, { indexB2: [{ dEven: 20261216, xNivInuClMresIbs: 4000000 }, { dEven: SESSION, xNivInuClMresIbs: 4010000 }] });
+    const m = /GetClosingPriceDailyList\/(\d+)\/60$/.exec(url);
+    if (m) { if (m[1] === '33333') return res(500, {}); return res(200, { closingPriceDaily: [day(SESSION, 1100), day(20261216, 1000), { dEven: 20261215, pClosing: 0, priceMax: 0 }] }); }
+  }
+  if (u.hostname === 'api.tgju.org') {
+    if (/geram18/.test(url)) return res(200, { data: [['1', '1', '1', '<span>12,500,000</span>', '', '', '1405/09/26', '2026/12/17']] });
+    return res(200, { data: [] });
+  }
+  if (u.hostname === 'api.accessban.com') return res(200, { data: [] });
+  if (u.hostname === 'github.com' && /codes\.json$/.test(url)) return res(200, { last: 20261208, codes: ['11111', '22222', '33333', 'bad'] });
+  if (u.hostname === 'amir6990.github.io') return res(200, { k: ['ins', 's'], r: [['22222', 'الف'], ['44444', 'ب']] });
+  if (u.hostname === 'api.github.com') {
+    if (u.pathname === '/repos/amir6990/Signal') return res(o.headers.Authorization === 'Bearer github_pat_' + 'x'.repeat(30) ? 200 : 401, {});
+    if (/releases\/tags\/altis-relay$/.test(u.pathname)) return released ? res(200, { id: 7, assets: [{ id: 1, name: 'relay-20261216-x.json.gz' }, { id: 2, name: 'other.txt' }] }) : res(404, {});
+    if (/releases\/assets\/(\d+)$/.test(u.pathname) && o.method === 'DELETE') { deleted.push(+RegExp.$1); return res(204, null); }
+    if (/dispatches$/.test(u.pathname)) { dispatched.push(JSON.parse(o.body)); return res(204, null); }
+  }
+  if (u.hostname === 'uploads.github.com') { uploads.push({ name: u.searchParams.get('name'), size: o.body.length, body: o.body }); return res(201, { id: 9 }); }
+  return res(404, {});
+}
+const safe = { available: () => true, encrypt: (s) => Buffer.from('enc:' + Buffer.from(s).toString('base64')), decrypt: (b) => Buffer.from(String(b).slice(4), 'base64').toString() };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-'));
+const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now: () => NOW, gap: 0 });
+
+(async () => {
+  // 1. parsing, in the engine's order
+  const d = R.parseDaily({ closingPriceDaily: [day(SESSION, 1100), day(20261216, 1000), { dEven: 20261215, pClosing: 0 }] });
+  ok(d.length === 2 && d[0][0] === 20261216 && d[1][4] === 1100 && d[1][6] === 1095 && d[1][9] === 30, 'daily rows: oldest first, no-close rows dropped, fields in fetch-recent order');
+  ok(JSON.stringify(R.parseTgju({ data: [['', '', '', '<b>1,234</b>', '', '', '1405/09/26', '2026/12/17']] })) === '[[20261217,1234]]', 'TGJU row: gregorian date and close, tags and commas removed');
+  ok(R.tehran(Date.UTC(2026, 11, 17, 9, 0)).min === 12 * 60 + 30 && R.tehran(Date.UTC(2026, 11, 17, 21, 0)).ymd === 20261218, 'Tehran clock is UTC+03:30, date rolls over at 20:30 UTC');
+
+  // 2. nothing happens without a token
+  let r = mk();
+  await r.cycle();
+  ok(!calls.length && r.status().why, 'no token: no request at all');
+
+  // 3. the token: a bad one is refused and not kept; a good one is kept encrypted
+  await assert.rejects(r.setToken('hello'), /github_pat_/); n++; console.log('PASS a text that is not a token is refused');
+  await assert.rejects(r.setToken('github_pat_' + 'y'.repeat(30)), /۴۰۱/); n++; console.log('PASS a token GitHub refuses is not kept');
+  ok(!r.hasToken(), 'nothing stored after refusals');
+  const noSafe = R.create({ fetch: fakeFetch, dir, safe: { available: () => false }, now: () => NOW, gap: 0 });
+  await assert.rejects(noSafe.setToken('github_pat_' + 'x'.repeat(30)), /رمزگذاری/); n++; console.log('PASS without OS encryption the token is not kept at all');
+  await r.setToken('github_pat_' + 'x'.repeat(30));
+  const raw = fs.readFileSync(path.join(dir, 'token.bin'), 'utf8');
+  ok(r.hasToken() && raw.indexOf('github_pat_') < 0, 'token kept, not in plain text');
+  ok(fs.readFileSync(path.join(dir, 'status.json'), 'utf8').indexOf('github_pat_') < 0, 'token not in the status file');
+
+  // 4. before 13:00 Tehran on the session day nothing is read
+  NOW = Date.UTC(2026, 11, 17, 8, 0); calls.length = 0;
+  let out = await r.cycle();
+  ok(/بسته نشده/.test(out.skipped) && !calls.some((c) => /ClosingPrice/.test(c.url)), 'session still open: no prices read');
+
+  // 5. after the close: read, store, send, remove the older relay file, start the engine
+  NOW = Date.UTC(2026, 11, 17, 11, 30); calls.length = 0;
+  out = await r.cycle();
+  const st = r.status();
+  ok(st.read && st.read.session === SESSION && st.read.asked === 4 && st.read.ok === 3 && st.read.failed === 1, 'codes from codes.json and all.json (invalid code dropped), one name failed');
+  ok(!st.read.complete, 'a read with a failed name is not complete, so the next cycle reads again');
+  ok(uploads.length === 1 && /^relay-20261217-\d{8}T\d{6}\.json\.gz$/.test(uploads[0].name), 'one file uploaded, named by session and time');
+  const B = JSON.parse(zlib.gunzipSync(uploads[0].body));
+  ok(B.session === SESSION && B.px['11111'].length === 2 && B.px['11111'][1][0] === SESSION && B.fail['33333'] && B.atSession === 3, 'bundle: rows per name, the failure, names at the session');
+  ok(B.index.length === 2 && B.tgju.geram18[0][1] === 12500000 && !B.tgju.ons, 'bundle: total index and the TGJU series that answered');
+  ok(deleted.length === 1 && deleted[0] === 1, 'older relay file removed after the new one is up; other files kept');
+  ok(dispatched.length === 1 && dispatched[0].ref === 'claude/iran-stock-signals-excel-guqwon' && dispatched[0].inputs.via === 'altis-relay', 'cloud engine started on the default branch');
+  ok(out.sent && !st.pending, 'nothing left waiting');
+  const tokCalls = calls.filter((c) => c.auth).map((c) => new URL(c.url).hostname);
+  ok(tokCalls.length && tokCalls.every((h) => h === 'api.github.com' || h === 'uploads.github.com'), 'the token goes only to api.github.com and uploads.github.com');
+
+  // 6. store and forward: GitHub not ready → the file waits; next time it is sent
+  released = false; uploads.length = 0;
+  out = await r.cycle();
+  ok(out.sendErr && /altis-relay/.test(out.sendErr) && r.status().pending, 'release missing: the new read waits on this computer');
+  released = true;
+  out = await r.cycle();
+  ok(uploads.length >= 1 && !r.status().pending, 'sent once GitHub is ready');
+
+  // 7. TSETMC unreachable (VPN on, or outside Iran): an error, nothing sent, nothing lost
+  tseUp = false; uploads.length = 0;
+  out = await r.cycle();
+  ok(out.readErr && !uploads.length && r.status().read.session === SESSION, 'TSETMC down: error kept, previous read kept, nothing sent');
+
+  // 8. clearing the token stops everything
+  tseUp = true; r.clearToken(); calls.length = 0;
+  await r.cycle();
+  ok(!r.hasToken() && !calls.length, 'token cleared: no more requests');
+
+  console.log('\n' + n + ' checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });

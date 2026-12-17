@@ -32,3 +32,24 @@ Windows application of the market platform (`market/`, https://amir6990.github.i
 - Keys: F5 reload, Ctrl+Shift+R reload without cache, Alt+Home home, Alt+←/→ back/forward, Ctrl+= / Ctrl+- zoom, F11 full screen.
   Alt shows the menu.
 - Tests: `npm test` (rules, the Codal reader against a fake Codal, the fundamental page with and without the app, the history backfill against a fake Codal).
+
+## Sending market data to the cloud engine (relay.js, since 2026-12-17)
+
+Since 2026-12-16 19:44 UTC TSETMC and TGJU do not answer GitHub's runners, so the cloud engine (`market-engine.yml`) could not
+add new sessions. They do answer a computer in Iran. With a GitHub token saved from the menu
+(«فرستادن دادهٔ بازار به Altis» → «ثبت توکن GitHub…»), the app:
+
+- every 30 minutes asks TSETMC for its latest session; once that session has closed (after 13:00 Tehran) and has not been read
+  completely yet, reads the last 60 daily rows of every name the engine follows (`codes.json` in the release `market-state`,
+  plus the platform's `all.json`), the total index history, and the TGJU series of the engine's reference file;
+- keeps the result in `relay/` in the app's folder, and sends it as `relay-<session>-<time>.json.gz` to the release
+  `altis-relay` whenever GitHub can be reached (a file that could not be sent waits and goes next time);
+- asks `market-engine.yml` to run (only if the token also has the Actions permission; otherwise the next scheduled run uses it).
+
+The cloud uses that file only when its own read fails (`scripts/market/engine/desk/relay-in.mjs`, `ref.mjs` with `MK_RELAY`),
+and every check of the desk job (coverage, session date, unchanged history) applies to it as to a direct read.
+
+The token: a fine-grained token limited to `amir6990/Signal` with **Contents: Read and write** (and optionally
+**Actions: Read and write**). It is kept encrypted by Windows (Electron `safeStorage`); without that encryption it is not kept.
+It is sent only to `api.github.com` and `uploads.github.com`. «پاک کردن توکن» removes it, and then nothing is sent.
+Reading TSETMC needs the VPN off, as for Codal. Tests: `tests/relay.test.js`.
