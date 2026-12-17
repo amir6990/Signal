@@ -216,7 +216,7 @@
   }
 
   /* ---------- menu and pages: #/watch, #/map, #/tape, #/filters, #/rank, #/sym/<code> (market/pages.js) ---------- */
-  var MENU = [['', 'خانه'], ['watch', 'دیده‌بان و پرتفوی'], ['map', 'نقشهٔ بازار'], ['tape', 'تابلوخوانی بازار'], ['filters', 'فیلترهای آماده'], ['rank', 'رتبه‌بندی نمادها'], ['ta', 'تحلیل تکنیکال'], ['fa', 'تحلیل بنیادی'], ['fc', 'پیش‌بینی'], ['bond', 'اوراق و اخزا'], ['opt', 'اختیار معامله'], ['funds', 'صندوق‌ها'], ['com', 'کالا و آتی'], ['sym', 'نماد و سهامداران']];
+  var MENU = [['', 'خانه'], ['watch', 'دیده‌بان و پرتفوی'], ['map', 'نقشهٔ بازار'], ['tape', 'تابلوخوانی بازار'], ['filters', 'فیلترهای آماده'], ['rank', 'رتبه‌بندی نمادها'], ['ta', 'تحلیل تکنیکال'], ['fa', 'تحلیل بنیادی'], ['fc', 'پیش‌بینی'], ['bond', 'اوراق و اخزا'], ['opt', 'اختیار معامله'], ['funds', 'صندوق‌ها'], ['com', 'کالا و آتی'], ['sym', 'نماد و سهامداران'], ['relay', 'فرستادن داده']];
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(function (x) { return decodeURIComponent(x); }); }
   function menu() {
     var r = route()[0] || '', el = document.getElementById('menu'); if (!el) return;

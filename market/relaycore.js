@@ -1,0 +1,178 @@
+/* Altis · data relay in the browser (iPhone and any other browser in Iran): the same read as the Windows app's relay
+ * (market-desktop/relay.js), done by the page itself, and the same file, sent to the cloud engine.
+ *
+ * Why (Amir, 2026-12-17: «وقتی application اجرا میشود خود اپلیکیشن دیتا را دریافت و به روز کند» and, for the iPhone, «اره بزار»):
+ * TSETMC does not answer GitHub's runners, so the cloud engine cannot add new sessions by itself. TSETMC answers any page
+ * opened in Iran (market/pages.js reads it the same way). When this page is open with a GitHub token saved on the device,
+ * it reads the latest closed session and sends it, as relay-<session>-<time>.json.gz, to the folder relay/ of the branch
+ * altis-relay-data of amir6990/Signal. A page can reach only api.github.com there (uploads to a release are not open to pages),
+ * so the branch, not the release the Windows app uses, holds what a page sends. market-engine.yml reads both and uses the newer
+ * file, only when its own TSETMC read fails, and every check of the cloud job (coverage, session date, unchanged history) applies.
+ *
+ * Pure functions plus run() and send(); fetch, gzip and the clock are passed in, so tests run in Node with fakes.
+ * The token is sent only to api.github.com. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.AltisRelayCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var REPO = 'amir6990/Signal', BRANCH = 'altis-relay-data', ENGINE_REF = 'claude/iran-stock-signals-excel-guqwon';
+  var API = 'https://api.github.com/repos/' + REPO + '/';
+  var TSE = 'https://cdn.tsetmc.com/api/';
+  var TGJU = ['https://api.tgju.org/v1/market/indicator/summary-table-data/', 'https://api.accessban.com/v1/market/indicator/summary-table-data/'];
+  var TGJU_KEYS = ['geram18', 'price_dollar_rl', 'ons', 'geram24', 'mesghal', 'sekee', 'sekeb', 'nim', 'rob', 'gerami', 'silver_999', 'crypto-tether-irr', 'price_eur', 'price_aed'];
+  var K = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'];
+  var READ_HOSTS = { 'cdn.tsetmc.com': 1, 'api.tgju.org': 1, 'api.accessban.com': 1 };
+  var TEHRAN_MIN = 210, CLOSED = 13 * 60, KEEP = 5;
+
+  function n(v) { v = Number(v); return isFinite(v) ? v : 0; }
+  function strip(v) { return String(v == null ? '' : v).replace(/<[^>]*>/g, '').trim(); }
+  function tehran(ms) { var d = new Date(ms + TEHRAN_MIN * 60e3); return { ymd: d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
+  function validCode(c) { return /^\d{5,25}$/.test(String(c)); }
+  function validToken(t) { return /^(github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{30,})$/.test(String(t || '').trim()); }
+
+  // the same readings as market-desktop/relay.js (and fetch-recent.mjs, ref.mjs)
+  function parseDaily(j) {
+    return ((j && j.closingPriceDaily) || []).map(function (d) { return [n(d.dEven), n(d.priceFirst), n(d.priceMax), n(d.priceMin), n(d.pClosing), n(d.pDrCotVal), n(d.priceYesterday), n(d.qTotTran5J), n(d.qTotCap), n(d.zTotTran)]; })
+      .filter(function (x) { return x[0] > 19000000 && x[4] > 0 && x[2] > 0; }).sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function parseIndex(j) {
+    var m = {}; ((j && j.indexB2) || []).forEach(function (r) { var d = Number(r.dEven), c = Number(r.xNivInuClMresIbs); if (d > 19000000 && c > 0) m[d] = c; });
+    return Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (d) { return [d, m[d]]; });
+  }
+  function parseTgju(j) {
+    var m = {};
+    ((j && j.data) || []).forEach(function (row) {
+      if (!Array.isArray(row) || row.length < 8) return;
+      var g = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(strip(row[7])); if (!g || +g[1] < 1900) return;
+      var c = parseFloat(strip(row[3]).replace(/,/g, '')); if (c > 0) m[+g[1] * 10000 + +g[2] * 100 + +g[3]] = c;
+    });
+    return Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (d) { return [d, m[d]]; });
+  }
+  function fileName(session, ms) { return 'relay-' + session + '-' + new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json.gz'; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function b64(bytes) {   // Uint8Array → base64, in pieces so a large file does not overflow the call stack
+    var s = '', i; for (i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64');
+  }
+
+  /* opt = {fetch, now, token, gap, workers, onProgress, last: {session, complete}, allCodes: [codes from data/all.json]} */
+  function create(opt) {
+    var fetchFn = opt.fetch, now = opt.now || function () { return Date.now(); };
+    var GAP = opt.gap == null ? 250 : opt.gap, prog = opt.onProgress || function () {};
+
+    function get(url, ms, tries) {
+      var u = new URL(url); if (u.protocol !== 'https:' || !READ_HOSTS[u.hostname]) return Promise.reject(new Error('نشانی مجاز نیست: ' + u.hostname));
+      var i = 0, err;
+      function once() {
+        var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, ms || 30e3) : null;
+        return fetchFn(url, { headers: { Accept: 'application/json' }, signal: ac ? ac.signal : undefined })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (j) { if (t) clearTimeout(t); return j; }, function (e) { if (t) clearTimeout(t); err = e; i++; if (i < (tries || 1)) return sleep(1500 * i).then(once); throw err; });
+      }
+      return once();
+    }
+    function gh(method, path, body, accept) {
+      var tk = String(opt.token || '').trim(); if (!validToken(tk)) return Promise.reject(new Error('توکن GitHub ثبت نشده است'));
+      var h = { Authorization: 'Bearer ' + tk, Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+      if (body != null) h['Content-Type'] = 'application/json';
+      return fetchFn(API + path, { method: method, headers: h, body: body == null ? undefined : JSON.stringify(body) });
+    }
+    function ghErr(r, what) {
+      if (r.status === 401) return new Error('GitHub این توکن را نپذیرفت (۴۰۱).');
+      if (r.status === 403) return new Error('توکن اجازهٔ ' + what + ' ندارد. توکن باید «Contents: Read and write» روی ' + REPO + ' داشته باشد.');
+      return new Error(what + ' انجام نشد: HTTP ' + r.status);
+    }
+
+    // the token reaches the repository: checked before it is kept on the device
+    function check() {
+      if (!validToken(opt.token)) return Promise.reject(new Error('این متن شبیه توکن GitHub نیست (باید با github_pat_ شروع شود).'));
+      return gh('GET', '').then(function (r) {
+        if (r.status === 401) throw new Error('GitHub این توکن را نپذیرفت (۴۰۱).');
+        if (r.status === 404) throw new Error('این توکن به مخزن ' + REPO + ' دسترسی ندارد.');
+        if (!r.ok) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
+        return true;
+      });
+    }
+
+    // the names the engine follows: codes.json on the branch (the engine writes it each run) and the platform's own list
+    function codes() {
+      var out = {}, from = [];
+      return gh('GET', 'contents/codes.json?ref=' + BRANCH, null, 'application/vnd.github.raw+json').then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+      }).then(function (j) { (j.codes || []).forEach(function (c) { if (validCode(c)) out[c] = 1; }); if (Object.keys(out).length) from.push('engine'); }, function () { /* the platform's list still follows */ })
+        .then(function () {
+          var b = Object.keys(out).length; (opt.allCodes || []).forEach(function (c) { if (validCode(c)) out[String(c)] = 1; });
+          if (Object.keys(out).length > b) from.push('all.json');
+          var list = Object.keys(out); if (!list.length) throw new Error('فهرست نمادها دریافت نشد');
+          return { codes: list, from: from.join('+') };
+        });
+    }
+
+    // one full read; resolves {skipped} when there is nothing new to read, or {bundle, name, complete}
+    function read() {
+      return get(TSE + 'MarketData/GetMarketOverview/1', 30e3, 3).then(function (ov) {
+        var session = n(ov && ov.marketOverview && ov.marketOverview.marketActivityDEven) || 0;
+        if (!session) throw new Error('TSETMC تاریخ آخرین جلسه را نداد');
+        var tn = tehran(now());
+        if (session === tn.ymd && tn.min < CLOSED) return { skipped: 'جلسهٔ امروز هنوز بسته نشده است؛ بعد از ساعت ۱۳ خوانده می‌شود.', session: session };
+        var last = opt.last || {};
+        if (last.session === session && last.complete) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده و فرستاده شده است.', session: session };
+        return codes().then(function (c) {
+          var list = c.codes, px = {}, fail = {}, i = 0, done = 0;
+          function work() {
+            if (i >= list.length) return Promise.resolve();
+            var code = list[i++];
+            return get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + code + '/60', 30e3, 3)
+              .then(function (j) { var r = parseDaily(j); if (r.length) px[code] = r; }, function (e) { fail[code] = String(e && e.message || e).slice(0, 100); })
+              .then(function () { done++; prog({ step: 'names', done: done, of: list.length }); return GAP ? sleep(GAP) : null; }).then(work);
+          }
+          var ws = []; for (var w = 0; w < (opt.workers || 3); w++) ws.push(work());
+          return Promise.all(ws).then(function () {
+            prog({ step: 'index' });
+            return get(TSE + 'Index/GetIndexB2History/32097828799138957', 60e3, 3).then(parseIndex, function (e) { return { err: String(e.message || e) }; });
+          }).then(function (ix) {
+            var index = Array.isArray(ix) ? ix : [], indexErr = Array.isArray(ix) ? null : ix.err, tgju = {}, tgjuErr = {}, k = 0;
+            prog({ step: 'tgju' });
+            function nextKey() {
+              if (k >= TGJU_KEYS.length) return Promise.resolve();
+              var key = TGJU_KEYS[k++], bi = 0;
+              function tryBase() {
+                if (bi >= TGJU.length) return Promise.resolve();
+                return get(TGJU[bi++] + encodeURIComponent(key) + '?lang=fa&order_dir=desc&start=0&length=400', 40e3, 1).then(function (j) {
+                  var rows = parseTgju(j); if (rows.length) { tgju[key] = rows; delete tgjuErr[key]; return; } return tryBase();
+                }, function (e) { tgjuErr[key] = String(e.message || e).slice(0, 100); return tryBase(); });
+              }
+              return tryBase().then(nextKey);
+            }
+            return nextKey().then(function () {
+              var at = now(), atLast = Object.keys(px).filter(function (c) { var r = px[c]; return r[r.length - 1][0] === session; }).length;
+              var ok = Object.keys(px).length, failed = Object.keys(fail).length;
+              var bundle = { v: 1, by: 'altis', app: 'altis-web', at: new Date(at).toISOString(), session: session, codesFrom: c.from, asked: list.length, ok: ok, failed: failed, atSession: atLast, k: K, px: px, fail: fail, index: index, indexErr: indexErr, tgju: tgju, tgjuErr: tgjuErr };
+              return { bundle: bundle, name: fileName(session, at), complete: failed <= list.length * 0.02 && ok > 0 };
+            });
+          });
+        });
+      });
+    }
+
+    // the file goes to relay/ on the branch; older files there beyond the newest KEEP are removed; then the engine is asked to run
+    function send(name, gz) {
+      if (!/^relay-\d{8}-\d{8}T\d{6}\.json\.gz$/.test(name)) return Promise.reject(new Error('نام فایل نادرست است'));
+      var path = 'contents/relay/' + name;
+      return gh('PUT', path, { message: 'data: Altis relay ' + name + ' (sent by the Altis page) [skip ci]', content: b64(gz), branch: BRANCH }).then(function (r) {
+        if (r.status === 404 || r.status === 422) throw new Error('شاخهٔ altis-relay-data هنوز ساخته نشده است؛ موتور ابری در اجرای بعدی آن را می‌سازد.');
+        if (!r.ok) throw ghErr(r, 'فرستادن فایل');
+        return gh('GET', 'contents/relay?ref=' + BRANCH);
+      }).then(function (r) { return r.ok ? r.json() : []; }).then(function (files) {
+        var old = (Array.isArray(files) ? files : []).filter(function (f) { return /^relay-.*\.json\.gz$/.test(f.name); }).sort(function (a, b) { return a.name < b.name ? 1 : -1; }).slice(KEEP);
+        return old.reduce(function (p, f) { return p.then(function () { return gh('DELETE', 'contents/relay/' + f.name, { message: 'data: remove old Altis relay file [skip ci]', sha: f.sha, branch: BRANCH }).catch(function () {}); }); }, Promise.resolve());
+      }).then(function () {
+        return gh('POST', 'actions/workflows/market-engine.yml/dispatches', { ref: ENGINE_REF, inputs: { via: 'altis-relay' } }).then(function (d) { return d.status === 204; }, function () { return false; });
+      }).then(function (started) { return { name: name, engineStarted: started }; });
+    }
+    return { check: check, read: read, send: send, codes: codes };
+  }
+
+  return { create: create, parseDaily: parseDaily, parseIndex: parseIndex, parseTgju: parseTgju, tehran: tehran, fileName: fileName, validToken: validToken, b64: b64, K: K, REPO: REPO, BRANCH: BRANCH, TGJU_KEYS: TGJU_KEYS };
+});
