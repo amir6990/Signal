@@ -76,11 +76,13 @@ function page(file, hash, data, api, ls) {
   const listeners = {};
   const w = {
     MK: { fa: (x) => String(x), num: (x) => String(x), pct: (x) => String(x), esc: (x) => String(x == null ? '' : x).replace(/[<>&"]/g, ''), tone: () => '', b: (x, c) => '<b>' + x + '</b>', toman: (x) => String(x), get: () => Promise.resolve(JSON.parse(JSON.stringify(data))) },
-    MKJ: J, location: { hash }, addEventListener: () => {}, localStorage: ls || { getItem: () => null, setItem: () => {} }, document: { addEventListener: (t, f) => { listeners[t] = f; }, activeElement: null, hidden: false },
+    MKJ: J, location: { hash }, addEventListener: () => {}, localStorage: ls || { getItem: () => null, setItem: () => {} }, document: { addEventListener: (t, f) => { listeners[t] = f; }, getElementById: () => null, activeElement: null, hidden: false },
     fetch: () => Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve(null) }),
     Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent
   };
-  w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', file), 'utf8'), w);
+  w.window = w; vm.createContext(w);
+  if (file === 'bonds.js') vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', 'bondcore.js'), 'utf8'), w);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', file), 'utf8'), w);
   return { w, el: { innerHTML: '', contains: () => true }, api, listeners };
 }
 const desk = out.src.desk || {}, dJ = J.jd(desk.dataThrough || '');
@@ -93,6 +95,8 @@ if (dJ != null) {
   const Q = page('forecast.js', '#/fc', out, mkApi(J.toJ(J.nextTrading(J.nextTrading(dJ))), true));
   Q.w.MarketForecast.render(['fc'], Q.el, Q.api); await tick(40);
   ok(!buy || !Q.el.innerHTML.includes('>' + buy.sym + '<'), 'page: once the session the orders were for has passed, they are not shown');
+  ok(Q.el.innerHTML.includes('گذشته است') && Q.el.innerHTML.includes(desk.dataThrough), 'page: when the orders have expired, one line says why and how far the data reaches');
+  ok(!/data-fc="hub"/.test(Q.el.innerHTML) && !/Finance Hub: /.test(Q.el.innerHTML), 'page: no Finance Hub on/off key in the page head');
   const sh = Q.w.MarketForecast._sheets();
   ok(sh.length >= 7 && sh.every((s) => s[2].every((r) => r.length === s[1].length)), 'page: Excel sheets, every row as wide as its header');
   ['q', 'fc', 'idx', 'more'].forEach((t) => { Q.w.MarketForecast._s.tab = t; Q.w.MarketForecast.render(['fc'], Q.el, Q.api); });
@@ -108,29 +112,54 @@ if (dJ != null) {
   HP.w.MarketForecast._s.tab = 'ord'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
   ok(HP.el.innerHTML.includes('الف') && HP.el.innerHTML.includes('حکم مرکزی') && !HP.el.innerHTML.includes('>ب<'), 'page: a validated central verdict is an order; a conditional one is not');
   HP.w.MarketForecast._s.tab = 'more'; HP.w.MarketForecast._s.more = 'hub'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
-  ok(HP.el.innerHTML.includes('شرطی که هنوز برقرار نیست') && HP.el.innerHTML.includes('اختیار معامله') && (!fx.health || HP.el.innerHTML.includes('سلامت مدل')), 'page: «بیشتر» → Finance Hub lists counts, conditional verdicts and model health');
+  ok(HP.el.innerHTML.includes('شرطی که هنوز برقرار نیست') && HP.el.innerHTML.includes('اختیار معامله') && (!fx.health || HP.el.innerHTML.includes('سلامت مدل')), 'page: «بیشتر» → central verdicts lists counts, conditional verdicts and model health');
   const hs = HP.w.MarketForecast._sheets();
-  ok(hs[0][2].some((r) => r[0] === 'الف' && /Finance Hub/.test(r[2])) && hs.some((x) => x[0] === 'Finance Hub مشروط' && x[2].length === fx.hub.cond.length) && hs.every((x) => x[2].every((r) => r.length === x[1].length)), 'page: Excel carries the hub orders and the conditional list');
-  // the Finance Hub link can be switched off from the page head, and the choice is kept on the device
-  const saved = {};
-  HP.w.localStorage = { getItem: (k) => (k in saved ? saved[k] : null), setItem: (k, v) => { saved[k] = String(v); } };
-  HP.w.MarketForecast._s.tab = 'ord'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
-  ok(/data-fc="hub"[^>]*aria-pressed="true"/.test(HP.el.innerHTML) && HP.w.MarketForecast._hub() === true, 'page: the Finance Hub key is on by default');
-  HP.listeners.click({ target: { closest: (sel) => (sel === '[data-fc="hub"]' ? {} : null) } });
-  ok(HP.w.MarketForecast._hub() === false && saved['mk.fc.hub'] === '0', 'page: pressing the key switches Finance Hub off and keeps the choice');
-  ok(!HP.el.innerHTML.includes('حکم مرکزی') && !HP.el.innerHTML.includes('سطوح تکنیکال') && /Finance Hub: خاموش/.test(HP.el.innerHTML), 'page: with Finance Hub off, no central verdict is an order');
-  HP.w.MarketForecast._s.tab = 'more'; HP.w.MarketForecast._s.more = 'hub'; HP.w.MarketForecast.render(['fc'], HP.el, HP.api); await tick(40);
-  ok(HP.el.innerHTML.includes('خاموش است') && !HP.el.innerHTML.includes('شرطی که هنوز برقرار نیست') && !HP.el.innerHTML.includes('سلامت مدل'), 'page: with Finance Hub off, «بیشتر» shows none of its data');
-  const hs0 = HP.w.MarketForecast._sheets();
-  ok(!hs0.some((x) => x[0] === 'Finance Hub مشروط') && !hs0[0][2].some((r) => /Finance Hub/.test(r[2])) && hs0.every((x) => x[2].every((r) => r.length === x[1].length)), 'page: with Finance Hub off, the Excel file has no hub order or sheet');
-  const HQ = page('forecast.js', '#/fc', fx, { asOf: () => null, bySym: () => null }, { getItem: (k) => (k === 'mk.fc.hub' ? '0' : null), setItem: () => {} });
+  ok(hs[0][2].some((r) => r[0] === 'الف' && /حکم مرکزی/.test(r[2])) && hs.some((x) => x[0] === 'حکم مرکزی مشروط' && x[2].length === fx.hub.cond.length) && hs.every((x) => x[2].every((r) => r.length === x[1].length)), 'page: Excel carries the central orders and the conditional list');
+  // an old choice to switch the central verdicts off (mk.fc.hub = 0) no longer hides them: the switch was removed
+  const HQ = page('forecast.js', '#/fc', fx, { asOf: () => null, bySym: () => null }, { getItem: (k) => (k === 'mk.fc.hub' ? '0' : null), setItem: () => {}, removeItem: () => {} });
   HQ.w.MarketForecast._s.tab = 'ord'; HQ.w.MarketForecast.render(['fc'], HQ.el, HQ.api); await tick(40);
-  ok(HQ.w.MarketForecast._hub() === false && !HQ.el.innerHTML.includes('حکم مرکزی'), 'page: a page opened later keeps Finance Hub off');
+  ok(HQ.el.innerHTML.includes('الف') && HQ.el.innerHTML.includes('حکم مرکزی') && !/Finance Hub: /.test(HQ.el.innerHTML), 'page: central verdicts are always used, whatever was saved before');
 }
 const BP = page('bonds.js', '#/bond', bo, null);
 BP.w.MarketBonds.render(['bond'], BP.el); await tick(40);
 ok(BP.el.innerHTML.includes('اخزا702') && BP.el.innerHTML.includes('1407/02/18') && BP.el.innerHTML.includes('<svg'), 'bonds page: the bill, its maturity and the yield curve');
 ok(BP.w.MarketBonds._sheets()[0][2][0][6] === bo.akhza[0].ytm, 'bonds page: the Excel sheet carries the yield');
+
+/* ---------- bonds: the page reads TSETMC itself, and the yield history of every bill ---------- */
+{
+  const BC = (await import('node:module')).createRequire(import.meta.url)(path.join(ROOT, 'market', 'bondcore.js'));
+  const dl = { closingPriceDaily: [
+    { dEven: 20261216, pClosing: 601000, priceMax: 602000, zTotTran: 5 },
+    { dEven: 20261215, pClosing: 600000, priceMax: 0, zTotTran: 0 },          // no trade that day: dropped
+    { dEven: 20261116, pClosing: 580000, priceMax: 581000, zTotTran: 3 },
+    { dEven: 20280601, pClosing: 990000, priceMax: 990000, zTotTran: 1 }] };   // after maturity: dropped
+  const h = BC.history(dl, '1407/02/18');
+  ok(h.length === 2 && h[0][0] === 20261116 && h[1][0] === 20261216, 'bond history: only days the bill traded, before maturity, oldest first');
+  const d0 = J.jd('1407/02/18') - J.gd(20261116);
+  ok(Math.abs(h[0][2] - (Math.pow(1e6 / 580000, 365 / d0) - 1)) < 1e-5, 'bond history: each day\'s yield uses that day\'s close and days left');
+  const med = BC.medianSeries({ a: [[20261216, 1, 0.30]], b: [[20261216, 1, 0.32]], c: [[20261216, 1, 0.40], [20261215, 1, 0.5]] }, 3);
+  ok(med.length === 1 && med[0][0] === 20261216 && Math.abs(med[0][1] - 0.32) < 1e-9 && med[0][2] === 3, 'bond history: median per day, only days with at least three bills');
+  const S = [[20260901, 0.2], [20261110, 0.25], [20261116, 0.26], [20261216, 0.3]];
+  ok(BC.ago(S, 30)[0] === 20261116 && BC.ago(S, 7) === null && BC.ago(S, 3650) === null && BC.ago(S, 60) === null && BC.ago(S, 100)[0] === 20260901, 'bond history: the point a given time back, only if one is near enough');
+  const ov = { marketOverview: { marketActivityDEven: 20261216, marketActivityHEven: 122959, marketStateTitle: 'بسته' } };
+  const mw = { marketwatch: [{ insCode: '1', lva: 'اخزا702', lvc: 'اسنادخزانه-م5بودجه04-070218', csv: '69', pdv: 600000, pcl: 601000, py: 600500, qtj: 100, qtc: 82e6, ztt: 5, blDs: [{ pmd: 600000, qmd: 10, pmo: 602000, qmo: 10 }], hEven: 1 }] };
+  const live2 = BC.fromTse(ov, mw, new Date(0));
+  ok(live2.session.date === 20261216 && /همین دستگاه/.test(live2.src) && live2.akhza.length === 1 && live2.akhza[0].sym === 'اخزا702' && live2.akhza[0].ins === '1', 'bonds: the page builds the table from TSETMC\'s own answer');
+  const tse = (p) => /GetClosingPriceDailyList\/1\//.test(p) ? Promise.resolve(dl) : /GetMarketOverview/.test(p) ? Promise.resolve(ov) : /GetMarketWatch/.test(p) ? Promise.resolve(mw) : Promise.reject(new Error('x'));
+  const HP2 = page('bonds.js', '#/bond', bo, { tse });
+  HP2.w.MarketBonds._s.tab = 'hist';
+  HP2.w.MarketBonds.render(['bond', 'hist'], HP2.el, HP2.api); await tick(60);
+  HP2.w.MarketBonds.render(['bond', 'hist'], HP2.el, HP2.api); await tick(400);
+  ok(/روند بازده/.test(HP2.el.innerHTML) && /همین دستگاه/.test(HP2.el.innerHTML) && /data-bh="1"/.test(HP2.el.innerHTML), 'bonds page: TSETMC read on the device wins, and «روند بازده» lists each bill\'s history');
+  HP2.listeners.click({ target: { closest: (sel) => (sel === '[data-bh]' ? { getAttribute: () => '1' } : null) } });
+  ok(/<svg/.test(HP2.el.innerHTML) && /بازده تا سررسید در هر روز معامله/.test(HP2.el.innerHTML), 'bonds page: pressing «نمودار» draws that bill\'s own yield line');
+  const hsh = HP2.w.MarketBonds._sheets();
+  ok(hsh.some((x) => x[0] === 'روند بازده (هر ورقه)' && x[2].length === 2) && hsh.every((x) => x[2].every((r) => r.length === x[1].length)), 'bonds page: the Excel file carries every bill\'s daily yield');
+  const NP = page('bonds.js', '#/bond', null, { tse: () => Promise.reject(new Error('HTTP 403')) });
+  NP.w.MK.get = () => Promise.reject(new Error('404'));
+  NP.w.MarketBonds.render(['bond'], NP.el, NP.api); await tick(60);
+  ok(/TSETMC/.test(NP.el.innerHTML) && /VPN/.test(NP.el.innerHTML) && /دوباره بخوان/.test(NP.el.innerHTML), 'bonds page: with neither TSETMC nor the file, it says why and offers to read again');
+}
 
 /* ---------- options: yield locked by a conversion, next to the nearest treasury bill ---------- */
 {
@@ -156,4 +185,14 @@ const buf = await xw.MKX.book(X, JSON.parse(JSON.stringify(BP.w.MarketBonds._she
 const wb2 = new X.Workbook(); await wb2.xlsx.load(buf);
 const ws = wb2.getWorksheet('اخزا');
 ok(ws && ws.getCell('A2').value === 'اخزا612' && ws.views[0].rightToLeft === true && wb2.getWorksheet('منبع'), 'excel: a right-to-left workbook that opens again with its rows');
+// the top bar: a file built mid-session says open; it is open only on that day inside the session hours (Tehran)
+{
+  const src = fs.readFileSync(path.join(ROOT, 'market', 'app.js'), 'utf8'), m = /function openNow\(a, t\) \{[\s\S]*?\n  \}/.exec(src);
+  const openNow = new Function(m[0] + '; return openNow;')();
+  const A = { open: true, date: 20261216 }, at = (iso) => Date.parse(iso);
+  ok(openNow(A, at('2026-12-16T07:00:00Z')) === true, 'top bar: Wednesday 10:30 Tehran, file of the day → open');
+  ok(openNow(A, at('2026-12-17T15:30:00Z')) === false, 'top bar: Thursday 19:00 Tehran with Wednesday\'s file → closed');
+  ok(openNow(A, at('2026-12-16T10:00:00Z')) === false, 'top bar: Wednesday 13:30 Tehran → closed');
+  ok(openNow({ open: false, date: 20261216 }, at('2026-12-16T07:00:00Z')) === false, 'top bar: TSETMC said closed → closed');
+}
 console.log(n + ' checks passed');

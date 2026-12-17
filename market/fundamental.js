@@ -28,7 +28,9 @@
   function card(span, title, sub, body, id) { return '<section class="card ' + span + '"' + (id ? ' id="' + id + '"' : '') + '><div class="hd"><h2>' + title + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>' + body + '</section>'; }
   function boot(t) { return '<div class="boot"><div class="spin"></div><p>' + t + '</p></div>'; }
   function hm(d) { return fa(d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })); }
-  var fD = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tehran' });
+  // a device without the Tehran zone or the Persian calendar falls back to UTC + 3:30, so the page still opens
+  function mkFmt(loc, o) { try { return new Intl.DateTimeFormat(loc, o); } catch (e) { var p = {}; for (var k in o) if (k !== 'timeZone') p[k] = o[k]; p.timeZone = 'UTC'; var f; try { f = new Intl.DateTimeFormat(loc, p); } catch (e2) { f = new Intl.DateTimeFormat('en', p); } return { format: function (d) { return f.format(new Date(+d + 3.5 * 36e5)); } }; } }
+  var fD = mkFmt('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tehran' });
   function jd(s) { var t = Date.parse(String(s || '') + '+03:30'); return t ? fa(fD.format(new Date(t))) : '—'; }
 
   /* ---------- data ---------- */
@@ -85,7 +87,7 @@
   }
   function tms(t) { var x = typeof t === 'number' ? t : Date.parse(t || ''); return isFinite(x) && x > 0 ? x : 0; }
   function ago(t) { var m = (Date.now() - tms(t)) / 6e4; if (!tms(t) || m < 0) return '—'; return m < 60 ? fa(Math.max(1, Math.round(m))) + ' دقیقه پیش' : m < 2880 ? fa(Math.round(m / 60)) + ' ساعت پیش' : fa(Math.round(m / 1440)) + ' روز پیش'; }
-  var fDT = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  var fDT = mkFmt('fa-IR', { timeZone: 'Asia/Tehran', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   function when(t) { return tms(t) ? fDT.format(new Date(tms(t))) : '—'; }
   function jl(t) { return t ? fa(String(t).slice(0, 16)) : '—'; }
   function codalUrl(u) { u = String(u || ''); return /^https:\/\/(www\.)?codal\.ir\//i.test(u) ? u : ''; }
