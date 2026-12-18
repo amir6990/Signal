@@ -7,6 +7,7 @@
 // volatility of each underlying, ClosingPrice/GetClosingPriceDailyList/<insCode>/40. Formulas: market/optstrat.js features().
 // Usage: node scripts/market/optfeat.mjs [--out market/data/optfeat.json]
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -99,8 +100,57 @@ async function getJson(p, ms = 90e3) {
     catch (e) { if (i === 2) throw e; await sleep(3000 * (i + 1) * (i + 1)); }
   }
 }
-function save(out, date, L, closes, hv, by) {
-  const LED = path.resolve(ROOT, 'market/data/optledger.json'), led = fs.existsSync(LED) ? JSON.parse(fs.readFileSync(LED, 'utf8')) : null;
-  save(out, date, L, closes, hv, 'TSETMC, HV for ' + Object.keys(hv).length + '/' + uas.length + ', ' + miss + ' failed');
+const argOf = (n, d) => { const i = process.argv.indexOf(n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+/** write the session's feature record and update the forward-test ledger (settle what expired, record the day's picks) */
+export function save(out, ledPath, date, L, closes, hv, by) {
+  const led = fs.existsSync(ledPath) ? JSON.parse(fs.readFileSync(ledPath, 'utf8')) : null;
+  const rec = record(date, L, hv), prev = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null;
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, JSON.stringify(merge(prev, rec)));
+  const nl = ledgerUpdate(led, date, L, closes);
+  fs.mkdirSync(path.dirname(ledPath), { recursive: true });
+  fs.writeFileSync(ledPath, JSON.stringify(nl));
+  console.log(`optledger ${date}: ${nl.open.length} open, ${nl.settled.length} settled, ` + Object.entries(nl.stats).map(([k, v]) => k + ' ' + v.n + '/' + v.status).join(' · '));
+  console.log(`optfeat ${date}: ${L.length} contracts, ${rec.rows.length} underlyings, parity pairs ${rec.pairs}, rate ${rec.rate} (${by})`);
+  return { rec, ledger: nl };
+}
+/** a relay file as written by the Altis relay: gzip or plain JSON */
+export function readBundle(file) {
+  const buf = fs.readFileSync(file);
+  return JSON.parse((buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf) : buf).toString('utf8'));
+}
+/** the session straight from TSETMC (works on the days TSETMC answers GitHub's runners) */
+async function fromTsetmc(ledPath) {
+  const ov = await getJson('MarketData/GetMarketOverview/1');
+  const date = Number(ov && ov.marketOverview && ov.marketOverview.marketActivityDEven);
+  if (!(date > 20000000)) throw new Error('TSETMC: no session date');
+  let rows = ((await getJson('Instrument/GetInstrumentOptionMarketWatch/0')) || {}).instrumentOptMarketWatch || [];
+  if (!rows.length) for (const f of [1, 2]) rows = rows.concat(((await getJson('Instrument/GetInstrumentOptionMarketWatch/' + f).catch(() => null)) || {}).instrumentOptMarketWatch || []);
+  const L = parseRows(rows);
+  if (L.length < 50) throw new Error('TSETMC: only ' + L.length + ' option contracts, not recorded');
+  // the forward-test ledger may hold positions on underlyings whose options have all expired, so their closes are read too
+  const led = fs.existsSync(ledPath) ? JSON.parse(fs.readFileSync(ledPath, 'utf8')) : null;
+  const uas = [...new Set(L.map((c) => c.ua).concat(((led && led.open) || []).map((e) => e.ua)))], hv = {}, closes = {}; let miss = 0;
+  for (const ua of uas) {
+    try { const d = (((await getJson('ClosingPrice/GetClosingPriceDailyList/' + ua + '/40', 45e3)) || {}).closingPriceDaily || []).slice().sort((a, b) => a.dEven - b.dEven);
+      closes[ua] = d.map((x) => [x.dEven, x.pClosing]);
+      const v = hvOf(d.map((x) => x.pClosing)); if (v != null) hv[ua] = v; }
+    catch { miss++; }
+    await sleep(300);
+  }
+  return { date, L, closes, hv, by: 'TSETMC, HV for ' + Object.keys(hv).length + '/' + uas.length + ', ' + miss + ' failed' };
+}
+/** node scripts/market/optfeat.mjs [--bundle relay.json.gz] [--out market/data/optfeat.json] [--ledger market/data/optledger.json] */
+async function main() {
+  const out = path.resolve(ROOT, argOf('--out', 'market/data/optfeat.json')), ledPath = path.resolve(ROOT, argOf('--ledger', 'market/data/optledger.json'));
+  const bf = argOf('--bundle', null);
+  if (bf) {
+    const b = readBundle(bf), s = fromBundle(b);
+    if (!s) throw new Error('the relay file carries no usable option read (or is older than five days)');
+    save(out, ledPath, s.date, s.L, s.closes, s.hv, 'Altis relay ' + b.at + ', HV for ' + Object.keys(s.hv).length);
+    return;
+  }
+  const s = await fromTsetmc(ledPath);
+  save(out, ledPath, s.date, s.L, s.closes, s.hv, s.by);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error('optfeat failed: ' + (e.message || e)); process.exit(1); });

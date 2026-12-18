@@ -148,6 +148,22 @@ if (dJ != null) {
   ok(!OP.el.innerHTML.includes('اسپرد صعودی با اختیار خرید ·'), 'option order: an entry from an earlier session is not shown');
   OP = opage(led); OP.w.MarketForecast._s.tab = 'more'; OP.w.MarketForecast._s.more = 'opt'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
   ok(OP.el.innerHTML.includes('در حال آزمون') && OP.el.innerHTML.includes('از 30') && OP.el.innerHTML.includes('کانورژن'), '«بیشتر» → options: each strategy\'s record against the 30-position, 3-expiry bar');
+  // a beginner reads each order in plain words; rows that differ only in strike are one card with the others listed under it
+  const cc = JSON.parse(JSON.stringify(led)); cc.stats.CoveredCall = { n: 2747, expiries: 300, mean: 0.128, hit: 0.67, posExp: 208, status: 'passed' };
+  const nCC = cc.open.filter((e) => e.k === 'CoveredCall').length;
+  OP = opage(cc); OP.w.MarketForecast._s.tab = 'sig'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  const hc = OP.el.innerHTML;
+  ok(nCC > 1 && hc.includes('به زبان ساده') && hc.includes('از شما خریده می‌شود') && hc.includes('اگر کمتر باشد') && hc.includes('یکی را انتخاب کنید') && hc.includes('اختیار معامله را نمی‌شناسید') &&
+    (hc.match(/class="fcpanel optord"/g) || []).length === 1, 'option order: covered call in plain words, the two cases at expiry, one card for one underlying and expiry');
+  // the order is for the first session after the recorded one only
+  const opAt = (L, a) => { const P = opage(L); P.api.asOf = () => a; return P; };
+  for (const [a, want, why] of [[{ jdate: '1405/09/28', open: true }, true, 'during the next session'], [{ jdate: '1405/09/28', open: false }, false, 'after the next session closed'], [{ jdate: '1405/09/29', open: true }, false, 'a later session'], [{ jdate: '1405/09/25', open: false }, true, 'the evening of the recorded session']]) {
+    OP = opAt(cc, a); OP.w.MarketForecast._s.tab = 'sig'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+    ok(OP.el.innerHTML.includes('class="fcpanel optord"') === want, 'option order ' + (want ? 'shown' : 'not shown') + ' ' + why);
+  }
+  const ending = JSON.parse(JSON.stringify(cc)); ending.open.forEach((e) => { e.end = '20261219'; });
+  OP = opAt(ending, { jdate: '1405/09/25', open: false }); OP.w.MarketForecast._s.tab = 'sig'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
+  ok(!OP.el.innerHTML.includes('class="fcpanel optord"'), 'option order: a contract that expires by the entry session is not an order');
   // a strategy that passed only the historical test on past TSETMC prices (scripts/market/optback.mjs) still gives the day's order
   const { combine, summary } = await import('../../scripts/market/optledger.mjs');
   const hist = JSON.parse(JSON.stringify(led));
