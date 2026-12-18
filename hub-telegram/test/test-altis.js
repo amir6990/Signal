@@ -1,0 +1,86 @@
+'use strict';
+/* Altis bot test (no network): the bot reads the same Altis files the app shows (market/data), shows orders only while they are valid,
+   lists sells only on their day, sends each event once, and keeps working when Finance Hub fails. */
+const fs = require('fs'), os = require('os'), path = require('path');
+const AL = require('../altis'), bot = require('../bot'), J = require('../../market/jcal.js');
+let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n, x === undefined ? '' : x); } };
+const DATA = path.resolve(__dirname, '../../market/data');
+// a Tehran wall-clock time -> ms
+const teh = (ymd, hh, mm) => Date.UTC(Math.floor(ymd / 1e4), Math.floor(ymd / 100) % 100 - 1, ymd % 100, hh, mm || 0) - 210 * 6e4;
+const gOf = jdn => J.toG(jdn);
+
+(async () => {
+  const A = await AL.load({ altisDir: DATA });
+  ok('loads forecast.json from the Altis data folder', A.F && Array.isArray(A.F.orders) && A.F.src && A.F.src.desk, A.err);
+  const F = A.F, D = J.jd(F.src.desk.dataThrough), NX = J.nextTrading(D), buys = F.orders.filter(o => o.kind === 'buy');
+
+  // 1) the buy list is an order only for the session after its data date, until the close
+  const inSess = teh(gOf(NX), 10, 0), afterClose = teh(gOf(NX), 13, 0), dayAfter = teh(gOf(J.nextTrading(NX)), 10, 0);
+  ok('desk live on its data day', AL.deskLive(F, teh(gOf(D), 20, 0)));
+  ok('desk live in the next session before the close', AL.deskLive(F, inSess));
+  ok('desk not live after that session closes', !AL.deskLive(F, afterClose));
+  ok('desk not live a session later', !AL.deskLive(F, dayAfter));
+  ok('live orders = buys + alloc while live', AL.liveOrders(F, inSess).length === F.orders.length);
+  ok('only the allocation rule once the session passed', AL.liveOrders(F, dayAfter).every(o => o.kind === 'alloc'));
+
+  const s1 = AL.signals(A, [], inSess);
+  ok('/signals lists buy orders with entry range and sell rule', buys.length === 0 || (s1.includes('خرید ' + buys.sort((a, b) => a.rank - b.rank)[0].sym) && s1.includes('بازهٔ ورود') && s1.includes('پایانی جلسهٔ')), s1.slice(0, 300));
+  ok('/signals never promises profit', /تضمین نمی‌کند/.test(s1) && !/سود تضمینی (است|دارد)/.test(s1));
+  const s2 = AL.signals(A, [], dayAfter);
+  ok('stale buy list is not shown as orders', /گذشته است/.test(s2) && !/🟢 <b>خرید /.test(s2), s2.slice(0, 300));
+
+  // 2) sells: only on their day; positions held before that are a summary, not an order
+  const op = (F.opens || [])[0];
+  if (op) {
+    let e = J.nextTrading(J.jd(op.date)), x = e; for (let k = 0; k < (op.horizon || 10); k++) x = J.nextTrading(x);
+    const exitDay = teh(gOf(x), 9, 30), mid = teh(gOf(J.nextTrading(e)), 9, 30);
+    ok('a sell is due on the horizon-th session after entry', AL.exitsDue(F, exitDay).some(r => r.sym === op.sym && r.due));
+    ok('no sell due while held', AL.exitsDue(F, mid).every(r => !r.due) && AL.exitsDue(F, mid).length > 0);
+    ok('/signals shows held positions as a summary, not as sell orders', /در حال نگه‌داری/.test(AL.signals(A, [], mid)) && !/🔴 <b>فروش /.test(AL.signals(A, [], mid)));
+    const due0 = AL.exitsDue(F, exitDay).filter(r => r.due)[0]; ok('/signals shows the sell on its day', due0 && AL.signals(A, [], exitDay).includes('🔴 <b>فروش ' + due0.sym) && AL.signalOne(A, op.sym, exitDay).includes('🔴 <b>فروش ' + op.sym));
+    const st = {}, ev1 = AL.detect(A, st, exitDay), ev2 = AL.detect(A, st, exitDay + 6e5);
+    ok('sell-day event sent once', ev1.some(v => /^altis:exits:/.test(v.id) && v.type === 'sell') && !ev2.some(v => /^altis:exits:/.test(v.id)), ev1.map(v => v.id));
+    ok('no sell event after the close', !AL.detect(A, {}, teh(gOf(x), 13, 0)).some(v => /^altis:exits:/.test(v.id)));
+    ok('nothing after the horizon', AL.exitsDue(F, teh(gOf(J.nextTrading(x)), 9, 30)).every(r => r.sym !== op.sym || r.date !== op.date));
+  }
+
+  // 3) events: a new buy list once, stale data once per data date
+  const st = {}, e1 = AL.detect(A, st, inSess), e2 = AL.detect(A, st, inSess + 6e5);
+  ok('new buy list sent once while live', buys.length === 0 || (e1.some(v => v.id === 'altis:list:' + F.src.desk.dataThrough && v.type === 'buy') && !e2.some(v => /^altis:list:/.test(v.id))));
+  ok('no buy-list event once the session passed', !AL.detect(A, {}, dayAfter).some(v => /^altis:list:/.test(v.id)));
+  let k = NX; for (let i = 0; i < 2; i++) k = J.nextTrading(k); while (!J.trading(k)) k++;
+  const late = teh(gOf(k), 10, 0), s3 = {}, x1 = AL.detect(A, s3, late), x2 = AL.detect(A, s3, late + 36e5);
+  ok('stale data warned once when two finished sessions are missing', x1.some(v => /^altis:stale:/.test(v.id) && v.type === 'data') && !x2.some(v => /^altis:stale:/.test(v.id)), x1.map(v => v.id));
+  ok('no stale warning one session after the data date', !AL.detect(A, {}, teh(gOf(J.nextTrading(NX)), 10, 0)).some(v => /^altis:stale:/.test(v.id)));
+
+  // 4) options: orders only from a passed strategy, for the latest recorded session, until the next close
+  const L0 = A.L || { stats: {} }, pk = Object.keys(L0.stats || {}).find(q => L0.stats[q].status === 'passed') || 'CoveredCall';
+  const L = { asOf: 20261216, stats: Object.assign({}, L0.stats, { [pk]: Object.assign({}, (L0.stats || {})[pk], { status: 'passed', n: 40, expiries: 5, mean: 0.05, hit: 0.7 }) }),
+    open: [{ k: pk, d: 20261216, uaS: 'فملی', size: 1000, s: ['ضملی1001'], t: ['C'], K: [30000], end: 20270120, o: [['base', 'buy', 28700], [0, 'sell', 900]], mx: 2200, ml: -27800 }] };
+  const A2 = Object.assign({}, A, { L }), oIn = teh(20261219, 9, 0), oOut = teh(20261220, 9, 0);
+  ok('option order shown while live', AL.optOrders(L, oIn).length === 1 && AL.options(A2, oIn).includes('ضملی1001'));
+  ok('option order gone after the next session', AL.optOrders(L, oOut).length === 0);
+  ok('failed strategy gives no order', AL.optOrders(Object.assign({}, L, { stats: { [pk]: { status: 'failed' } } }), oIn).length === 0);
+  const os1 = {}; ok('option event once', AL.detect(A2, os1, oIn).some(v => v.id === 'altis:opt:20261216') && !AL.detect(A2, os1, oIn + 6e5).some(v => /^altis:opt:/.test(v.id)));
+  ok('option steps say buy/sell, price limit and expiry', /بخرید: سهم پایه فملی/.test(AL.options(A2, oIn)) && /بفروشید: ضملی1001/.test(AL.options(A2, oIn)) && /سررسید/.test(AL.options(A2, oIn)));
+
+  // 5) other commands
+  const fs1 = (F.fc || []).find(r => r.fam === 'stock');
+  ok('/fc SYMBOL shows that asset', fs1 && AL.fc(A, [fs1.sym]).includes('پیش‌بینی ' + fs1.sym));
+  ok('/fc home shows index and gold/fx', /شاخص/.test(AL.fc(A, [])) && /طلا/.test(AL.fc(A, [])));
+  ok('/queue and /queue sq', /صف خرید/.test(AL.queue(A, [])) && /صف فروش/.test(AL.queue(A, ['sq'])));
+  ok('/index shows correction probabilities', /احتمال اصلاح/.test(AL.index(A)) || !(F.risk && F.risk.cells));
+  ok('/bonds without a cloud bond file says why', /TSETMC/.test(AL.bonds(Object.assign({}, A, { B: null }), inSess)));
+  ok('/bonds with a file lists yields', /ytm|٪/.test(AL.bonds(Object.assign({}, A, { B: { session: { date: 20261216, jdate: '1405/09/25' }, akhza: [{ sym: 'اخزا123', mat: '1406/05/20', days: 240, ytm: 0.31 }] } }), inSess)));
+
+  // 6) the bot: Altis commands answer; a Finance Hub failure no longer stops the cycle
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'altisbot-')), cfg = Object.assign(bot.loadConfig(path.join(dir, 'none.json')), { token: '1:x', stateFile: path.join(dir, 'state.json'), altisDir: DATA, allowedChatIds: ['7'], codalWatch: false, apiBase: 'http://127.0.0.1:9' });
+  const st6 = bot.loadState(cfg), msg = t => ({ chat: { id: 7 }, text: t });
+  let r; try { r = await bot.cycle(cfg, st6, { refresh: async () => { throw new Error('hub down'); }, altis: async () => A }); } catch (e) { r = e; }
+  ok('cycle survives a Finance Hub failure', r && r.S && r.S.hubOk === false && r.S.altis === A, r && r.message);
+  for (const c of ['/signals', '/fc', '/queue', '/index', '/options', '/bonds', '/status', '/help', '/hub']) { const t = await bot.onMessage(cfg, st6, r.S, msg(c)); ok(c + ' answers', typeof t === 'string' && t.length > 20 && !/^خطا/.test(t), t && t.slice(0, 120)); }
+  ok('/status names the Altis data date', (await bot.onMessage(cfg, st6, r.S, msg('/status'))).includes(F.src.desk.dataThrough));
+  ok('state holds no token', !fs.readFileSync(cfg.stateFile, 'utf8').includes('1:x'));
+
+  console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
