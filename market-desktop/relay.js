@@ -66,6 +66,19 @@ function parseTgju(j) {
   return [...m.entries()].sort((a, b) => a[0] - b[0]);
 }
 const validCode = (c) => /^\d{5,25}$/.test(String(c));
+// whole days from one yyyymmdd date to another
+function daysBetween(a, b) {
+  const d = (x) => Date.UTC(Math.floor(x / 10000), Math.floor(x / 100) % 100 - 1, x % 100);
+  return Math.round((d(Number(b)) - d(Number(a))) / 864e5);
+}
+/* how many daily rows to ask for each name. The cloud engine already holds every session up to `last` (codes.json, written by
+ * market-engine.yml), so only the sessions after it are new. Calendar days are never fewer than sessions, and 5 more rows
+ * overlap what the engine holds, so its check that the stored history did not change still has rows to compare.
+ * Without `last` (codes.json not read) the full 60 are asked, as before. */
+function depthFor(last, session) {
+  if (!(Number(last) > 19000000) || !(Number(session) > 19000000)) return 60;
+  return Math.max(10, Math.min(60, daysBetween(last, session) + 5));
+}
 
 /* create({fetch, dir, version, safe, now, gap, workers, log, onChange}) → {start, stop, cycle, readNow, sendNow, setToken, clearToken, hasToken, status}
  * fetch(url, {method, headers, body, signal}) → a WHATWG Response (Electron net.fetch in the app, a fake in the tests)
@@ -77,9 +90,15 @@ function create(opt) {
   const log = opt.log || (() => {});
   const onChange = opt.onChange || (() => {});
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const TFILE = path.join(dir, 'token.bin'), SFILE = path.join(dir, 'status.json');
+  const TFILE = path.join(dir, 'token.bin'), SFILE = path.join(dir, 'status.json'), PFILE = path.join(dir, 'part.json');
   let S = {}; try { S = JSON.parse(fs.readFileSync(SFILE, 'utf8')) || {}; } catch (e) { S = {}; }
   let busy = null, timer = null;
+  // what is being read right now, for the progress window and the taskbar: { market: {...}, back: {...} } (in memory only)
+  const P = {};
+  function prog(job, x) {
+    P[job] = Object.assign(P[job] || {}, x, { t: now() });
+    try { (opt.onProgress || (() => {}))(JSON.parse(JSON.stringify(P))); } catch (e) { /* the window is optional */ }
+  }
   function save() { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(SFILE + '.tmp', JSON.stringify(S)); fs.renameSync(SFILE + '.tmp', SFILE); } catch (e) { /* read-only profile */ } onChange(); }
 
   async function fetchAs(url, headers, ms, tries, kind) {
@@ -96,7 +115,7 @@ function create(opt) {
   const get = (url, headers, ms, tries) => fetchAs(url, headers, ms, tries, 'json');
   const getText = (url, headers, ms, tries) => fetchAs(url, headers, ms, tries, 'text');
   // past option prices for the historical test (opthist.js); it reads only after the market read and the send of each cycle
-  const hist = OptHist.create({ get, getText, dir, now, gap: GAP, workers: opt.workers, maxMs: opt.histMs, log });
+  const hist = OptHist.create({ get, getText, dir, now, gap: GAP, workers: opt.workers, maxMs: opt.histMs, log, onProgress: (x) => prog('back', x) });
 
   // ---- the token ----
   function hasToken() { return fs.existsSync(TFILE); }
@@ -126,15 +145,15 @@ function create(opt) {
 
   // ---- what to read ----
   async function codes() {
-    const out = new Set(); let from = [];
-    try { const j = await get(CODES_URL, {}, 60e3, 2); for (const c of j.codes || []) if (validCode(c)) out.add(String(c)); if (out.size) from.push('market-state'); } catch (e) { log('codes.json: ' + e.message); }
+    const out = new Set(); let from = [], last = null;
+    try { const j = await get(CODES_URL, {}, 60e3, 2); for (const c of j.codes || []) if (validCode(c)) out.add(String(c)); if (out.size) { from.push('market-state'); last = Number(j.last) > 19000000 ? Number(j.last) : null; } } catch (e) { log('codes.json: ' + e.message); }
     try {
       const j = await get(ALL_URL, {}, 60e3, 2), ki = (j.k || []).indexOf('ins');
       if (ki >= 0) { const b = out.size; for (const r of j.r || []) if (validCode(r[ki])) out.add(String(r[ki])); if (out.size > b) from.push('all.json'); }
     } catch (e) { log('all.json: ' + e.message); }
     const cache = path.join(dir, 'codes.json');
-    if (out.size) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache, JSON.stringify([...out])); } catch (e) { /* */ } return { codes: [...out], from: from.join('+') }; }
-    try { return { codes: JSON.parse(fs.readFileSync(cache, 'utf8')), from: 'cache' }; } catch (e) { throw new Error('فهرست نمادها دریافت نشد'); }
+    if (out.size) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache, JSON.stringify([...out])); } catch (e) { /* */ } return { codes: [...out], from: from.join('+'), last }; }
+    try { return { codes: JSON.parse(fs.readFileSync(cache, 'utf8')), from: 'cache', last: null }; } catch (e) { throw new Error('فهرست نمادها دریافت نشد'); }
   }
 
   // ---- one full read on this computer ----
@@ -143,30 +162,45 @@ function create(opt) {
     const session = n(ov && ov.marketOverview && ov.marketOverview.marketActivityDEven) || 0;
     if (!session) throw new Error('TSETMC تاریخ آخرین جلسه را نداد');
     const tn = tehran(now());
-    if (session === tn.ymd && tn.min < CLOSED) return { skipped: 'جلسهٔ امروز هنوز بسته نشده است (بعد از ساعت ۱۳ خوانده می‌شود)', session };
+    const skip = (why) => { prog('market', { step: 'skipped', why, session, finishedAt: now() }); return { skipped: why, session }; };
+    if (session === tn.ymd && tn.min < CLOSED) return skip('جلسهٔ امروز هنوز بسته نشده است (بعد از ساعت ۱۳ خوانده می‌شود)');
     const prev = S.read || {};
     // a read by a version without the option watch (no options count) is read again, so the options reach the cloud the same day
-    if (prev.session === session && prev.complete && prev.options != null) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده شده است', session };
-    const { codes: list, from } = await codes();
-    const px = {}, fail = {}; let i = 0;
+    if (prev.session === session && prev.complete && prev.options != null) return skip('جلسهٔ ' + session + ' قبلاً کامل خوانده شده است');
+    const { codes: list, from, last } = await codes();
+    const depth = depthFor(last, session);
+    // names an earlier read of this same session already got (part.json) are kept and not read again: a read that was cut
+    // short, or that missed some names, goes on with the names still missing
+    let part = null; try { part = JSON.parse(fs.readFileSync(PFILE, 'utf8')); } catch (e) { part = null; }
+    const px = (part && part.session === session && part.px && typeof part.px === 'object') ? part.px : {}, fail = {};
+    const todo = list.filter((c) => !px[c]), kept = list.length - todo.length;
+    const savePart = () => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(PFILE + '.tmp', JSON.stringify({ session, px })); fs.renameSync(PFILE + '.tmp', PFILE); } catch (e) { /* read-only profile */ } };
+    prog('market', { step: 'names', session, of: list.length, kept, done: kept, failed: 0, depth, panelLast: last, startedAt: now(), finishedAt: null, result: null });
+    let i = 0, read = 0;
     const work = async () => {
-      while (i < list.length) {
-        const c = list[i++];
-        try { const r = parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + c + '/60', HDR_TSE, 30e3, 3)); if (r.length) px[c] = r; }
+      while (i < todo.length) {
+        const c = todo[i++];
+        try { const r = parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + c + '/' + depth, HDR_TSE, 30e3, 3)); if (r.length) px[c] = r; }
         catch (e) { fail[c] = String(e && e.message || e).slice(0, 100); }
+        read++; prog('market', { done: kept + read, failed: Object.keys(fail).length });
+        if (read % 50 === 0) savePart();
         if (GAP) await sleep(GAP);
       }
     };
     await Promise.all(Array.from({ length: opt.workers || 2 }, work));
+    savePart();
+    prog('market', { step: 'index' });
     let index = [], indexErr = null;
     try { index = parseIndex(await get(TSE + 'Index/GetIndexB2History/32097828799138957', HDR_TSE, 60e3, 3)); } catch (e) { indexErr = String(e.message || e); }
     const tgju = {}, tgjuErr = {};
+    prog('market', { step: 'ref' });
     for (const k of TGJU_KEYS) {
       let rows = [];
       for (const base of TGJU) { try { rows = parseTgju(await get(base + encodeURIComponent(k) + '?lang=fa&order_dir=desc&start=0&length=400', HDR_TGJU, 40e3, 1)); if (rows.length) break; } catch (e) { tgjuErr[k] = String(e.message || e).slice(0, 100); } }
       if (rows.length) { tgju[k] = rows; delete tgjuErr[k]; }
     }
     // the option market watch and the closes of underlyings the read above did not cover (for the option record)
+    prog('market', { step: 'options' });
     const optRead = { k: OPT_K, rows: [], ua: {}, err: null };
     try { optRead.rows = trimOpt(await get(TSE + 'Instrument/GetInstrumentOptionMarketWatch/0', HDR_TSE, 60e3, 2)); } catch (e) { optRead.err = String(e.message || e).slice(0, 100); }
     const ui = OPT_K.indexOf('uaInsCode');
@@ -174,12 +208,13 @@ function create(opt) {
       try { const r = parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + u + '/60', HDR_TSE, 30e3, 2)); if (r.length) optRead.ua[u] = r.map((y) => [y[0], y[4]]); } catch (e) { /* the record skips it */ }
       if (GAP) await sleep(GAP);
     }
-    const atLast = Object.values(px).filter((r) => r[r.length - 1][0] === session).length;
-    const b = { v: 1, by: 'altis', app: opt.version || null, at: new Date(now()).toISOString(), session, codesFrom: from, asked: list.length, ok: Object.keys(px).length, failed: Object.keys(fail).length, atSession: atLast, k: K, px, fail, index, indexErr, tgju, tgjuErr, opt: optRead };
+    const okN = list.filter((c) => px[c]).length, atLast = list.filter((c) => px[c] && px[c][px[c].length - 1][0] === session).length;
+    const b = { v: 1, by: 'altis', app: opt.version || null, at: new Date(now()).toISOString(), session, codesFrom: from, asked: list.length, ok: okN, failed: Object.keys(fail).length, atSession: atLast, depth, kept, k: K, px, fail, index, indexErr, tgju, tgjuErr, opt: optRead };
     const name = 'relay-' + session + '-' + new Date(now()).toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json.gz';
     fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), zlib.gzipSync(JSON.stringify(b)));
     for (const f of fs.readdirSync(dir).filter((f) => /^relay-\d{8}-.*\.json\.gz$/.test(f)).sort().slice(0, -10)) { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* */ } }
-    S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length, options: optRead.rows.length };
+    S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length, options: optRead.rows.length, depth, kept, panelLast: last };
+    prog('market', { step: 'read', finishedAt: now() });
     if (optRead.rows.length) { try { fs.writeFileSync(path.join(dir, 'optwatch.json'), JSON.stringify({ session, rows: optRead.rows })); } catch (e) { /* */ } }
     S.pending = name; save();
     return { read: S.read };
@@ -206,21 +241,26 @@ function create(opt) {
   async function send() {
     if (!S.pending) return { skipped: 'چیزی برای فرستادن نیست' };
     const file = path.join(dir, S.pending); if (!fs.existsSync(file)) { S.pending = null; save(); return { skipped: 'فایل پیدا نشد' }; }
+    prog('market', { step: 'send' });
     await upload(S.pending, 'relay');
     // ask the cloud engine to run now; a token without the Actions permission only means the next scheduled run picks it up
     const started = await dispatch('market-engine.yml', { via: 'altis-relay' });
     S.sent = { at: new Date(now()).toISOString(), asset: S.pending, session: S.read && S.read.session, engineStarted: started };
     S.pending = null; S.sendErr = null; save();
+    prog('market', { step: 'sent', finishedAt: now() });
     return { sent: S.sent };
   }
 
   // ---- past option prices: read a part each cycle (resumable); when the read is complete, send it and start the cloud test ----
   async function readBack() {
     let w = null; try { w = JSON.parse(fs.readFileSync(path.join(dir, 'optwatch.json'), 'utf8')); } catch (e) { /* none yet */ }
-    if (!w || !w.rows || !w.rows.length) return { backSkipped: 'دیده‌بان اختیار معامله هنوز خوانده نشده است' };
+    const skip = (why) => { prog('back', { step: 'skipped', why, finishedAt: now() }); return { backSkipped: why }; };
+    if (!w || !w.rows || !w.rows.length) return skip('دیده‌بان اختیار معامله هنوز خوانده نشده است');
     const prev = S.back || {};
-    if (prev.session === w.session && prev.done && prev.file) return { backSkipped: 'تاریخچهٔ جلسهٔ ' + w.session + ' قبلاً خوانده شده است' };
+    if (prev.session === w.session && prev.done && prev.file) return skip('تاریخچهٔ جلسهٔ ' + w.session + ' قبلاً خوانده شده است');
+    prog('back', { step: 'start', session: w.session, startedAt: now(), finishedAt: null, done: 0, of: 0 });
     const st = await hist.run(w.rows, OPT_K, w.session);
+    prog('back', { step: st.done ? 'read' : 'paused', finishedAt: now() });
     S.back = Object.assign({}, st, { file: null });
     if (st.done) { const f = hist.write(opt.version); S.back.file = f.name; S.backPending = f.name; }
     save();
@@ -229,10 +269,12 @@ function create(opt) {
   async function sendBack() {
     if (!S.backPending) return { backSkipped: 'چیزی برای فرستادن نیست' };
     if (!fs.existsSync(path.join(dir, S.backPending))) { S.backPending = null; save(); return { backSkipped: 'فایل پیدا نشد' }; }
+    prog('back', { step: 'send' });
     await upload(S.backPending, 'optback');
     const started = await dispatch('opt-back.yml');
     S.backSent = { at: new Date(now()).toISOString(), asset: S.backPending, testStarted: started };
     S.backPending = null; S.backSendErr = null; save();
+    prog('back', { step: 'sent', finishedAt: now() });
     return { backSent: S.backSent };
   }
 
@@ -244,14 +286,14 @@ function create(opt) {
       const out = {};
       if (!hasToken()) { S.why = 'توکن ثبت نشده است'; save(); return out; }
       try { Object.assign(out, await readMarket()); S.readErr = null; }
-      catch (e) { S.readErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.readErr = S.readErr.why; }
+      catch (e) { S.readErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.readErr = S.readErr.why; prog('market', { step: 'error', why: S.readErr.why, finishedAt: now() }); }
       try { if (S.pending) Object.assign(out, await send()); }
-      catch (e) { S.sendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.sendErr = S.sendErr.why; }
+      catch (e) { S.sendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.sendErr = S.sendErr.why; prog('market', { step: 'error', why: S.sendErr.why, finishedAt: now() }); }
       if (withHistory) {
         try { Object.assign(out, await readBack()); S.backErr = null; }
-        catch (e) { S.backErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.backErr = S.backErr.why; }
+        catch (e) { S.backErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.backErr = S.backErr.why; prog('back', { step: 'error', why: S.backErr.why, finishedAt: now() }); }
         try { if (S.backPending) Object.assign(out, await sendBack()); }
-        catch (e) { S.backSendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.backSendErr = S.backSendErr.why; }
+        catch (e) { S.backSendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.backSendErr = S.backSendErr.why; prog('back', { step: 'error', why: S.backSendErr.why, finishedAt: now() }); }
       }
       S.why = null; save(); return out;
     })().finally(() => { busy = null; });
@@ -259,7 +301,7 @@ function create(opt) {
   }
   function start() { stop(); timer = setTimeout(function tick() { cycle().catch(() => {}); timer = setTimeout(tick, 30 * 60e3); }, opt.firstDelay == null ? 90e3 : opt.firstDelay); }
   function stop() { clearTimeout(timer); timer = null; }
-  function status() { return Object.assign({ token: hasToken(), busy: !!busy }, JSON.parse(JSON.stringify(S))); }
+  function status() { return Object.assign({ token: hasToken(), busy: !!busy }, JSON.parse(JSON.stringify(S)), { progress: JSON.parse(JSON.stringify(P)) }); }
   // the menu's «history now»: one part of the past-price read, then the send when it is complete
   function backNow() {
     if (busy) return busy;
@@ -267,9 +309,9 @@ function create(opt) {
       if (!hasToken()) throw new Error('توکن GitHub ثبت نشده است');
       const out = {};
       try { Object.assign(out, await readBack()); S.backErr = null; }
-      catch (e) { S.backErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; save(); throw e; }
+      catch (e) { S.backErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; prog('back', { step: 'error', why: S.backErr.why, finishedAt: now() }); save(); throw e; }
       try { if (S.backPending) Object.assign(out, await sendBack()); }
-      catch (e) { S.backSendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; save(); throw e; }
+      catch (e) { S.backSendErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; prog('back', { step: 'error', why: S.backSendErr.why, finishedAt: now() }); save(); throw e; }
       save(); return out;
     })().finally(() => { busy = null; });
     return busy;
@@ -277,4 +319,4 @@ function create(opt) {
   return { start, stop, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, _codes: codes };
 }
 
-module.exports = { create, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO };
+module.exports = { create, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO, depthFor, daysBetween };

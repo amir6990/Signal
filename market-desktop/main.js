@@ -32,6 +32,7 @@ let history = null;
 let awake = null;
 let relay = null;
 let tokenWin = null;
+let progWin = null;
 
 // ---- window size and place survive a restart ----
 const WFILE = () => path.join(app.getPath('userData'), 'window.json');
@@ -120,6 +121,7 @@ function buildMenu() {
         { label: 'ثبت توکن GitHub…', click: () => relayToken() },
         { label: 'خواندن و فرستادن همین حالا', click: () => relayNow() },
         { label: 'خواندن تاریخچهٔ اختیار معامله و فرستادن', click: () => relayBack() },
+        { label: 'پیشرفت خواندن', click: () => relayProgress() },
         { label: 'وضعیت', click: () => relayInfo() },
         { label: 'پاک کردن توکن', click: () => relayClear() }
       ] },
@@ -250,7 +252,12 @@ function setupRelay() {
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
     dir: path.join(app.getPath('userData'), 'relay'),
     version: app.getVersion(),
-    safe: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) }
+    safe: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) },
+    onProgress: relayShown
+  });
+  ipcMain.handle('relay:progress', (e) => {
+    if (!progWin || progWin.isDestroyed() || e.sender !== progWin.webContents) return null;
+    return relay.status();
   });
   ipcMain.handle('relay:token', (e, t) => {
     if (!tokenWin || tokenWin.isDestroyed() || e.sender !== tokenWin.webContents) return { ok: false, why: 'نامعتبر' };
@@ -268,10 +275,33 @@ function relayToken() {
   tokenWin.on('closed', () => { tokenWin = null; });
   tokenWin.loadFile(path.join(__dirname, 'relay-token.html')).catch(() => {});
 }
+// the taskbar button shows how much of the market read (or of the option history) is done; the Codal history keeps it while it runs
+const RELAY_BUSY = { names: 1, index: 1, ref: 1, options: 1, send: 1, start: 1, search: 1, rows: 1, check: 1 };
+function relayShown(p) {
+  if (!win || win.isDestroyed()) return;
+  if (history) { const h = history.status(); if (h.on && h.phase !== 'done') return; }
+  const m = p && p.market, b = p && p.back;
+  const job = m && RELAY_BUSY[m.step] ? m : b && RELAY_BUSY[b.step] ? b : null;
+  if (!job) { win.setProgressBar(-1); return; }
+  win.setProgressBar(job.of > 0 && (job.step === 'names' || job.step === 'search' || job.step === 'rows') ? Math.max(0.01, Math.min(1, job.done / job.of)) : 2, { mode: job.of > 0 ? 'normal' : 'indeterminate' });
+}
+function relayProgress() {
+  if (progWin && !progWin.isDestroyed()) { progWin.focus(); return; }
+  progWin = new BrowserWindow({ width: 520, height: 640, parent: win && !win.isDestroyed() ? win : undefined, modal: false, title: TITLE, backgroundColor: BG, autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'relay-preload.js') } });
+  progWin.setMenu(null);
+  progWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  progWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  progWin.on('closed', () => { progWin = null; });
+  progWin.loadFile(path.join(__dirname, 'relay-progress.html')).catch(() => {});
+}
 function relayText(s) {
   const L = [s.token ? 'توکن: ثبت شده' : 'توکن: ثبت نشده (از همین منو «ثبت توکن GitHub…»)'];
   if (s.busy) L.push('همین حالا در حال خواندن یا فرستادن است.');
-  if (s.read) L.push('آخرین خواندن: جلسهٔ ' + s.read.session + ' · ' + s.read.ok + ' از ' + s.read.asked + ' نماد' + (s.read.failed ? ' (' + s.read.failed + ' نماد باز نشد)' : '') + ' · ' + s.read.at);
+  if (s.read) L.push('آخرین خواندن: جلسهٔ ' + s.read.session + ' · ' + s.read.ok + ' از ' + s.read.asked + ' نماد' + (s.read.failed ? ' (' + s.read.failed + ' نماد باز نشد)' : '') + ' · ' + s.read.at +
+    (s.read.depth ? ' · فقط ' + s.read.depth + ' جلسهٔ آخر هر نماد' + (s.read.panelLast ? ' (Altis تا ' + s.read.panelLast + ' را دارد)' : '') : '') + (s.read.kept ? ' · ' + s.read.kept + ' نماد از خواندن قبلی نگه داشته شد' : ''));
+  const pm = s.progress && s.progress.market;
+  if (s.busy && pm && pm.step === 'names' && pm.of) L.push('خواندن همین حالا: ' + pm.done + ' از ' + pm.of + ' نماد (' + Math.floor(pm.done / pm.of * 100) + '٪)');
   if (s.readErr) L.push('خطای خواندن (' + s.readErr.at + '): ' + s.readErr.why);
   if (s.pending) L.push('در انتظار فرستادن: ' + s.pending);
   if (s.sent) L.push('آخرین فرستادن: جلسهٔ ' + s.sent.session + ' · ' + s.sent.at + (s.sent.engineStarted ? ' · موتور ابری شروع شد' : ''));
@@ -299,6 +329,7 @@ function relayInfo() {
 function relayNow() {
   if (!relay) return;
   if (!relay.hasToken()) return relayToken();
+  relayProgress();
   relay.cycle({ history: false }).then((r) => {
     const s = relay.status(), bad = r.readErr || r.sendErr;
     dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: bad ? 'warning' : 'info', title: TITLE,
@@ -309,7 +340,8 @@ function relayBack() {
   if (!relay) return;
   if (!relay.hasToken()) return relayToken();
   dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'info', title: TITLE, message: 'خواندن تاریخچهٔ اختیار معامله شروع شد.',
-    detail: 'هر بار تا ۲۵ دقیقه می‌خواند و دفعهٔ بعد از همان‌جا ادامه می‌دهد. پیشرفت در «وضعیت» دیده می‌شود. وقتی کامل شد، خودش فایل را می‌فرستد و آزمون ابری را شروع می‌کند. برنامه هر ۳۰ دقیقه هم خودش ادامه می‌دهد.' }).catch(() => {});
+    detail: 'هر بار تا ۲۵ دقیقه می‌خواند و دفعهٔ بعد از همان‌جا ادامه می‌دهد. پیشرفت در پنجرهٔ «پیشرفت خواندن» دیده می‌شود. وقتی کامل شد، خودش فایل را می‌فرستد و آزمون ابری را شروع می‌کند. برنامه هر ۳۰ دقیقه هم خودش ادامه می‌دهد.' }).catch(() => {});
+  relayProgress();
   relay.backNow().then((r) => {
     const s = relay.status(), done = r.backSent || (r.back && r.back.done);
     dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'info', title: TITLE,

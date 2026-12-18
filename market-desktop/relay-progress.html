@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Altis · پیشرفت خواندن داده</title>
+<style>
+  body { margin: 0; padding: 18px 22px; background: #03060d; color: #dbe4f3; font: 14px/1.8 Tahoma, 'Segoe UI', sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 4px; color: #fff; }
+  h2 { font-size: 14px; margin: 0 0 6px; color: #cfe0ff; }
+  .card { border: 1px solid #1a2740; background: #070d19; border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+  .bar { height: 12px; border-radius: 6px; background: #0e1a2e; overflow: hidden; margin: 6px 0 4px; }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f6fe0, #4fa3ff); transition: width .4s; }
+  .big { font-size: 22px; color: #fff; font-weight: bold; }
+  .row { display: flex; justify-content: space-between; gap: 10px; color: #a9b6cc; }
+  .row b { color: #fff; font-weight: normal; }
+  p { color: #a9b6cc; margin: 3px 0; }
+  .bad { color: #ff8a8a; } .good { color: #7ee2a8; } .muted { color: #6f7f99; }
+  button { margin-top: 12px; padding: 7px 16px; border-radius: 6px; border: 1px solid #22314d; background: transparent; color: #a9b6cc; font: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>پیشرفت خواندن و فرستادن داده</h1>
+<p class="muted" id="now">—</p>
+<div class="card" id="market"></div>
+<div class="card" id="back"></div>
+<button id="close">بستن</button>
+<script src="relay-progress.js"></script>
+</body>
+</html>

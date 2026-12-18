@@ -26,6 +26,7 @@ const zlib = require('zlib');
 const TSE = 'https://cdn.tsetmc.com/api/';
 const OLD = 'https://old.tsetmc.com/tsev2/data/';
 const CHECK_N = 30;               // contracts read from both sources for the comparison
+const SEARCH_DAYS = 30;           // a series prefix searched without an error is searched again only after this many days
 const HDR_TSE = { Accept: 'application/json', Referer: 'https://www.tsetmc.com/' };
 const HDR_OLD = { Accept: 'text/plain, */*', Referer: 'https://old.tsetmc.com/' };
 const n = (v) => { v = Number(v); return Number.isFinite(v) ? v : 0; };
@@ -105,6 +106,18 @@ function compareRows(a, b) {
   for (const r of a || []) { const x = m.get(r[0]); if (!x) continue; rows++; if (x[1] === r[1] && x[2] === r[2]) same++; }
   return { rows, same };
 }
+// whole days from one yyyymmdd date to another
+function daysBetween(a, b) {
+  const d = (x) => Date.UTC(Math.floor(x / 10000), Math.floor(x / 100) % 100 - 1, x % 100);
+  return Math.round((d(Number(b)) - d(Number(a))) / 864e5);
+}
+/** rows to ask for a contract or an underlying already read up to session `at`: the days since then and 5 more, 10 to 60;
+ *  nothing read yet → 0, the full history */
+function depthSince(at, today, have) {
+  if (!have) return 0;
+  if (!(Number(at) > 19000000)) return 60;
+  return Math.max(10, Math.min(60, daysBetween(at, today) + 5));
+}
 function mergeRows(old, add) { const m = new Map((old || []).map((r) => [r[0], r])); for (const r of add || []) m.set(r[0], r); return [...m.values()].sort((a, b) => a[0] - b[0]); }
 
 /** contracts of today's option market watch (rows as relay.js trimOpt keeps them, fields OPT_K) */
@@ -124,6 +137,7 @@ function liveContracts(rows, OPT_K) {
  * get(url, headers, ms, tries) → parsed JSON (relay.js's reader, cdn.tsetmc.com only) */
 function create(o) {
   const get = o.get, getText = o.getText || null, dir = o.dir, now = o.now || (() => Date.now()), GAP = o.gap == null ? 400 : o.gap, log = o.log || (() => {});
+  const onProgress = (x) => { try { (o.onProgress || (() => {}))(x); } catch (e) { /* the window is optional */ } };
   const FILE = path.join(dir, 'opthist.json'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let H = null;
   function load() { if (H) return H; try { H = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { H = null; } if (!H || H.v !== 1) H = { v: 1, c: {}, ua: {}, search: {}, sp: [], st: {} }; return H; }
@@ -135,6 +149,8 @@ function create(o) {
     load();
     const t0 = now(), maxMs = o.maxMs || 25 * 60e3, live = liveContracts(rows, OPT_K);
     if (!live.length) throw new Error('دیده‌بان اختیار معامله خالی بود');
+    const rowsOf = () => Object.values(H.c).reduce((s, c) => s + (c.h ? c.h.length : 0), 0);
+    const had = { contracts: Object.keys(H.c).length, rows: rowsOf() };
     H.today = today; H.sp = live.filter((c) => c.bid > 0 && c.ask >= c.bid && c.tr > 0).map((c) => [c.bid, c.ask]);
     const liveSet = new Set(live.map((c) => c.ins)), pre = {};
     for (const c of live) {
@@ -148,9 +164,15 @@ function create(o) {
     const pause = () => (GAP ? sleep(GAP) : null);
     // 1. the instrument search, once a day per series prefix: the prefix itself (and prefix + each digit when the answer looks cut
     //    short), then the contract names; cdn first, the older site second. Every answer is counted by source.
-    const asks = Object.keys(pre).filter((p) => !(H.search[p] && H.search[p].day === today));
+    // a prefix already searched without an error is not searched again for SEARCH_DAYS days: the contracts it found are kept,
+    // and contracts that expire later are already known from the daily watch
+    const fresh = (r) => r && !r.err && Number(r.day) > 19000000 && daysBetween(r.day, today) < SEARCH_DAYS;
+    const asks = Object.keys(pre).filter((p) => !fresh(H.search[p]));
+    let asked = 0;
+    onProgress({ step: 'search', done: 0, of: asks.length, held: had });
     for (const p of asks) {
       if (late()) break;
+      onProgress({ step: 'search', done: asked++, of: asks.length });
       const ser = pre[p], uaNames = ser.names;       // the underlying's name as the contract names write it, learnt from the answers
       const rec = { day: today, asked: [], found: 0, expired: 0, err: null, src: { cdn: { asked: 0, found: 0, expired: 0, err: 0 }, old: { asked: 0, found: 0, expired: 0, err: 0 } } }, seen = new Set();
       const take = (L, src) => {
@@ -187,19 +209,22 @@ function create(o) {
       rec.names = [...uaNames];
       delete ser.names; H.search[p] = rec;
     }
+    onProgress({ step: 'search', done: asked, of: asks.length });
     // 2. the daily rows still to read: cdn's daily list; when that is empty or fails, the older site's history
     const todo = [];
     for (const ins of Object.keys(H.c)) {
       const c = H.c[ins];
-      if (c.live) { if (c.at !== today) todo.push(['c', ins, c.h ? 10 : 0]); }
+      if (c.live) { if (c.at !== today) todo.push(['c', ins, depthSince(c.at, today, c.h && c.h.length)]); }
       else if (!c.done) todo.push(['c', ins, 0]);               // expired: read once, in full
     }
     for (const ua of new Set(Object.values(H.c).map((c) => c.ua))) {
       if (!validCode(ua)) continue;
-      const u = H.ua[ua] || (H.ua[ua] = {}); if (u.at !== today) todo.push(['u', ua, u.r ? 10 : 0]);
+      const u = H.ua[ua] || (H.ua[ua] = {}); if (u.at !== today) todo.push(['u', ua, depthSince(u.at, today, u.r && u.r.length)]);
     }
     const oldHist = async (ins, depth) => { calls++; try { return parseOldHistory(await getText(OLD + 'InstTradeHistory.aspx?i=' + ins + '&Top=' + (depth || 999999) + '&A=0', HDR_OLD, 30e3, 2)); } finally { await pause(); } };
-    let i = 0, errs = 0;
+    let i = 0, errs = 0, fin = 0;
+    const full = todo.filter((t) => t[2] === 0).length;
+    onProgress({ step: 'rows', done: 0, of: todo.length, full, recent: todo.length - full });
     const work = async () => {
       while (i < todo.length && !late()) {
         const [kind, id, depth] = todo[i++]; calls++;
@@ -216,6 +241,7 @@ function create(o) {
             const u = H.ua[id]; u.r = mergeRows(u.r, parseUaDaily(j)); u.at = today;
           }
         } catch (e) { errs++; }
+        fin++; onProgress({ step: 'rows', done: fin, of: todo.length, errs });
         if (GAP) await sleep(GAP);
         if (i % 100 === 0) save();
       }
@@ -223,6 +249,7 @@ function create(o) {
     await Promise.all(Array.from({ length: o.workers || 2 }, work));
     // 3. the comparison of the two sources, once: contracts that cdn answered, read again from the older site
     if (getText && !late() && !(H.check && H.check.n >= CHECK_N)) {
+      onProgress({ step: 'check' });
       const ck = H.check || { n: 0, rows: 0, same: 0, err: 0, ins: [] };
       const pick = Object.keys(H.c).filter((x) => H.c[x].src === 'cdn' && H.c[x].h && H.c[x].h.length >= 2 && !ck.ins.includes(x)).slice(0, CHECK_N - ck.n);
       for (const x of pick) {
@@ -232,7 +259,8 @@ function create(o) {
       }
       H.check = ck;
     }
-    H.st = status0(today, { calls, errs, left: Math.max(0, todo.length - i), done: !timedOut && i >= todo.length && asks.every((p) => H.search[p]) });
+    H.st = status0(today, { calls, errs, left: Math.max(0, todo.length - fin), done: !timedOut && i >= todo.length && asks.every((p) => H.search[p]),
+      had, added: { contracts: Object.keys(H.c).length - had.contracts, rows: rowsOf() - had.rows }, todo: todo.length, searchAsked: asks.length });
     save();
     return H.st;
   }
@@ -266,4 +294,4 @@ function create(o) {
   return { run, bundle, write, status };
 }
 
-module.exports = { create, parseName, prefixOf, parseSearch, parseOldSearch, parseOldHistory, compareRows, parseOptDaily, parseUaDaily, liveContracts, j2g, norm };
+module.exports = { create, depthSince, daysBetween, parseName, prefixOf, parseSearch, parseOldSearch, parseOldHistory, compareRows, parseOptDaily, parseUaDaily, liveContracts, j2g, norm };
