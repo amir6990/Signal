@@ -1,8 +1,10 @@
 'use strict';
-/* Finance Hub Telegram bot — information only. It never trades and never computes a signal of its own:
-   Hub data files -> Hub.unified (the same join the app uses) -> event detection + dedupe -> Telegram. */
+/* Altis Telegram bot — information only. It never trades and never computes a signal of its own.
+   Main source (2026-12-18): the Altis cloud files (market/data/forecast.json, optledger.json, bonds.json), the same ones the Altis app shows,
+   read every cycle (altis.js) — signals, forecasts, queue warnings, index, options. Finance Hub is optional: when its files load,
+   its older commands (/opportunities, /trades, /desk, /hub …) keep working; when they don't, Altis still works. */
 const fs = require('fs'), path = require('path'), https = require('https'), http = require('http');
-const feed = require('./hubfeed'), M = require('./messages'), AU = require('./audit'), SG = require('./signals');
+const feed = require('./hubfeed'), M = require('./messages'), AU = require('./audit'), SG = require('./signals'), AL = require('./altis');
 const DAY = 864e5;
 
 function loadConfig(file) {
@@ -27,9 +29,9 @@ function api(cfg, method, params) {
   });
 }
 const ackMarkup = n => ({ inline_keyboard: [[{ text: '✓ دریافت شد', callback_data: 'a:' + n }]] });
-const MENU = { keyboard: [[{ text: '/opportunities' }, { text: '/trades' }], [{ text: '/signals' }], [{ text: '/find' }, { text: '/status' }], [{ text: '/market' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: '/signals' }], [{ text: '/fc' }, { text: '/queue' }], [{ text: '/options' }, { text: '/bonds' }], [{ text: '/index' }, { text: '/status' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
 async function send(cfg, chat, text, markup) {
-  const t = text.length > 4000 ? text.slice(0, 3990) + '…' : text;
+  const t = text.length > 4000 ? text.slice(0, Math.max(text.lastIndexOf('\n', 3990), 3000)) + '\n…' : text;   // cut at a line end so no HTML tag is left open
   for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: markup || MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
 }
 /* ---------- event detection (pure function of snapshot + state) ---------- */
@@ -57,7 +59,7 @@ function detect(S, st, cfg) {
   // invalidation-level break on valid signals / near-opportunities (the level comes from the Hub decision record)
   S.opps.concat(S.near).forEach(a => { const o = a.opp; if (!o || !o.active || !Array.isArray(o.buy) || typeof o.inv !== 'number' || typeof a.px !== 'number' || !fresh) return; const sell = isExit(o), broken = sell ? (o.inv >= o.buy[1] && a.px >= o.inv) : (o.inv <= o.buy[0] && a.px <= o.inv); if (broken) ev.push({ id: 'inv:' + a.key + ':' + (S.dates && S.dates.lastData), type: 'alerts', sym: a.sym, text: '🔻 شکست سطح ابطال — ' + M.esc(a.sym) + '\nقیمت: ' + M.num(a.px) + ' · سطح: ' + M.num(o.inv) }); });
   // 3b) Action desk: one message when a new desk is published (the same lists, ranking and fields as the app's «میز اقدام» tab)
-  const K = S.desk; if (K && K.asOf && (K.strict.length || K.buy.length)) { const top = (L, n) => L.slice(0, n).map(x => M.deskRow(x)).join('\n');
+  const K = S.altis && S.altis.F ? null : S.desk; if (K && K.asOf && (K.strict.length || K.buy.length)) { const top = (L, n) => L.slice(0, n).map(x => M.deskRow(x)).join('\n');
     ev.push({ id: 'desk:' + K.asOf, type: 'buy', text: ['📋 میز اقدام به‌روز شد — داده تا ' + M.esc(K.dataThrough || K.asOf)].concat(M.deskSummary(S).slice(1), ['', 'سرِ فهرست سخت‌گیرانه:', top(K.strict, 5)], K.buy.length ? (K.unranked ? ['', 'معامله‌های صف خرید: ' + M.fa(K.buy.length) + ' نماد، هم‌ارز و بدون رتبه (ترتیب کنار گذاشته شد؛ دلیل در /trades)'] : ['', 'سرِ معامله‌های صف خرید:', top(K.buy, 5)]) : [], ['', 'همهٔ موارد: /opportunities · /trades · جزئیات: /desk نماد', '⚠️ اطلاع‌رسانی است، نه دستور معامله.']).join('\n') }); }
   // 4) model validity / data health
   const ms = JSON.stringify(S.models && (S.models.n || S.models.counts || S.models)); if (st.last.models && st.last.models !== ms) ev.push({ id: 'mdl:' + now, type: 'model', text: '🧪 وضعیت اعتبار مدل‌ها تغییر کرد\n' + M.esc(ms).slice(0, 600) }); st.last.models = ms;
@@ -92,7 +94,7 @@ async function deliver(cfg, st, events, now) {
   const cut = now - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Finance Hub — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود)', '/market — وضعیت بازار', '/opportunities [نماد] [صفحه] — میز اقدام: فهرست سخت‌گیرانه (همان فهرست اپ، به ترتیب رتبه)', '/trades [نماد] [صفحه] — میز اقدام: معامله‌های صف خرید', '/desk نماد — جزئیات، دلیل، تأیید/ابطال و ریسک‌های یک مورد میز اقدام', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/forecast — پیش‌بینی‌های بازه‌ای امروز', '/asset نماد — جزئیات یک دارایی', '/signals [buy|sell] [فیلتر] [صفحه] — فقط سیگنال‌های تأییدشده (معتبر، سپس تأیید ساختاری با دلیل)', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Altis — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود). داده همان پلتفرم Altis است.', '/signals [صفحه] — سیگنال‌های خرید، فروش و اختیار معامله برای جلسهٔ پیش رو', '/signals نماد — جزئیات، دلیل، تأیید/ابطال و ریسک یک سیگنال', '/fc [نماد] — پیش‌بینی جلسه‌های بعد (هر سهم، صندوق، طلا، ارز، جهانی)', '/queue [sq] — هشدار صف خرید / صف فروش', '/index — پیش‌بینی و احتمال اصلاح شاخص', '/options — استراتژی‌های اختیار و دستورهای آن', '/bonds — بازده اخزا', '', 'Finance Hub (اختیاری):', '/hub [buy|sell] [فیلتر] [صفحه] — سیگنال‌های Hub', '/market — وضعیت بازار', '/opportunities [نماد] [صفحه] — میز اقدام: فهرست سخت‌گیرانه (همان فهرست اپ، به ترتیب رتبه)', '/trades [نماد] [صفحه] — میز اقدام: معامله‌های صف خرید', '/desk نماد — جزئیات، دلیل، تأیید/ابطال و ریسک‌های یک مورد میز اقدام', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -107,13 +109,18 @@ async function onMessage(cfg, st, S, msg) {
     case '/desk': return M.deskItem(S, args);
     case '/find': return M.find(S, args);
     case '/menu': return HELP;
-    case '/signals': return M.confList(S, args);
+    case '/signals': return AL.signals(S.altis || {}, args, Date.now());
+    case '/fc': case '/forecast': return AL.fc(S.altis || {}, args);
+    case '/queue': return AL.queue(S.altis || {}, args);
+    case '/index': return AL.index(S.altis || {});
+    case '/options': return AL.options(S.altis || {}, Date.now());
+    case '/bonds': return AL.bonds(S.altis || {}, Date.now());
+    case '/hub': return S.hubOk === false ? 'دادهٔ Finance Hub این دور خوانده نشد؛ سیگنال‌های Altis: /signals' : M.confList(S, args);
     case '/near': return M.nearList(S, args);
-    case '/forecast': { const L = SG.fcLines(S, 12); return L.length ? '📈 پیش‌بینی‌های بازه‌ای (بازهٔ محتمل ۸۰٪؛ نه پیش‌بینی جهت)\n' + L.join('\n') + '\n\n⚠️ اطلاع‌رسانی است، نه دستور معامله.' : 'پیش‌بینی بازه‌ای در دسترس نیست.'; }
     case '/issued': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
       return 'سیگنال‌های صادرشده:\n' + L.map(s => (s.open ? '🟢 باز' : '⚪️ بسته (' + ({ stop: 'حد ضرر', ended: 'ابطال/پایان' }[s.closed] || s.closed) + ')') + ' · ' + M.esc(s.sym) + ' · ' + (s.kind === 'sell' ? 'فروش' : 'خرید') + ' · حد ضرر ' + M.num(s.stop) + ' · ' + M.when(s.first) + (s.hit.length ? ' · اهداف رسیده: ' + M.fa(s.hit.map(i => i + 1).join('،')) : '')).join('\n'); }
     case '/asset': { if (!args[0]) return 'نماد را وارد کنید: /asset نماد'; const q = args.join(' ').toUpperCase(); const a = (S.assets || []).find(x => String(x.sym).toUpperCase() === q || String(x.name || '').toUpperCase() === q); return a ? M.asset(a) : 'نماد پیدا نشد.'; }
-    case '/status': return M.status(S, st.last);
+    case '/status': return AL.statusLines(S.altis).join('\n') + '\n\n' + (S.hubOk === false ? 'Finance Hub: این دور خوانده نشد (' + M.esc(String(S.hubErr || '').slice(0, 80)) + ')' : M.status(S, st.last));
     case '/settings': return 'اعلان‌ها:\n' + Object.keys(TYPES).map(k => (c.on[k] ? '✅ ' : '⬜️ ') + TYPES[k] + ' (' + k + ')').join('\n') + '\nدارایی‌های پیگیری‌شده: ' + (c.watch.length ? c.watch.join('، ') : 'همه');
     case '/notify': { const k = (args[0] || '').toLowerCase(), v = (args[1] || '').toLowerCase(); if (!TYPES[k] || !['on', 'off'].includes(v)) return 'نمونه: /notify buy off'; c.on[k] = v === 'on'; return TYPES[k] + (c.on[k] ? ' روشن شد.' : ' خاموش شد.'); }
     case '/watch': { const s = (args[0] || '').toUpperCase(); if (!s) return 'نمونه: /watch فملی'; if (!c.watch.includes(s)) c.watch.push(s); return 'پیگیری: ' + c.watch.join('، '); }
@@ -155,9 +162,14 @@ function codalCheck(st, j, now) {
   C.last = last || null; C.checked = now; return ev;
 }
 async function cycle(cfg, st, hooks) {
-  const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); const S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain);
-  S.live = await overlayLive(cfg, S); st.fcLines = SG.fcLines(S, 10);
-  const ev = detect(S, st, cfg);
+  // Altis first and on its own: a Finance Hub failure no longer stops the bot
+  const A = hooks && hooks.altis ? await hooks.altis(cfg) : (hooks && hooks.refresh && !cfg.altisDir) ? null : await AL.load(cfg);
+  let S, hubOk = true;
+  try { const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain); }
+  catch (e) { if (!A || !A.F) throw e; hubOk = false; S = { opps: [], near: [], assets: [], alerts: [], at: Date.now(), hubOk: false, hubErr: e.message }; st.last.hubErr = String(e.message).slice(0, 120); }
+  S.altis = A; const ev = [];
+  if (hubOk) { S.live = await overlayLive(cfg, S); st.fcLines = SG.fcLines(S, 10); ev.push(...detect(S, st, cfg)); }
+  if (A && A.F) { try { ev.push(...AL.detect(A, st, Date.now())); } catch (e) { st.last.altisErr = String(e.message).slice(0, 120); } st.last.altis = (A.F.src && A.F.src.desk && A.F.src.desk.dataThrough) || null; }
   const cf = hooks && hooks.codal ? hooks.codal : hooks && hooks.refresh ? null : fetchCodalStatus;
   if (cf && cfg.codalWatch !== false) { try { ev.push(...codalCheck(st, await cf(cfg), Date.now())); } catch (e) { st.last.codalErr = String(e.message).slice(0, 120); } }
   if (S.live && S.live.ev) ev.push(...S.live.ev.filter(e => { const k = e.id; return !st.liveSeen || st.liveSeen !== k; })); if (S.live && S.live.ev && S.live.ev[0]) st.liveSeen = S.live.ev[0].id; const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };

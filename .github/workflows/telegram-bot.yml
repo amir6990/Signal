@@ -1,5 +1,5 @@
 # Telegram bot in the cloud, as a LISTENER: a button tap or command is answered within seconds (long-poll), not at the next scheduled run.
-# One job stays up ~5.5 h (hub-telegram/bot.js --live): it answers Telegram updates at once and every 30 minutes runs the data/event cycle (live collector -> signals, forecasts, digest, stop/target alerts).
+# One job stays up ~5.5 h (hub-telegram/bot.js --live): it answers Telegram updates at once and every 30 minutes runs the data/event cycle: the Altis cloud files (market/data: signals, forecasts, queue warnings, options), then Finance Hub when it loads.
 # It starts the next leg itself (queued by the concurrency group, so the gap is the few seconds of cache save), the pacer and an hourly cron only restart a broken chain.
 # The bot's state lives in the Actions cache (the repo is public, so no chat ids are committed); the public delivery status file hub/data/alert-status.json is committed every ~10 minutes.
 # Repository secrets:  TELEGRAM_BOT_TOKEN  (from @BotFather — the first chat that sends /start becomes the owner).

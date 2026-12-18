@@ -46,7 +46,7 @@ jobs:
           for t in tests/models/test_valuation_math.js tests/portfolio/test_portfolio_logic.js tests/intel/test_intel.js \
                    tests/forecast/test_scenario.js tests/data-integrity/test_history_integrity.mjs tests/data-integrity/test_tsedb.mjs \
                    tests/archive/test_flows.mjs tests/archive/test_flows_backfill.mjs tests/ops/test_schedule.js tests/models/test_opp_labels.js tests/models/test_confirmed_honest.js tests/models/test_symta.js tests/models/test_codal.js tests/models/test_codalwatch.js tests/models/test_idx_scale.js \
-                   tests/market/test_market_forecast.mjs tests/market/test_fundhist.mjs tests/market/test_engine_ref.mjs tests/market/test_engine_ta.mjs tests/market/test_engine_ranges.mjs tests/market/test_index_risk.mjs tests/market/test_optstrat.mjs tests/market/test_optledger.mjs tests/market/test_optback.mjs tests/market/test_engine_hist.mjs tests/market/test_ammim_family.mjs scripts/desk/test-bot-desk.mjs; do
+                   tests/market/test_market_forecast.mjs tests/market/test_fundhist.mjs tests/market/test_engine_ref.mjs tests/market/test_engine_ta.mjs tests/market/test_engine_ranges.mjs tests/market/test_index_risk.mjs tests/market/test_optstrat.mjs tests/market/test_optledger.mjs tests/market/test_optback.mjs tests/market/test_engine_hist.mjs tests/market/test_ammim_family.mjs scripts/desk/test-bot-desk.mjs hub-telegram/test/test-altis.js; do
             echo "::group::$t"
             if node "$t"; then r=PASS; else r=FAIL; fail=1; echo "::error title=$t::logic test failed"; fi
             echo "::endgroup::"
