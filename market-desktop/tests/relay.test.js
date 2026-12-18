@@ -25,7 +25,7 @@ async function fakeFetch(url, o) {
     if (!tseUp) throw new Error('net::ERR_CONNECTION_RESET');
     if (/GetMarketOverview/.test(url)) return res(200, { marketOverview: { marketActivityDEven: SESSION } });
     if (/GetIndexB2History/.test(url)) return res(200, { indexB2: [{ dEven: 20261216, xNivInuClMresIbs: 4000000 }, { dEven: SESSION, xNivInuClMresIbs: 4010000 }] });
-    const m = /GetClosingPriceDailyList\/(\d+)\/60$/.exec(url);
+    const m = /GetClosingPriceDailyList\/(\d+)\/(\d+)$/.exec(url);
     if (m) { if (m[1] === '33333') return res(500, {}); return res(200, { closingPriceDaily: [day(SESSION, 1100), day(20261216, 1000), { dEven: 20261215, pClosing: 0, priceMax: 0 }] }); }
   }
   if (u.hostname === 'api.tgju.org') {
@@ -53,6 +53,8 @@ const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now:
   const d = R.parseDaily({ closingPriceDaily: [day(SESSION, 1100), day(20261216, 1000), { dEven: 20261215, pClosing: 0 }] });
   ok(d.length === 2 && d[0][0] === 20261216 && d[1][4] === 1100 && d[1][6] === 1095 && d[1][9] === 30, 'daily rows: oldest first, no-close rows dropped, fields in fetch-recent order');
   ok(JSON.stringify(R.parseTgju({ data: [['', '', '', '<b>1,234</b>', '', '', '1405/09/26', '2026/12/17']] })) === '[[20261217,1234]]', 'TGJU row: gregorian date and close, tags and commas removed');
+  ok(R.depthFor(20261208, SESSION) === 14 && R.depthFor(20261216, SESSION) === 10 && R.depthFor(20260101, SESSION) === 60 && R.depthFor(null, SESSION) === 60,
+    'rows asked per name: the days after the engine\'s last session and 5 more, 10 to 60; the full 60 when that session is unknown');
   ok(R.tehran(Date.UTC(2026, 11, 17, 9, 0)).min === 12 * 60 + 30 && R.tehran(Date.UTC(2026, 11, 17, 21, 0)).ymd === 20261218, 'Tehran clock is UTC+03:30, date rolls over at 20:30 UTC');
 
   // 2. nothing happens without a token
@@ -91,6 +93,19 @@ const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now:
   ok(out.sent && !st.pending, 'nothing left waiting');
   const tokCalls = calls.filter((c) => c.auth).map((c) => new URL(c.url).hostname);
   ok(tokCalls.length && tokCalls.every((h) => h === 'api.github.com' || h === 'uploads.github.com'), 'the token goes only to api.github.com and uploads.github.com');
+
+  const dq = calls.filter((c) => /GetClosingPriceDailyList/.test(c.url));
+  ok(new Set(dq.map((c) => c.url)).size === 4 && dq.every((c) => /\/14$/.test(c.url)), 'only the new sessions are asked: 14 rows per name (engine holds up to 2026-12-08), not 60');
+  ok(st.progress && st.progress.market && st.progress.market.of === 4 && st.progress.market.done === 4 && st.progress.market.step === 'sent', 'progress: every name counted, the last step shown');
+  ok(fs.existsSync(path.join(dir, 'part.json')), 'what was read is kept on this computer');
+
+  // 5b. the next cycle of the same session reads only the name that failed; the three it already has are kept
+  calls.length = 0; uploads.length = 0;
+  out = await r.cycle();
+  const dq2 = calls.filter((c) => /GetClosingPriceDailyList/.test(c.url));
+  ok(dq2.length && dq2.every((c) => /\/33333\//.test(c.url)), 'same session again: only the missing name is read, not all of them from the start');
+  const B2 = JSON.parse(zlib.gunzipSync(uploads[0].body));
+  ok(B2.px['11111'] && B2.px['44444'] && B2.kept === 3 && B2.ok === 3 && r.status().progress.market.kept === 3, 'the names already read are in the new file and counted as kept');
 
   // 6. store and forward: GitHub not ready → the file waits; next time it is sent
   released = false; uploads.length = 0;

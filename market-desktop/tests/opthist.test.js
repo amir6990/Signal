@@ -92,9 +92,18 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opthist-'));
   ok(st.check && st.check.contracts >= 2 && st.check.rows === 4 && st.check.same === 3, 'the two sources compared on the same days: 3 of 4 rows the same');
   ok(asked.every((u) => /^https:\/\/(cdn|old)\.tsetmc\.com\//.test(u)), 'only TSETMC is read');
 
+  ok(H.depthSince(20261216, 20261217, true) === 10 && H.depthSince(20261001, 20261217, true) === 60 && H.depthSince(20261216, 20261217, false) === 0,
+    'rows asked: none held → full history; held → the days since and 5 more, 10 to 60');
+
   // 5. the next day: live contracts read again (last rows only); expired ones are not read again
   asked.length = 0; clock = 0;
+  const seen = [];
+  h = H.create({ get, getText, dir, now: () => clock, gap: 0, workers: 1, maxMs: 60e3, onProgress: (x) => seen.push(x) });
   st = await h.run(watch, OPT_K, 20261217);
+  ok(!asked.some((u) => /GetInstrumentSearch|search\.aspx/.test(u)) && st.searchAsked === 0, 'next session: series searched yesterday without an error are not searched again');
+  const rp = seen.filter((x) => x.step === 'rows'), last = rp[rp.length - 1];
+  ok(rp.length >= 2 && last.done === last.of && last.of === st.todo && seen[0].held && seen[0].held.rows > 0, 'progress: rows read out of rows to read, and what was already held');
+  ok(st.had.rows > 0 && st.added.contracts === 0 && st.left === 0, 'status: what was held before and what this run added');
   const dailyAsked = asked.filter((u) => /GetClosingPriceDailyList|InstTradeHistory/.test(u));
   ok(dailyAsked.some((u) => /\/11001\/10$/.test(u)) && !dailyAsked.some((u) => /\/11003\//.test(u) || /i=11003&/.test(u)), 'next session: live contracts read for their last rows, expired ones not again');
 
