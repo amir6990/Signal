@@ -414,7 +414,7 @@
    * if it still does not come up, the actual reason is shown, with a button to try again. */
   var PG = { ta: ['MarketTA', 'ta.js', 'تحلیل تکنیکال'], opt: ['MarketOptions', 'options.js', 'اختیار معامله'], fa: ['MarketFundamental', 'fundamental.js', 'تحلیل بنیادی'],
     funds: ['MarketFunds', 'funds.js', 'صندوق‌ها'], fc: ['MarketForecast', 'forecast.js', 'پیش‌بینی'], bond: ['MarketBonds', 'bonds.js', 'اوراق'], com: ['MarketCommodity', 'commodity.js', 'کالا و آتی'],
-    relay: ['MarketRelay', 'relay.js', 'فرستادن داده'], tools: ['MarketTools', 'tools.js', 'ابزارهای مالی'] };
+    relay: ['MarketRelay', 'relay.js', 'فرستادن داده'] };
   var SERR = {}, RETRY = {};
   function scriptName(u) { return String(u || '').split('#')[0].split('?')[0].split('/').pop(); }
   window.addEventListener('error', function (e) {
@@ -441,7 +441,7 @@
     if (k === 'watch') { timer = setInterval(function () { if (!document.hidden) livePrices(); }, 60000); }
   }
   // the file is rebuilt every five to ten minutes; the page reads it again every two minutes (app.js calls render again)
-  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta' && R[0] !== 'opt' && R[0] !== 'funds' && R[0] !== 'com' && R[0] !== 'fa' && R[0] !== 'fc' && R[0] !== 'bond' && R[0] !== 'relay' && R[0] !== 'tools') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
+  setInterval(function () { if (!document.hidden && A && R[0] && R[0] !== 'sym' && R[0] !== 'ta' && R[0] !== 'opt' && R[0] !== 'funds' && R[0] !== 'com' && R[0] !== 'fa' && R[0] !== 'fc' && R[0] !== 'bond' && R[0] !== 'relay') reloadAll().then(function () { if (!document.activeElement.closest('input,select')) draw(); }); }, 120000);
 
   document.addEventListener('click', function (e) {
     var pg = e.target.closest && e.target.closest('[data-pg-retry]');

@@ -164,11 +164,6 @@ if (dJ != null) {
   const ending = JSON.parse(JSON.stringify(cc)); ending.open.forEach((e) => { e.end = '20261219'; });
   OP = opAt(ending, { jdate: '1405/09/25', open: false }); OP.w.MarketForecast._s.tab = 'sig'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
   ok(!OP.el.innerHTML.includes('class="fcpanel optord"'), 'option order: a contract that expires by the entry session is not an order');
-  // «ابزارهای مالی»: every tile opens a Finance Hub page that exists in the repository, in a new tab
-  { const TP = page('tools.js', '#/tools', out, { asOf: () => null }); TP.w.MarketTools.render(['tools'], TP.el);
-    const hrefs = [...TP.el.innerHTML.matchAll(/href="\.\.\/hub\/([^"]+)"/g)].map((m) => m[1]);
-    ok(hrefs.length === TP.w.MarketTools.list.length && hrefs.length >= 6 && hrefs.every((f) => fs.existsSync(path.join(ROOT, 'hub', f))) && (TP.el.innerHTML.match(/target="_blank" rel="noopener"/g) || []).length === hrefs.length,
-      'tools page: one tile per Finance Hub page, each page present in hub/, opened in a new tab'); }
   // a strategy that passed only the historical test on past TSETMC prices (scripts/market/optback.mjs) still gives the day's order
   const { combine, summary } = await import('../../scripts/market/optledger.mjs');
   const hist = JSON.parse(JSON.stringify(led));
