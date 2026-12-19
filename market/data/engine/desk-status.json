@@ -1,9 +1,9 @@
 {
  "version": 1,
- "at": "2026-12-17T21:16:40.404Z",
+ "at": "2026-12-19T02:22:38.001Z",
  "ok": false,
  "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/50159259559",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50430511908",
  "checks": [
   {
    "ok": false,
