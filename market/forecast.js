@@ -250,7 +250,57 @@
   function optOrders() {
     if (!LG) { loadL().then(function () { if (here()) draw(); }); return []; }
     var ok = optPassed();
-    return ok.length ? (LG.open || []).filter(function (e) { return e.d === LG.asOf && ok.indexOf(e.k) >= 0 && e.o; }) : [];
+    if (!ok.length || !optLive()) return [];
+    var nx = J && J.gd(LG.asOf) != null ? J.nextTrading(J.gd(LG.asOf)) : null;
+    return (LG.open || []).filter(function (e) { return e.d === LG.asOf && ok.indexOf(e.k) >= 0 && e.o && (nx == null || J.gd(+e.end) > nx); });
+  }
+  // the session's option orders are for the first session after it only (the same rule as the desk's buy list): once that
+  // session has passed, or a later one has started, they are not shown as orders
+  function optLive() {
+    if (!J || !LG || !LG.asOf) return false;
+    var D = J.gd(LG.asOf), a = asOf(); if (D == null) return false;
+    if (!a || !a.jdate) return true;
+    var A = J.jd(a.jdate); if (A == null) return true;
+    if (A <= D) return true;
+    return A === J.nextTrading(D) && !!a.open;
+  }
+  // one card per underlying and expiry: rows of the same strategy that differ only in strike are the same trade for the reader,
+  // so the first (the scanner's best) is the order and the others are listed under it
+  function optGroups(OP) {
+    var G = [], at = {};
+    OP.forEach(function (e) { var g = e.k + '|' + e.ua + '|' + e.end; if (at[g] == null) { at[g] = G.length; G.push({ e: e, alt: [] }); } else G[at[g]].alt.push(e); });
+    return G;
+  }
+  function optCards(OP) { return optGroups(OP).map(function (g) { return optCard(g.e, g.alt); }).join(''); }
+  // the order in plain words, for someone who has never traded an option: what each leg means and the two cases at expiry
+  function optPlain(e) {
+    var sh = e.size || 1000, K = e.K || [], S = e.S, R = function (v) { return b(num(Math.round(v))) + ' ریال'; };
+    var leg = function (i) { return (e.o || []).filter(function (x) { return x[0] === i; })[0]; }, p0 = leg(0), prem = p0 ? p0[2] : null;
+    var up = function (k) { return S > 0 ? pct(k / S - 1, 1) : '—'; }, end = jdt(+e.end), ua = '<b>' + esc(e.uaS) + '</b>';
+    var t = {
+      CoveredCall: '<p>شما ' + fa(sh) + ' سهم ' + ua + ' می‌خرید و هم‌زمان به کس دیگری این حق را می‌فروشید که تا ' + end + ' همین سهم‌ها را از شما به قیمت ' + R(K[0]) + ' برای هر سهم بخرد. بابت این حق همین حالا حدود ' + R((prem || 0) * sh) + ' می‌گیرید.</p>' +
+        '<ul class="fcl"><li><b>اگر روز سررسید قیمت ' + esc(e.uaS) + ' ' + num(K[0]) + ' یا بیشتر باشد:</b> سهم‌ها به قیمت ' + num(K[0]) + ' از شما خریده می‌شود و به بیشترین سود می‌رسید. برای این حالت قیمت باید ' + up(K[0]) + ' نسبت به ' + num(S) + ' بالا برود.</li>' +
+        '<li><b>اگر کمتر باشد:</b> سهم‌ها پیش شما می‌ماند و پولی که برای حق گرفته‌اید هم مال شماست. در آزمون، سهم همان روز سررسید با قیمت پایانی فروخته شده است. اگر قیمت زیر ' + num(e.bep) + ' باشد زیان کرده‌اید.</li></ul>' +
+        (S > 0 && prem != null ? '<p class="dim">پولی که از فروش حق می‌گیرید ' + pct(prem / S, 2, false) + ' قیمت سهم است؛ پس نتیجهٔ این دستور بیشتر به حرکت قیمت خود سهم تا سررسید بستگی دارد.</p>' : ''),
+      LongCall: '<p>حق خرید ' + fa(sh) + ' سهم ' + ua + ' به قیمت ' + R(K[0]) + ' تا ' + end + ' را می‌خرید. اگر روز سررسید قیمت بالای ' + num(e.bep) + ' باشد سود می‌کنید؛ اگر زیر ' + num(K[0]) + ' باشد همهٔ پولی که داده‌اید از دست می‌رود.</p>',
+      LongPut: '<p>حق فروش ' + fa(sh) + ' سهم ' + ua + ' به قیمت ' + R(K[0]) + ' تا ' + end + ' را می‌خرید. اگر روز سررسید قیمت زیر ' + num(e.bep) + ' باشد سود می‌کنید؛ اگر بالای ' + num(K[0]) + ' باشد همهٔ پولی که داده‌اید از دست می‌رود.</p>',
+      ProtectivePut: '<p>سهم ' + ua + ' را می‌خرید و حق فروش آن به قیمت ' + R(K[0]) + ' تا ' + end + ' را هم می‌خرید؛ مثل بیمه: اگر قیمت زیر ' + num(K[0]) + ' برود، می‌توانید به همان ' + num(K[0]) + ' بفروشید.</p>',
+      BullCallSpread: '<p>حق خرید ' + ua + ' با قیمت اعمال ' + num(K[0]) + ' را می‌خرید و حق خرید با قیمت اعمال ' + num(K[1]) + ' را می‌فروشید. اگر روز سررسید قیمت بالای ' + num(K[1]) + ' باشد به بیشترین سود می‌رسید؛ اگر زیر ' + num(K[0]) + ' باشد همهٔ هزینه از دست می‌رود.</p>',
+      BearPutSpread: '<p>حق فروش ' + ua + ' با قیمت اعمال ' + num(K[1]) + ' را می‌خرید و حق فروش با قیمت اعمال ' + num(K[0]) + ' را می‌فروشید. اگر روز سررسید قیمت زیر ' + num(K[0]) + ' باشد به بیشترین سود می‌رسید؛ اگر بالای ' + num(K[1]) + ' باشد همهٔ هزینه از دست می‌رود.</p>',
+      LongStraddle: '<p>حق خرید و حق فروش ' + ua + ' را هر دو با قیمت اعمال ' + num(K[0]) + ' می‌خرید. سود وقتی است که قیمت روز سررسید خیلی از ' + num(K[0]) + ' دور شود: زیر ' + num(e.lb) + ' یا بالای ' + num(e.hb) + '.</p>',
+      Conversion: '<p>سهم ' + ua + ' را می‌خرید، حق فروش را می‌خرید و حق خرید را می‌فروشید، هر سه با یک قیمت اعمال. نتیجه تقریباً به حرکت قیمت بستگی ندارد و شبیه سودی ثابت تا ' + end + ' است.</p>'
+    };
+    return t[e.k] ? '<div class="note optplain"><p><b>به زبان ساده</b></p>' + t[e.k] + '</div>' : '';
+  }
+  // the words used on the cards, once above them
+  function optWords() {
+    return '<details class="fcwhy"><summary>اختیار معامله را نمی‌شناسید؟ این چند واژه کافی است</summary><ul class="fcl">' +
+      '<li><b>اختیار خرید:</b> حقِ خریدن یک سهم با قیمتی مشخص تا تاریخی مشخص. اسمش در بورس با «ض» شروع می‌شود.</li>' +
+      '<li><b>اختیار فروش:</b> حقِ فروختن یک سهم با قیمتی مشخص تا تاریخی مشخص. اسمش با «ط» شروع می‌شود.</li>' +
+      '<li><b>قیمت اعمال:</b> همان قیمتِ مشخص در قرارداد. <b>سررسید:</b> آخرین روز قرارداد.</li>' +
+      '<li><b>قیمت قرارداد:</b> پولی که خریدار حق به فروشنده می‌دهد، برای هر سهم؛ هر قرارداد برای چند سهم است (روی هر کارت نوشته شده).</li>' +
+      '<li><b>سفارش محدود:</b> سفارشی که فقط با همان قیمت یا بهتر انجام می‌شود. همهٔ قدم‌ها را با سفارش محدود بگذارید.</li>' +
+      '<li>اگر در سامانهٔ معاملاتی کارگزاری‌تان بخش اختیار معامله را نمی‌بینید، از کارگزاری بپرسید چطور فعال می‌شود.</li></ul></details>';
   }
   function optSteps(e) {
     var tn = { C: 'اختیار خرید', P: 'اختیار فروش' };
@@ -261,16 +311,18 @@
       return '<li>' + verb + ': <b>' + esc(e.s[i] || '') + '</b> (' + (tn[(e.t || [])[i]] || 'قرارداد') + '، اعمال ' + b(num(e.K[Math.min(i, e.K.length - 1)])) + '، سررسید ' + jdt(+e.end) + ')، با سفارش محدود به قیمت ' + lim + ' ' + b(num(x[2])) + ' ریال.</li>';
     }).join('') + '</ol>';
   }
-  function optCard(e) {
+  function optCard(e, alt) {
     var X = window.OptStrat, st = LG.stats[e.k], m = X.META[e.k], shares = e.size || 1000;
     var gain = e.mx != null ? b(num(Math.round(e.mx * shares))) + ' ریال (' + pct(e.mp, 1) + ')' : 'بدون سقف';
     var be = e.lb != null ? b(num(e.lb)) + ' و ' + b(num(e.hb)) : e.bep != null ? b(num(e.bep)) : '—';
     return '<div class="fcpanel optord"><h3 class="fch">' + esc(m.fa) + ' · ' + esc(e.uaS) + '</h3>' +
       '<p><b>کی:</b> در اولین جلسهٔ معاملاتی بعد از ' + jdt(e.d) + '، از شروع معاملات. اگر قیمت هر پا بدتر از عدد همان پا بود، وارد نشوید؛ آزمون با همین قیمت‌ها انجام شده است. این دستور فقط برای همان یک جلسه است.</p>' +
+      optPlain(e) +
       '<p><b>چه کار کنید (به همین ترتیب، برای هر یک قرارداد):</b></p>' + optSteps(e) +
       '<p><b>خروج:</b> تا سررسید ' + jdt(+e.end) + ' (' + fa(e.days) + ' روز) نگه دارید؛ در سررسید قراردادهای در سود اعمال می‌شوند و نتیجه با قیمت پایانی روز سررسید حساب می‌شود. نقطهٔ سربه‌سر قیمت پایه: ' + be + '.</p>' +
       '<p><b>بیشترین زیان:</b> ' + b(num(Math.round(Math.abs(e.ml || 0) * shares))) + ' ریال برای هر قرارداد · <b>بیشترین سود:</b> ' + gain + ' · کارمزدها و مالیات فروش در این عددها حساب شده است.</p>' +
-      '<p class="dim">' + optSrc(st) + ': ' + fa(st.n) + ' موقعیت بسته‌شده در ' + fa(st.expiries) + ' سررسید، میانگین بازده پس از کارمزد ' + pct(st.mean, 1) + '، سودده ' + pct(st.hit, 0, false) + '. با این قیمت‌ها در صف حداکثر ' + fa(e.qty) + ' قرارداد بود؛ حجم را خودتان انتخاب کنید. وجه تضمین فروش اختیار را کارگزار می‌گیرد و اینجا حساب نشده است. سود تضمینی نیست.</p></div>';
+      '<p class="dim">' + optSrc(st) + ': ' + fa(st.n) + ' موقعیت بسته‌شده در ' + fa(st.expiries) + ' سررسید، میانگین بازده پس از کارمزد ' + pct(st.mean, 1) + '، سودده ' + pct(st.hit, 0, false) + '. با این قیمت‌ها در صف حداکثر ' + fa(e.qty) + ' قرارداد بود؛ حجم را خودتان انتخاب کنید. وجه تضمین فروش اختیار را کارگزار می‌گیرد و اینجا حساب نشده است. سود تضمینی نیست.</p>' +
+      (alt && alt.length ? '<p class="dim">همین دستور با همین سهم و سررسید و قیمت اعمال دیگر هم در فهرست آزمون آمده است: ' + alt.map(function (a) { var p = (a.o || []).filter(function (x) { return x[0] === 0; })[0]; return 'اعمال ' + num(a.K[0]) + (p ? ' (قیمت قرارداد ' + num(p[2]) + ')' : ''); }).join('، ') + '. یکی را انتخاب کنید، نه همه را.</p>' : '') + '</div>';
   }
 
   // which record gave the verdict: the forward record (optledger.mjs) or the historical test on past TSETMC prices (optback.mjs)
@@ -336,7 +388,7 @@
   }
   function signals() {
     var O = liveOrders(), B = O.filter(function (o) { return o.kind === 'buy'; }), AL = O.filter(function (o) { return o.kind === 'alloc'; }), X = exitsDue(), OP = optOrders();
-    var nb = B.length, nx = X.length, no = OP.length, d = F.src && F.src.desk;
+    var nb = B.length, nx = X.length, no = optGroups(OP).length, d = F.src && F.src.desk;
     var top = '<div class="sigsum">' +
       '<div><span class="dim">خرید</span><b class="good">' + fa(nb) + '</b></div>' +
       '<div><span class="dim">فروش (موعد خروج)</span><b class="crit">' + fa(nx) + '</b></div>' +
@@ -367,7 +419,7 @@
     var out = top;
     if (B.length || AL.length) out += '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
     if (X.length) out += '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
-    if (OP.length) out += '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + OP.map(optCard).join('');
+    if (OP.length) out += '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
     out += sigWhy(nb, nx, no);
     return card('span12', 'سیگنال‌ها', 'خرید، فروش و اختیار معامله؛ فقط معتبرها', out);
   }
@@ -411,7 +463,7 @@
     var sub = [d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', HUB && H && H.at ? 'حکم مرکزی · ' + b(esc(new Date(H.at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }))) : ''].filter(Boolean).join(' · ');
     var st = F.src && F.src.deskStatus, why = '';
     if (!live && d) why = 'دستورهای خرید میز اقدام برای ' + esc(d.forDay || ('جلسهٔ پس از ' + (d.dataThrough || ''))) + ' بودند و آن جلسه گذشته است، پس اینجا نیستند. دادهٔ بازار در سامانه فقط تا ' + b(esc(d.dataThrough || '—')) + ' رسیده است؛ با رسیدن دادهٔ تازه، دستورهای جلسهٔ بعد خودکار اینجا می‌آیند.' + (st && st.ok === false && st.fa ? ' ' + esc(st.fa) : '');
-    var OP = optOrders(), oc = OP.length ? '<h3 class="fch">اختیار معامله · ' + fa(OP.length) + ' دستور</h3>' + OP.map(optCard).join('') : '';
+    var OP = optOrders(), oc = OP.length ? '<h3 class="fch">اختیار معامله · ' + fa(optGroups(OP).length) + ' دستور</h3>' + optWords() + optCards(OP) : '';
     return card('span12', 'دستورهای اجرایی', sub, (O.length ? tbl(cols, O, extra, function (o, i) { return 'o' + i; }) : '') + oc + (why ? '<p class="note">' + why + '</p>' : ''));
   }
 

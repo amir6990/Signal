@@ -85,4 +85,22 @@ ok(fromBundle(bundle, AT + 6 * 86400e3) === null && fromBundle(Object.assign({},
 const led = update(null, fb.date, fb.L, fb.closes);
 ok(led.open.length > 0 && led.open.every((e) => e.d === 20261216 && e.o.length > 0), 'the record starts from the relay file');
 
+
+/* ---------- the script itself, as opt-features.yml runs it on a relay file (a broken entry point once recorded nothing for days) ---------- */
+{
+  const fs = await import('node:fs'), os = await import('node:os'), zlib = await import('node:zlib'), { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'optfeat-')), SCRIPT = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), 'scripts', 'market', 'optfeat.mjs');
+  const f = path.join(dir, 'relay-20261216.json.gz'), of = path.join(dir, 'optfeat.json'), ol = path.join(dir, 'optledger.json');
+  fs.writeFileSync(f, zlib.gzipSync(JSON.stringify(Object.assign({}, bundle, { at: new Date().toISOString() }))));
+  const r = spawnSync(process.execPath, [SCRIPT, '--bundle', f, '--out', of, '--ledger', ol], { encoding: 'utf8' });
+  const L2 = r.status === 0 ? JSON.parse(fs.readFileSync(ol, 'utf8')) : null, F2 = r.status === 0 ? JSON.parse(fs.readFileSync(of, 'utf8')) : null;
+  ok(r.status === 0 && L2.asOf === 20261216 && L2.open.length > 0 && F2.days.length === 1 && F2.days[0].date === 20261216, 'the script records a relay file: features and the day\'s entries (' + (r.stderr || '').trim().slice(0, 120) + ')');
+  const r2 = spawnSync(process.execPath, [SCRIPT, '--bundle', f, '--out', of, '--ledger', ol], { encoding: 'utf8' });
+  ok(r2.status === 0 && JSON.parse(fs.readFileSync(ol, 'utf8')).open.length === L2.open.length && JSON.parse(fs.readFileSync(of, 'utf8')).days.length === 1, 'the same session run twice is replaced, not added twice');
+  const g = path.join(dir, 'relay-noopt.json'); fs.writeFileSync(g, JSON.stringify(Object.assign({}, bundle, { at: new Date().toISOString(), opt: undefined })));
+  const r3 = spawnSync(process.execPath, [SCRIPT, '--bundle', g, '--out', path.join(dir, 'x.json'), '--ledger', path.join(dir, 'y.json')], { encoding: 'utf8' });
+  ok(r3.status === 1 && !fs.existsSync(path.join(dir, 'y.json')), 'a relay file with no option read records nothing and says so');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 console.log(`all ${n} option-ledger checks passed`);

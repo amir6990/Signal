@@ -63,7 +63,7 @@ function exitsDue(F, now) {
 // option orders: only strategies whose record passed, only rows recorded for the latest session, only until the close of the session after it
 function optPassed(L) { return !L || !L.stats ? [] : Object.keys(OS.META).filter(k => L.stats[k] && L.stats[k].status === 'passed'); }
 function optLive(L, now) { const D = L && J.gd(L.asOf); if (D == null) return false; const t = tnow(now); return t.jdn <= D || (t.jdn === J.nextTrading(D) && t.min < CLOSE); }
-function optOrders(L, now) { const ok = optPassed(L); return ok.length && optLive(L, now) ? (L.open || []).filter(e => e.d === L.asOf && ok.indexOf(e.k) >= 0 && e.o) : []; }
+function optOrders(L, now) { const ok = optPassed(L); if (!ok.length || !optLive(L, now)) return []; const nx = J.nextTrading(J.gd(L.asOf)); return (L.open || []).filter(e => e.d === L.asOf && ok.indexOf(e.k) >= 0 && e.o && J.gd(+e.end) > nx); }   // a contract that expires by the entry session is not an order
 
 /* ---------- messages ---------- */
 const WHY = { 'positive in fewer than 60% of expiry dates': 'در کمتر از ۶۰٪ سررسیدها سودده بود', 'mean return after fees not positive': 'میانگین بازده پس از کارمزد مثبت نبود', 'not positive with the spread doubled': 'با دو برابر اختلاف خرید و فروش مثبت نماند', 'not positive in both halves of the period': 'در هر دو نیمهٔ دوره مثبت نبود' };
