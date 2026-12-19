@@ -1,18 +1,19 @@
 {
  "version": 1,
- "at": "2026-12-19T08:02:28.649Z",
+ "at": "2026-12-19T13:36:24.311Z",
  "ok": false,
  "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/50462383547",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50493246431",
  "checks": [
   {
    "ok": false,
-   "code": "no-overview",
-   "why": "TSETMC did not report its latest session date: fetch failed"
+   "code": "missing-session",
+   "why": "TSETMC reports session 20261219 but no rows after 20261216 arrived"
   }
  ],
- "source": "tsetmc",
- "code": "no-overview",
- "why": "TSETMC did not report its latest session date: fetch failed",
- "fa": "میز اقدام امروز منتشر نشد: تی‌اس‌ای‌تی‌ام‌سی تاریخ آخرین جلسه را اعلام نکرد. میز قبلی (—) سر جایش است."
+ "source": "altis-relay",
+ "relayReadAt": "2026-12-19T13:29:46.011Z",
+ "code": "missing-session",
+ "why": "TSETMC reports session 20261219 but no rows after 20261216 arrived",
+ "fa": "میز اقدام امروز منتشر نشد: جلسهٔ تازه اعلام شد ولی قیمت‌هایش نرسید. میز قبلی (—) سر جایش است. دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند."
 }
