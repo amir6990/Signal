@@ -36,6 +36,8 @@ function trimOpt(j) { return ((j && j.instrumentOptMarketWatch) || []).filter(fu
 // old.tsetmc.com: the older TSETMC site, read only by opthist.js as a second source of past option prices
 const READ_HOSTS = new Set(['cdn.tsetmc.com', 'old.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'github.com', 'amir6990.github.io']);
 const TOKEN_HOSTS = new Set(['api.github.com', 'uploads.github.com']);
+// the only files the app writes into the repository: what it read from Codal, for the web and iPhone platform and the Telegram bot
+const PUT_PATHS = new Set(['hub/data/codal.json', 'hub/data/codal-status.json']);
 const HDR_TSE = { Accept: 'application/json', Referer: 'https://www.tsetmc.com/' };
 const HDR_TGJU = { Accept: 'application/json', Referer: 'https://www.tgju.org/' };
 const TEHRAN_MIN = 210;           // Tehran is UTC+03:30 all year
@@ -316,7 +318,23 @@ function create(opt) {
     })().finally(() => { busy = null; });
     return busy;
   }
-  return { start, stop, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, _codes: codes };
+  // ---- one file in the repository, with the same token (Contents API); only the Codal files the platform reads ----
+  async function putFile(repoPath, text, msg) {
+    if (!PUT_PATHS.has(repoPath)) throw new Error('این فایل منتشر نمی‌شود: ' + repoPath);
+    if (!hasToken()) throw new Error('توکن GitHub ثبت نشده است');
+    const url = 'https://api.github.com/repos/' + REPO + '/contents/' + repoPath.split('/').map(encodeURIComponent).join('/');
+    for (let i = 0; i < 3; i++) {
+      let r = await gh('GET', url + '?ref=' + encodeURIComponent(BRANCH)), sha = null;
+      if (r.status === 401 || r.status === 403) throw new Error('GitHub توکن را نپذیرفت (HTTP ' + r.status + '). توکن باید دسترسی «Contents: Read and write» داشته باشد.');
+      if (r.ok) sha = (await r.json()).sha; else if (r.status !== 404) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
+      r = await gh('PUT', url, JSON.stringify(Object.assign({ message: msg || ('data: ' + repoPath), content: Buffer.from(String(text), 'utf8').toString('base64'), branch: BRANCH }, sha ? { sha } : {})), { 'Content-Type': 'application/json' });
+      if (r.ok) return true;
+      if (r.status !== 409 && r.status !== 422) throw new Error('انتشار ' + repoPath + ' انجام نشد: HTTP ' + r.status);
+      await sleep(1500 * (i + 1));   // another commit moved the file meanwhile: read its new version and try again
+    }
+    throw new Error('انتشار ' + repoPath + ' پس از سه تلاش انجام نشد');
+  }
+  return { start, stop, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, putFile, _codes: codes };
 }
 
-module.exports = { create, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO, depthFor, daysBetween };
+module.exports = { create, PUT_PATHS, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO, depthFor, daysBetween };

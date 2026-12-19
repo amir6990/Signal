@@ -99,7 +99,23 @@ function memStore() { const S = {}; return { get: (k, d) => (k in S ? S[k] : d),
   limit = true; let e5 = null; try { await C3.req('https://search.codal.ir/api/search/v2/q?x=4', 'json'); } catch (e) { e5 = e; }
   ok(e5 && e5.limited && Math.abs(C3.limitedUntil() - t3 - 10 * 6e4) < 2, 'a normal answer resets the wait to 10 minutes');
 
-  // 6. the file store survives a restart
+  // 6. publishing with the relay's token: codal.json when something new was read (at most hourly), codal-status.json on a
+  //    change of reach or every 2 hours in the day; nothing else, and a refusal is kept as the reason
+  const pubs = []; let t4 = Date.UTC(2026, 11, 19, 6, 0);   // 09:30 Tehran
+  const C4 = M.create({ fetch: fakeFetch([]), store: memStore(), gap: 0, now: () => t4, publish: (p, text, msg) => { pubs.push({ p, j: JSON.parse(text), msg }); return Promise.resolve(true); } });
+  C4._watch.CFG.gap = 0; C4._codal._cfg.gap = 0;
+  await C4.now();
+  const pc = pubs.find((x) => x.p === 'hub/data/codal.json'), ps = pubs.find((x) => x.p === 'hub/data/codal-status.json');
+  ok(pubs.length === 2 && pc && pc.j.by === 'app' && pc.j.stores['hub.codal.v1'].data['فولاد'].eps.ttm === 600 && ps && ps.j.reach === 'ok' && ps.j.codalPublishedAt,
+    'publish: codal.json (the store, in Finance Hub\'s shape) then codal-status.json with the publish time');
+  t4 += 30 * 6e4; await C4.now();
+  ok(pubs.length === 2, 'publish: nothing again within the hour when nothing new and Codal still answers');
+  const pubs5 = []; const C5 = M.create({ fetch: fakeFetch([]), store: memStore(), gap: 0, now: () => t4, publish: (p) => { pubs5.push(p); return Promise.reject(new Error('HTTP 403')); } });
+  C5._watch.CFG.gap = 0; C5._codal._cfg.gap = 0; await C5.now();
+  ok(pubs5.length === 2 && /HTTP 403/.test(C5.status().publishWhy) && C5.status().codalPublishedAt === null, 'publish: a refusal is kept as the reason, nothing marked as published');
+  ok(C.status().publishWhy === null && C.status().codalPublishedAt === null, 'publish: without a publisher nothing leaves the computer');
+
+  // 7. the file store survives a restart
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mktc-')), f = path.join(dir, 'codal-store.json');
   const fs1 = M.fileStore(f); fs1.set('a', { x: 1 }); fs1.flush();
   ok(M.fileStore(f).get('a').x === 1, 'store written to the file and read back');

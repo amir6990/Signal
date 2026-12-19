@@ -257,3 +257,9 @@ svg.fcchart text.tg { fill: var(--good); } svg.fcchart text.sl, svg.fcchart text
 .sigsum b { font-size: 22px; font-variant-numeric: tabular-nums; }
 details.fcwhy { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 12.5px; }
 details.fcwhy summary { cursor: pointer; color: var(--dim); }
+
+/* «ابزارهای مالی»: one tile per Finance Hub tool page (tools.js) */
+.ftools { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.ftool { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; color: inherit; }
+.ftool:hover, .ftool:focus-visible { border-color: var(--accent, var(--line)); }
+.ftool .dim { font-size: 12px; line-height: 1.6; }
