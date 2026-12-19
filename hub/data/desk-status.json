@@ -1,17 +1,17 @@
 {
  "version": 1,
- "at": "2026-12-16T08:00:31.259Z",
+ "at": "2026-12-19T02:02:25.338Z",
  "ok": false,
  "deskAsOf": "2026-12-14",
- "run": "https://github.com/amir6990/Signal/actions/runs/49748146382",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50428902174",
  "checks": [
   {
    "ok": false,
-   "code": "session-mismatch",
-   "why": "last row 20261215 but TSETMC latest session is 20261216"
+   "code": "no-overview",
+   "why": "TSETMC did not report its latest session date: fetch failed"
   }
  ],
- "code": "session-mismatch",
- "why": "last row 20261215 but TSETMC latest session is 20261216",
- "fa": "میز اقدام امروز منتشر نشد: تاریخ قیمت‌ها با آخرین جلسهٔ بازار نمی‌خواند. میز قبلی (2026-12-14) سر جایش است."
+ "code": "no-overview",
+ "why": "TSETMC did not report its latest session date: fetch failed",
+ "fa": "میز اقدام امروز منتشر نشد: تی‌اس‌ای‌تی‌ام‌سی تاریخ آخرین جلسه را اعلام نکرد. میز قبلی (2026-12-14) سر جایش است."
 }
