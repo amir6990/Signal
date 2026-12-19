@@ -257,3 +257,4 @@ svg.fcchart text.tg { fill: var(--good); } svg.fcchart text.sl, svg.fcchart text
 .sigsum b { font-size: 22px; font-variant-numeric: tabular-nums; }
 details.fcwhy { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 12.5px; }
 details.fcwhy summary { cursor: pointer; color: var(--dim); }
+

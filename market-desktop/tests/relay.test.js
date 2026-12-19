@@ -16,7 +16,7 @@ let NOW = Date.UTC(2026, 11, 17, 11, 30);
 const SESSION = 20261217;
 const day = (d, c) => ({ dEven: d, priceFirst: c, priceMax: c + 10, priceMin: c - 10, pClosing: c, pDrCotVal: c, priceYesterday: c - 5, qTotTran5J: 1000, qTotCap: 1e7, zTotTran: 30 });
 const calls = [], uploads = [], deleted = [], dispatched = [];
-let tseUp = true, released = true;
+let tseUp = true, released = true, putRace = 0; const repoFiles = {};
 function res(status, body) { return { ok: status >= 200 && status < 300, status, json: async () => body }; }
 async function fakeFetch(url, o) {
   o = o || {}; calls.push({ url, auth: !!(o.headers && o.headers.Authorization), method: o.method || 'GET' });
@@ -40,6 +40,13 @@ async function fakeFetch(url, o) {
     if (/releases\/tags\/altis-relay$/.test(u.pathname)) return released ? res(200, { id: 7, assets: [{ id: 1, name: 'relay-20261216-x.json.gz' }, { id: 2, name: 'other.txt' }] }) : res(404, {});
     if (/releases\/assets\/(\d+)$/.test(u.pathname) && o.method === 'DELETE') { deleted.push(+RegExp.$1); return res(204, null); }
     if (/dispatches$/.test(u.pathname)) { dispatched.push(JSON.parse(o.body)); return res(204, null); }
+    if (/\/contents\/hub\/data\//.test(u.pathname)) {
+      const f = decodeURIComponent(u.pathname.split('/contents/')[1]);
+      if ((o.method || 'GET') === 'GET') return repoFiles[f] ? res(200, { sha: repoFiles[f].sha }) : res(404, {});
+      const b = JSON.parse(o.body); if (putRace > 0) { putRace--; return res(409, {}); }
+      if (repoFiles[f] && b.sha !== repoFiles[f].sha) return res(409, {});
+      repoFiles[f] = { sha: 's' + Object.keys(repoFiles).length + Date.now(), text: Buffer.from(b.content, 'base64').toString('utf8'), branch: b.branch, msg: b.message }; return res(201, {});
+    }
   }
   if (u.hostname === 'uploads.github.com') { uploads.push({ name: u.searchParams.get('name'), size: o.body.length, body: o.body }); return res(201, { id: 9 }); }
   return res(404, {});
@@ -135,5 +142,15 @@ const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now:
   await r.cycle();
   ok(!r.hasToken() && !calls.length, 'token cleared: no more requests');
 
+  // putFile: only the two Codal files, through the Contents API on the branch, retried when another commit moved the file
+  {
+    const RP = mk();
+    await assert.rejects(RP.putFile('hub/data/actiondesk.json', '{}'), /منتشر نمی‌شود/); n++; console.log('PASS putFile refuses any other file');
+    await RP.setToken('github_pat_' + 'x'.repeat(30));
+    await RP.putFile('hub/data/codal.json', '{"a":"کدال"}', 'data: codal from Altis');
+    ok(repoFiles['hub/data/codal.json'] && JSON.parse(repoFiles['hub/data/codal.json'].text).a === 'کدال' && repoFiles['hub/data/codal.json'].branch === 'claude/iran-stock-signals-excel-guqwon', 'putFile writes the file on the platform branch');
+    putRace = 1; await RP.putFile('hub/data/codal.json', '{"a":2}');
+    ok(JSON.parse(repoFiles['hub/data/codal.json'].text).a === 2, 'putFile reads the new version and tries again after a conflict');
+  }
   console.log('\n' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

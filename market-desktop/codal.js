@@ -12,7 +12,8 @@
  *   Hub.util.store                 a JSON file in the app's folder (userData/codal-store.json)
  * and adds: the desk's symbols from the live platform (hub/data/actiondesk.json), the schedule, a status in the same
  * shape as codal-status.json (by: 'app'), and reading one symbol when the user opens its page.
- * Nothing is published anywhere; Finance Hub's GitHub path stays as it is. */
+ * With the GitHub token saved for the market-data relay, the result is also published to hub/data/codal.json and
+ * codal-status.json (see publish below), so the web and iPhone platform and the Telegram bot get it without Finance Hub. */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -104,9 +105,37 @@ function create(opt) {
       .then((r) => (r.ok ? r.json() : null)).then((j) => { const S = j && j.stores && j.stores['hub.actiondesk.v1']; if (S && Array.isArray(S.items)) store.set('hub.actiondesk.v1', S); })
       .catch(() => { /* offline: keep the last desk */ }).finally(() => clearTimeout(tm));
   }
-  function status() {
+  // ---- publishing: with the GitHub token saved for «send market data to Altis» (opt.publish, relay.js putFile), what the app
+  // read goes to hub/data/codal.json (at most once an hour, only when something new was read) and hub/data/codal-status.json
+  // (every 2 hours from 07:00 Tehran, and at once when Codal stops or starts answering), so the web and iPhone platform and the
+  // Telegram bot see it too. Without a token nothing leaves this computer and the reason is in the status. ----
+  const PUB = { every: 60 * 6e4, beat: 2 * 36e5, change: 10 * 6e4 };
+  const PKEY = 'altis.codalpub';
+  function pubState() { return Object.assign({ pubAt: 0, lastSAt: 0, pubWhy: null, beatAt: 0, beatWhy: null, reach: null }, store.get(PKEY, null) || {}); }
+  const thour = (t) => new Date(t + 3.5 * 36e5).getUTCHours();
+  const why = (e) => String(e && e.message || e).slice(0, 200);
+  function publish() {
+    if (typeof opt.publish !== 'function') return Promise.resolve(null);
+    const P = pubState(), S = store.get(codal.KEY, null), t0 = now(), ws = watch.state();
+    const fresh = S && S.cv === 'codal1' && Object.keys(S.data || {}).length > 0 && (S.at || 0) > (P.lastSAt || 0);
+    let p = Promise.resolve();
+    if (fresh && t0 - P.pubAt >= PUB.every) {
+      const body = JSON.stringify({ version: 1, publishedAt: new Date(t0).toISOString(), by: 'app', stores: { [codal.KEY]: S } });
+      p = p.then(() => opt.publish('hub/data/codal.json', body, 'data: codal from Altis')).then(() => { P.pubAt = now(); P.lastSAt = S.at || 0; P.pubWhy = null; }, (e) => { P.pubWhy = 'انتشار codal.json ناموفق: ' + why(e); });
+    }
+    const turned = ws.reach && ws.reach !== P.reach && t0 - P.beatAt >= PUB.change;
+    if (turned || (t0 - P.beatAt >= PUB.beat && thour(t0) >= 7)) {
+      p = p.then(() => { const s = status(P); return opt.publish('hub/data/codal-status.json', JSON.stringify(s, null, 1) + '\n', 'data: codal status from Altis'); })
+        .then(() => { P.beatAt = now(); P.beatWhy = null; P.reach = ws.reach; }, (e) => { P.beatWhy = 'انتشار وضعیت کدال ناموفق: ' + why(e); });
+    }
+    return p.then(() => { store.set(PKEY, P); store.flush(); return P; });
+  }
+  function status(P0) {
+    const P = P0 || pubState();
     const s = watch.status(watch.state(), store.get(codal.KEY, null), now(), opt.version || null);
     s.by = 'app'; s.next = watch.state().next ? new Date(watch.state().next).toISOString() : null;
+    s.codalPublishedAt = P.pubAt ? new Date(P.pubAt).toISOString() : null;
+    s.publishWhy = typeof opt.publish !== 'function' ? null : (P.pubWhy || P.beatWhy || null);
     if (now() < holdUntil) {
       s.holdUntil = new Date(holdUntil).toISOString();
       if (!s.next || Date.parse(s.next) < holdUntil) s.next = s.holdUntil;
@@ -115,7 +144,8 @@ function create(opt) {
   }
   function snapshot() { const S = store.get(codal.KEY, null); return { store: S && S.cv === 'codal1' ? S : null, status: status() }; }
   function cycle(force) {
-    return desk().then(() => watch.tick(!!force)).then((st) => { store.flush(); onChange(); log('codal cycle: ' + (st && st.reach) + ' ' + JSON.stringify((st && st.log || []).slice(-1)[0] || {})); return st; });
+    return desk().then(() => watch.tick(!!force)).then((st) => publish().catch((e) => log('codal publish: ' + why(e))).then(() => st))
+      .then((st) => { store.flush(); onChange(); log('codal cycle: ' + (st && st.reach) + ' ' + JSON.stringify((st && st.log || []).slice(-1)[0] || {})); return st; });
   }
   function schedule(ms) {
     clearTimeout(T); if (stopped) return;
@@ -135,7 +165,7 @@ function create(opt) {
     start(first) { stopped = false; schedule(first == null ? 20e3 : first); },
     stop() { stopped = true; clearTimeout(T); store.flush(); },
     now() { return cycle(true); },
-    sym, snapshot, status, req, limitedUntil: () => (now() < holdUntil ? holdUntil : 0), _watch: watch, _codal: codal, _store: store
+    sym, snapshot, status: () => status(), publish, req, limitedUntil: () => (now() < holdUntil ? holdUntil : 0), _watch: watch, _codal: codal, _store: store
   };
 }
 
