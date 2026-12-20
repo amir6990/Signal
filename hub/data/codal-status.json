@@ -1,19 +1,19 @@
 {
  "version": 1,
  "by": "app",
- "at": "2026-12-20T06:00:39.330Z",
+ "at": "2026-12-20T06:12:35.684Z",
  "app": "1.0.28",
  "reach": "ok",
  "why": null,
- "lastOk": "2026-12-20T06:00:33.485Z",
- "lastTry": "2026-12-20T05:58:05.412Z",
- "codalAt": "2026-12-20T06:00:33.484Z",
- "codalPublishedAt": "2026-12-20T06:00:39.330Z",
+ "lastOk": "2026-12-20T06:12:32.596Z",
+ "lastTry": "2026-12-20T06:10:33.489Z",
+ "codalAt": "2026-12-20T06:12:32.596Z",
+ "codalPublishedAt": "2026-12-20T06:12:35.684Z",
  "symbols": 193,
  "letters": 2304,
  "withEps": 181,
  "newestLetter": "1405/09/28 19:23:01",
- "readTotal": 226,
- "next": "2026-12-20T06:10:33.485Z",
- "publishWhy": null
+ "readTotal": 238,
+ "next": "2026-12-20T06:22:32.596Z",
+ "publishWhy": "انتشار وضعیت کدال ناموفق: انتشار hub/data/codal-status.json پس از سه تلاش انجام نشد"
 }
