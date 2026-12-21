@@ -78,19 +78,41 @@ export function clientTypes(j) {
     n(c.buy_CountN), n(c.sell_CountN), n(c.buy_N_Volume), n(c.sell_N_Volume)]);
 }
 
+/* the read file from TSETMC's raw answers. raw = {at, o1, o2, i1, i2, mw, ct, day: {insCode: answer}}: the same requests,
+ * either made here or made in Iran by the Altis app (market-desktop/relay.js, market/relaycore.js: bundle.live) and sent
+ * through the altis-relay release or branch, since TSETMC stopped answering GitHub's runners (2026-12-16 19:44 UTC).
+ * Throws when a required feed is missing or looks broken, so a partial read is never built. */
+export function fromRaw(raw, src) {
+  const ov1 = overview(raw.o1), ov2 = overview(raw.o2), w = watch(raw.mw), c = raw.ct ? clientTypes(raw.ct) : [];
+  if (!(ov1.date > 20000000)) throw new Error('session date missing in the market overview');
+  if (w.length < 1000) throw new Error(`only ${w.length} instruments in the market watch`);
+  const out = { at: raw.at || new Date().toISOString(), src: src || API, ov: { 1: ov1, 2: ov2 }, idx: [...indices(raw.i1, 1), ...indices(raw.i2, 2)],
+    mw: { __p: 1, k: MWK, r: w }, fi: { __p: 1, k: FIK, r: fixedIncome(raw.mw) }, ct: c.length >= 300 ? { __p: 1, k: CTK, r: c } : null, day: {} };
+  // the index lines are optional: a failed one is left out and the tile shows its longer line instead
+  for (const id of DAYIDX) { try { const L = dayLine((raw.day || {})[id]); if (L.d === ov1.date && L.p.length >= 2) out.day[id] = L.p; } catch {} }
+  return out;
+}
+
 if (process.argv[1] && process.argv[1].endsWith('live.mjs')) {
   try {
-    const [o1, o2, i1, i2, mw, ct] = await Promise.all([
-      retry(() => get('MarketData/GetMarketOverview/1', 20000)), retry(() => get('MarketData/GetMarketOverview/2', 20000)),
-      retry(() => get('Index/GetIndexB1LastAll/All/1', 20000)), retry(() => get('Index/GetIndexB1LastAll/All/2', 20000)),
-      retry(() => get(MW, 60000)), retry(() => get('ClientType/GetClientTypeAll', 60000)).catch(() => null)]);
-    const ov1 = overview(o1), ov2 = overview(o2), w = watch(mw), c = ct ? clientTypes(ct) : [];
-    if (!(ov1.date > 20000000)) throw new Error('session date missing in the market overview');
-    if (w.length < 1000) throw new Error(`only ${w.length} instruments in the market watch`);
-    const out = { at: new Date().toISOString(), src: API, ov: { 1: ov1, 2: ov2 }, idx: [...indices(i1, 1), ...indices(i2, 2)],
-      mw: { __p: 1, k: MWK, r: w }, fi: { __p: 1, k: FIK, r: fixedIncome(mw) }, ct: c.length >= 300 ? { __p: 1, k: CTK, r: c } : null, day: {} };
-    // the index lines are optional: a failed one is left out and the tile shows its longer line instead
-    for (const id of DAYIDX) { try { const L = dayLine(await retry(() => get('Index/GetIndexB1LastDay/' + id, 20000))); if (L.d === ov1.date && L.p.length >= 2) out.day[id] = L.p; } catch {} }
+    const RELAY = (() => { const i = args.indexOf('--relay'); return i >= 0 ? args[i + 1] : null; })();
+    let out;
+    if (RELAY) {
+      // node live.mjs --relay relay-<session>-<time>.json.gz: the answers the Altis app read in Iran (bundle.live)
+      const zlib = await import('node:zlib');
+      const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(RELAY)));
+      if (!b || !b.live || !b.live.mw) throw new Error('the relay file has no market read (bundle.live)');
+      out = fromRaw(b.live, 'altis-relay ' + (b.at || ''));
+    } else {
+      const [o1, o2, i1, i2, mw, ct] = await Promise.all([
+        retry(() => get('MarketData/GetMarketOverview/1', 20000)), retry(() => get('MarketData/GetMarketOverview/2', 20000)),
+        retry(() => get('Index/GetIndexB1LastAll/All/1', 20000)), retry(() => get('Index/GetIndexB1LastAll/All/2', 20000)),
+        retry(() => get(MW, 60000)), retry(() => get('ClientType/GetClientTypeAll', 60000)).catch(() => null)]);
+      const day = {};
+      for (const id of DAYIDX) { try { day[id] = await retry(() => get('Index/GetIndexB1LastDay/' + id, 20000)); } catch {} }
+      out = fromRaw({ at: new Date().toISOString(), o1, o2, i1, i2, mw, ct, day });
+    }
+    const ov1 = out.ov[1], w = out.mw.r, c = out.ct ? out.ct.r : [];
     fs.writeFileSync(OUT, JSON.stringify(out));
     console.log(`market live read: session ${ov1.date} ${ov1.hEven} (${ov1.stateFa}), ${w.length} instruments, ${out.idx.length} indices, ${c.length} client-type rows, ${out.fi.r.length} fixed-income rows, ${Object.keys(out.day).length} index lines → ${OUT}`);
   } catch (e) {

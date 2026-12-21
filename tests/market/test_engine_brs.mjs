@@ -72,7 +72,7 @@ function check(panelFile, recDir, now) {
 }
 const STF = path.join(W, 'state.json'); fs.writeFileSync(STF, JSON.stringify(st));
 let d = rec(DOWN);
-let o = execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, d, path.join(W, 'no-relay.json.gz'), FILE], { encoding: 'utf8' });
+let o = execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, d, path.join(W, 'no-relay.json.gz'), FILE], { encoding: 'utf8', env: Object.assign({}, process.env, { RELAY_IN_NOW: new Date(NOW).toISOString() }) });
 const rep = JSON.parse(fs.readFileSync(path.join(d, 'fetch-report.json'), 'utf8'));
 ok(/brsapi\.json\.gz: USED/.test(o) && rep.source === 'brsapi' && rep.session === 20261216 && rep.failed === 0, 'relay-in.mjs takes the BrsApi file when there is no Altis relay; report marked brsapi');
 let c = check(path.join(W, 'panel.npz'), d, '202612161530');
@@ -83,7 +83,7 @@ ok(z.r.length === 1 && z.r[0][4] === 1010 && z.r[0][6] === 1000, 'the appended r
 // 6. an Altis relay with the session wins over BrsApi
 const altis = { v: 1, by: 'altis', at: AT, session: 20261216, k: b.bundle.k, px: Object.fromEntries(CODES.map((x) => [x, [[20261216, 1000, 1030, 980, 1020, 1020, 1000, 1000, 1e7, 30]]])), fail: {} };
 const AF = path.join(W, 'relay-20261216.json.gz'); fs.writeFileSync(AF, zlib.gzipSync(JSON.stringify(altis)));
-d = rec(DOWN); o = execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, d, AF, FILE], { encoding: 'utf8' });
+d = rec(DOWN); o = execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, d, AF, FILE], { encoding: 'utf8', env: Object.assign({}, process.env, { RELAY_IN_NOW: new Date(NOW).toISOString() }) });
 ok(/relay-20261216\.json\.gz: USED/.test(o) && !/brsapi\.json\.gz/.test(o) && JSON.parse(fs.readFileSync(path.join(d, 'fetch-report.json'))).source === 'altis-relay', 'the Altis relay is tried first and used');
 
 // 7. a direct read that worked wins over both

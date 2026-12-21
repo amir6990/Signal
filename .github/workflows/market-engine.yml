@@ -58,6 +58,26 @@ jobs:
           if ls "$W/relay"/relay-*.json.gz >/dev/null 2>&1; then
             R=$(ls "$W/relay"/relay-*.json.gz | sort | tail -1); echo "RELAY=$R" >> "$GITHUB_ENV"; echo "Altis relay file: $(basename "$R")"
           else echo "no Altis relay file"; fi
+      # The Altis home page (market/data/dash.json, all.json, day.json, bonds.json) is built by market-live.yml from the runner's
+      # own TSETMC read, which has failed since 2026-12-16; the page then stayed at 1405/09/25. The Altis app in Iran now sends
+      # the same read (bundle.live: overview, indices, market watch, client types), and the page is built from it here, only when
+      # it is newer than the published page. Data only; a failure here never stops the desk.
+      - name: the Altis home page from the relay's market read (only when it is newer than the published page)
+        continue-on-error: true
+        run: |
+          [ -n "${RELAY:-}" ] || { echo "no Altis relay file"; exit 0; }
+          node scripts/market/live.mjs --relay "$RELAY" --out "$W/marketlive.json"
+          [ -f "$W/marketlive.json" ] || { echo "the relay file has no market read (an Altis app from before 2026-12-22)"; exit 0; }
+          NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0;console.log(n>o||(n===o&&(D.open||String(D.read||'')<String(L.at)))?'yes':'no '+o)" "$W/marketlive.json")
+          if [ "$NEWER" != "yes" ]; then echo "the published home page is as new ($NEWER)"; exit 0; fi
+          node scripts/market/build.mjs --live "$W/marketlive.json"
+          node scripts/market/record.mjs
+          node scripts/market/bonds.mjs --live "$W/marketlive.json" || true
+          git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market/data/dash.json market/data/all.json market/data/day.json market/data/bonds.json
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "data: Altis home page from the relay $(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1])).ov[1].date)" "$W/marketlive.json") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       - name: load the engine's panel (or build it once from the universe-history release)
         run: |
           if gh release download market-state -p panel.npz -D "$W" 2>/dev/null; then echo "panel from market-state"; else

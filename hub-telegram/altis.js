@@ -81,12 +81,16 @@ function orderLine(o, i) {
 function exitLine(x) { return (x.due ? '🔴 <b>فروش ' + esc(x.sym) + '</b> — <b>امروز</b>' : '⏳ <b>نگه‌داری ' + esc(x.sym) + '</b> — فروش') + ' · پایانی ' + jfa(x.exit) + ' (جلسهٔ ' + fa(x.h) + ' پس از ورود)\n   برای کسی که طبق فهرست خرید ' + esc(x.date) + ' در پایانی ' + jfa(x.entry) + ' خرید.'; }
 function optLine(e, L) {
   const m = OS.META[e.k] || { fa: e.k }, tn = { C: 'اختیار خرید', P: 'اختیار فروش' }, shares = e.size || 1000;
+  // one line per leg: side, symbol, how many for one unit, limit price per share, the leg's money (Amir, 2026-12-21: «خیلی شفاف»)
   const steps = (e.o || []).map(x => {
-    const buy = x[1] === 'buy', verb = buy ? 'بخرید' : 'بفروشید', lim = buy ? 'حداکثر' : 'حداقل';
-    if (x[0] === 'base') return '   • ' + verb + ': سهم پایه ' + esc(e.uaS) + '، ' + fa(e.size) + ' سهم برای هر قرارداد، قیمت ' + lim + ' ' + num(x[2]) + ' ریال';
-    const i = x[0]; return '   • ' + verb + ': ' + esc((e.s || [])[i] || '') + ' (' + (tn[(e.t || [])[i]] || 'قرارداد') + '، اعمال ' + num((e.K || [])[Math.min(i, (e.K || []).length - 1)]) + '، سررسید ' + gfa(+e.end) + ')، سفارش محدود ' + lim + ' ' + num(x[2]) + ' ریال';
+    const buy = x[1] === 'buy', side = buy ? '🟢 <b>بخرید</b>' : '🔴 <b>بفروشید</b>', lim = buy ? 'حداکثر' : 'حداقل', amt = num(Math.round(x[2] * shares)) + ' ریال ' + (buy ? 'پرداخت' : 'دریافت');
+    if (x[0] === 'base') return '   ' + side + ' · سهم پایه <b>' + esc(e.uaS) + '</b> · تعداد ' + fa(shares) + ' سهم · قیمت ' + lim + ' ' + num(x[2]) + ' ریال · مبلغ ' + amt;
+    const i = x[0]; return '   ' + side + ' · <b>' + esc((e.s || [])[i] || '') + '</b> (' + (tn[(e.t || [])[i]] || 'قرارداد') + '، اعمال ' + num((e.K || [])[Math.min(i, (e.K || []).length - 1)]) + ') · تعداد ۱ قرارداد (' + fa(shares) + ' سهم) · قیمت ' + lim + ' ' + num(x[2]) + ' ریال برای هر سهم · مبلغ ' + amt;
   });
-  return '🟣 <b>' + esc(m.fa) + ' · ' + esc(e.uaS || '') + '</b>\n   کی: اولین جلسهٔ پس از ' + gfa(e.d) + '، از شروع معاملات؛ اگر قیمت هر پا بدتر بود وارد نشوید.\n' + steps.join('\n') +
+  const net = typeof e.cost === 'number' ? Math.round(e.cost * shares) : null;
+  return '🟣 <b>' + esc(m.fa) + ' · ' + esc(e.uaS || '') + '</b>\n   کی: اولین جلسهٔ پس از ' + gfa(e.d) + '، از شروع معاملات، با سفارش محدود؛ اگر قیمت هر پا بدتر بود وارد نشوید.\n   سفارش‌ها برای هر واحد:\n' + steps.join('\n') +
+    (net != null ? '\n   ' + (net >= 0 ? 'خالص پرداختی' : 'خالص دریافتی') + ' هر واحد با کارمزد: <b>' + num(Math.abs(net)) + ' ریال</b>' : '') +
+    '\n   سررسید ' + gfa(+e.end) + (typeof e.days === 'number' ? ' (' + fa(e.days) + ' روز)' : '') + ' · تعداد واحد انتخاب شماست' + (typeof e.qty === 'number' ? '؛ با همین قیمت‌ها در صف حداکثر ' + fa(e.qty) + ' واحد بود.' : '.') +
     '\n   خروج: نگه‌داری تا سررسید ' + gfa(+e.end) + ' · بیشترین زیان هر قرارداد ' + num(Math.round(Math.abs(e.ml || 0) * shares)) + ' ریال · بیشترین سود ' + (e.mx != null ? num(Math.round(e.mx * shares)) + ' ریال' : 'بدون سقف');
 }
 // /signals [page] — or /signals SYMBOL for one order in full

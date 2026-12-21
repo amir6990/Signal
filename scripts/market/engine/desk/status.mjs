@@ -27,6 +27,10 @@ const checks = ['check-data.json', 'check-model.json', 'check-out.json'].map(rd)
 const out = { version: 1, at: new Date().toISOString(), ok: mode === 'ok', deskAsOf: lastDesk, run, checks };
 // where the day's prices came from: the runner's own TSETMC read, or the Altis app in Iran (desk/relay-in.mjs)
 try { const fr = JSON.parse(fs.readFileSync(path.join(W, 'rec', 'fetch-report.json'), 'utf8')); out.source = fr.source || 'tsetmc'; if (fr.relay) out.relayReadAt = fr.relay.readAt; } catch (e) { /* no fetch yet */ }
+// published through the session before TSETMC's latest one (relay-in.mjs `through`): said plainly, with both dates
+const cd = checks.find(c => c.code === 'ok' && c.behind);
+if (mode === 'ok' && cd) { out.behind = cd.behind; const j = d => { d = String(d); return d.slice(0, 4) + '/' + d.slice(4, 6) + '/' + d.slice(6); };
+  out.fa = 'میز با دادهٔ جلسهٔ ' + j(cd.behind.through) + ' منتشر شد. قیمت‌های پایانی جلسهٔ ' + j(cd.behind.session) + ' هنگام خواندن در TSETMC منتشر نشده بود؛ اجرای بعدی آن را اضافه می‌کند.'; }
 if (mode === 'fail') { const f = checks.find(c => !c.ok); out.code = f ? f.code : 'step-failed'; out.why = f ? f.why : 'a step of the job failed before its checks ran';
   out.fa = 'میز اقدام امروز منتشر نشد: ' + (f && FA[f.code] || 'یکی از مرحله‌های ساخت خطا داد') + '. میز قبلی (' + (lastDesk || '—') + ') سر جایش است.';
   // short data is usually TSETMC still filling the day's lists after the close: the next slot (evening or morning) retries by itself

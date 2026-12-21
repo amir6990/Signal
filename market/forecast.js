@@ -311,6 +311,26 @@
       return '<li>' + verb + ': <b>' + esc(e.s[i] || '') + '</b> (' + (tn[(e.t || [])[i]] || 'قرارداد') + '، اعمال ' + b(num(e.K[Math.min(i, e.K.length - 1)])) + '، سررسید ' + jdt(+e.end) + ')، با سفارش محدود به قیمت ' + lim + ' ' + b(num(x[2])) + ' ریال.</li>';
     }).join('') + '</ol>';
   }
+  /* the order as a table, one row per leg (Amir, 2026-12-21: «تعداد خرید و فروش و قیمت و اینها را هم بگو. خیلی شفاف بگو»):
+   * side, what to trade, how many for one unit of the strategy, the limit price per share and the money of that leg.
+   * One unit = one contract of each option leg (and, for a strategy with the stock, `size` shares of it). Nothing here sizes the
+   * position: how many units is the user's choice, and the table says how many the queues held at these prices (e.qty). */
+  function optTable(e) {
+    var tn = { C: 'اختیار خرید', P: 'اختیار فروش' }, sh = e.size || 1000;
+    var rows = (e.o || []).map(function (x) {
+      var buy = x[1] === 'buy', base = x[0] === 'base', i = base ? -1 : x[0];
+      return { side: buy ? '<b class="good">خرید</b>' : '<b class="crit">فروش</b>',
+        what: base ? '<b>' + esc(e.uaS) + '</b> <span class="dim">(سهم پایه)</span>' : '<b>' + esc((e.s || [])[i] || '') + '</b> <span class="dim">(' + (tn[(e.t || [])[i]] || 'قرارداد') + '، اعمال ' + num((e.K || [])[Math.min(i, (e.K || []).length - 1)]) + ')</span>',
+        qty: base ? b(fa(sh)) + ' سهم' : b(fa(1)) + ' قرارداد <span class="dim">(' + fa(sh) + ' سهم)</span>',
+        px: (buy ? 'حداکثر ' : 'حداقل ') + b(num(x[2])),
+        amt: b(num(Math.round(x[2] * sh))) + ' <span class="dim">' + (buy ? 'پرداخت' : 'دریافت') + '</span>' };
+    });
+    var net = typeof e.cost === 'number' ? Math.round(e.cost * sh) : null;
+    return tbl([{ h: 'سمت', f: function (r) { return r.side; } }, { h: 'نماد', f: function (r) { return r.what; } }, { h: 'تعداد', l: 1, f: function (r) { return r.qty; } },
+      { h: 'قیمت سفارش محدود (ریال، هر سهم)', l: 1, f: function (r) { return r.px; } }, { h: 'مبلغ (ریال)', l: 1, f: function (r) { return r.amt; } }], rows) +
+      '<p>' + (net != null ? '<b>' + (net >= 0 ? 'خالص پرداختی' : 'خالص دریافتی') + ' برای هر واحد، با کارمزد:</b> ' + b(num(Math.abs(net))) + ' ریال · ' : '') +
+      '<b>سررسید:</b> ' + jdt(+e.end) + (typeof e.days === 'number' ? ' (' + fa(e.days) + ' روز)' : '') + ' · <b>تعداد واحد:</b> انتخاب شماست' + (typeof e.qty === 'number' ? '؛ با همین قیمت‌ها در صف حداکثر ' + b(fa(e.qty)) + ' واحد بود.' : '.') + '</p>';
+  }
   function optCard(e, alt) {
     var X = window.OptStrat, st = LG.stats[e.k], m = X.META[e.k], shares = e.size || 1000;
     var gain = e.mx != null ? b(num(Math.round(e.mx * shares))) + ' ریال (' + pct(e.mp, 1) + ')' : 'بدون سقف';
@@ -318,6 +338,7 @@
     return '<div class="fcpanel optord"><h3 class="fch">' + esc(m.fa) + ' · ' + esc(e.uaS) + '</h3>' +
       '<p><b>کی:</b> در اولین جلسهٔ معاملاتی بعد از ' + jdt(e.d) + '، از شروع معاملات. اگر قیمت هر پا بدتر از عدد همان پا بود، وارد نشوید؛ آزمون با همین قیمت‌ها انجام شده است. این دستور فقط برای همان یک جلسه است.</p>' +
       optPlain(e) +
+      '<p><b>سفارش‌ها (برای هر واحد):</b></p>' + optTable(e) +
       '<p><b>چه کار کنید (به همین ترتیب، برای هر یک قرارداد):</b></p>' + optSteps(e) +
       '<p><b>خروج:</b> تا سررسید ' + jdt(+e.end) + ' (' + fa(e.days) + ' روز) نگه دارید؛ در سررسید قراردادهای در سود اعمال می‌شوند و نتیجه با قیمت پایانی روز سررسید حساب می‌شود. نقطهٔ سربه‌سر قیمت پایه: ' + be + '.</p>' +
       '<p><b>بیشترین زیان:</b> ' + b(num(Math.round(Math.abs(e.ml || 0) * shares))) + ' ریال برای هر قرارداد · <b>بیشترین سود:</b> ' + gain + ' · کارمزدها و مالیات فروش در این عددها حساب شده است.</p>' +

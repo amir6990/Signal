@@ -76,5 +76,24 @@ ok(c.code === 0 && c.out.new[c.out.new.length - 1] === 20261216, 'the panel ends
 d = rec(DOWN); r = ingest(st, d, bundle({ session: 20261208 }), 'old', NOW);
 ok(!r.used && JSON.parse(fs.readFileSync(path.join(d, 'fetch-report.json'))).session === null, 'stale relay: the direct report stays, nothing invented');
 
+// 5. 2026-12-21: the daily lists had no row for the file's own session (read at 14:02 Tehran on 1405/09/30)
+// the same file, rows only through 20261215, session 20261216
+const early = () => { const b = bundle(); for (const c of CODES) b.px[c] = b.px[c].filter((x) => x[0] < 20261216); return b; };
+// TSETMC's market watch, as GetMarketWatch answers (the fields live.mjs reads): yesterday's close py = the name's 20261215 close (1014)
+const watchOf = (over) => ({ marketwatch: CODES.map((c, i) => Object.assign({ insCode: c, lva: 'n' + i, csv: '', pf: 1016, pmx: 1030, pmn: 1010, pcl: 1020, pdv: 1021, py: 1014, qtj: 5000, qtc: 5.1e6, ztt: 40, pMax: 1060, pMin: 960, ztd: 1e9, blDs: [] }, over ? over(c, i) : {})) });
+const liveAt = (at, mw, ovd) => ({ at, o1: { marketOverview: { marketActivityDEven: ovd || 20261216 } }, mw });
+d = rec(DOWN); r = ingest(st, d, Object.assign(early(), { live: liveAt('2026-12-17T11:00:00Z', watchOf()) }), 'mw', NOW); c = check(d);
+ok(r.used && r.report.watch.used === 40 && !r.report.through && c.code === 0 && c.out.new.slice(-1)[0] === 20261216, 'the session\'s rows come from the market watch when the daily lists lack them: ' + c.out.why);
+const zw = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(d, "px", CODES[0] + ".json.gz"))));
+ok(JSON.stringify(zw.r[zw.r.length - 1]) === JSON.stringify([20261216, 1016, 1030, 1010, 1020, 1021, 1014, 5000, 5.1e6, 40]), 'the row from the market watch: open, high, low, close, last, yesterday, volume, value, trades');
+d = rec(DOWN); r = ingest(st, d, early(), 'old-app', NOW); c = check(d);
+ok(r.used && r.report.through === 20261215 && c.code === 0 && c.out.new.slice(-1)[0] === 20261215 && c.out.behind && c.out.behind.session === 20261216, 'no market watch (an older app): published through the last complete session, and said so');
+d = rec(DOWN); r = ingest(st, d, Object.assign(early(), { live: liveAt('2026-12-17T11:00:00Z', watchOf(() => ({ py: 1009 }))) }), 'stale-mw', NOW);
+ok(r.report.watch.used === 0 && /does not continue/.test(r.report.watch.why) && r.report.through === 20261215, 'a market watch whose yesterday closes do not match the daily lists is not used');
+d = rec(DOWN); r = ingest(st, d, Object.assign(early(), { at: '2026-12-16T08:00:00Z', live: liveAt('2026-12-16T08:00:00Z', watchOf()) }), 'open', NOW);
+ok(r.report.watch.used === 0 && /before the session closed/.test(r.report.watch.why), 'a market watch read before 13:00 Tehran on the session day is not used');
+d = rec(DOWN); r = ingest(st, d, Object.assign(early(), { live: liveAt('2026-12-17T11:00:00Z', watchOf((c, i) => (i < 30 ? { ztt: 0 } : {}))) }), 'thin', NOW); c = check(d);
+ok(r.report.watch.used === 10 && c.code === 1 && c.out.code === 'coverage', 'a session that only a few names traded in the market watch still fails the coverage check');
+
 fs.rmSync(W, { recursive: true, force: true });
 console.log('\nengine relay: ' + n + ' checks passed');

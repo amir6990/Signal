@@ -35,11 +35,15 @@ if mode == 'data':
         done(False, 'missing-session', 'TSETMC reports session %s but no rows after %d arrived' % (rep['session'], da[-1]))
     today = int(tehran_now().strftime('%Y%m%d'))
     if new[-1] > today: done(False, 'future', 'a session dated after today: %d' % new[-1])
-    if new[-1] != int(rep['session']): done(False, 'session-mismatch', 'last row %d but TSETMC latest session is %s' % (new[-1], rep['session']))
+    # relay-in.mjs sets `through` only when the Altis file held no row of its own session in (almost) any name and no usable
+    # market watch: its rows then end, complete, at the session before, and the desk is built through that session
+    target = int(rep.get('through') or rep['session'])
+    if new[-1] != target: done(False, 'session-mismatch', 'last row %d but TSETMC latest session is %s' % (new[-1], rep['session']) + ('' if target == int(rep['session']) else ' (relay complete through %d)' % target))
     cnt = np.isfinite(B['ret']).sum(1); base = float(np.median(cnt[len(da) - 20:len(da)]))
     low = [(d, int(c)) for d, c in zip(new, cnt[len(da):]) if c < 0.8 * base]
     if low: done(False, 'coverage', 'too few names on %s (usual about %d)' % (low, base))
-    done(True, 'ok', 'appended sessions %s' % new, new=new, names=[int(c) for c in cnt[len(da):]], usual=base)
+    behind = None if target == int(rep['session']) else {'session': int(rep['session']), 'through': target, 'why': rep.get('throughWhy')}
+    done(True, 'ok', 'appended sessions %s' % new + ('' if behind is None else '; TSETMC session %d not yet in the daily lists' % behind['session']), new=new, names=[int(c) for c in cnt[len(da):]], usual=base, behind=behind)
 if mode == 'model':
     # The daily job never changes a model: it must reproduce the live champion named in lock.json. Only learn.py, through the
     # promotion tests, writes lock.json.
