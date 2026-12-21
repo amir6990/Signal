@@ -1,19 +1,19 @@
 {
  "version": 1,
- "at": "2026-12-21T09:02:21.240Z",
+ "at": "2026-12-21T10:38:37.298Z",
  "ok": false,
  "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/50764711369",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50781126616",
  "checks": [
   {
    "ok": false,
    "code": "session-mismatch",
-   "why": "last row 20261219 but TSETMC latest session is 20261220"
+   "why": "last row 20261220 but TSETMC latest session is 20261221"
   }
  ],
  "source": "altis-relay",
- "relayReadAt": "2026-12-20T10:19:33.277Z",
+ "relayReadAt": "2026-12-21T10:32:07.406Z",
  "code": "session-mismatch",
- "why": "last row 20261219 but TSETMC latest session is 20261220",
+ "why": "last row 20261220 but TSETMC latest session is 20261221",
  "fa": "میز اقدام امروز منتشر نشد: تاریخ قیمت‌ها با آخرین جلسهٔ بازار نمی‌خواند. میز قبلی (—) سر جایش است."
 }
