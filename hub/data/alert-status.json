@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "channel": "telegram",
- "at": 1797816676648,
+ "at": 1797825137841,
  "configured": {
   "token": true,
   "owner": true,
@@ -9,7 +9,7 @@
  },
  "content": "signals",
  "lastDigestDay": "2026-12-20",
- "lastCycleAt": 1797816676645,
+ "lastCycleAt": 1797823930207,
  "lastSentAt": 1797781673244,
  "lastAckAt": 1797761505504,
  "sent24h": 2,
@@ -113,6 +113,11 @@
    "type": "data",
    "kind": "P2",
    "sentAt": 1797658668640
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1797781673244
   }
  ],
  "recent": [
