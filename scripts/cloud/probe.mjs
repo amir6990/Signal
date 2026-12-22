@@ -1,14 +1,28 @@
-// Which data sources answer GitHub's servers? Writes hub/data/cloud-probe.json (no secrets).
-import fs from 'node:fs';
+// Which Iranian market sources answer GitHub's servers now (2026-12-22, after TSETMC stopped answering them on 2026-12-16)?
+// Prints the result only. Each URL is tried over the default route, then curl -4 and -6 to see whether only one family is blocked.
+import { execFileSync } from 'node:child_process';
 const U = {
-  tsetmc: 'https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1',
-  tsetmc_watch: 'https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypesNotIn%5B0%5D=2&showTraded=false&withBestLimits=true&hEven=0&RefID=0',
-  tgju: 'https://call.tgju.org/ajax.json', tgju2: 'https://call2.tgju.org/ajax.json',
-  nobitex: 'https://apiv2.nobitex.ir/market/stats?srcCurrency=btc,usdt&dstCurrency=rls,usdt', wallex: 'https://api.wallex.ir/v1/markets', bitpin: 'https://api.bitpin.ir/api/v1/mkt/tickers/',
-  kucoin: 'https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=BTC-USDT', bitget: 'https://api.bitget.com/api/v2/spot/market/tickers?symbol=BTCUSDT', mexc: 'https://api.mexc.com/api/v3/ticker/bookTicker?symbol=BTCUSDT',
-  coingecko: 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_last_updated_at=true',
-  yahoo_ons: 'https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=5d&interval=1d', telegram: 'https://api.telegram.org/',
+  tsetmc_cdn: 'https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1',
+  tsetmc_cdn_watch: 'https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch?market=0&paperTypes%5B0%5D=1&showTraded=false&withBestLimits=false&hEven=0&RefID=0',
+  tsetmc_www: 'https://www.tsetmc.com/',
+  tsetmc_old: 'https://old.tsetmc.com/tsev2/data/MarketWatchInit.aspx?h=0&r=0',
+  tsetmc_members: 'https://members.tsetmc.com/',
+  tsetmc_cdn2: 'https://cdn2.tsetmc.com/api/MarketData/GetMarketOverview/1',
+  tse_ir: 'https://www.tse.ir/',
+  ifb: 'https://www.ifb.ir/',
+  fipiran: 'https://www.fipiran.com/',
+  brsapi: 'https://Api.BrsApi.ir/Tsetmc/Index.php?type=1',
+  rahavard: 'https://rahavard365.com/api/v2/market/indices',
+  sahamyab: 'https://www.sahamyab.com/',
+  tablokhani: 'https://tablokhani.com/',
+  tgju: 'https://api.tgju.org/v1/market/indicator/summary-table-data/geram18?lang=fa&order_dir=desc&start=0&length=5',
+  codal: 'https://search.codal.ir/api/search/v2/q?PageNumber=1',
 };
-const out = { at: new Date().toISOString(), results: {} };
-for (const [k, u] of Object.entries(U)) { const t = Date.now(); try { const r = await fetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json' } }); const b = await r.text(); out.results[k] = { ok: r.ok, status: r.status, ms: Date.now() - t, bytes: b.length, head: b.slice(0, 60).replace(/\s+/g, ' ') }; } catch (e) { out.results[k] = { ok: false, ms: Date.now() - t, err: String(e.cause && e.cause.code || e.message).slice(0, 80) }; } }
-fs.writeFileSync('hub/data/cloud-probe.json', JSON.stringify(out, null, 1)); console.log(JSON.stringify(out, null, 1));
+const out = {};
+for (const [k, u] of Object.entries(U)) {
+  const t = Date.now();
+  try { const r = await fetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json,text/html' } }); const b = await r.text(); out[k] = { status: r.status, ms: Date.now() - t, bytes: b.length, head: b.slice(0, 80).replace(/\s+/g, ' ') }; }
+  catch (e) { out[k] = { err: String(e.cause && e.cause.code || e.message).slice(0, 80), ms: Date.now() - t }; }
+  for (const f of ['-4', '-6']) { try { out[k]['curl' + f] = execFileSync('curl', ['-s', f, '-m', '15', '-o', '/dev/null', '-w', '%{http_code} %{remote_ip} %{time_total}', u], { encoding: 'utf8' }); } catch (e) { out[k]['curl' + f] = 'fail ' + String(e.status); } }
+}
+console.log(JSON.stringify(out, null, 1));
