@@ -1,0 +1,23 @@
+{
+ "name": "عرضه اولیه | IPO Desk",
+ "short_name": "IPO Desk",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#03060d",
+ "theme_color": "#03060d",
+ "dir": "rtl",
+ "lang": "fa",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
