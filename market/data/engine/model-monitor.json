@@ -1,57 +1,57 @@
 {
  "version": 1,
- "asOf": 20261216,
+ "asOf": 20261220,
  "champion": "c1-20261214",
  "window": {
-  "start": 20260916,
-  "end": 20261208,
+  "start": 20260920,
+  "end": 20261212,
   "sessions": 60
  },
  "age": {
-  "sinceRefit": 2,
-  "sinceMap": 2,
+  "sinceRefit": 4,
+  "sinceMap": 4,
   "lastRefit": 20261214,
   "lastMap": 20261214
  },
  "auc_up5": {
-  "recent": 0.6317,
-  "usualLow": 0.6757,
+  "recent": 0.6311,
+  "usualLow": 0.6755,
   "median": 0.743
  },
  "auc_dn5": {
-  "recent": 0.6956,
+  "recent": 0.6952,
   "usualLow": 0.7422,
   "median": 0.8224
  },
  "cal_up5": {
-  "n": 8316,
+  "n": 8580,
   "sessions": 60,
-  "pred": 0.2546,
-  "obs": 0.4123,
-  "z": 8.28
+  "pred": 0.2548,
+  "obs": 0.42,
+  "z": 8.69
  },
  "cal_dn5": {
-  "n": 3851,
+  "n": 3509,
   "sessions": 47,
-  "pred": 0.1853,
-  "obs": 0.1392,
-  "z": -1.83
+  "pred": 0.1868,
+  "obs": 0.1052,
+  "z": -3.02
  },
  "bq10": {
   "days": 55,
-  "trades": 3966,
-  "meanPerDay": 0.0616
+  "trades": 4049,
+  "meanPerDay": 0.0652
  },
  "orderEdge": {
-  "start": 20251110,
-  "end": 20261201,
-  "days": 144,
+  "start": 20251112,
+  "end": 20261205,
+  "days": 146,
   "firstK": 8,
-  "meanDiff": 0.0037,
-  "p_better": 0.171,
-  "p_worse": 0.829,
-  "shareDaysBetter": 0.535,
-  "fillFirstK": 0.722,
+  "meanDiff": 0.0041,
+  "p_better": 0.1318,
+  "p_worse": 0.8682,
+  "shareDaysBetter": 0.541,
+  "fillFirstK": 0.72,
   "fillAll": 0.819
  },
  "alerts": [],
@@ -68,15 +68,19 @@
  "triggers": [
   {
    "code": "auc-up5",
-   "why": "up5 ranking AUC 0.632 is below its usual low (0.676)"
+   "why": "up5 ranking AUC 0.631 is below its usual low (0.676)"
   },
   {
    "code": "auc-dn5",
-   "why": "dn5 ranking AUC 0.696 is below its usual low (0.742)"
+   "why": "dn5 ranking AUC 0.695 is below its usual low (0.742)"
   },
   {
    "code": "cal-up5",
-   "why": "up5 odds >= 20%: predicted 25.5%, observed 41.2% (z 8.28)"
+   "why": "up5 odds >= 20%: predicted 25.5%, observed 42.0% (z 8.69)"
+  },
+  {
+   "code": "cal-dn5",
+   "why": "dn5 odds >= 15%: predicted 18.7%, observed 10.5% (z -3.02)"
   }
  ],
  "TRIG": {
@@ -87,6 +91,6 @@
   "min_gap": 10
  },
  "retest": true,
- "startRetest": true,
+ "startRetest": false,
  "lastRetest": 20261216
 }

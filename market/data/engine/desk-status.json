@@ -1,19 +1,52 @@
 {
  "version": 1,
- "at": "2026-12-22T03:52:36.998Z",
- "ok": false,
- "deskAsOf": null,
- "run": "https://github.com/amir6990/Signal/actions/runs/50966004741",
+ "at": "2026-12-22T06:30:35.999Z",
+ "ok": true,
+ "deskAsOf": "2026-12-20",
+ "run": "https://github.com/amir6990/Signal/actions/runs/50987143078",
  "checks": [
   {
-   "ok": false,
-   "code": "session-mismatch",
-   "why": "last row 20261220 but TSETMC latest session is 20261221"
+   "ok": true,
+   "code": "ok",
+   "why": "appended sessions [20261219, 20261220]; TSETMC session 20261221 not yet in the daily lists",
+   "new": [
+    20261219,
+    20261220
+   ],
+   "names": [
+    785,
+    790
+   ],
+   "usual": 782,
+   "behind": {
+    "session": 20261221,
+    "through": 20261220,
+    "why": "TSETMC had not yet published the daily rows of session 20261221 when the file was read (2026-12-21T10:32:07.406Z); market watch not used: no market watch in the relay file; published through 20261220"
+   }
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "live champion c1-20261214: 37 refits, 18 probability maps"
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "desk 2026-12-20: 509 items, 508 log rows added",
+   "kinds": {
+    "buy": 96,
+    "alloc": 1,
+    "sq": 226,
+    "bq": 186
+   }
   }
  ],
  "source": "altis-relay",
  "relayReadAt": "2026-12-21T10:32:07.406Z",
- "code": "session-mismatch",
- "why": "last row 20261220 but TSETMC latest session is 20261221",
- "fa": "میز اقدام امروز منتشر نشد: تاریخ قیمت‌ها با آخرین جلسهٔ بازار نمی‌خواند. میز قبلی (—) سر جایش است."
+ "behind": {
+  "session": 20261221,
+  "through": 20261220,
+  "why": "TSETMC had not yet published the daily rows of session 20261221 when the file was read (2026-12-21T10:32:07.406Z); market watch not used: no market watch in the relay file; published through 20261220"
+ },
+ "fa": "میز با دادهٔ جلسهٔ 2026/12/20 منتشر شد. قیمت‌های پایانی جلسهٔ 2026/12/21 هنگام خواندن در TSETMC منتشر نشده بود؛ اجرای بعدی آن را اضافه می‌کند."
 }
