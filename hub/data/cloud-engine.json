@@ -1,8 +1,8 @@
 {
- "at": "2026-12-22T13:01:21.230Z",
+ "at": "2026-12-22T16:37:48.845Z",
  "update": {
   "why": "done",
-  "ms": 894321
+  "ms": 871780
  },
  "engine": {
   "ok": true,
@@ -10,19 +10,19 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1797944443896,
+  "at": 1797957438542,
   "n": 738,
   "r": "done"
  },
  "pulled": [
-  "hub.sigoptions.v1",
-  "hub.sigtemporal.v1",
-  "hub.longview.v1",
   "hub.central.v1",
   "hub.learn.v1",
   "hub.missed.v1",
   "hub.scorecard.v1",
   "hub.tradedesk.v1",
+  "hub.sigoptions.v1",
+  "hub.sigtemporal.v1",
+  "hub.longview.v1",
   "hub.news.v1",
   "hub.sig-gold.v1",
   "hub.sig-fx.v1",
