@@ -56,13 +56,15 @@ const gOf = jdn => J.toG(jdn);
   // 4) options: orders only from a passed strategy, for the latest recorded session, until the next close
   const L0 = A.L || { stats: {} }, pk = Object.keys(L0.stats || {}).find(q => L0.stats[q].status === 'passed') || 'CoveredCall';
   const L = { asOf: 20261216, stats: Object.assign({}, L0.stats, { [pk]: Object.assign({}, (L0.stats || {})[pk], { status: 'passed', n: 40, expiries: 5, mean: 0.05, hit: 0.7 }) }),
-    open: [{ k: pk, d: 20261216, uaS: 'فملی', size: 1000, s: ['ضملی1001'], t: ['C'], K: [30000], end: 20270120, o: [['base', 'buy', 28700], [0, 'sell', 900]], mx: 2200, ml: -27800 }] };
+    open: [{ k: pk, d: 20261216, uaS: 'فملی', size: 1000, s: ['ضملی1001'], t: ['C'], K: [30000], end: 20270120, o: [['base', 'buy', 28700], [0, 'sell', 900]], mx: 2200, ml: -27800, cost: 27906, qty: 12, days: 35 }] };
   const A2 = Object.assign({}, A, { L }), oIn = teh(20261219, 9, 0), oOut = teh(20261220, 9, 0);
   ok('option order shown while live', AL.optOrders(L, oIn).length === 1 && AL.options(A2, oIn).includes('ضملی1001'));
   ok('option order gone after the next session', AL.optOrders(L, oOut).length === 0);
   ok('failed strategy gives no order', AL.optOrders(Object.assign({}, L, { stats: { [pk]: { status: 'failed' } } }), oIn).length === 0);
   const os1 = {}; ok('option event once', AL.detect(A2, os1, oIn).some(v => v.id === 'altis:opt:20261216') && !AL.detect(A2, os1, oIn + 6e5).some(v => /^altis:opt:/.test(v.id)));
-  ok('option steps say buy/sell, price limit and expiry', /بخرید: سهم پایه فملی/.test(AL.options(A2, oIn)) && /بفروشید: ضملی1001/.test(AL.options(A2, oIn)) && /سررسید/.test(AL.options(A2, oIn)));
+  const ot = AL.options(A2, oIn);
+  ok('option steps say buy/sell, price limit and expiry', /بخرید<\/b> · سهم پایه <b>فملی/.test(ot) && /بفروشید<\/b> · <b>ضملی1001/.test(ot) && /سررسید/.test(ot));
+  ok('option steps say how many, the limit price and the money of each leg, and the net per unit', /تعداد ۱ قرارداد/.test(ot) && /تعداد [۰-۹٬]+ سهم/.test(ot) && /قیمت حداکثر/.test(ot) && /قیمت حداقل/.test(ot) && /ریال پرداخت/.test(ot) && /ریال دریافت/.test(ot) && /خالص پرداختی هر واحد/.test(ot) && /حداکثر [۰-۹]+ واحد/.test(ot));
 
   // 5) other commands
   const fs1 = (F.fc || []).find(r => r.fam === 'stock');

@@ -51,7 +51,7 @@
         if (r.skipped) { S.note = { at: new Date().toISOString(), text: r.skipped }; store(ST, S); return r.skipped; }
         live = { step: 'send' }; pill();
         return gzip(JSON.stringify(r.bundle)).then(function (gz) { return R.send(r.name, gz); }).then(function (s) {
-          S.last = { session: r.bundle.session, complete: r.complete, at: r.bundle.at, asked: r.bundle.asked, ok: r.bundle.ok, failed: r.bundle.failed, atSession: r.bundle.atSession, file: s.name, engineStarted: s.engineStarted };
+          S.last = { session: r.bundle.session, complete: r.complete, at: r.bundle.at, asked: r.bundle.asked, ok: r.bundle.ok, failed: r.bundle.failed, atSession: r.bundle.atSession, live: !!r.bundle.live, file: s.name, engineStarted: s.engineStarted };
           S.err = null; S.note = null; store(ST, S);
           return 'جلسهٔ ' + jses(r.bundle.session) + ' فرستاده شد' + (s.engineStarted ? ' و موتور ابری شروع به کار کرد.' : '؛ موتور ابری در اجرای زمان‌بندی‌شدهٔ بعدی آن را می‌خواند.');
         });

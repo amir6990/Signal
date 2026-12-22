@@ -38,6 +38,10 @@ const READ_HOSTS = new Set(['cdn.tsetmc.com', 'old.tsetmc.com', 'api.tgju.org', 
 const TOKEN_HOSTS = new Set(['api.github.com', 'uploads.github.com']);
 // the only files the app writes into the repository: what it read from Codal, for the web and iPhone platform and the Telegram bot
 const PUT_PATHS = new Set(['hub/data/codal.json', 'hub/data/codal-status.json']);
+// the market read the cloud builds the Altis home page from (scripts/market/live.mjs fromRaw) and today's rows from
+// (scripts/market/engine/desk/relay-in.mjs watchRows): the same TSETMC requests as live.mjs, answers kept as they came
+const MW = 'ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&paperTypes[1]=2&paperTypes[2]=3&paperTypes[3]=4&paperTypes[4]=5&paperTypes[5]=6&paperTypes[6]=7&paperTypes[7]=8&paperTypes[8]=9&showTraded=false&withBestLimits=true&hEven=0&RefID=0';
+const DAYIDX = ['32097828799138957', '67130298613737946', '43685683301327984', '46342955726788357', '10523825119011581'];
 const HDR_TSE = { Accept: 'application/json', Referer: 'https://www.tsetmc.com/' };
 const HDR_TGJU = { Accept: 'application/json', Referer: 'https://www.tgju.org/' };
 const TEHRAN_MIN = 210;           // Tehran is UTC+03:30 all year
@@ -167,8 +171,9 @@ function create(opt) {
     const skip = (why) => { prog('market', { step: 'skipped', why, session, finishedAt: now() }); return { skipped: why, session }; };
     if (session === tn.ymd && tn.min < CLOSED) return skip('جلسهٔ امروز هنوز بسته نشده است (بعد از ساعت ۱۳ خوانده می‌شود)');
     const prev = S.read || {};
-    // a read by a version without the option watch (no options count) is read again, so the options reach the cloud the same day
-    if (prev.session === session && prev.complete && prev.options != null) return skip('جلسهٔ ' + session + ' قبلاً کامل خوانده شده است');
+    // a read by a version without the option watch (no options count), or without the market read (no `live`), is read again,
+    // so the options, the home page and the session's own rows reach the cloud the same day
+    if (prev.session === session && prev.complete && prev.options != null && prev.live) return skip('جلسهٔ ' + session + ' قبلاً کامل خوانده شده است');
     const { codes: list, from, last } = await codes();
     const depth = depthFor(last, session);
     // names an earlier read of this same session already got (part.json) are kept and not read again: a read that was cut
@@ -210,12 +215,23 @@ function create(opt) {
       try { const r = parseDaily(await get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + u + '/60', HDR_TSE, 30e3, 2)); if (r.length) optRead.ua[u] = r.map((y) => [y[0], y[4]]); } catch (e) { /* the record skips it */ }
       if (GAP) await sleep(GAP);
     }
+    // the market read (live.mjs): overview, indices, market watch, client types and the five index lines of the day
+    prog('market', { step: 'watch' });
+    let live = null, liveErr = null;
+    try {
+      const o2 = await get(TSE + 'MarketData/GetMarketOverview/2', HDR_TSE, 30e3, 3);
+      const i1 = await get(TSE + 'Index/GetIndexB1LastAll/All/1', HDR_TSE, 30e3, 3), i2 = await get(TSE + 'Index/GetIndexB1LastAll/All/2', HDR_TSE, 30e3, 3);
+      const mw = await get(TSE + MW, HDR_TSE, 90e3, 3);
+      let ct = null; try { ct = await get(TSE + 'ClientType/GetClientTypeAll', HDR_TSE, 60e3, 2); } catch (e) { /* optional */ }
+      const day = {}; for (const id of DAYIDX) { try { day[id] = await get(TSE + 'Index/GetIndexB1LastDay/' + id, HDR_TSE, 30e3, 2); } catch (e) { /* optional */ } }
+      live = { at: new Date(now()).toISOString(), o1: ov, o2, i1, i2, mw, ct, day };
+    } catch (e) { liveErr = String(e && e.message || e).slice(0, 100); }
     const okN = list.filter((c) => px[c]).length, atLast = list.filter((c) => px[c] && px[c][px[c].length - 1][0] === session).length;
-    const b = { v: 1, by: 'altis', app: opt.version || null, at: new Date(now()).toISOString(), session, codesFrom: from, asked: list.length, ok: okN, failed: Object.keys(fail).length, atSession: atLast, depth, kept, k: K, px, fail, index, indexErr, tgju, tgjuErr, opt: optRead };
+    const b = { v: 1, by: 'altis', app: opt.version || null, at: new Date(now()).toISOString(), session, codesFrom: from, asked: list.length, ok: okN, failed: Object.keys(fail).length, atSession: atLast, depth, kept, k: K, px, fail, index, indexErr, tgju, tgjuErr, opt: optRead, live, liveErr };
     const name = 'relay-' + session + '-' + new Date(now()).toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json.gz';
     fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), zlib.gzipSync(JSON.stringify(b)));
     for (const f of fs.readdirSync(dir).filter((f) => /^relay-\d{8}-.*\.json\.gz$/.test(f)).sort().slice(0, -10)) { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* */ } }
-    S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length, options: optRead.rows.length, depth, kept, panelLast: last };
+    S.read = { at: b.at, session, asked: b.asked, ok: b.ok, failed: b.failed, atSession: atLast, file: name, complete: b.failed <= b.asked * 0.02 && b.ok > 0, index: index.length ? index[index.length - 1][0] : null, tgju: Object.keys(tgju).length, options: optRead.rows.length, live: !!live, liveErr, depth, kept, panelLast: last };
     prog('market', { step: 'read', finishedAt: now() });
     if (optRead.rows.length) { try { fs.writeFileSync(path.join(dir, 'optwatch.json'), JSON.stringify({ session, rows: optRead.rows })); } catch (e) { /* */ } }
     S.pending = name; save();

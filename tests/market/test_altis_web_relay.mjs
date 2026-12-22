@@ -118,9 +118,12 @@ await assert.rejects(R.send('../x.json.gz', new Uint8Array(gz)), /نام فای�
 R = C.create({ fetch: both(market({ session: 20261217 }), github({ branch: 1 })), now: () => Date.parse('2026-12-17T08:00:00Z'), token: TOKEN, gap: 0, allCodes: CODES });
 out = await R.read();
 ok(out.skipped && /۱۳/.test(out.skipped), 'today\'s session is not read before 13:00 Tehran');
-mk = market(); R = C.create({ fetch: both(mk, github({ branch: 1 })), now: () => NOW, token: TOKEN, gap: 0, allCodes: CODES, last: { session: 20261216, complete: true } });
+mk = market(); R = C.create({ fetch: both(mk, github({ branch: 1 })), now: () => NOW, token: TOKEN, gap: 0, allCodes: CODES, last: { session: 20261216, complete: true, live: true } });
 out = await R.read();
 ok(out.skipped && mk.seen.length === 1, 'a session already sent complete is not read again');
+mk = market(); R = C.create({ fetch: both(mk, github({ branch: 1 })), now: () => NOW, token: TOKEN, gap: 0, allCodes: CODES, last: { session: 20261216, complete: true } });
+out = await R.read();
+ok(!out.skipped && out.bundle, 'a session sent by a page without the market read is read again, so its own rows reach the cloud');
 
 // 5. partial reads are marked incomplete, and still go through the same coverage check in the cloud
 mk = market({ broken: CODES.slice(0, 5), tgjuDown: true });

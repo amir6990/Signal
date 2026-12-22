@@ -24,6 +24,10 @@ async function fakeFetch(url, o) {
   if (u.hostname === 'cdn.tsetmc.com') {
     if (!tseUp) throw new Error('net::ERR_CONNECTION_RESET');
     if (/GetMarketOverview/.test(url)) return res(200, { marketOverview: { marketActivityDEven: SESSION } });
+    // the market read (live.mjs's requests): answered with the shapes TSETMC gives
+    if (/GetIndexB1LastAll|GetIndexB1LastDay/.test(url)) return res(200, { indexB1: [] });
+    if (/GetMarketWatch/.test(url)) return res(200, { marketwatch: [{ insCode: '11111', pcl: 1100, py: 1000, ztt: 30 }] });
+    if (/GetClientTypeAll/.test(url)) return res(200, { clientTypeAllDto: [] });
     if (/GetIndexB2History/.test(url)) return res(200, { indexB2: [{ dEven: 20261216, xNivInuClMresIbs: 4000000 }, { dEven: SESSION, xNivInuClMresIbs: 4010000 }] });
     const m = /GetClosingPriceDailyList\/(\d+)\/(\d+)$/.exec(url);
     if (m) { if (m[1] === '33333') return res(500, {}); return res(200, { closingPriceDaily: [day(SESSION, 1100), day(20261216, 1000), { dEven: 20261215, pClosing: 0, priceMax: 0 }] }); }
@@ -134,7 +138,11 @@ const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now:
   ok(!out.skipped && calls.some((c) => /ClosingPrice/.test(c.url)), 'old read without options: the session is read again');
   fs.writeFileSync(sf, JSON.stringify(Object.assign({}, saved, { read: { session: SESSION, complete: true, ok: 3, asked: 3, options: 0 } })));
   calls.length = 0; out = await mk().readNow();
-  ok(/قبلاً کامل/.test(out.skipped) && !calls.some((c) => /ClosingPrice/.test(c.url)), 'complete read with the option watch: not read again');
+  ok(!out.skipped && calls.some((c) => /GetMarketWatch/.test(c.url)), 'old read without the market read (live): the session is read again, with the market watch');
+  ok(!!out.read.live === !!JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, out.read.file)))).live, 'the market read is in the file the cloud receives (bundle.live) when TSETMC answered it');
+  fs.writeFileSync(sf, JSON.stringify(Object.assign({}, saved, { read: { session: SESSION, complete: true, ok: 3, asked: 3, options: 0, live: true } })));
+  calls.length = 0; out = await mk().readNow();
+  ok(/قبلاً کامل/.test(out.skipped) && !calls.some((c) => /ClosingPrice/.test(c.url)), 'complete read with the option watch and the market read: not read again');
   fs.writeFileSync(sf, JSON.stringify(saved));
 
   // 8. clearing the token stops everything

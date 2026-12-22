@@ -155,6 +155,9 @@ if (dJ != null) {
   const hc = OP.el.innerHTML;
   ok(nCC > 1 && hc.includes('به زبان ساده') && hc.includes('از شما خریده می‌شود') && hc.includes('اگر کمتر باشد') && hc.includes('یکی را انتخاب کنید') && hc.includes('اختیار معامله را نمی‌شناسید') &&
     (hc.match(/class="fcpanel optord"/g) || []).length === 1, 'option order: covered call in plain words, the two cases at expiry, one card for one underlying and expiry');
+  // every leg in one table: side, symbol, how many for one unit, the limit price and the money; then the net per unit and the queue
+  ok(hc.includes('قیمت سفارش محدود') && /<b class="good">خرید<\/b>/.test(hc) && /<b class="crit">فروش<\/b>/.test(hc) && hc.includes('قرارداد <span class="dim">') && hc.includes('سهم پایه') &&
+    hc.includes('پرداخت') && hc.includes('دریافت') && hc.includes('برای هر واحد، با کارمزد') && hc.includes('واحد بود'), 'option order: a table of the legs with side, count, limit price and money, the net per unit and the queue size');
   // the order is for the first session after the recorded one only
   const opAt = (L, a) => { const P = opage(L); P.api.asOf = () => a; return P; };
   for (const [a, want, why] of [[{ jdate: '1405/09/28', open: true }, true, 'during the next session'], [{ jdate: '1405/09/28', open: false }, false, 'after the next session closed'], [{ jdate: '1405/09/29', open: true }, false, 'a later session'], [{ jdate: '1405/09/25', open: false }, true, 'the evening of the recorded session']]) {

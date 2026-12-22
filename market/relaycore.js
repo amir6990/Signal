@@ -24,6 +24,10 @@
   var K = ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'];
   // TSETMC option market watch, trimmed to the fields scripts/market/optfeat.mjs reads (parseRows): one array per strike row
   var OPT_K = ['uaInsCode', 'pDrCotVal_UA', 'pClosing_UA', 'lval30_UA', 'strikePrice', 'endDate', 'remainedDay', 'contractSize'].concat(['_C', '_P'].reduce(function (a, s) { return a.concat(['insCode', 'lVal18AFC', 'pDrCotVal', 'pClosing', 'zTotTran', 'qTotCap', 'oP', 'yesterdayOP', 'pMeDem', 'qTitMeDem', 'pMeOf', 'qTitMeOf'].map(function (f) { return f + s; })); }, []));
+  // the market read the cloud builds the Altis home page and the session's own rows from (scripts/market/live.mjs fromRaw,
+  // scripts/market/engine/desk/relay-in.mjs watchRows): the same requests as live.mjs, answers kept as they came
+  var MW = 'ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&paperTypes[1]=2&paperTypes[2]=3&paperTypes[3]=4&paperTypes[4]=5&paperTypes[5]=6&paperTypes[6]=7&paperTypes[7]=8&paperTypes[8]=9&showTraded=false&withBestLimits=true&hEven=0&RefID=0';
+  var DAYIDX = ['32097828799138957', '67130298613737946', '43685683301327984', '46342955726788357', '10523825119011581'];
   var READ_HOSTS = { 'cdn.tsetmc.com': 1, 'api.tgju.org': 1, 'api.accessban.com': 1 };
   var TEHRAN_MIN = 210, CLOSED = 13 * 60, KEEP = 5;
 
@@ -120,7 +124,7 @@
         var tn = tehran(now());
         if (session === tn.ymd && tn.min < CLOSED) return { skipped: 'جلسهٔ امروز هنوز بسته نشده است؛ بعد از ساعت ۱۳ خوانده می‌شود.', session: session };
         var last = opt.last || {};
-        if (last.session === session && last.complete) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده و فرستاده شده است.', session: session };
+        if (last.session === session && last.complete && last.live) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده و فرستاده شده است.', session: session };
         return codes().then(function (c) {
           var list = c.codes, px = {}, fail = {}, i = 0, done = 0;
           function work() {
@@ -165,9 +169,19 @@
                 return nextUa().then(function () { return ob; });
               });
             }).then(function (ob) {
-              var at = now(), atLast = Object.keys(px).filter(function (c) { var r = px[c]; return r[r.length - 1][0] === session; }).length;
+              // the market read (live.mjs): overview, indices, market watch, client types and the five index lines of the day
+              prog({ step: 'watch' });
+              var L = { o1: ov, day: {} };
+              return get(TSE + 'MarketData/GetMarketOverview/2', 30e3, 3).then(function (x) { L.o2 = x; return get(TSE + 'Index/GetIndexB1LastAll/All/1', 30e3, 3); })
+                .then(function (x) { L.i1 = x; return get(TSE + 'Index/GetIndexB1LastAll/All/2', 30e3, 3); })
+                .then(function (x) { L.i2 = x; return get(TSE + MW, 90e3, 3); })
+                .then(function (x) { L.mw = x; return get(TSE + 'ClientType/GetClientTypeAll', 60e3, 2).then(function (c) { L.ct = c; }, function () { L.ct = null; }); })
+                .then(function () { return DAYIDX.reduce(function (p, id) { return p.then(function () { return get(TSE + 'Index/GetIndexB1LastDay/' + id, 30e3, 2).then(function (x) { L.day[id] = x; }, function () {}); }); }, Promise.resolve()); })
+                .then(function () { L.at = new Date(now()).toISOString(); return { ob: ob, live: L, liveErr: null }; }, function (e) { return { ob: ob, live: null, liveErr: String(e && e.message || e).slice(0, 100) }; });
+            }).then(function (R) {
+              var ob = R.ob, at = now(), atLast = Object.keys(px).filter(function (c) { var r = px[c]; return r[r.length - 1][0] === session; }).length;
               var ok = Object.keys(px).length, failed = Object.keys(fail).length;
-              var bundle = { v: 1, by: 'altis', app: 'altis-web', at: new Date(at).toISOString(), session: session, codesFrom: c.from, asked: list.length, ok: ok, failed: failed, atSession: atLast, k: K, px: px, fail: fail, index: index, indexErr: indexErr, tgju: tgju, tgjuErr: tgjuErr, opt: ob };
+              var bundle = { v: 1, by: 'altis', app: 'altis-web', at: new Date(at).toISOString(), session: session, codesFrom: c.from, asked: list.length, ok: ok, failed: failed, atSession: atLast, k: K, px: px, fail: fail, index: index, indexErr: indexErr, tgju: tgju, tgjuErr: tgjuErr, opt: ob, live: R.live, liveErr: R.liveErr };
               return { bundle: bundle, name: fileName(session, at), complete: failed <= list.length * 0.02 && ok > 0 };
             });
           });
