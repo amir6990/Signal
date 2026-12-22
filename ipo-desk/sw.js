@@ -1,5 +1,5 @@
 /* offline cache for IPO Desk; data/ipo-live.* is always fetched fresh when online */
-const C='ipo-desk-20261222b';const CORE=['./','index.html','manifest.webmanifest','data/ipo-data.js?v=20261222b','data/ipo-guide.js?v=20261222b','icons/icon-180.png','icons/icon-192.png'];
+const C='ipo-desk-20261222c';const CORE=['./','index.html','manifest.webmanifest','data/ipo-data.js?v=20261222c','data/ipo-guide.js?v=20261222c','data/ipo-repo.js?v=20261222c','icons/icon-180.png','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

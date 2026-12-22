@@ -12,9 +12,13 @@
 | `ipo-app-standalone.html` | (فقط در پوشه پروژه Claude، نه در این مخزن) همان اپ در یک فایل با داده داخلش. |
 | `data/ipo-data.json`, `.js` | ۵۰ عرضه ۱۴۰۴ و ۱۴۰۵ (منبع ثانویه، تأییدنشده). |
 | `data/ipo-guide.js` | راهنمای ۴۹ گامی پذیرش (همان داده اپ «پذیرش سهام» در مخزن Signal). |
+| `data/ipo-repo.*` | EPS، P/E و صنعت از داده‌ای که Altis در همین مخزن منتشر می‌کند. |
 | `data/ipo-live.*` | خروجی به‌روزرسانی روی کامپیوتر (هنوز ساخته نشده). |
 | `refresh/` | اسکریپت به‌روزرسانی برای اجرا داخل ایران. |
 | `source/` | منبع داده و اسکریپت‌های ساخت. |
+
+## داده‌ای که از Altis گرفته می‌شود
+`data/ipo-repo.js` از فایل‌هایی ساخته می‌شود که خود مخزن Signal منتشر می‌کند، بدون جمع‌آوری تازه: EPS و P/E دیده‌بان TSETMC (`archive/fundamentals/eps-changes.jsonl`)، صنعت و بازار هر سهم (`hub/data/stocks.json`) و خروجی ماژول کدال (`hub/data/codal.json`). P/E صنعت برای بورس و فرابورس جدا حساب می‌شود. سود خالص، فروش و سرمایه در این فایل‌ها نیست. برای تازه کردن، در ریشه مخزن: `python3 ipo-desk/source/repo_data.py . ipo-desk` و بعد `python3 ipo-desk/source/build_html.py ipo-desk`.
 
 ## دسکتاپ
 پوشه را روی کامپیوتر کپی کنید و `index.html` را با Chrome یا Edge باز کنید. برای داده زنده: `refresh/run-refresh.bat` (Node.js 18+، VPN خاموش).
