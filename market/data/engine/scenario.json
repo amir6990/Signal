@@ -1,1 +1,1 @@
-{"version":1,"publishedAt":"2026-12-22T09:17:46.225Z","by":"altis-engine","stores":{"hub.scenario.v1":{"by":{},"at":1797931066225}}}
+{"version":1,"publishedAt":"2026-12-23T00:52:57.300Z","by":"altis-engine","stores":{"hub.scenario.v1":{"by":{"g:crypto-tether-irr":{"sym":"g:crypto-tether-irr","cls":"fx","asOf":1797897600000,"active":"base","ver":"base","px":2902710,"against":"g:crypto-tether-irr|h5|20261217","p":null,"status":"unscorable","range20":{"p80":[2799970.883054,3203505.373221],"p95":[2692872.976207,3395660.26262],"asOf":20261222}}},"at":1797987177300}}}
