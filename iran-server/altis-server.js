@@ -11,7 +11,9 @@
  *     and the market read the home page is built from, the option market watch, the total index and TGJU's gold and currency
  *     series → one file in the release "altis-relay", and the cloud engine (market-engine.yml) is started;
  *   - past option prices for the historical option test (opthist.js) → the same release, and opt-back.yml is started;
- *   - Codal letters and trailing EPS → hub/data/codal.json and codal-status.json (the web and iPhone platform and the bot).
+ *   - Codal letters and trailing EPS → hub/data/codal.json and codal-status.json (the web and iPhone platform and the bot);
+ *   - fund watch (fundwatch.js): the holdings of «اهرم», «موج» and the PRX account visible in TSETMC's shareholder lists, each
+ *     change in them, and each new monthly portfolio report on the funds' sites → hub/data/fundwatch.json.
  * The cloud applies every check to these files exactly as to the app's (relay-in.mjs, check.py): nothing is published unless
  * coverage, session date and unchanged history all pass. The app and this server can both run; the newest file wins.
  *
@@ -24,6 +26,7 @@
  *   node altis-server.js check     can this server reach TSETMC, TGJU, Codal and GitHub? (nothing is sent)
  *   node altis-server.js once      one read and send now (the market part; skipped when there is nothing new)
  *   node altis-server.js status    what was last read and sent
+ *   node altis-server.js funds     one fund-watch round now (quick check, fund sites, full scan of about 15 minutes), then publish
  *   node altis-server.js run       the service: every 30 minutes read and send when a new closed session is out; Codal cycle
  * DIR is ALTIS_DIR (default /var/lib/altis). */
 'use strict';
@@ -32,6 +35,7 @@ const path = require('path');
 const MD = path.join(__dirname, '..', 'market-desktop');
 const Relay = require(path.join(MD, 'relay.js'));
 const Codal = require(path.join(MD, 'codal.js'));
+const FundWatch = require('./fundwatch.js');
 
 const DIR = process.env.ALTIS_DIR || '/var/lib/altis';
 const VERSION = 'server-' + (process.env.ALTIS_VERSION || readVersion());
@@ -57,7 +61,7 @@ process.umask(0o077);
 // Node's fetch, with a browser's User-Agent for the Iranian sites (TSETMC and Codal refuse some non-browser agents);
 // relay.js and codal.js keep their own host lists, so nothing else can be reached through it
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-const BROWSER_HOSTS = new Set(['cdn.tsetmc.com', 'old.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'search.codal.ir', 'codal.ir', 'www.codal.ir']);
+const BROWSER_HOSTS = new Set(['cdn.tsetmc.com', 'old.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'search.codal.ir', 'codal.ir', 'www.codal.ir'].concat(FundWatch.SITE_HOSTS));
 function serverFetch(url, o) {
   o = Object.assign({}, o || {});
   let host = ''; try { host = new URL(url).hostname; } catch (e) { /* fetch reports it */ }
@@ -69,6 +73,11 @@ function relayOf() {
   fs.mkdirSync(DIR, { recursive: true });
   return Relay.create({ fetch: serverFetch, dir: path.join(DIR, 'relay'), version: VERSION, safe: plainSafe, log, workers: 2,
     onChange: lockToken });
+}
+
+function fundsOf(relay) {
+  return FundWatch.create({ fetch: serverFetch, file: path.join(DIR, 'fundwatch-state.json'), version: VERSION, log,
+    publish: (p, text, msg) => relay.putFile(p, text, msg) });
 }
 
 function readStdin() {
@@ -112,6 +121,7 @@ async function main() {
   if (cmd === 'status') { console.log(JSON.stringify(Object.assign({}, relay.status(), { progress: undefined }), null, 1)); return; }
   if (!relay.hasToken()) { console.error('No GitHub token on this server yet: run `node altis-server.js token` first.'); process.exitCode = 2; return; }
   if (cmd === 'once') { const out = await relay.cycle({ history: false }); console.log(JSON.stringify(out, null, 1)); return; }
+  if (cmd === 'funds') { const out = await fundsOf(relay).once(); console.log(JSON.stringify({ holdings: out.holdings, events: out.events.slice(-20), status: out.status }, null, 1)); return; }
   if (cmd !== 'run') { console.error('unknown command ' + cmd); process.exitCode = 2; return; }
 
   // the service: the relay's own 30-minute schedule (first cycle after 90 s) and the Codal cycle, publishing with the same token
@@ -120,6 +130,7 @@ async function main() {
   const codal = Codal.create({ fetch: serverFetch, file: path.join(DIR, 'codal-store.json'), version: VERSION, log,
     publish: (p, text, msg) => relay.putFile(p, text, msg) });
   codal.start();
+  const funds = fundsOf(relay); funds.start();
   // a line in the journal after each change, so `journalctl -u altis` shows what happened
   let last = '';
   setInterval(() => {
@@ -128,7 +139,7 @@ async function main() {
       ' · sent ' + (x.asset || '-') + (x.engineStarted ? ' (engine started)' : '') + (s.readErr ? ' · read error: ' + s.readErr.why : '') + (s.sendErr ? ' · send error: ' + s.sendErr.why : '');
     if (line !== last) { log(line); last = line; }
   }, 60e3).unref();
-  const stop = () => { log('stopping'); relay.stop(); codal.stop(); setTimeout(() => process.exit(0), 500); };
+  const stop = () => { log('stopping'); relay.stop(); codal.stop(); funds.stop(); setTimeout(() => process.exit(0), 500); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
 
