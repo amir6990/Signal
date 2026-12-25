@@ -81,14 +81,14 @@ function serve() {
             check(`signal card ${k} @${w}px shows only its list, right under the cards`, on === 'true' && got.join() === want.join() && gap >= 0 && gap < 80, JSON.stringify({ all, got, on, gap }));
             const bad = await narrow(); check(`signal card ${k} @${w}px fills the width`, !bad.length, JSON.stringify(bad));
           }
-          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-ast-${w}.png`, fullPage: true });
+          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-ast-${w}.jpg`, type: 'jpeg', quality: 60, clip: { x: 0, y: 0, width: w, height: 1500 }, fullPage: true });
           { // a tap on an asset opens its chart and reasons, inside the page width
             const row = await page.$('.ast tr.clk'); if (row) { await row.click(); await page.waitForTimeout(400); }
             const bad = await narrow(), open = await page.$('.ast tr.fcx svg.fcchart'); check(`asset row opens its chart @${w}px`, !!open && !bad.length, JSON.stringify(bad));
-            if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-ast-open-${w}.png`, fullPage: true });
+            if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-ast-open-${w}.jpg`, type: 'jpeg', quality: 60, clip: { x: 0, y: 0, width: w, height: 1500 }, fullPage: true });
           }
           await page.click('.sigsum [data-fcs="ast"]'); await page.waitForTimeout(200);
-          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-${w}.png`, fullPage: true });
+          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-${w}.jpg`, type: 'jpeg', quality: 60, clip: { x: 0, y: 0, width: w, height: 1500 }, fullPage: true });
           const back = await heads(); check(`second tap on a signal card @${w}px shows every list again`, back.join() === all.join(), JSON.stringify({ all, back }));
           await page.click('.tabs[data-fct] button[data-v="more"]'); await page.waitForTimeout(300);
         }
