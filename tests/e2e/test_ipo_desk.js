@@ -9,6 +9,8 @@ const ROOT = path.resolve(__dirname, '../..');
 const ExcelJS = require(path.join(ROOT, 'market/vendor/exceljs.min.js'));
 const SHOTS = process.env.SHOT_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'ipo-desk-'));
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+// in CI the pictures are also printed to the log as small JPEGs between markers, for a reader who cannot download the artifact
+const logShot = async (pg, name) => { if (!process.env.GITHUB_ACTIONS) return; const b = await pg.screenshot({ type: 'jpeg', quality: 45, scale: 'css' }); console.log('IPO-SHOT-BEGIN ' + name + '\n' + b.toString('base64') + '\nIPO-SHOT-END'); };
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const srv = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split('?')[0]).replace(/^\/Signal/, ''); if (p.endsWith('/')) p += 'index.html';
@@ -43,7 +45,7 @@ async function standIns(pg) {
   let src = await pg.evaluate(() => window.IPOAPP.LV().src);
   ok(src.pub && src.pub.st === 'ok', 'repo files read: ' + (src.pub && src.pub.msg));
   ok(['cors', 'down'].indexOf(src.tse.st) >= 0 && ['cors', 'down'].indexOf(src.ifb.st) >= 0, 'refused sites reported as ' + src.tse.st + ' / ' + src.ifb.st);
-  await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-list-phone.png') });
+  await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-list-phone.png') }); await logShot(pg, 'list');
   const nPx = await pg.evaluate(() => window.IPOAPP.rows().filter((r) => r.px).length); ok(nPx >= 30, 'offerings with a price after listing: ' + nPx);
   // full record
   await pg.goto(base + '#ipo/' + encodeURIComponent('شیفته')); await pg.waitForTimeout(400);
@@ -51,7 +53,7 @@ async function standIns(pg) {
   ok(/شرکت و فعالیت/.test(v) && /ارکان عرضه/.test(v) && /صورت‌های مالی/.test(v) && /عملکرد پس از عرضه/.test(v), 'record page sections');
   ok(!/NaN|undefined|\[object/.test(v), 'record page clean');
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); ok(wide, 'no sideways scroll on a phone');
-  await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-record-phone.png') });
+  await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-record-phone.png') }); await logShot(pg, 'record');
   await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-record-phone-full.png'), fullPage: true });
   const [d1] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-xl="one"]')]); const f1 = path.join(SHOTS, d1.suggestedFilename()); await d1.saveAs(f1);
   let wb = new ExcelJS.Workbook(); await wb.xlsx.load(fs.readFileSync(f1)); let all = ''; wb.eachSheet((s) => s.eachRow((r) => r.eachCell((c) => { all += ' ' + c.text; })));
@@ -71,7 +73,7 @@ async function standIns(pg) {
   src = await pg.evaluate(() => window.IPOAPP.LV().src); const cands = await pg.evaluate(() => window.IPOAPP.LV().cands.map((c) => c.sym + ':' + c.ex));
   ok(src.tse.st === 'ok' && src.tseipo.st === 'ok' && src.ifb.st === 'ok', 'all sources read when they answer');
   ok(cands.indexOf('تستاب:TSE') >= 0 && cands.indexOf('نوتست:IFB') >= 0 && cands.length === 2, 'new offerings added: ' + cands.join(', '));
-  await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-update-phone.png') });
+  await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-update-phone.png') }); await logShot(pg, 'update');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.close();
   console.log(fail ? 'FAILED ' + fail : 'ipo-desk: all passed'); process.exit(fail ? 1 : 0);
