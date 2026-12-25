@@ -71,8 +71,17 @@ function fresh(S) {
   if (S.live && S.live.sources) S.live.sources.forEach(s => L.push('• داده زنده — ' + esc(s.name || s.id) + ': ' + (s.lastOk ? when(s.lastOk) : '—') + ' (' + esc(s.state) + ')')); else L.push('• داده زنده: جمع‌آورنده در این چرخه پاسخ نداد');
   return L.join('\n');
 }
+/* stock sessions and the Hub's mixed last date apart: currency, gold and crypto trade on Fridays and exchange holidays too */
+const jal = ymd => { const d = String(ymd || '').replace(/-/g, ''); if (!/^\d{8}$/.test(d)) return '—'; try { const J = require('../market/jcal.js'); return fa(J.toJ(J.gd(+d))); } catch (e) { return fa(d.slice(0, 4) + '/' + d.slice(4, 6) + '/' + d.slice(6)); } };
+function dateLines(S) {
+  const D = S.dates, K = S.desk, L = ['آخرین جلسهٔ بورس در سامانه: ' + (K && K.dataThrough ? esc(K.dataThrough) : '—')];
+  if (!D) return L.concat('تاریخ‌های مدل‌های Hub نامشخص');
+  L.push('آخرین دادهٔ پیش‌بینی‌های Hub: ' + jal(D.lastData) + ' (ارز، طلا و رمزارز جمعه و تعطیلی بورس هم داده دارند)');
+  L.push('پایان دورهٔ آزمون مدل: ' + jal(D.testTo) + ' · زمان برازش/انتشار مدل: ' + (D.fitAt ? when(D.fitAt) : '—') + ' · زمان محاسبهٔ پیش‌بینی: ' + (D.forecastAt ? when(D.forecastAt) : '—'));
+  return L;
+}
 function status(S, st) {
-  const D = S.dates, L = ['🩺 وضعیت سیستم', D ? esc(D.fa) : 'تاریخ‌ها نامشخص']; if (D && D.warn) L.push('⚠️ ' + esc(D.warn)); L.push('دارایی‌های تحت پوشش: ' + fa(S.n)); deskSummary(S).forEach(x => L.push(x));
+  const D = S.dates, L = ['🩺 وضعیت سیستم'].concat(dateLines(S)); if (D && D.warn) L.push('⚠️ ' + esc(D.warn)); L.push('دارایی‌های تحت پوشش: ' + fa(S.n)); deskSummary(S).forEach(x => L.push(x));
   const mn = S.models && (S.models.n || S.models.counts) || {}; L.push('مدل‌های جهت موتور Hub: تأییدشده ' + fa(mn.approved || 0) + ' · آزمایشی ' + fa(mn.trial || 0) + ' · بدون مدل ' + fa(mn.none || 0) + ' · کهنه ' + fa(mn.stale || 0) + ' · بدون داده ' + fa(mn.nodata || 0) + ' (مدل آزمایشی پیش‌بینی می‌دهد، اما فرصت معتبر نمی‌سازد)');
   if (S.desk) L.push('قاعده‌های آزموده‌شدهٔ میز اقدام: ' + fa(S.desk.models));
   L.push('تعارض‌های یکپارچگی: ' + fa((S.check || []).length)); if (st) L.push('آخرین چرخهٔ ربات: ' + when(st.lastCycle) + (st.lastErr ? ' · خطا: ' + esc(st.lastErr) : '')); L.push(''); L.push(fresh(S)); return L.join('\n');
@@ -82,7 +91,10 @@ function status(S, st) {
    Nothing here is computed: levels, horizons, ranges and reasons are the desk's own fields. Untested levels are said to be untested, never filled in. */
 const KINDFA = { alloc: 'تخصیص', sq: 'هشدار صف فروش', bq: 'هشدار صف خرید', buy: 'معاملهٔ صف خرید' };
 const deskIcon = x => x.kind === 'sq' ? '🔴' : x.kind === 'buy' ? '🟢' : x.kind === 'alloc' ? '🔷' : '🟡';
-function deskAge(S) { const K = S.desk, d = S.dates && S.dates.lastData; if (!K || !K.asOf || !d) return null; const a = +K.asOf.replace(/-/g, ''), b = +String(d).replace(/-/g, ''); return b > a ? '⚠️ این فهرست بر قیمت پایانی ' + esc(K.dataThrough || K.asOf) + ' ساخته شده؛ جلسه‌های بعد از آن هنوز در آن نیست.' : null; }
+/* the desk is behind only when its own job says a newer stock session exists that could not be added (a closed day is not one).
+   The Hub's own last date mixes in currency, gold and crypto, which also have Fridays and exchange holidays, so it says nothing here. */
+const BEHIND = { 'missing-session': 1, coverage: 1, 'session-mismatch': 1, fetch: 1, 'no-overview': 1 };
+function deskAge(S) { const K = S.desk, j = K && K.job; if (!K || !j || j.ok !== false || !BEHIND[j.code] || (j.deskAsOf && j.deskAsOf !== K.asOf)) return null; return '⚠️ این فهرست بر قیمت پایانی ' + esc(K.dataThrough || K.asOf) + ' ساخته شده؛ جلسهٔ تازه‌تر هنوز به سامانه نرسیده است.'; }
 function deskRow(x) {
   const L = [(x.rank != null ? fa(x.rank) + '. ' : '• ') + deskIcon(x) + ' ' + esc(x.sym) + ' · ' + esc(x.actFa || KINDFA[x.kind] || '')];
   if (x.kind === 'alloc') { L.push('   وزن‌ها: ' + (x.weights || []).map(w => esc(w[0]) + ' ' + pc(w[1])).join('، ') + ' · ' + esc(x.when || '')); }
@@ -116,8 +128,7 @@ function deskItem(S, args) {
 function deskSummary(S) {
   const K = S.desk; if (!K) return ['میز اقدام: در دسترس نیست'];
   const k = K.kinds || {}, L = ['📋 میز اقدام (داده تا ' + esc(K.dataThrough || '—') + ')', '• فهرست سخت‌گیرانه: ' + fa(K.strict.length) + ' مورد' + (k.alloc ? ' — سبد ' + fa(k.alloc) : '') + (k.sq ? ' · هشدار صف فروش ' + fa(k.sq) : '') + (k.bq ? ' · هشدار صف خرید ' + fa(k.bq) : '') + ' → /opportunities', '• معامله‌های صف خرید: ' + fa(K.buy.length) + ' نماد → /trades', '• بدون قاعدهٔ فعال امروز: ' + fa(K.noSig) + ' نماد'];
-  const age = deskAge(S); if (age) L.push(age);
-  if (K.job && K.job.ok === false && K.job.deskAsOf === K.asOf) L.push('⚠️ ' + esc(K.job.fa));
+  if (K.job && K.job.deskAsOf === K.asOf) L.push((K.job.ok === false ? '⚠️ ' : 'ℹ️ ') + esc(K.job.fa));
   return L;
 }
 

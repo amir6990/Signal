@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { j2g, parseJalali, parseAllSymbols, parseIndex, toRow, build, tehran } from '../../scripts/market/engine/desk/brs-in.mjs';
+import { j2g, parseJalali, parseAllSymbols, parseIndex, parseIndexRaw, toRow, build, tehran, pageLive } from '../../scripts/market/engine/desk/brs-in.mjs';
+import { fromRaw } from '../../scripts/market/live.mjs';
 import { ingest, relayUsable } from '../../scripts/market/engine/desk/relay-in.mjs';
 import { relayRows } from '../../scripts/market/engine/ref.mjs';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
@@ -108,6 +109,27 @@ const old = [[20261214, 3400000], [20261215, 3450000]];
 const bb = { v: 1, by: 'brsapi', at: new Date().toISOString(), index: [[20261216, 3512345.6]], tgju: {} };
 ok(relayRows(bb, 'tedpix', Date.now(), old).length === 1 && relayRows(bb, 'gold18', Date.now(), old).length === 0, 'BrsApi index used for tedpix only');
 ok(relayRows(Object.assign({}, bb, { index: [[20261216, 35123.456]] }), 'tedpix', Date.now(), old).length === 0 && relayRows(bb, 'tedpix', Date.now(), null).length === 0, 'an index on another scale, or with no stored series to compare, is not used');
+
+// 6. the home page from the free AllSymbols and Index answers (no PC, no relay): pageLive → live.mjs fromRaw, the page's own reader
+{ const mkSym = (i, traded) => ({ id: String(30000000 + i), l18: i < 1150 ? 'نماد' + i : 'اخزا' + i, l30: i < 1150 ? 'شرکت ' + i : 'اسناد خزانه ' + i, cs_id: i < 1150 ? '27' : '69', time: '12:30:00',
+    pl: 1010, pc: 1005, py: 1000, pf: 995, pmax: 1020, pmin: 990, tvol: traded ? 1000 : 0, tval: traded ? 1e6 : 0, tno: traded ? 10 : 0, tmax: 1030, tmin: 970, z: 1e9,
+    pd1: 1004, qd1: 50, po1: 1006, qo1: 70, pd2: 1003, qd2: 10, po2: 1007, qo2: 5, Buy_CountI: 5, Sell_CountI: 6, Buy_I_Volume: 700, Sell_I_Volume: 800, Buy_CountN: 1, Sell_CountN: 0, Buy_N_Volume: 300, Sell_N_Volume: 0 });
+  const sym1 = Array.from({ length: 1150 }, (_, i) => mkSym(i, true)), sym4 = Array.from({ length: 50 }, (_, i) => mkSym(1150 + i, i % 2 === 0));
+  const ix1 = parseIndexRaw('{"date":"1405-09-30","time":"12:30:00","state":"بسته","index":"10,419,889.2","index_change":"-1000","index_equalWeight":3290924.69,"index_equalWeight_change":10}');
+  const ix2 = parseIndexRaw('[{"date":"۱۴۰۵/۰۹/۳۰","time":"12:30:00","state":"بسته","index":98235.87,"index_change":5}]');
+  const P = pageLive({ ix1, ix2, sym1, sym4, readAt: '2026-12-21T10:00:00Z' });
+  ok(P.ok, 'page: a full snapshot after the close is usable (' + P.why + ')');
+  const out = fromRaw(P.live, 'brsapi test');
+  ok(out.ov[1].date === 20261221 && out.ov[1].stateFa === 'بسته' && out.ov[1].idx === 10419889.2 && out.ov[2].idx === 98235.87, 'page: both market overviews carry the session date and index');
+  ok(out.ov[1].val === null && out.ov[1].trades === null, 'page: market totals BrsApi does not give stay empty, not 0');
+  ok(out.idx.map((x) => x.id).join() === '32097828799138957,67130298613737946,43685683301327984', 'page: total, equal-weight and Farabourse indices under their TSETMC ids');
+  const r = out.mw.r.find((x) => x[0] === '30000007'), K = out.mw.k;
+  ok(r && r[K.indexOf('close')] === 1005 && r[K.indexOf('last')] === 1010 && r[K.indexOf('yclose')] === 1000 && r[K.indexOf('trades')] === 10 && r[K.indexOf('upper')] === 1030 && r[K.indexOf('hEven')] === 123000, 'page: a row keeps close, last, yesterday, trades, price range and time');
+  ok(r[K.indexOf('bv')] === 1004 * 50 + 1003 * 10 && r[K.indexOf('ap')] === 1006, 'page: order book value from the first rows');
+  ok(out.fi.r.length === 50 && out.ct && out.ct.r.length >= 300, 'page: debt papers for the treasury-bill table, and client types');
+  ok(!pageLive({ ix1, ix2, sym1: sym1.map((x) => mkSym(+x.id - 30000000, false)), sym4, readAt: 'x' }).ok, 'page: a reset snapshot with no trades (closed market) is not used');
+  ok(!pageLive({ ix1, ix2, sym1: sym1.slice(0, 500), sym4: [], readAt: 'x' }).ok, 'page: a short snapshot is not used');
+  ok(!pageLive({ ix1: null, sym1, readAt: 'x' }).ok, 'page: no Index answer, no page'); }
 
 fs.rmSync(W, { recursive: true, force: true });
 console.log('\nengine BrsApi: ' + n + ' checks passed');

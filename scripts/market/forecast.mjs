@@ -84,7 +84,7 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
     const ds = [...new Set(buys.map((r) => r.date))].slice(-12);
     out.opens = buys.filter((r) => ds.includes(r.date)).map((r) => Object.assign({ date: r.date, sym: r.sym, horizon: r.horizon, exp: r.exp }, link(r.sym)));
   }
-  if (deskStatus) out.src.deskStatus = { ok: !!deskStatus.ok, at: deskStatus.at || null, deskAsOf: deskStatus.deskAsOf || null, fa: deskStatus.ok ? null : deskStatus.fa || deskStatus.why || null };
+  if (deskStatus) out.src.deskStatus = { ok: !!deskStatus.ok, at: deskStatus.at || null, deskAsOf: deskStatus.deskAsOf || null, fa: deskStatus.ok ? (deskStatus.code === 'no-new-session' || deskStatus.code === 'session-open' ? deskStatus.fa || null : null) : deskStatus.fa || deskStatus.why || null };
 
   /* ---------- 2 · AMMIM: approved outputs only ---------- */
   const L = store(am, 'hub.ammim.v1'), N = store(am, 'hub.ammimnow.v1');

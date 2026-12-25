@@ -94,6 +94,48 @@ export function build({ st, symbols, index, nowMs, readAt }) {
   return { ok: true, why: 'BrsApi session ' + s + ': ' + n + ' of ' + st.codes.length + ' names; yesterday price = panel close for ' + same + ' of ' + both, bundle, link };
 }
 
+// ---- the Altis home page (market/data/dash.json) from the same free services ----
+// The page is built by scripts/market/live.mjs fromRaw() out of TSETMC's raw answers. BrsApi's AllSymbols carries the same
+// fields under TSETMC's own filter names, so its rows are put into that shape here: type=1 (shares, ETFs, rights) and type=4
+// (debt papers, for the treasury-bill table), with Index type=1 and 2 for the two market overviews and the headline indices.
+// The page step builds from this only when it is newer than the published page and has trades (a closed market resets the
+// counts). Overview totals (value, volume, trades of the whole market) are not in these answers and stay empty.
+const IDX = { total: '32097828799138957', ew: '67130298613737946', fara: '43685683301327984' };
+export function parseIndexRaw(text) {
+  let j = JSON.parse(text); if (Array.isArray(j)) j = j[0]; if (j && j.data && !j.date) j = Array.isArray(j.data) ? j.data[0] : j.data;
+  if (!j || typeof j !== 'object' || !parseJalali(j.date)) throw new Error('Index: unexpected answer'); return j;
+}
+const hEven = (t) => { const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(latinDigits(t || '')); return m ? +m[1] * 10000 + +m[2] * 100 + (+m[3] || 0) : null; };
+const nn = (x) => { const v = num(x); return Number.isFinite(v) ? v : null; };
+function ovOf(j, flow) {
+  const st = String(j.state || '').trim();
+  return { marketOverview: { marketActivityDEven: parseJalali(j.date), marketActivityHEven: hEven(j.time), marketState: /باز/.test(st) && !/بسته/.test(st) ? 'O' : 'F', marketStateTitle: st,
+    indexLastValue: nn(j.index), indexChange: nn(j.index_change), indexEqualWeightedLastValue: flow === 1 ? nn(j.index_equalWeight) : 0, indexEqualWeightedChange: flow === 1 ? nn(j.index_equalWeight_change) : 0,
+    marketActivityQTotCap: undefined, marketActivityQTotTran: undefined, marketActivityZTotTran: undefined, marketValue: undefined } };   // not in BrsApi's answers: left out, so the page shows no total rather than 0
+}
+function idxRow(id, name, j, v, chg) { return { insCode: id, lVal30: name, xDrNivJIdx004: nn(v), indexChange: nn(chg), xVarIdxJRfV: null, xPhNivJIdx004: null, xPbNivJIdx004: null, hEven: hEven(j.time), dEven: parseJalali(j.date) }; }
+function mwRow(x) {
+  const L = [1, 2, 3].map((i) => ({ pmd: nn(x['pd' + i]), qmd: nn(x['qd' + i]), pmo: nn(x['po' + i]), qmo: nn(x['qo' + i]) }));
+  return { insCode: String(x.id).trim(), lva: String(x.l18 || '').trim(), lvc: String(x.l30 || '').trim(), csv: x.cs_id == null ? '' : String(x.cs_id).trim(),
+    pdv: nn(x.pl), pcl: nn(x.pc), py: nn(x.py), pf: nn(x.pf), pmx: nn(x.pmax), pmn: nn(x.pmin), qtj: nn(x.tvol), qtc: nn(x.tval), ztt: nn(x.tno),
+    pMax: nn(x.tmax), pMin: nn(x.tmin), ztd: nn(x.z), hEven: hEven(x.time), blDs: L };
+}
+function ctRow(x) { return { insCode: String(x.id).trim(), buy_CountI: nn(x.Buy_CountI), sell_CountI: nn(x.Sell_CountI), buy_I_Volume: nn(x.Buy_I_Volume), sell_I_Volume: nn(x.Sell_I_Volume),
+  buy_CountN: nn(x.Buy_CountN), sell_CountN: nn(x.Sell_CountN), buy_N_Volume: nn(x.Buy_N_Volume), sell_N_Volume: nn(x.Sell_N_Volume) }; }
+// → {ok, why, live?}: live is the raw {at, o1, o2, i1, i2, mw, ct, day} that live.mjs fromRaw() reads
+export function pageLive({ ix1, ix2, sym1, sym4, readAt }) {
+  if (!ix1) return { ok: false, why: 'no Index answer' };
+  const seen = new Set(), mw = [], ct = [];
+  for (const x of [...(sym1 || []), ...(sym4 || [])]) { const id = x && x.id != null ? String(x.id).trim() : ''; if (!id || seen.has(id)) continue; seen.add(id); mw.push(mwRow(x)); if (x.Buy_CountI != null) ct.push(ctRow(x)); }
+  const traded = mw.filter((m) => m.ztt > 0 && m.pcl > 0).length;
+  if (traded < 100) return { ok: false, why: 'only ' + traded + ' names traded in the BrsApi snapshot (market closed or reset)' };
+  if (mw.length < 1000) return { ok: false, why: 'only ' + mw.length + ' instruments in the BrsApi snapshot' };
+  const i1 = [idxRow(IDX.total, 'شاخص كل', ix1, ix1.index, ix1.index_change)]; if (nn(ix1.index_equalWeight) > 0) i1.push(idxRow(IDX.ew, 'شاخص كل (هم وزن)', ix1, ix1.index_equalWeight, ix1.index_equalWeight_change));
+  const i2 = ix2 && nn(ix2.index) > 0 ? [idxRow(IDX.fara, 'شاخص كل فرابورس', ix2, ix2.index, ix2.index_change)] : [];
+  const live = { at: readAt, o1: ovOf(ix1, 1), o2: ix2 ? ovOf(ix2, 2) : { marketOverview: {} }, i1: { indexB1: i1 }, i2: { indexB1: i2 }, mw: { marketwatch: mw }, ct: ct.length ? { clientTypeAllDto: ct } : null, day: {} };
+  return { ok: true, why: 'BrsApi page read: session ' + parseJalali(ix1.date) + ', ' + mw.length + ' instruments, ' + traded + ' traded', live };
+}
+
 async function get(url, ms = 60e3) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
   try {
@@ -110,11 +152,21 @@ async function main() {
   if (directOk(direct)) return console.log('not needed - direct TSETMC read is fine');
   if (RELAY && fs.existsSync(RELAY)) { try { const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(RELAY))); if (!relayUsable(b, st.last, Date.now())) return console.log('not needed - the Altis relay has the session'); } catch {} }
   if (!key) return console.log('not used - no BRSAPI_KEY secret in the repository');
-  const q = (f) => BASE + f + '?key=' + encodeURIComponent(key) + '&type=1';
-  let index, symbols;
-  try { index = parseIndex(await get(q('Index.php'))); await sleep(1200); symbols = parseAllSymbols(await get(q('AllSymbols.php'), 120e3)); }
-  catch (e) { return console.log('BrsApi not read:', String(e.message || e).split(key).join('***').slice(0, 200)); }
-  const r = build({ st, symbols, index, nowMs: Date.now(), readAt: new Date().toISOString() });
+  const q = (f, t = 1) => BASE + f + '?key=' + encodeURIComponent(key) + '&type=' + t, hide = (e) => String(e && e.message || e).split(key).join('***').slice(0, 200);
+  let index, symbols, ixText;
+  try { ixText = await get(q('Index.php')); index = parseIndex(ixText); await sleep(1200); symbols = parseAllSymbols(await get(q('AllSymbols.php'), 120e3)); }
+  catch (e) { return console.log('BrsApi not read:', hide(e)); }
+  const readAt = new Date().toISOString();
+  // the home page: two more free requests (Farabourse index, debt papers), each at least 1.2 s after the one before (BrsApi asks 0.3 s)
+  try {
+    let ix2 = null, sym4 = [];
+    try { await sleep(1200); ix2 = parseIndexRaw(await get(q('Index.php', 2))); } catch (e) { console.log('BrsApi Farabourse index not read:', hide(e)); }
+    try { await sleep(1200); sym4 = parseAllSymbols(await get(q('AllSymbols.php', 4), 120e3)); } catch (e) { console.log('BrsApi debt papers not read:', hide(e)); }
+    const P = pageLive({ ix1: parseIndexRaw(ixText), ix2, sym1: symbols, sym4, readAt });
+    console.log(P.ok ? 'BrsApi page file written -' : 'no BrsApi page -', P.why);
+    if (P.ok) fs.writeFileSync(OUT.replace(/\.json\.gz$/, '') + '-live.json.gz', zlib.gzipSync(JSON.stringify({ v: 1, by: 'brsapi', at: readAt, live: P.live })));
+  } catch (e) { console.log('no BrsApi page -', hide(e)); }
+  const r = build({ st, symbols, index, nowMs: Date.now(), readAt });
   console.log(r.ok ? 'BrsApi file written -' : 'not used -', r.why);
   if (r.ok) fs.writeFileSync(OUT, zlib.gzipSync(JSON.stringify(r.bundle)));
 }
