@@ -55,7 +55,10 @@ function create(opt) {
   // HTTP 429 = Codal limits how many requests this computer sends. The app then sends NOTHING to Codal until the wait it
   // asks for (Retry-After) or, without one, 10 minutes, doubling after each new 429 up to 2 hours; a normal answer resets it.
   const HOLD = { first: 10 * 6e4, max: 2 * 36e5 };
-  let holdUntil = 0, backoff = 0;
+  // the wait survives a restart of the app (kept in the store), so opening Altis again does not hit Codal at once and lengthen the block
+  const held = store.get('codal.hold', null) || {};
+  let holdUntil = Number(held.until) > now() ? Number(held.until) : 0, backoff = Number(held.backoff) || 0;
+  const keepHold = () => { try { store.set('codal.hold', { until: holdUntil, backoff }); } catch (e) { /* in memory only */ } };
   function limitErr(until) { const e = new Error('HTTP 429'); e.limited = true; e.until = until; return e; }
   function retryAfter(r) {
     const v = r && r.headers && typeof r.headers.get === 'function' ? r.headers.get('retry-after') : null; if (v == null || v === '') return 0;
@@ -80,10 +83,12 @@ function create(opt) {
           backoff = backoff ? Math.min(HOLD.max, backoff * 2) : HOLD.first;
           holdUntil = now() + Math.min(HOLD.max, Math.max(backoff, retryAfter(r)));
           log('codal: HTTP 429, nothing is sent to Codal until ' + new Date(holdUntil).toISOString());
+          keepHold();
           throw limitErr(holdUntil);
         }
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        backoff = 0; return as === 'json' ? r.json() : r.text();
+        if (backoff || holdUntil) { backoff = 0; holdUntil = 0; keepHold(); }
+        return as === 'json' ? r.json() : r.text();
       })
       .finally(() => clearTimeout(tm));
   }

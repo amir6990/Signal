@@ -46,6 +46,7 @@ async function fakeFetch(url, o) {
     if (/dispatches$/.test(u.pathname)) { dispatched.push(JSON.parse(o.body)); return res(204, null); }
     if (/\/contents\/hub\/data\//.test(u.pathname)) {
       const f = decodeURIComponent(u.pathname.split('/contents/')[1]);
+      if (expired) return res(401, {});
       if ((o.method || 'GET') === 'GET') return repoFiles[f] ? res(200, { sha: repoFiles[f].sha }) : res(404, {});
       const b = JSON.parse(o.body); if (putRace > 0) { putRace--; return res(409, {}); }
       if (repoFiles[f] && b.sha !== repoFiles[f].sha) return res(409, {});
@@ -55,6 +56,7 @@ async function fakeFetch(url, o) {
   if (u.hostname === 'uploads.github.com') { uploads.push({ name: u.searchParams.get('name'), size: o.body.length, body: o.body }); return res(201, { id: 9 }); }
   return res(404, {});
 }
+let expired = false;
 const safe = { available: () => true, encrypt: (s) => Buffer.from('enc:' + Buffer.from(s).toString('base64')), decrypt: (b) => Buffer.from(String(b).slice(4), 'base64').toString() };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-'));
 const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now: () => NOW, gap: 0 });
@@ -159,6 +161,17 @@ const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now:
     ok(repoFiles['hub/data/codal.json'] && JSON.parse(repoFiles['hub/data/codal.json'].text).a === 'کدال' && repoFiles['hub/data/codal.json'].branch === 'claude/iran-stock-signals-excel-guqwon', 'putFile writes the file on the platform branch');
     putRace = 1; await RP.putFile('hub/data/codal.json', '{"a":2}');
     ok(JSON.parse(repoFiles['hub/data/codal.json'].text).a === 2, 'putFile reads the new version and tries again after a conflict');
+  }
+  // a token GitHub no longer accepts (expired): the app is told at once, the status keeps it, a good send clears it
+  {
+    const told = [];
+    const RA = R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now: () => NOW, gap: 0, onAuthFail: (why, st) => told.push(st) });
+    await RA.setToken('github_pat_' + 'x'.repeat(30));
+    expired = true;
+    await assert.rejects(RA.putFile('hub/data/codal.json', '{"a":3}'), /HTTP 401/);
+    ok(told.length === 1 && told[0] === 401 && RA.status().authErr && RA.status().authErr.status === 401, 'an expired token: onAuthFail is called and the status keeps the reason');
+    expired = false; await RA.putFile('hub/data/codal.json', '{"a":4}');
+    ok(!RA.status().authErr, 'a send that works again clears the token error');
   }
   console.log('\n' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

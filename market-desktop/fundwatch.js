@@ -157,7 +157,11 @@ function create(opt) {
     }
     const dEven = await session();
     const now0 = {}, readIsin = new Set(); targets.forEach((t) => { now0[t.id] = {}; });
+    // the progress of this read, for the app's status window (kept off the published file)
+    const mark = () => { S.status.scanNow = { kind: key, done: st.asked, of: U.length, failed: st.failed, at: st.at }; save(); };
+    mark();
     for (const u of U) {
+      if (st.asked && st.asked % 25 === 0) mark();
       st.asked++;
       try {
         const j = await getJson(TSE + 'Shareholder/GetInstrumentShareHolderLast/' + u.ins);
@@ -174,6 +178,7 @@ function create(opt) {
       if (gap) await sleep(gap);
     }
     // a scan that missed more than a fifth of the names is kept as a status only: a half-read market must not look like sales
+    delete S.status.scanNow;
     if (st.asked && st.failed / st.asked > 0.2) { st.err = 'بیش از یک پنجم نمادها خوانده نشد (' + st.failed + ' از ' + st.asked + ')'; S.status[key] = st; save(); return st; }
     let events = 0;
     for (const t of targets) {
@@ -257,7 +262,7 @@ function create(opt) {
       note: 'خرید یعنی بالا رفتن درصد سهامداری با تعداد سهم بیشتر و فروش یعنی پایین آمدن آن با تعداد سهم کمتر؛ افزایش سرمایهٔ شرکت معامله حساب نمی‌شود. فهرست سهامداران TSETMC فقط دارندگان حدود یک درصد سهام هر شرکت و بیشتر را نشان می‌دهد و مدتی بعد از معامله به‌روز می‌شود، نه لحظهٔ خرید؛ خروج از فهرست یعنی فروش کامل یا رسیدن به زیر حدود یک درصد. فهرست کامل هر صندوق ماهی یک بار در گزارش ماهانهٔ خودش می‌آید.',
       targets: targets.map((t) => ({ id: t.id, label: t.label, title: t.title, site: t.site || null })),
       holdings: H, monthly: seed.monthly || {}, reports: R,
-      events: S.events.slice(-150), status: S.status
+      events: S.events.slice(-150), status: Object.assign({}, S.status, { scanNow: undefined })
     };
   }
   async function publish(force) {

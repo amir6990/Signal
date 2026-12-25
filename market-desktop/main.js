@@ -305,12 +305,13 @@ function fundsNow() {
 function fundsText(S) {
   const st = S.status || {}, L = [];
   const sc = st.scan, wt = st.watch, q = st.quick;
+  const nw = st.scanNow; if (nw && funds.busy()) L.push('همین حالا در حال خواندن ' + (nw.kind === 'scan' ? 'همهٔ نمادها' : 'شرکت‌های زیر نظر') + ': ' + nw.done + ' از ' + nw.of + ' نماد (' + Math.floor(nw.done / Math.max(1, nw.of) * 100) + '٪)' + (nw.failed ? '، ' + nw.failed + ' نماد باز نشد' : ''));
   L.push(sc ? 'آخرین خواندن کامل: ' + sc.at + ' · ' + sc.ok + ' از ' + sc.asked + ' نماد' + (sc.err ? ' · خطا: ' + sc.err : ' · ' + (sc.events || 0) + ' تغییر') : 'خواندن کامل هنوز انجام نشده است.');
   if (wt) L.push('آخرین بررسی شرکت‌های زیر نظر: ' + wt.at + ' · ' + wt.ok + ' از ' + wt.asked + (wt.err ? ' · خطا: ' + wt.err : ' · ' + (wt.events || 0) + ' تغییر'));
   if (q) L.push('آخرین بررسی فهرست تغییرات بازار: ' + q.at + (q.err ? ' · خطا: ' + q.err : ' · ' + q.events + ' تغییر'));
   if (st.pubAt) L.push('آخرین انتشار برای صفحه و ربات: ' + st.pubAt);
   if (st.deferred) L.push('انتشار با سرور داخل ایران است: ' + st.deferred.why);
-  if (st.pubErr) L.push('خطای انتشار: ' + st.pubErr);
+  if (st.pubErr) L.push('خطای انتشار: ' + st.pubErr + (/401|403|نپذیرفت|اجازه نداد/.test(st.pubErr) ? ' (از منو «فرستادن دادهٔ بازار به Altis» ← «ثبت توکن GitHub…»)' : ''));
   L.push('', 'وقتی Altis باز است هر ۳۰ دقیقه بررسی می‌کند. فهرست سهامداران TSETMC فقط دارندگان حدود یک درصد و بیشتر را نشان می‌دهد و مدتی بعد از معامله به‌روز می‌شود.');
   return L.join('\n');
 }
@@ -326,7 +327,8 @@ function setupRelay() {
     dir: path.join(app.getPath('userData'), 'relay'),
     version: app.getVersion(),
     safe: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) },
-    onProgress: relayShown
+    onProgress: relayShown,
+    onAuthFail: tokenNotice
   });
   ipcMain.handle('relay:progress', (e) => {
     if (!progWin || progWin.isDestroyed() || e.sender !== progWin.webContents) return null;
@@ -337,6 +339,18 @@ function setupRelay() {
     return relay.setToken(t).then(() => { setTimeout(() => relay.cycle().catch(() => {}), 3000); return { ok: true }; }, (x) => ({ ok: false, why: String(x && x.message || x) }));
   });
   if (!process.env.MKT_SMOKE) relay.start();
+  // a token GitHub refused earlier (before this start) is shown again a minute after the app opens
+  const ae = relay.status().authErr; if (ae && !process.env.MKT_SMOKE) setTimeout(() => tokenNotice(ae.why, ae.status), 60e3);
+}
+// GitHub refused the saved token: one Windows notice (at most every 6 hours); a click opens «ثبت توکن GitHub…».
+// Until a new token is saved nothing reaches the page, the iPhone app or the bot: market data, Codal and the fund watch.
+let tokenNoticeAt = 0;
+function tokenNotice(why) {
+  if (Date.now() - tokenNoticeAt < 6 * 36e5 || !Notification.isSupported()) return;
+  tokenNoticeAt = Date.now();
+  const n = new Notification({ title: 'Altis · توکن GitHub کار نمی‌کند', body: String(why || '') + '\nتا توکن تازه ثبت نشود، دادهٔ بازار، کدال و پیگیری صندوق‌ها برای صفحه و ربات فرستاده نمی‌شود. برای ثبت توکن اینجا را بزنید.' });
+  n.on('click', () => relayToken());
+  n.show();
 }
 function relayToken() {
   if (tokenWin && !tokenWin.isDestroyed()) { tokenWin.focus(); return; }
@@ -379,6 +393,7 @@ function relayText(s) {
   if (s.pending) L.push('در انتظار فرستادن: ' + s.pending);
   if (s.sent) L.push('آخرین فرستادن: جلسهٔ ' + s.sent.session + ' · ' + s.sent.at + (s.sent.engineStarted ? ' · موتور ابری شروع شد' : ''));
   if (s.sendErr) L.push('خطای فرستادن (' + s.sendErr.at + '): ' + s.sendErr.why);
+  if (s.authErr) L.push('⚠️ ' + s.authErr.why + ' (از منو «ثبت توکن GitHub…»)');
   const b = s.back;
   if (b) {
     L.push('', 'تاریخچهٔ اختیار معامله (برای آزمون روی قیمت‌های گذشته): ' + (b.done ? 'کامل خوانده شد' : 'در حال خواندن، ' + b.left + ' مورد مانده') + ' · ' + b.at);
