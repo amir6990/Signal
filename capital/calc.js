@@ -53,7 +53,27 @@
     return out;
   }
 
-  const api = { NOM, rights, waiver, conv, par, revalCap, bs };
+  /* WACC = سهم حقوق مالکانه × هزینهٔ آن + سهم بدهی × هزینهٔ بدهی × (۱ − نرخ مالیات)
+     E و D ارزش بازار حقوق مالکانه و بدهی بهره‌دار؛ نرخ‌ها کسری (۰٫۴ یعنی ۴۰٪) */
+  function wacc(E, D, Re, Rd, t) {
+    E = Math.max(+E || 0, 0); D = Math.max(+D || 0, 0);
+    const V = E + D; if (!V) return { w: 0, we: 0, wd: 0 };
+    const we = E / V, wd = D / V;
+    return { w: we * Re + wd * Rd * (1 - t), we, wd };
+  }
+
+  /* اثر افزایش سرمایه بر WACC: add پول یا دارایی تازه، conv بدهی‌ای که به سهم تبدیل می‌شود */
+  function waccChange(o) {
+    const t = +o.t || 0;
+    const E1 = (+o.E || 0) + (+o.add || 0) + Math.min(+o.conv || 0, +o.D || 0);
+    const D1 = Math.max((+o.D || 0) - (+o.conv || 0), 0);
+    const b = wacc(o.E, o.D, +o.Re, +o.Rd, t), a = wacc(E1, D1, +o.Re2, +o.Rd2, t);
+    /* هزینهٔ حقوق مالکانه‌ای که WACC را ثابت نگه می‌دارد */
+    const be = a.we ? (b.w - a.wd * (+o.Rd2) * (1 - t)) / a.we : NaN;
+    return { before: b, after: a, E1, D1, breakEven: be };
+  }
+
+  const api = { NOM, rights, waiver, conv, par, revalCap, bs, wacc, waccChange };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CALC = api;
 })(this);

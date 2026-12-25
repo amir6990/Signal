@@ -1,6 +1,6 @@
 /* نقشهٔ افزایش سرمایه — رابط کاربری */
 {
-  const C = window.CI, K = window.CALC, L = window.LOGIC;
+  const C = window.CI, K = window.CALC, L = window.LOGIC, F = window.FX;
   const $ = s => document.querySelector(s);
   const app = $('#app');
   const RBY = Object.fromEntries(C.R.map(r => [r.id, r]));
@@ -23,6 +23,7 @@
     steps: '<path d="M4 6h4v4H4zM10 14h4v4h-4zM16 6h4v4h-4zM8 8h8M12 10v4"/>',
     book: '<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 20a4 4 0 0 1 0-8h10"/>',
     src: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
+    fx: '<path d="M3 20h18"/><path d="M6 16l4-5 4 3 5-7"/><path d="M15 7h4v4"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     arrow: '<path d="M15 6l-6 6 6 6"/>'
   };
@@ -33,6 +34,7 @@
     { h: 'routes', n: 'همهٔ روش‌ها', tn: 'روش‌ها', i: 'list', tab: 1 },
     { h: 'pick', n: 'کدام روش برای من؟', tn: 'انتخاب', i: 'pick', tab: 1 },
     { h: 'calc', n: 'ماشین‌حساب قیمت', tn: 'محاسبه', i: 'calc', tab: 1 },
+    { h: 'effects', n: 'اثر بر WACC و سهامدار', i: 'fx' },
     { h: 'compare', n: 'مقایسهٔ روش‌ها', i: 'cmp' },
     { h: 'steps', n: 'گام‌به‌گام و مهلت‌ها', i: 'steps' },
     { h: 'gloss', n: 'واژه‌نامه', i: 'book' },
@@ -40,7 +42,7 @@
   ];
 
   /* ---------- وضعیت ---------- */
-  const DEF = { type: 'listed', ans: {}, c: { N: 100, P: 5000, r: 50, S: 1000, b: 0, n: 1000, M: 10, WS: 4500, avg: 5000 }, cmode: 'rights', bsr: 'cash', sell: true, q: '' };
+  const DEF = { type: 'listed', ans: {}, c: { N: 100, P: 5000, r: 50, S: 1000, b: 0, n: 1000, M: 10, WS: 4500, avg: 5000, wE: 600, wD: 400, wRe: 40, wRd: 30, wt: 25, wA: 200, wC: 0, wRe2: 40, wRd2: 30 }, cmode: 'rights', bsr: 'cash', sell: true, q: '' };
   let S = JSON.parse(JSON.stringify(DEF));
   const save = () => { try { localStorage.setItem('ci-state', JSON.stringify(S)); } catch (e) { } };
   const load = d => {
@@ -61,6 +63,16 @@
       `<a href="#more" ${moreOn ? 'aria-current="page"' : ''}>${ico('more')}<span>بیشتر</span></a>`;
     $('#types').innerHTML = C.TYPES.map(t => `<button type="button" data-type="${t.id}" aria-pressed="${S.type === t.id}" title="${esc(t.name + '؛ ' + t.hint)}">${esc(t.short)}</button>`).join('');
     $('#foot').innerHTML = `اختصارها: ${C.ABBR.map(a => `<b>${a[0]}</b> ${esc(a[1])}`).join(' · ')}`;
+  }
+
+  /* ---------- اثرها ---------- */
+  const dirTag = d => `<span class="dir d-${d}" title="${F.DIR[d].n}"><i aria-hidden="true">${F.DIR[d].s}</i>${F.DIR[d].n}</span>`;
+  function fxCard(r) {
+    const e = F.BY[r.id]; if (!e) return '';
+    return `<div class="card fx"><h3>اثر بر WACC، سود هر سهم و مالکیت</h3>
+      <dl class="fxl">${F.DIMS.map(m => `<div><dt>${m.n}${dirTag(e[m.k].d)}</dt><dd>${esc(e[m.k].t)}</dd></div>`).join('')}</dl>
+      ${e.more.length ? `<h4>اثرهای دیگر</h4><ul>${e.more.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <p class="src" style="margin:6px 0 0">WACC چیست؟ <a href="#effects">توضیح ساده با مثال</a>. این اثرها استدلال مالی است و برای هر شرکت باید با اعداد خودش سنجیده شود.</p></div>`;
   }
 
   /* ---------- اجزای مشترک ---------- */
@@ -112,7 +124,7 @@
         <h1>افزایش سرمایه یعنی بزرگ کردن سرمایهٔ ثبت‌شدهٔ شرکت</h1>
         <p class="lead">سرمایهٔ جدید از سه جا می‌آید. همهٔ روش‌های قانونی در یکی از این سه دسته جا می‌گیرند؛ با انتخاب هر روش، اثرش را روی ترازنامه ببینید.</p>
         <div class="fams">${fams}</div>
-        <div class="chips" style="margin-top:6px"><a class="btn pri" href="#pick">${ico('pick')} کدام روش برای شرکت من؟</a><a class="btn" href="#calc">${ico('calc')} اثر بر قیمت سهم</a></div>
+        <div class="chips" style="margin-top:6px"><a class="btn pri" href="#pick">${ico('pick')} کدام روش برای شرکت من؟</a><a class="btn" href="#calc">${ico('calc')} اثر بر قیمت سهم</a><a class="btn" href="#effects">${ico('fx')} اثر بر WACC</a></div>
       </div>
       ${bsWidget(S.bsr)}
     </section>
@@ -220,6 +232,7 @@
         </div>
         <div>
           <div class="card"><h3>اثر بر سهامدار و قیمت سهم</h3><p style="margin:0">${esc(r.eff)}</p></div>
+          ${fxCard(r)}
           ${exampleHTML(r)}
           ${r.bs ? bsWidget(r.id, true) : ''}
           ${r.tax.length ? `<div class="card"><h3>نکات مالیاتی</h3><ul>${li(r.tax)}</ul></div>` : ''}
@@ -229,6 +242,71 @@
       </div>
       <nav class="pn">${prev ? `<a class="btn" href="#r-${prev.id}">→ ${esc(prev.name)}</a>` : '<span></span>'}${next ? `<a class="btn" href="#r-${next.id}">${esc(next.name)} ←</a>` : ''}</nav>
     </article>`;
+  }
+
+  function effects() {
+    const x = F.EX, b = K.wacc(x.E, x.D, x.Re, x.Rd, x.t), a1 = K.wacc(x.E + x.add, x.D, x.Re, x.Rd, x.t), a2 = K.wacc(x.E + x.add, x.D, x.Re2, x.Rd, x.t);
+    const p1 = v => pct(v, 1), st = F.STUDY;
+    return `<h1>اثر افزایش سرمایه بر WACC و سهامدار</h1>
+      <p class="lead">هر روش افزایش سرمایه روی پول شرکت، ریسک، هزینهٔ سرمایه، سود هر سهم و مالکیت شما اثر متفاوتی دارد. اول WACC را ساده توضیح می‌دهیم، بعد اثر هر روش را کنار هم می‌گذاریم.</p>
+
+      <section class="sec"><h2>WACC به زبان خیلی ساده</h2>
+      <div class="grid g2">
+        <div class="card"><h3>شرکت با دو نوع پول کار می‌کند</h3><ul>
+          <li><b>پول سهامداران</b> (حقوق مالکانه): سهامدار انتظار بازده دارد. چون ریسکش بیشتر است، معمولاً بازده بیشتری از بانک می‌خواهد. این بازدهِ مورد انتظار، «هزینهٔ حقوق مالکانه» است.</li>
+          <li><b>پول قرض</b> (بدهی): سود و کارمزدی که به بانک یا طلبکار داده می‌شود، «هزینهٔ بدهی» است.</li>
+          <li><b>صرفهٔ مالیاتی:</b> سود و کارمزد تسهیلات بانکی جزو هزینه‌های قابل قبول مالیاتی است <span class="src">(ق.م.م. م۱۴۸ بند ۱۸)</span>؛ پس مالیات کمتری پرداخت می‌شود و هزینهٔ واقعی وام از نرخ آن کمتر است.</li>
+        </ul></div>
+        <div class="card"><h3>WACC یعنی میانگین هزینهٔ این دو پول</h3>
+          <p>هر هزینه به اندازهٔ سهمش در کل پول شرکت وزن می‌گیرد. به همین دلیل اسمش «میانگین موزون هزینهٔ سرمایه» است.</p>
+          <p class="formula">WACC = (سهم پول سهامداران × هزینهٔ آن) + (سهم بدهی × هزینهٔ بدهی × (۱ − نرخ مالیات))</p>
+          <p style="margin:0"><b>چرا مهم است؟</b> WACC کمترین بازدهی است که هر طرح شرکت باید بدهد تا ارزش بسازد. طرحی که کمتر از WACC بازده بدهد، ارزش سهامداران را کم می‌کند.</p></div>
+      </div>
+      <div class="card"><h3>یک مثال ساده</h3>
+        <p class="small mut">همهٔ عددها فرض است. نرخ مالیات هر شرکت را از قانون و وضعیت همان شرکت بگیرید. سهم‌ها باید با ارزش بازار حساب شوند، نه ارقام دفتری.</p>
+        <div class="kvs">
+          <div class="kv"><span>ارزش بازار سهام</span><b>${fa(x.E)} میلیارد ریال</b></div>
+          <div class="kv"><span>بدهی بهره‌دار</span><b>${fa(x.D)} میلیارد ریال</b></div>
+          <div class="kv"><span>هزینهٔ حقوق مالکانه / هزینهٔ بدهی / نرخ مالیات</span><b>${p1(x.Re)} / ${p1(x.Rd)} / ${p1(x.t)}</b></div>
+          <div class="kv"><span>WACC فعلی</span><b>${fa(b.we, 1)} × ${p1(x.Re)} + ${fa(b.wd, 1)} × ${p1(x.Rd)} × ${fa(1 - x.t, 2)} = ${p1(b.w)}</b></div>
+        </div>
+        <p style="margin:12px 0 6px">حالا شرکت ${fa(x.add)} میلیارد ریال پول تازه از سهامداران می‌گیرد:</p>
+        <ul>
+          <li>اگر سهامداران همان ${p1(x.Re)} بازده بخواهند، WACC به <b>${p1(a1.w)}</b> می‌رسد؛ یعنی <b>بیشتر</b> می‌شود، چون سهم پولِ گران‌تر بیشتر شده است.</li>
+          <li>اگر چون ریسک کمتر شده، به ${p1(x.Re2)} راضی شوند، WACC به <b>${p1(a2.w)}</b> می‌رسد؛ یعنی <b>کمتر</b> می‌شود.</li>
+        </ul>
+        <p style="margin:0"><b>نتیجه:</b> افزایش سرمایه به‌خودی‌خود WACC را پایین نمی‌آورد. اثرش بستگی دارد به اینکه ریسک چقدر کم شود. با <a href="#calc" data-go-cmode="wacc">ماشین‌حساب WACC</a> عددهای شرکت خودتان را امتحان کنید.</p>
+      </div>
+      <div class="card"><h3>قاعدهٔ اصلی</h3><ul>
+        <li><b>جابه‌جایی دفتری ارزش نمی‌سازد.</b> سهام جایزه از سود انباشته، اندوخته‌ها، اندوختهٔ صرف سهام و تجدید ارزیابی فقط برچسب حساب‌ها را عوض می‌کند؛ WACC و ارزش شرکت همان است.</li>
+        <li><b>پول تازه وقتی ارزش می‌سازد که درست خرج شود.</b> اگر بازده طرح از WACC بیشتر باشد، ارزش ساخته می‌شود؛ اگر کمتر باشد، از بین می‌رود.</li>
+        <li><b>تبدیل بدهی پول نمی‌آورد، ولی ریسک را کم می‌کند.</b> فشار بازپرداخت برداشته می‌شود و سهم بدهی کم می‌شود.</li>
+      </ul></div></section>
+
+      <section class="sec"><h2>اثر روش‌ها کنار هم</h2>
+      <p class="mut">${Object.values(F.DIR).map(d => `<b>${d.s}</b> ${d.n}`).join(' · ')}. برای توضیح هر خانه، روی نام روش بزنید.</p>
+      <div class="scroll"><table class="cmp stack fxt"><thead><tr><th>روش</th>${F.DIMS.map(m => `<th>${m.n}</th>`).join('')}</tr></thead><tbody>
+      ${C.R.map(r => `<tr><td><a href="#r-${r.id}">${esc(r.name)}</a></td>${F.DIMS.map(m => `<td>${dirTag(F.BY[r.id][m.k].d)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div></section>
+
+      <section class="sec"><h2>واکنش بازار، رقیق شدن مالکیت و پیام به بازار</h2>
+      <div class="grid g2">
+        <div class="card"><h3>واکنش بازار در گذشته</h3>
+          <p><b>بازده غیرعادی</b> یعنی بخشی از بازده سهم که با حرکت کل بازار توضیح داده نمی‌شود؛ معیاری برای اینکه سرمایه‌گذاران به یک خبر چطور واکنش نشان داده‌اند.</p>
+          <p>یک پژوهش در ${esc(st.j)} روی ${esc(st.sample)}، بازده را در بازهٔ ${esc(st.window)} سنجیده است. نتیجه: ${esc(st.find)}</p>
+          <p class="small mut">این نتیجهٔ گذشته است و پیش‌بینی آینده نیست. ${esc(st.gap)}</p>
+          <p class="src" style="margin:0"><a href="${esc(st.u)}" target="_blank" rel="noopener">${esc(st.t)}</a></p></div>
+        <div class="card"><h3>چرا تجدید ارزیابی ممکن است به چشم بازار خوب بیاید؟</h3>
+          <p>پولی وارد شرکت نمی‌شود. پس واکنش مثبت از اطلاعات و انتظارات می‌آید: تجدید ارزیابی ارزش روز دارایی‌ها را نشان می‌دهد و نویسندگان همان پژوهش آن را نشانه‌ای از بهتر شدن وضع مالی شرکت از نگاه سرمایه‌گذاران دانسته‌اند.</p>
+          <p style="margin:0">ارزش واقعی شرکت با این کار عوض نمی‌شود و قیمت هر سهم هم پس از مجمع به نسبت سهام جایزه تعدیل می‌شود.</p></div>
+        <div class="card"><h3>اگر پول خرید حق تقدم را نداشته باشید</h3>
+          <p>در آورده نقدی و مطالبات، می‌توانید حق تقدم را بفروشید. پول فروش، ارزش ریالی حق تقدم را جبران می‌کند، ولی <b>درصد مالکیت</b> شما کم می‌شود.</p>
+          <p style="margin:0">مثال: با ۵۰٪ افزایش سرمایه، تعداد کل سهام ۱٫۵ برابر می‌شود. اگر حق تقدم را بفروشید، تعداد سهام شما ثابت می‌ماند و درصد مالکیت شما یک‌سوم کم می‌شود. در تبدیل مطالبات، اگر طلبکار سهامدار بزرگ باشد و بقیه نتوانند حق تقدمشان را بخرند، سهم طلبکار بزرگ‌تر می‌شود.</p></div>
+        <div class="card"><h3>افزایش سرمایهٔ نقدی چه پیامی می‌دهد؟</h3>
+          <p>در نظریهٔ مالی، انتشار سهام جدید برای جذب پول ممکن است این‌طور خوانده شود که مدیران قیمت سهم را بالا می‌دانند یا شرکت راه ارزان‌تری برای تأمین پول نداشته است <span class="src">(Myers & Majluf, 1984)</span>.</p>
+          <p style="margin:0">این فقط یک برداشت ممکن است، نه قطعی. اگر پول برای طرحی با بازده بالاتر از WACC باشد، خبر خوبی است. برای قضاوت، گزارش توجیهی هیئت‌مدیره و محل مصرف پول را بخوانید.</p></div>
+      </div></section>
+      <p class="src sec">این صفحه استدلال مالی ساده است و جای تحلیل اعداد واقعی هر شرکت را نمی‌گیرد. منابع در <a href="#src">صفحهٔ منابع</a>.</p>`;
   }
 
   function compare() {
@@ -282,6 +360,7 @@
   const FIELDS = {
     rights: [['N', 'تعداد کل سهام فعلی (میلیون سهم)', ''], ['P', 'قیمت هر سهم پیش از افزایش (ریال)', ''], ['r', 'درصد افزایش از آورده نقدی یا مطالبات', 'سهامی که با حق تقدم خریده می‌شود'], ['S', 'قیمت پذیره‌نویسی هر سهم جدید (ریال)', '۱٬۰۰۰ یعنی به ارزش اسمی؛ بیشتر از آن یعنی با صرف'], ['b', 'درصد افزایش از سود انباشته، اندوخته یا تجدید ارزیابی', 'سهام جایزه'], ['n', 'تعداد سهام شما', '']],
     waiver: [['N', 'تعداد کل سهام فعلی (میلیون سهم)', ''], ['P', 'قیمت هر سهم پیش از عرضه (ریال)', ''], ['M', 'تعداد سهام جدید برای عرضه (میلیون سهم)', ''], ['WS', 'قیمت فروش هر سهم جدید (ریال)', 'ارزش اسمی به‌علاوهٔ صرف'], ['n', 'تعداد سهام شما', '']],
+    wacc: [['wE', 'ارزش بازار سهام (میلیارد ریال)', 'قیمت سهم × تعداد سهام'], ['wD', 'بدهی بهره‌دار (میلیارد ریال)', 'وام‌ها و اوراقی که سود یا کارمزد دارند'], ['wRe', 'هزینهٔ حقوق مالکانه، فعلی (٪)', 'بازدهی که سهامداران انتظار دارند'], ['wRd', 'هزینهٔ بدهی، فعلی (٪)', 'نرخ سود و کارمزد وام'], ['wt', 'نرخ مالیات (٪)', 'فرض؛ نرخ شرکت خودتان را بگذارید'], ['wA', 'پول یا دارایی تازه از افزایش سرمایه (میلیارد ریال)', 'آورده نقدی، صرف سهام، سلب حق تقدم یا آورده غیرنقد'], ['wC', 'بدهی‌ای که به سهم تبدیل می‌شود (میلیارد ریال)', 'مطالبات حال‌شده یا اوراق قابل تبدیل'], ['wRe2', 'هزینهٔ حقوق مالکانه، پس از افزایش (٪)', 'اگر ریسک کمتر شده، کمتر بگذارید'], ['wRd2', 'هزینهٔ بدهی، پس از افزایش (٪)', '']],
     reval: [['avg', 'میانگین قیمت سه‌ماههٔ سهم (ریال)', 'دست‌کم ۶۰ روز کاری منتهی به تصمیم سازمان'], ['N', 'تعداد کل سهام فعلی (میلیون سهم)', '']]
   };
 
@@ -321,6 +400,20 @@
           <p class="src" style="margin:0">اگر قیمت فروش کمتر از قیمت بازار باشد، بخشی از ارزش سهامداران فعلی به خریداران جدید منتقل می‌شود.</p>
         </div>`;
     }
+    if (S.cmode === 'wacc') {
+      const o = K.waccChange({ E: c.wE, D: c.wD, Re: c.wRe / 100, Rd: c.wRd / 100, t: c.wt / 100, add: c.wA, conv: c.wC, Re2: c.wRe2 / 100, Rd2: c.wRd2 / 100 });
+      const d = o.after.w - o.before.w, eps = 5e-5;
+      const word = d > eps ? 'بیشتر' : d < -eps ? 'کمتر' : 'بدون تغییر';
+      return `<div class="card"><span class="mut">WACC پس از افزایش سرمایه</span><div class="big">${pct(o.after.w, 2)}</div>
+        <p class="small mut" style="margin:4px 0 0">پیش از افزایش ${pct(o.before.w, 2)}؛ ${word}${Math.abs(d) > eps ? ` به اندازهٔ ${fa(Math.abs(d) * 100, 2)} واحد درصد` : ''}</p></div>
+        <div class="card out">
+          <div class="kv"><span>سهم بدهی از کل پول شرکت</span><b>${pct(o.before.wd, 1)} ← ${pct(o.after.wd, 1)}</b></div>
+          <div class="kv"><span>ارزش بازار سهام</span><b>${fa(c.wE)} ← ${fa(o.E1)} میلیارد ریال</b></div>
+          <div class="kv"><span>بدهی بهره‌دار</span><b>${fa(c.wD)} ← ${fa(o.D1)} میلیارد ریال</b></div>
+          ${Number.isFinite(o.breakEven) ? `<div class="kv"><span>هزینهٔ حقوق مالکانه‌ای که WACC را ثابت نگه می‌دارد</span><b>${pct(o.breakEven, 2)}</b></div>` : ''}
+          <p class="src" style="margin:0">اگر پس از افزایش، سهامداران بازدهی کمتر از عدد بالا بخواهند، WACC کم می‌شود؛ اگر بیشتر بخواهند، زیاد می‌شود. سهام جایزه (سود انباشته، اندوخته‌ها، اندوختهٔ صرف سهام، تجدید ارزیابی) هیچ‌کدام از این اعداد را تغییر نمی‌دهد. <a href="#effects">توضیح ساده</a></p>
+        </div>`;
+    }
     const cap = K.revalCap(c.avg);
     return `<div class="card"><span class="mut">بیشترین افزایش از محل تجدید ارزیابی</span><div class="big">کمتر از ${pct(cap, 0)}</div>
       <p class="small mut" style="margin:4px 0 0">یعنی کمتر از ${fa(c.N * cap, 1)} میلیون سهم جایزه روی ${fa(c.N)} میلیون سهم فعلی</p></div>
@@ -332,16 +425,19 @@
   }
 
   function calc() {
-    const modes = [['rights', 'حق تقدم و سهام جایزه'], ['waiver', 'سلب حق تقدم'], ['reval', 'سقف تجدید ارزیابی']];
+    const modes = [['rights', 'حق تقدم و سهام جایزه'], ['waiver', 'سلب حق تقدم'], ['reval', 'سقف تجدید ارزیابی'], ['wacc', 'اثر بر WACC']];
+    const formula = S.cmode === 'wacc'
+      ? 'فرمول: WACC = (سهم سهام × هزینهٔ حقوق مالکانه) + (سهم بدهی × هزینهٔ بدهی × (۱ − نرخ مالیات)). سهم‌ها با ارزش بازار حساب می‌شود. همهٔ عددهای پیش‌فرض فرض است.'
+      : 'فرمول: قیمت تئوریک = (قیمت پیش از افزایش + نسبت نقدی × قیمت پذیره‌نویسی) ÷ (۱ + نسبت نقدی + نسبت جایزه). این محاسبهٔ ریاضی است و جایگزین قاعدهٔ رسمی تعدیل قیمت در بورس نیست.';
     return `<h1>ماشین‌حساب اثر افزایش سرمایه</h1>
-      <p class="lead">ببینید قیمت سهم پس از افزایش سرمایه به کجا می‌رسد و ارزش دارایی و درصد مالکیت شما چه می‌شود.</p>
+      <p class="lead">ببینید قیمت سهم پس از افزایش سرمایه به کجا می‌رسد، ارزش دارایی و درصد مالکیت شما چه می‌شود و WACC شرکت چه تغییری می‌کند.</p>
       <div class="chips" role="group" aria-label="نوع محاسبه" style="margin-bottom:14px">${modes.map(([k, n]) => `<button type="button" class="chip" data-cmode="${k}" aria-pressed="${S.cmode === k}">${n}</button>`).join('')}</div>
       <div class="calc">
         <form class="card" id="cform" novalidate>${FIELDS[S.cmode].map(([k, n, h]) => `<div class="fld"><label for="c_${k}">${n}</label><input id="c_${k}" name="${k}" inputmode="decimal" value="${esc(S.c[k])}">${h ? `<small>${h}</small>` : ''}</div>`).join('')}
           <button type="button" class="btn" data-creset="1">بازگشت به مثال</button></form>
         <div class="out" id="cout">${calcOut()}</div>
       </div>
-      <p class="src sec">فرمول: قیمت تئوریک = (قیمت پیش از افزایش + نسبت نقدی × قیمت پذیره‌نویسی) ÷ (۱ + نسبت نقدی + نسبت جایزه). این محاسبهٔ ریاضی است و جایگزین قاعدهٔ رسمی تعدیل قیمت در بورس نیست.</p>`;
+      <p class="src sec">${formula}</p>`;
   }
 
   function gloss() {
@@ -372,7 +468,7 @@
   function render(keepScroll) {
     const h = (location.hash || '#home').slice(1) || 'home';
     frame(h);
-    const V = { home, routes, compare, pick, steps, calc, gloss, src, more };
+    const V = { home, routes, effects, compare, pick, steps, calc, gloss, src, more };
     app.innerHTML = h.startsWith('r-') ? routePage(h.slice(2)) : (V[h] ? V[h]() : notFound());
     const p = PAGES.find(x => x.h === h); const r = h.startsWith('r-') && RBY[h.slice(2)];
     document.title = (r ? r.name : p ? p.n : 'خلاصه') + ' · نقشهٔ افزایش سرمایه';
@@ -381,6 +477,7 @@
 
   /* ---------- رویدادها ---------- */
   document.addEventListener('click', e => {
+    const g = e.target.closest('a[data-go-cmode]'); if (g) { S.cmode = g.dataset.goCmode; save(); snap(); if (location.hash === '#calc') render(false); return; }
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
     if (d.type) { S.type = d.type; if (S.type !== 'private') delete S.ans.noncash; commit(true); }

@@ -203,6 +203,20 @@ footer{max-width:1320px;margin:0 auto;padding:0 16px 30px;color:var(--mut);font-
 .noscript{padding:20px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}
  .bsw .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}.bsw .chip{flex:none;scroll-snap-align:start}}
+.dir{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap;background:var(--panel2);color:var(--mut)}
+.dir i{font-style:normal;font-weight:800}
+.dir.d-up{color:var(--pos);background:rgba(60,201,143,.13);background:color-mix(in srgb,var(--pos) 14%,transparent)}
+.dir.d-dn{color:var(--neg);background:rgba(255,111,127,.13);background:color-mix(in srgb,var(--neg) 14%,transparent)}
+.dir.d-dep{color:var(--conv);background:rgba(160,140,255,.13);background:color-mix(in srgb,var(--conv) 14%,transparent)}
+.fxl{margin:0;display:grid;gap:10px}
+.fxl dt{font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:2px}
+.fxl dd{margin:0;color:var(--mut);font-size:14px;line-height:1.8}
+.fx h4{margin:14px 0 4px;font-size:14px}
+.formula{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:700;line-height:1.9}
+.kvs .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kvs .kv span{min-width:0}
+.kvs .kv b{text-align:end;font-variant-numeric:tabular-nums}
+.fxt td{text-align:center}.fxt td:first-child{text-align:start}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -221,6 +235,7 @@ footer{max-width:1320px;margin:0 auto;padding:0 16px 30px;color:var(--mut);font-
 <footer id="foot"></footer>
 <script src="data.js"></script>
 <script src="calc.js"></script>
+<script src="fx.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>
