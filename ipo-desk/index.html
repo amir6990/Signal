@@ -154,7 +154,7 @@ function runPub(){if(!/^https?:/.test(location.protocol)){stSet('pub',{st:'off',
   IPOSYMS().forEach(function(s){var q=j.q[s];if(q&&isF(q[0])){(LV.rows[s]=LV.rows[s]||{}).pub={p:q[0],d:q[4]||null,ts:q[4]?Date.UTC(+String(q[4]).slice(0,4),+String(q[4]).slice(4,6)-1,+String(q[4]).slice(6,8)):ts};n++}});
   return xget('../hub/data/codal.json','json').then(function(c){var st=c&&c.stores&&c.stores['hub.codal.v1'];PUBC=st||null},function(){})}).then(function(){
   stSet('pub',{st:n?'ok':'part',n:n,msg:fa(n)+' نماد با قیمت'+(asOf?'، دیده‌بان تا '+fa(asOf):'')+(PUBC?'؛ کدال منتشرشده برای '+fa(IPOSYMS().filter(function(s){return PUBC.data&&PUBC.data[s]}).length)+' نماد':'')})},
-  function(e){stSet('pub',{st:'bad',msg:'خوانده نشد: '+e.message})})}
+  function(e){var m=String(e&&e.message||e);stSet('pub',/^HTTP|JSON|shape/.test(m)?{st:'bad',msg:'خوانده نشد: '+m}:{st:'down',msg:'به اینترنت وصل نیست یا مخزن پاسخ نداد؛ آخرین داده سالم سر جایش است.'})})}
 /* --- TSETMC, symbol by symbol --- */
 var CDN='https://cdn.tsetmc.com/api';
 function nz(s){return String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s]/g,'')}
@@ -211,8 +211,8 @@ function runAll(force){if(RUN)return Promise.resolve();RUN=true;paintSt();
  return ch.then(function(){RUN=false;paintSt();if(cur!=='adv')render(true)},function(){RUN=false;paintSt()})}
 var autoT=null;function autoRun(){clearTimeout(autoT);autoT=setTimeout(function(){runAll(false)},700)}
 function stPill(k){var s=LV.src[k];if(!s)return '<span class="pill">هنوز امتحان نشده</span>';var x=STL[s.st]||['—',''];return '<span class="pill '+x[1]+'">'+x[0]+'</span>'}
-function ago(t){return t?pxDate({at:t})+' '+fa(new Date(t).toTimeString().slice(0,5)):'—'}
-function stPanel(){return '<div class="panel" id="stp"><h2>به‌روزرسانی داده</h2><p>راه خواندن از این دستگاه: <b>'+via()+'</b>'+(inAltis()?' (TSETMC، کدال و سایت‌های بورس مستقیم خوانده می‌شوند)':BR?' (اسکریپت Userscripts نسخه '+esc(BR.v)+' درخواست‌ها را می‌برد)':' (فقط داده منتشرشده در مخزن؛ بقیه منابع از صفحه وب خوانده نمی‌شوند)')+'</p>'+
+function ago(t){if(!t)return '—';try{var p=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Tehran'}).formatToParts(new Date(t)),g=function(k){var x=p.find(function(y){return y.type===k});return x?x.value.replace(/\D/g,''):''};return fa(g('year')+'/'+g('month')+'/'+g('day')+' '+g('hour')+':'+g('minute'))}catch(e){return fa(new Date(t).toISOString().slice(0,16).replace('T',' '))+' UTC'}}
+function stPanel(){return '<div class="panel" id="stp"><h2>به‌روزرسانی داده</h2><p>راه خواندن از این دستگاه: <b>'+via()+'</b>'+(inAltis()?' (TSETMC، کدال و سایت‌های بورس مستقیم خوانده می‌شوند)':BR?' (اسکریپت Userscripts نسخه '+esc(BR.v)+' درخواست‌ها را می‌برد)':' (سایت‌هایی که به صفحه وب اجازه خواندن نمی‌دهند اینجا خوانده نمی‌شوند؛ داده منتشرشده در مخزن همیشه خوانده می‌شود)')+'</p>'+
  '<div class="tw"><table class="t"><thead><tr><th>منبع</th><th>وضعیت</th><th>آخرین داده سالم</th><th>توضیح</th></tr></thead><tbody>'+SRCS.map(function(x){var s=LV.src[x[0]]||{};return '<tr><td>'+x[1]+'</td><td>'+stPill(x[0])+'</td><td class="num">'+ago(s.good)+'</td><td class="muted" style="font-size:12px">'+esc(s.msg||'')+'</td></tr>'}).join('')+'</tbody></table></div>'+
  (LV.cands.length?'<p>عرضه‌های تازه خوانده‌شده: '+LV.cands.map(function(c){return '<a href="#ipo/'+encodeURIComponent(c.sym)+'">'+esc(c.sym)+'</a> <span class="muted num">'+fa(c.d)+' · '+esc(c.src)+'</span>'}).join('، ')+'</p>':'')+
  '<div class="row"><button class="btn" id="runall"'+(RUN?' disabled':'')+'>'+(RUN?'در حال به‌روزرسانی…':'به‌روزرسانی همین حالا')+'</button><button class="btn s" id="diag">گزارش آزمایش (فایل)</button><button class="btn s" id="clrv2">پاک کردن داده‌های خوانده‌شده</button></div></div>'}
@@ -279,7 +279,7 @@ function completeness(r){var miss=CMPF.filter(function(x){return !has(r,x[0])});
 function priceNow(r){var L=LV.rows[r.sym]||{},a=[];if(L.tse&&isF(L.tse.p))a.push({p:L.tse.p,at:L.tse.at,src:'l:tse',lab:'TSETMC'});if(L.pub&&isF(L.pub.p))a.push({p:L.pub.p,at:L.pub.ts||0,d:L.pub.d,src:'l:pub',lab:'داده منتشرشده Altis'});
  var P=r.det&&r.det.perf;if(P&&isF(P.pNow))a.push({p:P.pNow,at:0,jd:P.asOf,src:'d:deck',lab:'گزارش ۱۴۰۵'});if(r.live&&isF(r.live.price))a.push({p:r.live.price,at:Date.parse(r.live.asOfISO||LIVE&&LIVE.asOfISO||0)||0,src:'b',lab:'به‌روزرسانی رایانه'});
  a.sort(function(x,y){return (y.at||0)-(x.at||0)});return a[0]||null}
-function pxDate(x){if(!x)return '—';if(x.jd)return fa(x.jd);if(x.d)return g2j(x.d);if(x.at)return fa(new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{dateStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(x.at)));return '—'}
+function pxDate(x){if(!x)return '—';if(x.jd)return fa(x.jd);if(x.d)return g2j(x.d);if(x.at)return ago(x.at).split(' ')[0];return '—'}
 function baseRow(r0){var r=Object.assign({},r0),e=EDIT[r.sym];if(e)Object.keys(e).forEach(function(k){if(e[k]!==''&&e[k]!=null)r[k]=e[k]});r._s={};
  r.det=DET.rows&&DET.rows[r.sym]||null;
  // fill an empty base field from the record's sources; the base list keeps priority and differences are listed, not overwritten
