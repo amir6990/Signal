@@ -40,7 +40,7 @@ const F = FW.funds(J, []);
 ok('/funds lists the latest changes, the monthly lists of both funds and the risk line', /آخرین تغییرها/.test(F) && /موج فیروزه/.test(F) && /کاریزما/.test(F) && /سرمایه گذاری صدرتامین ۱۷\.۶۲٪/.test(F) && /ملی صنایع مس ایران ۱۴\.۸۹٪/.test(F) && /ریسک دارد/.test(F), F.slice(0, 600));
 ok('/funds موج shows only that fund', !/کاریزما \(اهرم\)/.test(FW.funds(J, ['موج'])) && /موج فیروزه/.test(FW.funds(J, ['موج'])));
 ok('/funds before any data says where it comes from', /سرور داده در ایران/.test(FW.funds(null, [])) || FW.last() !== null);
-ok('the seed file has the three targets and no TSETMC holdings yet', seedFile.targets.length === 3 && seedFile.holdings.ahrom === null && seedFile.monthly.moj.rows.length === 24);
+ok('the published file has the three targets, holdings (from TSETMC once read) and the monthly lists', seedFile.targets.length === 3 && ['ahrom', 'moj', 'prx63048'].every((t) => seedFile.holdings[t] === null || Array.isArray(seedFile.holdings[t].rows)) && seedFile.monthly.moj.rows.length === 24);
 // the command is wired into the bot
 (async () => {
   const cfg = { allowedChatIds: [7], defaults: { buy: true, sell: true, alerts: true, model: true, data: true } }, s2 = { owner: 7, chats: {}, sent: {}, sig: {}, last: {} };

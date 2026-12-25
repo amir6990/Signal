@@ -26,7 +26,7 @@
   }
   function events() {
     var L = (J.events || []).slice().reverse().slice(0, 40);
-    if (!L.length) return '<div class="empty">هنوز تغییری ثبت نشده است. سرور داده در ایران هر روز معاملاتی بعد از ساعت ۱۷ فهرست سهامداران را می‌خواند و هر ۳۰ دقیقه تغییرهای تازهٔ TSETMC را می‌پرسد.</div>';
+    if (!L.length) return '<div class="empty">هنوز تغییری ثبت نشده است. Altis روی رایانه (وقتی باز است) یا سرور داخل ایران هر ۳۰ دقیقه فهرست سهامداران TSETMC را می‌خواند؛ خواندن اول همهٔ نمادها حدود ۲۰ دقیقه طول می‌کشد و تغییرها از خواندن بعدی ثبت می‌شوند.</div>';
     return '<div class="scroll"><table class="rows"><thead><tr><th>دارنده</th><th>رویداد</th><th>نماد</th><th class="l">درصد سهامداری</th><th class="l">تعداد سهم</th><th class="l">تاریخ TSETMC</th><th class="l">دیده‌شده</th></tr></thead><tbody>' +
       L.map(function (e) {
         var k = KIND[e.kind] || [e.kind, ''], what = e.kind === 'report' ? (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.n || 'گزارش') + '</a>' : esc(e.n || '')) : '<span class="sym">' + esc(e.s || e.cIsin) + '</span>' + (e.n ? ' <span class="muted">' + esc(e.n) + '</span>' : '');
@@ -38,7 +38,7 @@
   function holder(t) {
     var H = J.holdings && J.holdings[t.id], Mo = J.monthly && J.monthly[t.id], rp = J.reports && J.reports[t.id], out = '';
     out += '<h3>در فهرست سهامداران TSETMC' + (H && H.asOf ? ' · ' + de(H.asOf) : '') + '</h3>';
-    if (!H) out += '<div class="empty">هنوز خوانده نشده است.</div>';
+    if (!H) out += '<div class="empty">خواندن فهرست سهامداران TSETMC هنوز به این صفحه نرسیده است. فهرست ماهانهٔ زیر از گزارش خود صندوق است، نه از TSETMC.</div>';
     else if (!H.rows.length) out += '<div class="empty">در هیچ شرکتی جزو سهامداران عمده دیده نشد.</div>';
     else out += '<table class="rows"><tbody>' + H.rows.slice(0, 30).map(function (r) { return '<tr><td><span class="sym">' + esc(r.s) + '</span> <span class="muted">' + esc(r.n || '') + '</span></td><td class="l">' + mil(r.shares) + '</td><td class="l">' + b(num(r.pct) + '٪') + '</td></tr>'; }).join('') + '</tbody></table>';
     if (Mo && Mo.rows) {

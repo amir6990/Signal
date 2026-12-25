@@ -12,6 +12,7 @@ const who = FW.matcher(seed.targets);
 ok(who(AHROM) === 'ahrom' && who(MOJ) === 'moj' && who(PRX) === 'prx63048', 'the three holders are recognised in TSETMC spelling (Arabic yeh and kaf)');
 ok(who('صندوق اختصاصي بازارگرداني توسعه فيروزه موج') === null && who('شخص حقيقي') === null && who('PRXسبد-شرك63048--شرك11111-') === null, 'a market maker, a person and another PRX account are not taken for them');
 ok(FW.norm('۱۴۰۵/۰۹/۱۰') === '1405/09/10', 'Persian digits become Latin');
+ok(who('صندوق سرمايه گذاري سهامي اهرمي موج فيروز') === 'moj', 'Moj as TSETMC writes it, cut at 40 characters («...موج فيروز»), is recognised');
 
 const D = FW.diff({ A: { s: 'a', shares: 100, pct: 1.1 }, B: { s: 'b', shares: 50, pct: 1 }, C: { s: 'c', shares: 70, pct: 1.2 }, X: { s: 'x', shares: 10, pct: 1 } },
   { A: { s: 'a', shares: 150, pct: 1.6 }, B: { s: 'b', shares: 40, pct: 0.9 }, N: { s: 'n', shares: 5, pct: 1 } }, (c) => c !== 'X');
@@ -114,6 +115,12 @@ const W = FW.create({ fetch, file: path.join(dir, 'state.json'), gap: 0, now: ()
   ok(got.length === 2 && got[1].kind === 'cut' && !c2.published && c2.deferred && pubs2.length === 2, 'with a fresh server file Altis still notifies but does not publish');
   clock += 21 * 36e5; serverFresh = null; const scanAt = A.state().status.scan.at; await A.tick();
   ok(A.state().status.scan.at !== scanAt && !A.state().status.deferred, 'Altis: a full scan older than 20 hours is caught up at the next tick; publishing comes back when the server file is stale');
+  // the seed's match words change: that target's snapshot is dropped and read again as a baseline (no false buys)
+  const seed2 = JSON.parse(JSON.stringify(seed)); seed2.targets.find((t) => t.id === 'moj').all.push('سهامی');
+  const A2 = FW.create({ fetch, file: path.join(dir2, 'state.json'), gap: 0, now: () => clock, seed: seed2, version: 'Altis test', source: 'altis', catchUp: 20, onEvents: (L) => got.push(...L), publish: async () => true });
+  ok(!A2.state().holdings.moj && A2.state().holdings.ahrom, 'new match words for a target: only its snapshot is dropped');
+  const g0 = got.length; await A2.tick();
+  ok(A2.state().holdings.moj && A2.state().holdings.moj.baseline && got.length === g0, 'the next tick reads it again at once as a baseline, with no notification');
   fs.rmSync(dir2, { recursive: true, force: true });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('\nfund watch: ' + n + ' checks passed');

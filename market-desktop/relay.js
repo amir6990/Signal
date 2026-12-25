@@ -125,6 +125,15 @@ function create(opt) {
   const hist = OptHist.create({ get, getText, dir, now, gap: GAP, workers: opt.workers, maxMs: opt.histMs, log, onProgress: (x) => prog('back', x) });
 
   // ---- the token ----
+  // GitHub refused the saved token (expired, revoked or without the permission): the app is told at once (opt.onAuthFail),
+  // so the user sees it the same day instead of finding days later that nothing was sent
+  function authFail(status) {
+    const why = status === 401 ? 'GitHub توکن ثبت‌شده را نپذیرفت (HTTP 401): احتمالاً تاریخ اعتبارش تمام شده یا پاک شده است. یک توکن تازه بسازید و از منو ثبت کنید.'
+      : 'GitHub به این توکن اجازه نداد (HTTP 403). توکن باید دسترسی «Contents: Read and write» به مخزن داشته باشد.';
+    S.authErr = { at: new Date(now()).toISOString(), status, why }; save();
+    if (opt.onAuthFail) { try { opt.onAuthFail(why, status); } catch (e) { /* the notice is best effort */ } }
+    const e = new Error(why); e.auth = status; return e;
+  }
   function hasToken() { return fs.existsSync(TFILE); }
   function token() { try { return safe.decrypt(fs.readFileSync(TFILE)); } catch (e) { return null; } }
   async function gh(method, url, body, headers) {
@@ -145,7 +154,7 @@ function create(opt) {
     if (r.status === 404) throw new Error('این توکن به مخزن ' + REPO + ' دسترسی ندارد.');
     if (!r.ok) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
     fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(TFILE, safe.encrypt(tk));
-    S.tokenAt = new Date(now()).toISOString(); save();
+    S.tokenAt = new Date(now()).toISOString(); S.authErr = null; save();
     return true;
   }
   function clearToken() { try { fs.unlinkSync(TFILE); } catch (e) { /* none */ } S.tokenAt = null; save(); }
@@ -245,7 +254,7 @@ function create(opt) {
     const file = path.join(dir, name);
     let r = await gh('GET', 'https://api.github.com/repos/' + REPO + '/releases/tags/' + TAG);
     if (r.status === 404) throw new Error('انتشار altis-relay هنوز ساخته نشده است؛ موتور ابری در اجرای بعدی آن را می‌سازد.');
-    if (r.status === 401 || r.status === 403) throw new Error('GitHub توکن را نپذیرفت (HTTP ' + r.status + '). توکن باید دسترسی «Contents: Read and write» به مخزن داشته باشد.');
+    if (r.status === 401 || r.status === 403) throw authFail(r.status);
     if (!r.ok) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
     const rel = await r.json();
     r = await gh('POST', 'https://uploads.github.com/repos/' + REPO + '/releases/' + rel.id + '/assets?name=' + encodeURIComponent(name), fs.readFileSync(file), { 'Content-Type': 'application/gzip' });
@@ -265,7 +274,7 @@ function create(opt) {
     // ask the cloud engine to run now; a token without the Actions permission only means the next scheduled run picks it up
     const started = await dispatch('market-engine.yml', { via: 'altis-relay' });
     S.sent = { at: new Date(now()).toISOString(), asset: S.pending, session: S.read && S.read.session, engineStarted: started };
-    S.pending = null; S.sendErr = null; save();
+    S.pending = null; S.sendErr = null; S.authErr = null; save();
     prog('market', { step: 'sent', finishedAt: now() });
     return { sent: S.sent };
   }
@@ -342,10 +351,10 @@ function create(opt) {
     const url = 'https://api.github.com/repos/' + REPO + '/contents/' + repoPath.split('/').map(encodeURIComponent).join('/');
     for (let i = 0; i < 3; i++) {
       let r = await gh('GET', url + '?ref=' + encodeURIComponent(BRANCH)), sha = null;
-      if (r.status === 401 || r.status === 403) throw new Error('GitHub توکن را نپذیرفت (HTTP ' + r.status + '). توکن باید دسترسی «Contents: Read and write» داشته باشد.');
+      if (r.status === 401 || r.status === 403) throw authFail(r.status);
       if (r.ok) sha = (await r.json()).sha; else if (r.status !== 404) throw new Error('GitHub جواب نداد: HTTP ' + r.status);
       r = await gh('PUT', url, JSON.stringify(Object.assign({ message: msg || ('data: ' + repoPath), content: Buffer.from(String(text), 'utf8').toString('base64'), branch: BRANCH }, sha ? { sha } : {})), { 'Content-Type': 'application/json' });
-      if (r.ok) return true;
+      if (r.ok) { if (S.authErr) { S.authErr = null; save(); } return true; }
       if (r.status !== 409 && r.status !== 422) throw new Error('انتشار ' + repoPath + ' انجام نشد: HTTP ' + r.status);
       await sleep(1500 * (i + 1));   // another commit moved the file meanwhile: read its new version and try again
     }
