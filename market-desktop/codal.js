@@ -123,6 +123,9 @@ function create(opt) {
   const watch = require('./vendor/codalwatch.js');
   const reader = Read.create({ req, wait: waitFor, store, codal, watch, now, valid: validSym, cfg: opt.read });
 
+  // records two computers had read before each could see the other's (codal-seed.json): taken over once
+  if (opt.seed && !store.get('altis.codalseed', null)) { try { const k = reader.adopt(JSON.parse(fs.readFileSync(opt.seed, 'utf8'))); store.set('altis.codalseed', 1); log('codal: ' + k + ' earlier records taken over'); } catch (e) { log('codal seed: ' + (e.message || e)); } }
+
   let T = null, stopped = false, desking = 0;
   // the desk's symbols (buys, sell-queue warnings) come first in the list; read from the live platform at most every 30 min
   function desk() {
@@ -223,4 +226,5 @@ function create(opt) {
   };
 }
 
-module.exports = { create, fileStore, validSym, CODAL_HOSTS, DESK_URL, LIST_URL, PUB_URL };
+const SEED = path.join(__dirname, 'codal-seed.json');
+module.exports = { SEED, create, fileStore, validSym, CODAL_HOSTS, DESK_URL, LIST_URL, PUB_URL };

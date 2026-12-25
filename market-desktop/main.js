@@ -186,6 +186,7 @@ function setupCodal() {
   codal = Codal.create({
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
     file: path.join(app.getPath('userData'), 'codal-store.json'),
+    seed: Codal.SEED,
     version: app.getVersion(),
     // with the token saved for the market-data relay, Codal's result is published for the web and iPhone platform and the bot
     publish: (p, text, msg) => (relay && relay.hasToken() ? relay.putFile(p, text, msg) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ نتیجهٔ کدال فقط روی همین رایانه دیده می‌شود'))),

@@ -119,6 +119,10 @@ function memStore() { const S = {}; return { get: (k, d) => (k in S ? S[k] : d),
   ok(pubs5.length === 2 && /HTTP 403/.test(C5.status().publishWhy) && C5.status().codalPublishedAt === null, 'publish: a refusal is kept as the reason, nothing marked as published');
   ok(C.status().publishWhy === null && C.status().codalPublishedAt === null, 'publish: without a publisher nothing leaves the computer');
 
+  // 6b. the earlier records shipped with the app: taken over once, and only as far as they are newer than what is there
+  const stS = memStore(), CS = M.create({ fetch: fakeFetch([], { down: true }), store: stS, gap: 0, seed: M.SEED });
+  const nS = Object.keys(CS.snapshot().store.data).length; ok(nS >= 193 && CS.status().withEps >= 180 && stS.get('altis.codalseed'), 'earlier records taken over: ' + nS + ' symbols, ' + CS.status().withEps + ' with EPS');
+
   // 7. the file store survives a restart
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mktc-')), f = path.join(dir, 'codal-store.json');
   const fs1 = M.fileStore(f); fs1.set('a', { x: 1 }); fs1.flush();

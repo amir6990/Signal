@@ -24,6 +24,7 @@
       "rules.js",
       "codal.js",
       "codalread.js",
+      "codal-seed.json",
       "history.js",
       "relay.js",
       "fundwatch.js",
