@@ -1,6 +1,6 @@
 name: tmp-card-shots
 on: { push: { branches: [claude/signal-card-shots] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -15,5 +15,6 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
       - run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node shot-tmp.js
-      - uses: actions/upload-artifact@v5
-        with: { name: shots, path: shots/, retention-days: 3 }
+      - run: |
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add shots && git commit -qm "temporary: shots" && git push
