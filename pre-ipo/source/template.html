@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="pre-IPO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>داشبورد آمادگی پذیرش و عرضه اولیه (pre-IPO)</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2430;--mute:#5b6473;--line:#dde1e7;--navy:#1f3864;--ok:#1e7d45;--okb:#dff3e6;--bad:#b3261e;--badb:#fbe3e0;--jd:#8a5a00;--jdb:#fff1cc;--na:#555;--nab:#e8e8e8;--blue:#dfe8f7}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.7}
+header{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0}
+header .co{font-size:13px;opacity:.85}
+.btns button,.btns label{background:#fff;color:var(--navy);border:0;border-radius:6px;padding:6px 12px;margin-inline-start:6px;cursor:pointer;font:inherit;font-size:13px}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line);background:#fff}
+nav button{border:0;background:none;padding:8px 14px;font:inherit;cursor:pointer;border-bottom:3px solid transparent;color:var(--mute)}
+nav button.on{color:var(--navy);border-color:var(--navy);font-weight:bold}
+main{padding:18px 20px;max-width:1400px;margin:auto}
+section{display:none}section.on{display:block}
+h2{font-size:16px;color:var(--navy);margin:18px 0 10px}
+.note{color:var(--mute);font-size:12.5px}
+.grid{display:grid;gap:12px}
+.mk{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.kp{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{font-size:14px;margin:0 0 8px}
+.kpi .v{font-size:20px;font-weight:bold;color:var(--navy)}
+.kpi .l{font-size:12px;color:var(--mute)}
+.badge{display:inline-block;border-radius:12px;padding:1px 10px;font-size:12.5px;font-weight:bold;white-space:nowrap}
+.s-احراز{background:var(--okb);color:var(--ok)}
+.s-عدم{background:var(--badb);color:var(--bad)}
+.s-قضاوت{background:var(--jdb);color:var(--jd)}
+.s-اطلاعات,.s-موضوعیت{background:var(--nab);color:var(--na)}
+.v-not{background:var(--badb);color:var(--bad)}.v-fix{background:var(--jdb);color:var(--jd)}.v-ok{background:var(--okb);color:var(--ok)}.v-na{background:var(--nab);color:var(--na)}
+.cnt{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12px;color:var(--mute)}
+.cnt span{background:#f1f3f6;border-radius:6px;padding:0 6px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:right;vertical-align:top}
+th{background:var(--navy);color:#fff;position:sticky;top:0;font-weight:normal}
+td.c{text-align:center}
+td.ref{color:var(--mute);font-size:12px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+select,input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid #b9c0cb;border-radius:5px;background:#fffbe9}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:8px 16px}
+.fld{display:grid;grid-template-columns:1fr 190px;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.fld .h{grid-column:1/-1;font-size:11.5px;color:var(--mute);margin-top:-6px}
+.fld input,.fld select{width:100%}
+.bar{height:10px;background:#e6e9ee;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--navy)}
+.phase{margin-top:14px}
+.warn{background:var(--jdb);border:1px solid #f0d58a;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+@media print{header .btns,nav,.filters,.noprint{display:none!important}section{display:block!important;page-break-before:always}section:first-of-type{page-break-before:auto}body{background:#fff}th{position:static}select,input{border:0;background:none}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>داشبورد آمادگی پذیرش و عرضه اولیه (pre-IPO)</h1><div class="co" id="coName"></div></div>
+ <div class="btns">
+  <button onclick="loadSample()">بارگذاری نمونه</button>
+  <button onclick="clearAll()">پاک کردن همه</button>
+  <button onclick="exportJSON()">ذخیره فایل داده</button>
+  <label>بازکردن فایل داده<input type="file" accept=".json" onchange="importJSON(this)" hidden></label>
+  <button onclick="window.print()">چاپ گزارش</button>
+ </div>
+</header>
+<nav id="nav"></nav>
+<main>
+<section id="t-dash"></section>
+<section id="t-in"></section>
+<section id="t-crit"></section>
+<section id="t-gov"></section>
+<section id="t-docs"></section>
+<section id="t-road"></section>
+<section id="t-src"></section>
+</main>
+<script>
+/*DATA*/
+const F={AND:(...a)=>a.every(Boolean),OR:(...a)=>a.some(Boolean),NOT:a=>!a,IF:(c,a,b)=>c?a:b,MAX:(...a)=>Math.max(...a),MIN:(...a)=>Math.min(...a),ABS:Math.abs,ISBLANK:x=>B(x)};
+const B=x=>x===null||x===undefined||x===''||(typeof x==='number'&&isNaN(x));
+const KEY='preipo-dashboard-v1';
+const TABS=[['dash','داشبورد'],['in','ورودی‌ها'],['crit','سنجش بازارها'],['gov','حاکمیت شرکتی'],['docs','مدارک پرونده'],['road','نقشه راه'],['src','راهنما و منابع']];
+const ST=['احراز','عدم احراز','قضاوت هیئت پذیرش','اطلاعات ناقص'];
+let S=blank(), filt={mk:'',st:''};
+function blank(){const s={inp:{},gov:{},docs:{}};s.inp.x_target='همه بازارها';return s}
+function sample(){const s=blank();D.info.forEach(f=>{if(f.s!==null&&f.s!==undefined)s.inp[f.n]=f.s});
+ D.fs.forEach(r=>r.s.forEach((x,j)=>s.inp['x_'+r.b+j]=x));D.fsq.forEach(r=>r.s.forEach((x,j)=>s.inp['x_'+r.b+j]=x));
+ D.gov.forEach(g=>s.gov[g.id]=g.s);D.docs.forEach((d,i)=>s.docs[i]={s:d.s,o:''});return s}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.inp)S=x}catch(e){}}
+const fa=n=>Number(n).toLocaleString('fa-IR',{maximumFractionDigits:0});
+const fmt=(x,f)=>{if(B(x))return '—';if(typeof x==='boolean')return x?'بله':'خیر';if(typeof x!=='number')return String(x);
+ if(f==='pct')return (x*100).toLocaleString('fa-IR',{maximumFractionDigits:1})+'٪';if(f==='dec')return x.toLocaleString('fa-IR',{maximumFractionDigits:2});return fa(x)};
+const num=s=>{if(B(s))return null;s=String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,،٬\s]/g,'').replace('٫','.');const n=parseFloat(s);return isNaN(n)?null:n};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const badge=s=>`<span class="badge s-${s.split(' ')[0]}">${esc(s)}</span>`;
+const MN=Object.fromEntries(D.mkt);
+function compute(){
+ const v={};D.info.forEach(f=>{const x=S.inp[f.n];v[f.n]=(f.k==='num'||f.k==='pct')?(B(x)?null:Number(x)):(B(x)?null:x)});
+ for(let j=0;j<3;j++){D.fs.forEach(r=>{const x=S.inp['x_'+r.b+j];v['x_'+r.b+j]=B(x)?null:Number(x)});D.fsq.forEach(r=>{const x=S.inp['x_'+r.b+j];v['x_'+r.b+j]=B(x)?null:x})}
+ DER.forEach(([n,l,f,fn])=>v[n]=fn(v));
+ const rows=CRIT.map(c=>{let st;if(c.miss(v))st='اطلاعات ناقص';else if(c.ok(v))st='احراز';else if(c.jdg(v))st='قضاوت هیئت پذیرش';else st='عدم احراز';
+  return {...c,st,value:c.val?c.val(v):'—',d:(st==='عدم احراز'&&c.dist)?c.dist(v):null}});
+ const mk=D.mkt.map(([id,name])=>{const r=rows.filter(x=>x.mk===id),f=r.filter(x=>x.st==='عدم احراز');
+  const o={id,name,str:f.filter(x=>x.gap===D.GS).length,fix:f.filter(x=>x.gap===D.GF).length,off:f.filter(x=>x.gap===D.GO).length,jd:r.filter(x=>x.st==='قضاوت هیئت پذیرش').length,na:r.filter(x=>x.st==='اطلاعات ناقص').length};
+  o.v=o.str>0?'فعلاً واجد شرایط نیست':o.na>0?'اطلاعات ناقص':(o.fix+o.off)>0?'واجد شرایط با رفع شکاف‌ها':'واجد شرایط کمّی، منوط به نظر هیئت پذیرش';
+  o.c=o.str>0?'v-not':o.na>0?'v-na':(o.fix+o.off)>0?'v-fix':'v-ok';return o});
+ const ga=Object.values(S.gov),gy=ga.filter(x=>x==='بله').length,gn=ga.filter(x=>x==='خیر').length;
+ const govpct=(gy+gn)?gy/(gy+gn):null;
+ const dv=D.docs.map((d,i)=>(S.docs[i]||{}).s).filter(x=>!B(x)),dapp=dv.filter(x=>x!=='موضوعیت ندارد').length,dok=dv.filter(x=>x==='آماده').length;
+ const docpct=dapp?dok/dapp:null;
+ const tgt=v.x_target||'همه بازارها';
+ const road=D.act.map(a=>{const rel=rows.filter(x=>(tgt==='همه بازارها'||MN[x.mk]===tgt)&&x.act===a.id&&x.st!=='احراز');
+  const gg=D.gov.filter(g=>g.act===a.id&&S.gov[g.id]==='خیر');let st;
+  if(a.id==='A20'||a.id==='A24'||a.id==='A10')st='لازم';else if(a.ph.startsWith('۶'))st='مرحله اجرایی';
+  else if(a.id==='A23')st=(docpct===null||docpct<1)?'لازم':'فعلاً لازم نیست';else st=(rel.length+gg.length)>0?'لازم':'فعلاً لازم نیست';
+  return {...a,st,rel,gg}});
+ return {v,rows,mk,govpct,gn,docpct,road,tgt}}
+function rInput(){
+ const fld=f=>{const val=S.inp[f.n];let el;
+  if(f.k==='list')el=`<select data-n="${f.n}"><option value=""></option>${f.o.map(o=>`<option${o===val?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else if(f.k==='pct')el=`<input data-n="${f.n}" data-k="pct" inputmode="decimal" value="${B(val)?'':+(val*100).toFixed(4)}" placeholder="درصد">`;
+  else if(f.k==='num')el=`<input data-n="${f.n}" data-k="num" inputmode="decimal" value="${B(val)?'':val}" placeholder="${esc(f.o||'')}">`;
+  else el=`<input data-n="${f.n}" value="${esc(val??'')}">`;
+  return `<div class="fld"><div>${esc(f.l)}${f.k==='num'||f.k==='pct'?` <span class="note">(${esc(f.o)})</span>`:''}</div>${el}${f.h?`<div class="h">${esc(f.h)}</div>`:''}</div>`};
+ let h=`<h2>اطلاعات شرکت</h2><p class="note">مبالغ به میلیارد ریال. درصد شناوری را به صورت عدد درصد وارد کنید (مثلاً ۱۵). داده‌ها فقط در همین مرورگر ذخیره می‌شود.</p><div class="form">${D.info.map(fld).join('')}</div>`;
+ h+=`<h2>صورت‌های مالی (میلیارد ریال)</h2><table><tr><th>قلم</th>${D.periods.map(p=>`<th>${p}</th>`).join('')}</tr>`;
+ D.fsq.forEach(r=>{h+=`<tr><td>${esc(r.l)}</td>${[0,1,2].map(j=>{const n='x_'+r.b+j,val=S.inp[n];return `<td><select data-n="${n}"><option value=""></option>${r.o.map(o=>`<option${o===val?' selected':''}>${esc(o)}</option>`).join('')}</select></td>`}).join('')}</tr>`});
+ D.fs.forEach(r=>{h+=`<tr><td>${esc(r.l)}</td>${[0,1,2].map(j=>{const n='x_'+r.b+j,val=S.inp[n];return `<td><input data-n="${n}" data-k="num" inputmode="decimal" value="${B(val)?'':val}"></td>`}).join('')}</tr>`});
+ h+=`</table><p class="note">طبق دستورالعمل پذیرش بورس تهران، ارزیابی مالی بر مبنای صورت‌های مالی شرکت اصلی و تلفیقی گروه است.</p>`;
+ const sec=document.getElementById('t-in');sec.innerHTML=h;
+ sec.querySelectorAll('[data-n]').forEach(e=>e.addEventListener('change',()=>{let x=e.value;if(e.dataset.k==='num')x=num(x);else if(e.dataset.k==='pct'){x=num(x);x=x===null?null:x/100}else if(x==='')x=null;
+  S.inp[e.dataset.n]=x;save();renderOut()}))}
+function rDash(R){
+ const v=R.v;let h=`<h2>نتیجه سنجش در هر بازار</h2><div class="grid mk">`;
+ R.mk.forEach(m=>{h+=`<div class="card"><h3>${esc(m.name)}</h3><span class="badge ${m.c}">${m.v}</span><div class="cnt"><span>ساختاری: ${fa(m.str)}</span><span>قابل رفع: ${fa(m.fix)}</span><span>از طریق عرضه: ${fa(m.off)}</span><span>قضاوت هیئت: ${fa(m.jd)}</span><span>ناقص: ${fa(m.na)}</span></div></div>`});
+ h+=`</div><p class="note">منطق نتیجه: یک شکاف ساختاری یا زمان‌بر کافی است تا بازار «فعلاً واجد شرایط نیست» شود. «واجد شرایط کمّی» به معنی تأیید پذیرش نیست و تصمیم با هیئت پذیرش است.</p>`;
+ if(!B(v.x_ta0)&&Math.abs(v.x_bschk)>0.5)h+=`<div class="warn">تراز آخرین دوره برقرار نیست: دارایی منهای بدهی منهای حقوق مالکانه = ${fmt(v.x_bschk,'num')}. ارقام را بازبینی کنید.</div>`;
+ const K=[['سرمایه ثبت‌شده (میلیارد ریال)',v.x_capital,'num'],['ارزش بازار (میلیارد ریال)',v.x_mv,'num'],['ارزش بازار (همت)',B(v.x_mv)?null:v.x_hamt,'dec'],['درصد شناور آزاد',v.x_float,'pct'],['ارزش شناور آزاد (میلیارد ریال)',B(v.x_mv)?null:v.x_fv,'num'],['نسبت حقوق مالکانه به دارایی',B(v.x_ta0)?null:v.x_eqr,'pct'],['دوره‌های سودآور متوالی',v.x_streak,'num'],['جمع جریان نقد عملیاتی سه دوره',v.x_cfo3,'num']];
+ h+=`<h2>شاخص‌های کلیدی</h2><div class="grid kp">${K.map(k=>`<div class="card kpi"><div class="v">${fmt(k[1],k[2])}</div><div class="l">${k[0]}</div></div>`).join('')}</div>`;
+ const bar=(t,p,x)=>`<div class="card"><h3>${t}</h3><div class="kpi"><div class="v">${p===null?'—':fmt(p,'pct')}</div></div><div class="bar"><i style="width:${p===null?0:p*100}%"></i></div><div class="note">${x}</div></div>`;
+ h+=`<h2>آمادگی حاکمیت شرکتی و پرونده</h2><div class="grid kp">${bar('رعایت حاکمیت شرکتی',R.govpct,'تعداد شکاف: '+fa(R.gn))}${bar('آمادگی مدارک پرونده',R.docpct,'نسبت مدارک آماده به مدارک موضوعیت‌دار')}</div>`;
+ const need=R.road.filter(a=>a.st==='لازم');
+ h+=`<h2>اقدامات لازم برای «${esc(R.tgt)}»: ${fa(need.length)} مورد</h2><table><tr><th>مرحله</th><th>اقدام</th><th>مسئول</th></tr>${need.map(a=>`<tr><td>${esc(a.ph)}</td><td>${esc(a.t)}</td><td>${esc(a.o)}</td></tr>`).join('')}</table>`;
+ document.getElementById('t-dash').innerHTML=h}
+function rCrit(R){
+ let h=`<h2>سنجش شرط به شرط</h2><div class="filters"><label>بازار <select id="fmk"><option value="">همه</option>${D.mkt.map(m=>`<option value="${m[0]}"${filt.mk===m[0]?' selected':''}>${m[1]}</option>`).join('')}</select></label>
+ <label>وضعیت <select id="fst"><option value="">همه</option>${ST.map(s=>`<option${filt.st===s?' selected':''}>${s}</option>`).join('')}</select></label></div>
+ <table><tr><th>کد</th><th>بازار</th><th>شرط</th><th>الزام مقرراتی</th><th>مقدار شرکت</th><th>وضعیت</th><th>فاصله تا شرط</th><th>نوع شکاف</th><th>مرجع</th></tr>`;
+ R.rows.filter(r=>(!filt.mk||r.mk===filt.mk)&&(!filt.st||r.st===filt.st)).forEach(r=>{h+=`<tr><td class="c">${r.id}</td><td>${esc(MN[r.mk])}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.req)}</td><td class="c">${fmt(r.value,r.fmt)}</td><td class="c">${badge(r.st)}</td><td class="c">${r.d===null?'':fmt(r.d,r.fmt)}</td><td>${esc(r.gap)}</td><td class="ref">${esc(r.ref)}</td></tr>`});
+ h+='</table>';const s=document.getElementById('t-crit');s.innerHTML=h;
+ s.querySelector('#fmk').onchange=e=>{filt.mk=e.target.value;rCrit(compute())};s.querySelector('#fst').onchange=e=>{filt.st=e.target.value;rCrit(compute())}}
+function rGov(R){
+ let h=`<h2>چک‌لیست حاکمیت شرکتی</h2><p class="note">مبنا: ${esc(D.CGD)}. رعایت اصول حاکمیت شرکتی شرط تداوم پذیرش است.</p><table><tr><th>کد</th><th>الزام</th><th>مرجع</th><th>پاسخ</th><th>اقدام</th></tr>`;
+ D.gov.forEach(g=>{const a=S.gov[g.id]||'';h+=`<tr><td class="c">${g.id}</td><td>${esc(g.t)}</td><td class="ref">${esc(g.ref)}</td><td class="c"><select data-g="${g.id}"><option value=""></option>${['بله','خیر','موضوعیت ندارد'].map(o=>`<option${o===a?' selected':''}>${o}</option>`).join('')}</select></td><td class="c">${a==='خیر'?esc(g.act):''}</td></tr>`});
+ h+=`</table><p><b>درصد رعایت: ${R.govpct===null?'—':fmt(R.govpct,'pct')}</b></p>`;const s=document.getElementById('t-gov');s.innerHTML=h;
+ s.querySelectorAll('[data-g]').forEach(e=>e.onchange=()=>{S.gov[e.dataset.g]=e.value||undefined;if(!e.value)delete S.gov[e.dataset.g];save();renderOut('gov')})}
+function rDocs(R){
+ let h=`<h2>مدارک پرونده پذیرش</h2><p class="note">مبنا: ${esc(D.TSE)}، ماده ۲۵.</p><table><tr><th>ردیف</th><th>مدرک</th><th>وضعیت</th><th>مسئول</th></tr>`;
+ D.docs.forEach((d,i)=>{const x=S.docs[i]||{};h+=`<tr><td class="c">${fa(i+1)}</td><td>${esc(d.t)}</td><td class="c"><select data-d="${i}"><option value=""></option>${D.docst.map(o=>`<option${o===x.s?' selected':''}>${o}</option>`).join('')}</select></td><td><input data-o="${i}" value="${esc(x.o||'')}"></td></tr>`});
+ h+=`</table><p><b>آمادگی مدارک: ${R.docpct===null?'—':fmt(R.docpct,'pct')}</b></p>`;const s=document.getElementById('t-docs');s.innerHTML=h;
+ s.querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{const i=e.dataset.d;S.docs[i]={...(S.docs[i]||{}),s:e.value||null};save();renderOut('docs')});
+ s.querySelectorAll('[data-o]').forEach(e=>e.onchange=()=>{const i=e.dataset.o;S.docs[i]={...(S.docs[i]||{}),o:e.value};save()})}
+function rRoad(R){
+ const opts=['همه بازارها',...D.mkt.map(m=>m[1])];
+ let h=`<h2>نقشه راه مرحله‌ای</h2><div class="filters">بازار هدف: <select id="tg">${opts.map(o=>`<option${o===R.tgt?' selected':''}>${o}</option>`).join('')}</select></div><p class="note">مدت اقدامات پیش‌بینی نشده است؛ فقط مهلت‌های خود دستورالعمل آمده است. ترتیب مراحل بر پایه پیش‌نیازهای مقرراتی است.</p>`;
+ [...new Set(D.act.map(a=>a.ph))].forEach(ph=>{h+=`<div class="phase"><h2>${esc(ph)}</h2><table><tr><th>کد</th><th>اقدام</th><th>شرح</th><th>مسئول</th><th>پیش‌نیاز</th><th>مرجع</th><th>وضعیت</th><th>شکاف مرتبط</th></tr>`;
+  R.road.filter(a=>a.ph===ph).forEach(a=>{const cls=a.st==='لازم'?'s-عدم':a.st==='مرحله اجرایی'?'s-اطلاعات':'s-احراز';
+   const rel=[...new Set(a.rel.map(x=>x.name))].concat(a.gg.map(g=>g.id));
+   h+=`<tr><td class="c">${a.id}</td><td><b>${esc(a.t)}</b></td><td>${esc(a.d)}</td><td>${esc(a.o)}</td><td class="c">${esc(a.pre)}</td><td class="ref">${esc(a.ref)}</td><td class="c"><span class="badge ${cls}">${a.st}</span></td><td>${esc(rel.join('، '))}</td></tr>`});
+  h+='</table></div>'});
+ const s=document.getElementById('t-road');s.innerHTML=h;s.querySelector('#tg').onchange=e=>{S.inp.x_target=e.target.value;save();rInput();renderOut()}}
+function rSrc(){
+ let h=`<h2>راهنما</h2><p>این فایل کاملاً آفلاین است: همه قواعد و آستانه‌ها داخل همین فایل است و به اینترنت یا هوش مصنوعی نیاز ندارد. داده‌ها در مرورگر همین رایانه ذخیره می‌شود؛ برای نگهداری یا انتقال، «ذخیره فایل داده» را بزنید و بعداً با «بازکردن فایل داده» بارگذاری کنید.</p>
+ <p>وضعیت‌ها: <b>احراز</b> یعنی شرط برقرار است؛ <b>عدم احراز</b> همراه با نوع شکاف (قابل رفع پیش از درج، از طریق طراحی عرضه، ساختاری یا زمان‌بر)؛ <b>قضاوت هیئت پذیرش</b> یعنی مقررات تصمیم را به هیئت سپرده است؛ <b>اطلاعات ناقص</b> یعنی داده لازم وارد نشده است.</p>
+ <p>این ابزار ارزیابی مقدماتی است و جایگزین نظر هیئت پذیرش، مشاور پذیرش یا مشاور حقوقی نیست. نمونه «شرکت نمونه تولیدی الف» داده فرضی است.</p>
+ <h2>منابع و وضعیت به‌روزرسانی</h2><table><tr><th>مقرره</th><th>نسخه مبنا</th><th>وضعیت تطبیق</th></tr>${D.src.map(s=>`<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td><td>${esc(s[2])}</td></tr>`).join('')}</table>`;
+ document.getElementById('t-src').innerHTML=h}
+function renderOut(skip){const R=compute();document.getElementById('coName').textContent='شرکت: '+(S.inp.x_name||'—');rDash(R);rCrit(R);if(skip!=='gov')rGov(R);else document.querySelector('#t-gov p:last-child').innerHTML=`<b>درصد رعایت: ${R.govpct===null?'—':fmt(R.govpct,'pct')}</b>`;
+ if(skip!=='docs')rDocs(R);else document.querySelector('#t-docs p:last-child').innerHTML=`<b>آمادگی مدارک: ${R.docpct===null?'—':fmt(R.docpct,'pct')}</b>`;rRoad(R)}
+function renderAll(){rInput();rSrc();renderOut()}
+function tab(id){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='t-'+id))}
+function loadSample(){if(Object.keys(S.inp).length>1&&!confirm('داده‌های فعلی با نمونه جایگزین شود؟'))return;S=sample();save();renderAll()}
+function clearAll(){if(!confirm('همه داده‌ها پاک شود؟'))return;S=blank();save();renderAll()}
+function exportJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='preipo-'+(S.inp.x_name||'data')+'.json';a.click()}
+function importJSON(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.inp)throw 0;S=x;save();renderAll()}catch(e){alert('فایل معتبر نیست')}};r.readAsText(f);el.value=''}
+document.getElementById('nav').innerHTML=TABS.map(t=>`<button data-t="${t[0]}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
+load();renderAll();tab('dash');
+if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register("sw.js").catch(function(){})}
+if(typeof module!=='undefined')module.exports={compute,sample,setS:x=>{S=x}};
+</script>
+</body>
+</html>
