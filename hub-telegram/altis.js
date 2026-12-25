@@ -199,7 +199,7 @@ function statusLines(A) {
   if (!A) return ['Altis: هنوز خوانده نشده'];
   const F = A.F, d = F && F.src && F.src.desk, s = F && F.src && F.src.deskStatus;
   return ['Altis: دادهٔ بازار تا ' + esc(d && d.dataThrough || '—') + ' · ساخت ' + (F ? M.when(Date.parse(F.builtAt)) : '—') + ' · منبع ' + ({ raw: 'GitHub', checkout: 'نسخهٔ همراه ربات', dir: 'پوشهٔ محلی' }[A.from] || '—')]
-    .concat(s && s.ok === false && s.fa ? ['آخرین اجرای موتور: ' + esc(s.fa)] : []).concat(A.err.length ? ['خطای خواندن: ' + esc(A.err.join(' · '))] : []);
+    .concat(s && s.fa ? ['آخرین اجرای موتور: ' + esc(s.fa)] : []).concat(A.err.length ? ['خطای خواندن: ' + esc(A.err.join(' · '))] : []);
 }
 
 /* ---------- events (one per id; the bot dedupes per chat) ---------- */

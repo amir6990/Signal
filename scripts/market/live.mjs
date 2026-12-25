@@ -135,7 +135,7 @@ if (process.argv[1] && process.argv[1].endsWith('live.mjs')) {
       const zlib = await import('node:zlib');
       const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(RELAY)));
       if (!b || !b.live || !b.live.mw) throw new Error('the relay file has no market read (bundle.live)');
-      out = fromRaw(b.live, 'altis-relay ' + (b.at || ''));
+      out = fromRaw(b.live, (b.by === 'brsapi' ? 'brsapi ' : 'altis-relay ') + (b.at || ''));
       const f = fillFromDaily(out, b); if (f) console.log('the market watch in the relay file had no trades: ' + f + ' names filled from the daily rows of session ' + out.ov[1].date);
     } else {
       const [o1, o2, i1, i2, mw, ct] = await Promise.all([

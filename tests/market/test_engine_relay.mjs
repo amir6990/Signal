@@ -105,5 +105,13 @@ ok(r.report.watch.used === 10 && c.code === 1 && c.out.code === 'coverage', 'a s
   const op = bundle({ session: 20261217, at: '2026-12-17T11:00:00Z', live: { o1: { marketOverview: { marketActivityDEven: 20261217, marketActivityZTotTran: 12345 } } } });
   ok(ingest(st2, rec(DOWN), op, 'open', NOW).report.closedDay === false, 'a day with trades is not marked closed');
 }
+{ // a run with no new session replaces an earlier failure note (status.mjs quiet), in Jalali dates
+  const Q = path.join(W, 'quiet'); fs.mkdirSync(Q, { recursive: true });
+  const say = why => { fs.writeFileSync(path.join(Q, 'check-data.json'), JSON.stringify({ ok: false, code: why ? 'no-new-session' : 'session-open', why: why || 'open' })); return JSON.parse(execFileSync('node', ['scripts/market/engine/desk/status.mjs', 'quiet', Q], { encoding: 'utf8' })); };
+  let q = say('TSETMC lists 20261222 as its session but nothing traded that day (market closed); the desk from 20261221 stays current');
+  ok(q.ok === true && q.code === 'no-new-session' && /۱۴۰۵\/۱۰\/۰۱/.test(q.fa) && /بازار بسته/.test(q.fa), 'a closed day: status ok, with the closed date in Jalali');
+  q = say('no session after 20261221 (TSETMC latest session 20261221)'); ok(q.ok === true && /اعلام نشده/.test(q.fa), 'no session yet: status ok, the desk is still the latest');
+  q = say(null); ok(q.ok === true && q.code === 'session-open', 'session still open: status ok');
+}
 fs.rmSync(W, { recursive: true, force: true });
 console.log('\nengine relay: ' + n + ' checks passed');
