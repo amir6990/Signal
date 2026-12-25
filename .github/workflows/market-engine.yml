@@ -151,7 +151,7 @@ jobs:
             # earlier steps leave other files changed (reference series and the like), which this step does not publish;
             # --autostash sets them aside so the pull can rebase (without it the push never ran: run 51801945051)
             for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
-            git log origin/"$GITHUB_REF_NAME" -1 --format=%s | grep -q "no new session" && echo "status published" || echo "::warning::the no-new-session status was not published
+            git log origin/"$GITHUB_REF_NAME" -1 --format=%s | grep -q "no new session" && echo "status published" || echo "::warning::the no-new-session status was not published"
           else echo "the status already says the desk is current"; fi
       - name: rebuild the scores and the calibration (engine champion)
         if: steps.data.outputs.skip != '1'
