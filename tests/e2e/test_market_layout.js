@@ -70,6 +70,21 @@ function serve() {
           const bad = await narrow();
           check(`forecast tab ${tab} @${w}px fills the width`, !!b && !bad.length, (b ? '' : 'no tab button ') + JSON.stringify(bad));
         }
+        { // signal tab: a tap on a count leaves only its own list, right under the counts; a second tap brings the page back
+          await page.click('.tabs[data-fct] button[data-v="sig"]'); await page.waitForTimeout(300);
+          const heads = () => page.$$eval('main h3.fch', (h) => h.map((x) => x.textContent.trim().split(' · ')[0]).filter((x) => /^(خرید|فروش|اختیار معامله)$/.test(x)));
+          const all = await heads();
+          for (const [k, t] of [['buy', 'خرید'], ['sell', 'فروش'], ['opt', 'اختیار معامله']]) {
+            await page.click(`.sigsum [data-fcs="${k}"]`); await page.waitForTimeout(200);
+            const got = await heads(), want = all.filter((x) => x === t), on = await page.$eval(`.sigsum [data-fcs="${k}"]`, (x) => x.getAttribute('aria-pressed'));
+            const gap = await page.evaluate(() => { const c = document.querySelector('.sigsum').getBoundingClientRect(), h = document.querySelector('.sigsum ~ h3.fch, .sigsum ~ p.note').getBoundingClientRect(); return Math.round(h.top - c.bottom); });
+            check(`signal card ${k} @${w}px shows only its list, right under the cards`, on === 'true' && got.join() === want.join() && gap >= 0 && gap < 80, JSON.stringify({ all, got, on, gap }));
+            const bad = await narrow(); check(`signal card ${k} @${w}px fills the width`, !bad.length, JSON.stringify(bad));
+          }
+          await page.click('.sigsum [data-fcs="opt"]'); await page.waitForTimeout(200);
+          const back = await heads(); check(`second tap on a signal card @${w}px shows every list again`, back.join() === all.join(), JSON.stringify({ all, back }));
+          await page.click('.tabs[data-fct] button[data-v="more"]'); await page.waitForTimeout(300);
+        }
         const hubTab = await page.$('.tabs[data-fcm] button[data-v="hub"]');
         if (hubTab) { await hubTab.click(); await page.waitForTimeout(500); }
         { const bad = await narrow(); check(`forecast more → central verdicts @${w}px fills the width`, !!hubTab && !bad.length, (hubTab ? '' : 'no central verdicts tab ') + JSON.stringify(bad)); }

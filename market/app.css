@@ -251,9 +251,12 @@ svg.fcchart text.tg { fill: var(--good); } svg.fcchart text.sl, svg.fcchart text
 .fclg { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); }
 .fclg .lg::before { content: ''; display: inline-block; width: 14px; height: 3px; margin-inline-end: 5px; vertical-align: middle; background: var(--accent); }
 .fclg .lg.real::before { background: var(--fg); } .fclg .lg.fan::before { height: 8px; opacity: .35; } .fclg .lg.band::before { height: 8px; background: var(--good); opacity: .4; }
-/* signal tab (forecast.js): the three counts, and the reasons a section is empty folded under one line */
+/* signal tab (forecast.js): the three counts (buttons: a tap leaves only that list), and the reasons a section is empty folded under one line */
 .sigsum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 2px 0 8px; }
-.sigsum > div { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.sigsum > button { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: right; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sigsum > button:hover { border-color: var(--line2); }
+.sigsum > button.on { border-color: var(--accent); background: rgba(140,184,255,.08); }
+.sigsum > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sigsum b { font-size: 22px; font-variant-numeric: tabular-nums; }
 details.fcwhy { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 12.5px; }
 details.fcwhy summary { cursor: pointer; color: var(--dim); }
