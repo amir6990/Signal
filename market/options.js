@@ -17,6 +17,7 @@
   var api = null, el = null, O = null, Oload = null, Ot = 0, timer = null;
   var S = { ua: '', type: '', end: '', q: '', sort: 'val', dir: -1, lim: 80, money: '', r: null, legs: [] };
   try { var sv = JSON.parse(localStorage.getItem('mk.opt') || 'null'); if (sv) { S.r = sv.r == null ? null : sv.r; S.legs = sv.legs || []; } } catch (e) {}
+  var XD = {};          // what each tab last drew, for its Excel file
   function save() { try { localStorage.setItem('mk.opt', JSON.stringify({ r: S.r, legs: S.legs })); } catch (e) {} }
 
   /* ---------- dates ---------- */
@@ -146,6 +147,7 @@
   function watch() {
     var L = O.L.filter(function (c) { return (!S.ua || c.ua === S.ua) && (!S.type || c.t === S.type) && (!S.end || c.end === S.end) && (!S.q || c.s.indexOf(S.q) >= 0 || c.uaS.indexOf(S.q) >= 0) && (!S.money || (S.money === 'itm' ? c.mny > 0.02 : S.money === 'otm' ? c.mny < -0.02 : Math.abs(c.mny) <= 0.02)); });
     var k = S.sort, d = S.dir; L.sort(function (a, c) { var x = a[k], y = c[k]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return typeof x === 'string' ? d * x.localeCompare(y, 'fa') : d * (x - y); });
+    XD.watch = L;
     var tv = L.reduce(function (s, c) { return s + c.val; }, 0), traded = L.filter(function (c) { return c.tr > 0; }).length;
     var tools = '<div class="tools"><input id="oq" type="search" placeholder="نماد یا پایه" value="' + esc(S.q) + '">' + sel('oua', uaList(), S.ua, 'همهٔ پایه‌ها') + sel('oend', endList(S.ua), S.end, 'همهٔ سررسیدها') +
       '<div class="tabs" data-oset="type">' + [['', 'همه'], ['C', 'خرید'], ['P', 'فروش']].map(function (x) { return '<button class="' + (S.type === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
@@ -169,6 +171,7 @@
     var side = function (c, cols) { return cols.map(function (k) { if (!c) return '<td class="l muted">—</td>'; var v = k === 'bid' ? b(num(c.bid)) : k === 'ask' ? b(num(c.ask)) : k === 'oi' ? b(num(c.oi)) : k === 'vol' ? b(num(c.vol)) : k === 'p' ? '<a href="#/opt/calc/' + esc(c.ins) + '">' + b(num(c.p)) + '</a>' : k === 'ch' ? b(pct(c.ch, 0), tone(c.ch)) : k === 'iv' ? (c.iv ? b(pct(c.iv, 0, false)) : '—') : k === 'delta' ? (c.delta == null ? '—' : b(num(c.delta, 2))) : ''; return '<td class="l">' + v + '</td>'; }).join(''); };
     var cc = ['oi', 'vol', 'iv', 'delta', 'bid', 'ask', 'ch', 'p'], pc = cc.slice().reverse();
     var rows = ks.map(function (k) { var C = K[k].C, P = K[k].P, itC = S0 > k, atm = S0 && Math.abs(S0 / k - 1) < 0.02; return '<tr class="' + (atm ? 'atm' : '') + '">' + side(C, cc).replace(/<td class="l">/g, '<td class="l' + (itC ? ' itm' : '') + '">') + '<td class="strike">' + b(num(k)) + '</td>' + side(P, pc).replace(/<td class="l">/g, '<td class="l' + (!itC ? ' itm' : '') + '">') + '</tr>'; }).join('');
+    XD.chain = { u: u, end: end, rows: ks.map(function (k) { return { K: k, C: K[k].C, P: K[k].P }; }) };
     var lab = { oi: 'موقعیت باز', vol: 'حجم', iv: 'نوسان ضمنی', delta: 'دلتا', bid: 'بهترین خرید', ask: 'بهترین فروش', ch: 'تغییر', p: 'قیمت' };
     var thead = '<tr><th colspan="8" class="good c">اختیار خرید</th><th></th><th colspan="8" class="crit c">اختیار فروش</th></tr><tr>' + cc.map(function (k) { return '<th class="l">' + lab[k] + '</th>'; }).join('') + '<th class="c">قیمت اعمال</th>' + pc.map(function (k) { return '<th class="l">' + lab[k] + '</th>'; }).join('') + '</tr>';
     var tools = '<div class="tools">' + sel('cua', uaList(), ua, 'دارایی پایه').replace('<option value="">دارایی پایه</option>', '') + '<div class="tabs" data-ochain="' + esc(ua) + '">' + E.map(function (x) { return '<button class="' + (x[0] === end ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
@@ -194,11 +197,12 @@
   }
   function rd(id) { var e = document.getElementById(id); if (!e) return null; var s = String(e.value || '').replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/[٬,\s]/g, '').replace('٫', '.'); return s === '' ? null : +s; }
   function runCalc() {
-    var t = S.ct || 'C', S0 = rd('cS'), K = rd('cK'), d = rd('cd'), r = rd('cr'), p = rd('cp'), sv = rd('cv'), out = document.getElementById('cout'); if (!out) return;
+    var t = S.ct || 'C', S0 = rd('cS'), K = rd('cK'), d = rd('cd'), r = rd('cr'), p = rd('cp'), sv = rd('cv'), out = document.getElementById('cout'); XD.calc = null; if (!out) return;
     if (!(S0 > 0 && K > 0 && d > 0) || r == null) { out.innerHTML = '<div class="empty">قیمت پایه، اعمال، روز تا سررسید و نرخ لازم است.</div>'; return; }
     var T = d / 365, R = Math.log(1 + r / 100), iv = p > 0 ? ivOf(t, p, S0, K, T, R) : null, v = iv || (sv > 0 ? sv / 100 : null);
     if (!v) { out.innerHTML = '<div class="empty">' + (p > 0 ? 'این قیمت زیر کف بی‌آربیتراژ است یا با هیچ نوسانی جور نمی‌شود. ' : '') + 'نوسان را وارد کنید.</div>'; return; }
     var g = bs(t, S0, K, T, R, v), price = p > 0 ? p : g.p, intr = t === 'C' ? Math.max(S0 - K, 0) : Math.max(K - S0, 0), be = t === 'C' ? K + price : K - price;
+    XD.calc = { t: t, S: S0, K: K, d: d, r: r, p: p, v: v, iv: !!iv, g: g, price: price, intr: intr, be: be };
     var box = function (l, x, n) { return '<div class="stat"><div class="t">' + l + '</div><div class="v">' + x + '</div>' + (n ? '<div class="s">' + n + '</div>' : '') + '</div>'; };
     out.innerHTML = '<div class="stats">' + box(iv ? 'نوسان ضمنی' : 'نوسان به‌کاررفته', b(pct(v, 1, false))) + box('قیمت مدل', b(num(g.p, 0)), p > 0 ? 'قیمت بازار ' + b(num(p)) : '') + box('ارزش ذاتی', b(num(intr))) + box('ارزش زمانی', b(num(price - intr))) +
       box('دلتا', b(num(g.d, 3))) + box('گاما', b(num(g.g, 6))) + box('وگا (۱٪)', b(num(g.ve, 1))) + box('تتا (روزانه)', b(num(g.th, 1), 'crit')) + box('رو (۱٪)', b(num(g.rho, 1))) +
@@ -224,6 +228,7 @@
       if (!D.length) { box.innerHTML = '<div class="empty">برای این قرارداد هنوز جلسهٔ معاملاتی ثبت نشده است.</div>'; return; }
       var ymd = function (n) { var s = String(n); return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8); }, first = D[0].dEven;
       var Um = {}; U.forEach(function (u) { if (u.dEven >= first) Um[u.dEven] = u.pClosing; });
+      XD.hist = { c: c, D: D, U: Um };
       var rows = D.slice().reverse().slice(0, 30).map(function (d) { return '<tr><td>' + jd(d.dEven) + '</td><td class="l">' + b(num(d.priceFirst)) + '</td><td class="l">' + b(num(d.priceMax)) + '</td><td class="l">' + b(num(d.priceMin)) + '</td><td class="l">' + b(num(d.pClosing)) + '</td><td class="l">' + b(num(d.zTotTran)) + '</td><td class="l">' + b(num(d.qTotTran5J)) + '</td><td class="l">' + b(toman(d.qTotCap)) + '</td><td class="l">' + (Um[d.dEven] ? b(num(Um[d.dEven])) : '—') + '</td></tr>'; }).join('');
       box.innerHTML = '<div class="ta-legend"><span style="color:#8cb8ff">قیمت پایانی اختیار (محور راست)</span><span style="color:#c39bff">قیمت پایانی پایه (محور چپ)</span></div><div class="ta-wrap" id="hc"></div>' +
         '<div class="scroll"><table class="rows"><thead><tr><th>تاریخ</th><th class="l">اولین</th><th class="l">بیشترین</th><th class="l">کمترین</th><th class="l">پایانی</th><th class="l">دفعات</th><th class="l">حجم</th><th class="l">ارزش</th><th class="l">پایانی پایه</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="note">' + num(D.length) + ' جلسه از ' + jd(first) + '. سی جلسهٔ آخر در جدول.</p>';
@@ -254,6 +259,7 @@
       '<div class="tools"><select id="sleg">' + opts + '<option value="U">خود سهم ' + esc(u.s) + '</option></select><select id="sside"><option value="1">خرید</option><option value="-1">فروش</option></select><input id="sq" inputmode="numeric" placeholder="تعداد قرارداد" value="1" style="width:110px"><button class="btn" data-o="sadd">افزودن</button>' + (legs.length ? '<button class="btn" data-o="sclr">پاک کردن همه</button>' : '') + '</div>' +
       (legs.length ? '<div class="scroll"><table class="rows"><thead><tr><th>جهت</th><th>قرارداد</th><th class="l">اعمال</th><th class="l">تعداد</th><th class="l">قیمت</th><th></th></tr></thead><tbody>' + legRows + '</tbody></table></div><div id="spay"></div>' : '<div class="empty">یک الگو انتخاب کنید یا قراردادها را یکی‌یکی اضافه کنید.</div>') +
       '<p class="note">هر قرارداد ' + num(L[0] ? L[0].size : 1000) + ' سهم است و خود سهم به همین واحد حساب می‌شود. قیمت هر پا آخرین معاملهٔ امروز یا قیمت پایانی است. خط سبز سود و زیان در سررسید است؛ خط آبی ارزش امروز با بلک‌شولز و نوسان ضمنی هر پا (اگر حساب‌شدنی باشد). کارمزد، وجه تضمین و مالیات در نظر گرفته نشده است.</p>');
+    XD.strat = { u: u, end: end, legs: legs, pay: null };
     if (legs.length) payoff(u, legs, end);
   }
   function addLeg(ua, end, ins, side, q) {
@@ -286,6 +292,7 @@
     var be = []; for (i = 1; i <= n; i++) if ((P[i - 1] < 0) !== (P[i] < 0)) { var t = P[i - 1] / (P[i - 1] - P[i]); be.push(X[i - 1] + t * (X[i] - X[i - 1])); }
     var slopeHi = legs.reduce(function (s, g) { return s + g.q * (g.k === 'U' || g.k === 'C' ? 1 : 0); }, 0);  // slope of the payoff above every strike
     var P0 = at(0), mx = Math.max(P0, Math.max.apply(null, P)), mn = Math.min(P0, Math.min.apply(null, P)), cost = legs.reduce(function (s, g) { return s + g.q * size * g.pr; }, 0);
+    XD.strat.pay = { X: X, P: P, V: hasV ? V : null, be: be, mx: slopeHi > 0 ? null : mx, mn: slopeHi < 0 ? null : mn, cost: cost, size: size };
     var W = 900, H = 300, pad = 46, all = P.concat(hasV ? V : []), y0 = Math.min.apply(null, all.concat([0])), y1 = Math.max.apply(null, all.concat([0])), sx = function (x) { return W - pad - (x - lo) / (hi - lo) * (W - 2 * pad); }, sy = function (y) { return H - 26 - (y - y0) / ((y1 - y0) || 1) * (H - 46); };
     // the price axis runs right to left, like the rest of the page
     var path = function (A) { return A.map(function (y, i) { return (i ? 'L' : 'M') + sx(X[i]).toFixed(1) + ' ' + sy(y).toFixed(1); }).join(''); };
@@ -310,6 +317,7 @@
       var retUp = (c.K - cost) / cost;                                                    // if the underlying ends at or above the strike
       return { c: c, cost: cost, ret: retUp, flat: ret, yr: Math.pow(1 + retUp, 365 / c.days) - 1, prot: c.bid / c.S, ber: cost / c.S - 1 };
     }).filter(function (x) { return x.cost > 0; }).sort(function (a, x) { return x.yr - a.yr; });
+    XD.cc = L;
     var rows = L.slice(0, S.lim).map(function (x) { var c = x.c; return '<tr><td><a class="sym" href="#/opt/calc/' + esc(c.ins) + '">' + esc(c.s) + '</a></td><td>' + esc(c.uaS) + '</td><td class="l">' + b(num(c.S)) + '</td><td class="l">' + b(num(c.K)) + '</td><td class="l">' + b(num(c.bid)) + '</td><td class="l">' + b(num(c.days)) + '</td><td class="l">' + b(pct(x.ret, 1), tone(x.ret)) + '</td><td class="l">' + b(pct(x.yr, 0), tone(x.yr)) + '</td><td class="l">' + b(pct(x.ber, 1)) + '</td><td class="l">' + b(num(c.oi)) + '</td></tr>'; }).join('');
     el.innerHTML = head('cc') + card('span12', 'بازده خرید سهم و فروش اختیار خرید', num(L.length) + ' قرارداد با خریدار در صف و موقعیت باز',
       '<div class="scroll"><table class="rows"><thead><tr><th>اختیار</th><th>پایه</th><th class="l">قیمت پایه</th><th class="l">اعمال</th><th class="l">بهترین خرید اختیار</th><th class="l">روز</th><th class="l">بازده تا سررسید</th><th class="l">سالانه (مرکب)</th><th class="l">سربه‌سر پایه</th><th class="l">موقعیت باز</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -337,7 +345,7 @@
   function conv() {
     bills().then(function () {
       if (location.hash.indexOf('#/opt/conv') !== 0) return;
-      var L = convRows();
+      var L = XD.conv = convRows();
       var rows = L.slice(0, S.lim).map(function (x) { var c = x.c, p = x.p; return '<tr><td>' + esc(c.uaS) + '</td><td><a class="sym" href="#/opt/calc/' + esc(c.ins) + '">' + esc(c.s) + '</a> · <a class="sym" href="#/opt/calc/' + esc(p.ins) + '">' + esc(p.s) + '</a></td><td class="l">' + b(num(c.K)) + '</td><td class="l">' + b(num(c.days)) + '</td><td class="l">' + b(num(c.S)) + '</td><td class="l">' + b(num(c.bid)) + '</td><td class="l">' + b(num(p.ask)) + '</td><td class="l">' + b(pct(x.ret, 1), tone(x.ret)) + '</td><td class="l">' + b(pct(x.yr, 0), tone(x.yr)) + '</td><td class="l">' + (x.bill ? b(pct(x.bill.ytmAsk, 0, false)) + ' <span class="dim">' + esc(x.bill.sym) + '</span>' : '—') + '</td><td class="l">' + (x.gap != null ? b(pct(x.gap, 0), tone(x.gap)) : '—') + '</td><td class="l">' + b(num(x.q)) + '</td></tr>'; }).join('');
       el.innerHTML = head('conv') + card('span12', 'بازده قفل‌شده با کانورژن', num(L.length) + ' جفت با خریدار اختیار خرید و فروشندهٔ اختیار فروش',
         '<div class="scroll"><table class="rows"><thead><tr><th>پایه</th><th>اختیار خرید · فروش</th><th class="l">اعمال</th><th class="l">روز</th><th class="l">قیمت پایه</th><th class="l">بهترین خرید اختیار خرید</th><th class="l">بهترین فروش اختیار فروش</th><th class="l">بازده تا سررسید</th><th class="l">سالانه (مرکب)</th><th class="l">اخزای هم‌سررسید</th><th class="l">فاصله با اخزا</th><th class="l">حجم در دسترس (قرارداد)</th></tr></thead><tbody>' + (rows || '<tr><td colspan="12" class="muted">اکنون جفتی با هر دو سفارش در دسترس نیست.</td></tr>') + '</tbody></table></div>' +
@@ -370,6 +378,7 @@
     if (!key || keys.indexOf(key) < 0) key = keys[0];
     var f = S.nofee ? { baseBuy: 0, optBuy: 0, optSell: 0, exercise: 0, sellTax: 0 } : null;
     var R = X.scan(O.L, { fees: f, keys: [key], minDays: S.mind || 3, minQty: 1 })[key];
+    XD.scan = { key: key, fa: X.META[key].fa, rows: R };
     var pc = function (x, d) { return x == null ? '—' : b(pct(x, d == null ? 1 : d)); }, nm = function (x) { return x == null ? '—' : b(num(Math.round(x))); };
     var lg = function (r) { return r.legs.map(function (c) { return '<a class="sym" href="#/opt/calc/' + esc(c.ins) + '">' + esc(c.s) + '</a>'; }).join(' · '); };
     var C = {
@@ -449,5 +458,52 @@
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || !el || !el.contains(e.target)) return; var m = { cs: 'cgo', hs: 'hgo', or: 'rate' }[e.target.id]; if (m) { var bt = el.querySelector('[data-o="' + m + '"]'); if (bt) bt.click(); } else if (/^c[SKdrpv]$/.test(e.target.id)) runCalc(); });
   window.addEventListener('hashchange', function () { if (location.hash.indexOf('#/opt') !== 0) { if (timer) { clearInterval(timer); timer = null; } hcharts.forEach(function (h) { try { h.remove(); } catch (x) {} }); hcharts = []; } });
 
-  window.MarketOptions = { render: render, _t: { bs: bs, ivOf: ivOf, parity: parity, N: N, convRows: convRows, nearBill: nearBill, setO: function (o, b) { O = o; B = b; Bt = Date.now(); } } };
+  /* ---------- Excel of the open tab (button: market/export.js); all rows of the page's filter, not only those shown so far ---------- */
+  function xl(R) {
+    var K = window.MKX, k = R[1] || '', S1, nm = k || 'watch', r = rate(); if (!K || !O) return null;
+    var typ = function (c) { return c.t === 'C' ? 'خرید' : 'فروش'; }, dt = function (e) { return K.j(+e); };
+    var info = [['زمان خواندن از TSETMC', O.at.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })], ['نرخ بهرهٔ سالانهٔ مدل', r == null ? 'نامعلوم' : (r * 100).toFixed(2) + '% ' + (S.r != null ? '(واردشده)' : '(ضمنی بازار)')], ['مدل', 'بلک‌شولز، اعمال اروپایی، بدون سود نقدی']];
+    if (k === '') {
+      if (!XD.watch) return null;
+      S1 = [K.sheet('دیده‌بان اختیار', [['نماد', function (c) { return c.s; }], ['نام', function (c) { return c.n; }], ['دارایی پایه', function (c) { return c.uaS; }], ['نوع', typ], ['قیمت اعمال', function (c) { return c.K; }], ['سررسید', function (c) { return dt(c.end); }], ['روز تا سررسید', function (c) { return c.days; }], ['اندازهٔ قرارداد', function (c) { return c.size; }], ['قیمت', function (c) { return c.p; }], ['تغییر', function (c) { return c.ch; }, 'p'],
+        ['بهترین خرید', function (c) { return c.bid; }], ['حجم بهترین خرید', function (c) { return c.bq; }], ['بهترین فروش', function (c) { return c.ask; }], ['حجم بهترین فروش', function (c) { return c.aq; }], ['تعداد معامله', function (c) { return c.tr; }], ['حجم', function (c) { return c.vol; }], ['ارزش معاملات (ریال)', function (c) { return c.val; }], ['موقعیت باز', function (c) { return c.oi; }], ['تغییر موقعیت', function (c) { return c.doi; }],
+        ['قیمت پایه', function (c) { return c.S; }], ['در سود / زیان', function (c) { return c.mny; }, 'p'], ['تغییر لازم تا سربه‌سر', function (c) { return c.beg; }, 'p'], ['نوسان ضمنی', function (c) { return c.iv; }, 'p'], ['دلتا', function (c) { return c.delta; }], ['اهرم', function (c) { return c.lev; }]], XD.watch)];
+    } else if (k === 'chain') {
+      if (!XD.chain) return null; var CH = XD.chain, side = function (t, fa1) { return [['موقعیت باز', 'oi'], ['حجم', 'vol'], ['نوسان ضمنی', 'iv', 'p'], ['دلتا', 'delta'], ['بهترین خرید', 'bid'], ['بهترین فروش', 'ask'], ['تغییر', 'ch', 'p'], ['قیمت', 'p']].map(function (x) { return [x[0] + ' (' + fa1 + ')', function (o) { return o[t] ? o[t][x[1]] : null; }, x[2]]; }); };
+      S1 = [K.sheet('زنجیرهٔ اختیار', [['نماد خرید', function (o) { return o.C ? o.C.s : ''; }]].concat(side('C', 'خرید'), [['قیمت اعمال', function (o) { return o.K; }]], side('P', 'فروش').reverse(), [['نماد فروش', function (o) { return o.P ? o.P.s : ''; }]]), CH.rows)];
+      info.unshift(['دارایی پایه', CH.u.s], ['قیمت پایه', CH.u.S], ['سررسید', dt(CH.end)]);
+    } else if (k === 'calc') {
+      var c = XD.calc, oc = R[2] && O.by[R[2]]; if (!c) return null;
+      S1 = [K.kv('ماشین حساب', [oc ? ['قرارداد', oc.s] : null, ['نوع', c.t === 'C' ? 'اختیار خرید' : 'اختیار فروش'], ['قیمت پایه', c.S, 'ریال'], ['قیمت اعمال', c.K, 'ریال'], ['روز تا سررسید', c.d, 'روز'], ['نرخ بهرهٔ سالانه', K.p(c.r / 100)], ['قیمت بازار اختیار', c.p, 'ریال'], [c.iv ? 'نوسان ضمنی' : 'نوسان به‌کاررفته', K.p(c.v)], ['قیمت مدل', c.g.p, 'ریال'], ['ارزش ذاتی', c.intr, 'ریال'], ['ارزش زمانی', c.price - c.intr, 'ریال'],
+        ['دلتا', c.g.d], ['گاما', { v: c.g.g, f: '0.000000' }], ['وگا', c.g.ve, 'ریال برای یک واحد درصد نوسان'], ['تتا', c.g.th, 'ریال در روز'], ['رو', c.g.rho, 'ریال برای یک واحد درصد نرخ'], ['سربه‌سر در سررسید', c.be, 'ریال'], ['فاصلهٔ سربه‌سر از قیمت پایه', K.p(c.be / c.S - 1)], ['اهرم', c.g.d * c.S / c.price, 'برابر']])];
+    } else if (k === 'hist') {
+      if (!R[2]) { S1 = [K.sheet('پرمعامله‌ترین‌ها', [['نماد', function (c) { return c.s; }], ['دارایی پایه', function (c) { return c.uaS; }], ['قیمت', function (c) { return c.p; }], ['ارزش معاملات (ریال)', function (c) { return c.val; }]], O.L.slice().sort(function (a, x) { return x.val - a.val; }).filter(function (c) { return c.val > 0; }))]; }
+      else { var h = XD.hist; if (!h || h.c.ins !== R[2]) return null;
+        S1 = [K.sheet('تاریخچهٔ قیمت', [['تاریخ', function (d) { return K.j(d.dEven); }], ['اولین', function (d) { return d.priceFirst; }], ['بیشترین', function (d) { return d.priceMax; }], ['کمترین', function (d) { return d.priceMin; }], ['پایانی', function (d) { return d.pClosing; }], ['تعداد معامله', function (d) { return d.zTotTran; }], ['حجم', function (d) { return d.qTotTran5J; }], ['ارزش (ریال)', function (d) { return d.qTotCap; }], ['پایانی دارایی پایه', function (d) { return h.U[d.dEven] || null; }]], h.D.slice().reverse())];
+        info.unshift(['قرارداد', h.c.s], ['نام', h.c.n]); }
+    } else if (k === 'strat') {
+      var q = XD.strat, y = q && q.pay; if (!q || !q.legs.length || !y) return null;
+      S1 = [K.sheet('پاهای استراتژی', [['جهت', function (g) { return g.q > 0 ? 'خرید' : 'فروش'; }], ['قرارداد', function (g) { return g.k === 'U' ? 'سهم ' + q.u.s : g.s; }], ['نوع', function (g) { return g.k === 'U' ? 'سهم پایه' : g.k === 'C' ? 'اختیار خرید' : 'اختیار فروش'; }], ['قیمت اعمال', function (g) { return g.K || null; }], ['تعداد قرارداد', function (g) { return Math.abs(g.q); }], ['قیمت (ریال)', function (g) { return g.pr; }], ['مبلغ (ریال)', function (g) { return g.q * y.size * g.pr; }]], q.legs),
+        K.kv('خلاصه', [[y.cost >= 0 ? 'پرداخت خالص امروز' : 'دریافت خالص امروز', Math.abs(y.cost), 'ریال'], ['بیشترین سود در سررسید', y.mx == null ? 'نامحدود' : y.mx, 'ریال'], ['بیشترین زیان در سررسید', y.mn == null ? 'نامحدود' : y.mn, 'ریال']].concat(y.be.map(function (x, i) { return ['سربه‌سر ' + (i + 1), x, 'ریال']; }))),
+        K.sheet('سود و زیان', [['قیمت پایه', function (x) { return x; }], ['سود و زیان در سررسید (ریال)', function (x, i) { return y.P[i]; }], ['سود و زیان امروز با مدل (ریال)', function (x, i) { return y.V ? y.V[i] : null; }]], y.X)];
+      info.unshift(['دارایی پایه', q.u.s], ['سررسید', dt(q.end)]); info.push(['کارمزد', 'کارمزد، وجه تضمین و مالیات حساب نشده است']);
+    } else if (k === 'cc') {
+      if (!XD.cc) return null;
+      S1 = [K.sheet('پوشش‌دار', [['اختیار', function (x) { return x.c.s; }], ['دارایی پایه', function (x) { return x.c.uaS; }], ['قیمت پایه', function (x) { return x.c.S; }], ['قیمت اعمال', function (x) { return x.c.K; }], ['بهترین خرید اختیار', function (x) { return x.c.bid; }], ['سررسید', function (x) { return dt(x.c.end); }], ['روز تا سررسید', function (x) { return x.c.days; }], ['بازده تا سررسید', function (x) { return x.ret; }, 'p'], ['بازده سالانه (مرکب)', function (x) { return x.yr; }, 'p'], ['سربه‌سر پایه', function (x) { return x.ber; }, 'p'], ['موقعیت باز', function (x) { return x.c.oi; }]], XD.cc)];
+      info.push(['کارمزد', 'کارمزد، مالیات، وجه تضمین و سود نقدی حساب نشده است']);
+    } else if (k === 'conv') {
+      if (!XD.conv) return null;
+      S1 = [K.sheet('کانورژن', [['دارایی پایه', function (x) { return x.c.uaS; }], ['اختیار خرید', function (x) { return x.c.s; }], ['اختیار فروش', function (x) { return x.p.s; }], ['قیمت اعمال', function (x) { return x.c.K; }], ['سررسید', function (x) { return dt(x.c.end); }], ['روز تا سررسید', function (x) { return x.c.days; }], ['قیمت پایه', function (x) { return x.c.S; }], ['بهترین خرید اختیار خرید', function (x) { return x.c.bid; }], ['بهترین فروش اختیار فروش', function (x) { return x.p.ask; }],
+        ['بازده تا سررسید', function (x) { return x.ret; }, 'p'], ['بازده سالانه (مرکب)', function (x) { return x.yr; }, 'p'], ['اخزای هم‌سررسید', function (x) { return x.bill ? x.bill.sym : ''; }], ['بازده اخزا', function (x) { return x.bill ? x.bill.ytmAsk : null; }, 'p'], ['فاصله با اخزا', function (x) { return x.gap; }, 'p'], ['حجم در دسترس (قرارداد)', function (x) { return x.q; }]], XD.conv)];
+      info.push(['کارمزد', 'کارمزد، مالیات، وجه تضمین و سود نقدی حساب نشده است']);
+    } else if (k === 'scan') {
+      var Z = XD.scan; if (!Z) return null;
+      S1 = [K.sheet(Z.fa, [['دارایی پایه', function (x) { return x.legs[0].uaS; }], ['قراردادها', function (x) { return x.legs.map(function (c) { return c.s; }).join(' · '); }], ['قیمت‌های اعمال', function (x) { return x.legs.map(function (c) { return c.K; }).join(' / '); }], ['سررسید', function (x) { return dt(x.legs[0].end); }], ['روز تا سررسید', function (x) { return x.legs[0].days; }], ['قیمت پایه', function (x) { return x.legs[0].S; }], ['هزینهٔ هر سهم', function (x) { return x.cost; }],
+        ['سربه‌سر', function (x) { return x.bep != null ? x.bep : x.lowBEP; }], ['سربه‌سر بالا', function (x) { return x.highBEP; }], ['فاصله تا سربه‌سر', function (x) { return x.moveNeeded != null ? x.moveNeeded : x.bepDiffPct; }, 'p'], ['بیشترین سود', function (x) { return x.maxProfitPct; }, 'p'], ['بیشترین زیان', function (x) { return x.maxLossPct; }, 'p'], ['بازده ماهانه', function (x) { return x.monthly; }, 'p'], ['بازده سالانه', function (x) { return x.ytm; }, 'p'], ['حجم قابل معامله (قرارداد)', function (x) { return x.qty; }]], Z.rows)];
+      info.push(['کارمزد', S.nofee ? 'بدون کارمزد' : 'با کارمزد']);
+    } else return null;
+    return { name: 'options-' + nm, sheets: S1, info: info };
+  }
+
+  window.MarketOptions = { render: render, xl: xl, _t: { bs: bs, ivOf: ivOf, parity: parity, N: N, convRows: convRows, nearBill: nearBill, setO: function (o, b) { O = o; B = b; Bt = Date.now(); } } };
 })();

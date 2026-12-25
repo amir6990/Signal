@@ -242,6 +242,28 @@
   setInterval(function () { if (!document.hidden) load(); }, 120000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
-  window.MarketPlatform = { render: render, set: function (d, day) { D = d; DAY = day; render(); } };
+  /* ---------- Excel of the home page (button: market/export.js) ---------- */
+  function xl() {
+    var X = window.MKX, d = D; if (!X || !d) return null;
+    var T = d.top || {}, m = d.market || {}, s = m.shares || {}, br = d.breadth || {}, mo = d.money, sh = mo && mo.shares, c = d.crowd, a = d.asOf || {}, R = 'ریال';
+    var LST = [['up', 'بیشترین بازده روزانه'], ['down', 'کمترین بازده روزانه'], ['mUp', 'بیشترین بازده ماهانه'], ['mDown', 'کمترین بازده ماهانه'], ['secDay', 'بهترین روزانه در هر صنعت'], ['secMonth', 'بهترین ماهانه در هر صنعت']];
+    function flat(L, val) { var o = []; L.forEach(function (x) { (T[x[0]] || []).forEach(function (r) { o.push({ l: x[1], r: r, v: val ? r[val] : null }); }); }); return o; }
+    var S = [
+      X.sheet('شاخص‌ها', [['شاخص', function (i) { return i.name; }], ['مقدار', function (i) { return i.val; }], ['تغییر', function (i) { return i.chg; }], ['درصد تغییر', function (i) { return i.chgP; }, 'p']], d.idx || []),
+      X.kv('نمای بازار', [['ارزش معاملات سهام', s.val, R], ['حجم معاملات سهام', s.vol, 'سهم'], ['تعداد معاملات سهام', s.tr, 'معامله'], ['ارزش بازار', m.mcap, R], ['ارزش بازار بورس (رسمی)', (m.bourse || {}).mcap, R], ['ارزش بازار فرابورس (رسمی)', (m.fara || {}).mcap, R],
+        ['نمادهای مثبت', br.up, 'نماد'], ['نمادهای منفی', br.down, 'نماد'], ['نمادهای بدون تغییر', br.flat, 'نماد'], ['صف خرید', br.bq, 'نماد'], ['ارزش صف‌های خرید', br.bqv, R], ['صف فروش', br.sq, 'نماد'], ['ارزش صف‌های فروش', br.sqv, R]]
+        .concat(c ? [['خریداران حقیقی امروز', c.buyers, 'کد'], ['فروشندگان حقیقی امروز', c.sellers, 'کد'], ['خرید حقیقی امروز', c.biv, 'سهم'], ['فروش حقیقی امروز', c.siv, 'سهم'], ['قدرت خریدار حقیقی بر پایهٔ حجم', c.pwv, 'نسبت']] : [])
+        .concat(sh ? [['خرید حقیقی، جلسهٔ ' + mo.jdate, sh.bi, R], ['فروش حقیقی، جلسهٔ ' + mo.jdate, sh.si, R], ['ورود پول حقیقی، جلسهٔ ' + mo.jdate, sh.net, R], ['سرانهٔ خرید حقیقی، جلسهٔ ' + mo.jdate, sh.pcb, R], ['سرانهٔ فروش حقیقی، جلسهٔ ' + mo.jdate, sh.pcs, R], ['قدرت خریدار حقیقی، جلسهٔ ' + mo.jdate, sh.pw, 'نسبت']] : [])),
+      X.sheet('پرتراکنش‌ترین‌ها', [['نماد', function (r) { return r.s; }], ['نام', function (r) { return r.n; }], ['صنعت', function (r) { return r.ind; }], ['تعداد معامله', function (r) { return r.tr; }], ['آخرین قیمت', function (r) { return r.p; }], ['تغییر امروز', function (r) { return r.c; }, 'p'], ['ارزش معاملات (ریال)', function (r) { return r.v; }]], T.trades),
+      X.sheet('بازده نمادها', [['فهرست', function (o) { return o.l; }], ['نماد', function (o) { return o.r.s; }], ['نام', function (o) { return o.r.n; }], ['صنعت', function (o) { return o.r.ind; }], ['آخرین قیمت', function (o) { return o.r.p; }], ['حجم', function (o) { return o.r.vol; }], ['تغییر امروز', function (o) { return o.r.c; }, 'p'], ['تغییر ماه', function (o) { return o.r.m1; }, 'p']], flat(LST)),
+      X.sheet('پول حقیقی نمادها', [['فهرست', function (o) { return o.l; }], ['نماد', function (o) { return o.r.s; }], ['صنعت', function (o) { return o.r.ind; }], ['خالص حقیقی' + (mo ? ' جلسهٔ ' + mo.jdate : '') + ' (ریال)', function (o) { return o.r.net; }], ['خالص حقیقی امروز ÷ حجم', function (o) { return o.r.ni; }, 'p']], flat([['inflow', 'ورود پول حقیقی'], ['outflow', 'خروج پول حقیقی'], ['niIn', 'خرید حقیقی بیشتر امروز'], ['niOut', 'فروش حقیقی بیشتر امروز']])),
+      X.sheet('صف‌ها', [['صف', function (o) { return o.l; }], ['نماد', function (o) { return o.r.s; }], ['نام', function (o) { return o.r.n; }], ['ارزش صف (ریال)', function (o) { return o.r.qv; }], ['آخرین قیمت', function (o) { return o.r.p; }]], flat([['bq', 'خرید'], ['sq', 'فروش']])),
+      X.sheet('صنعت‌ها', [['صنعت', function (r) { return r.name; }], ['تعداد نماد', function (r) { return r.n; }], ['مثبت', function (r) { return r.up; }], ['منفی', function (r) { return r.down; }], ['میانهٔ تغییر امروز', function (r) { return r.med; }, 'p'], ['میانهٔ تغییر ماه', function (r) { return r.m1; }, 'p'], ['ارزش معاملات (ریال)', function (r) { return r.val; }], ['ارزش بازار (ریال)', function (r) { return r.mcap; }], ['پول حقیقی' + (mo ? ' جلسهٔ ' + mo.jdate : '') + ' (ریال)', function (r) { return r.net; }]], d.sectors)
+    ];
+    var H = ['ساعت', 'شاخص کل', 'شاخص هم‌وزن', 'ارزش معاملات (ریال)', 'مثبت', 'منفی', 'صف خرید', 'صف فروش', 'ارزش صف خرید (ریال)', 'ارزش صف فروش (ریال)', 'خریداران حقیقی', 'فروشندگان حقیقی', 'حجم خرید حقیقی', 'حجم فروش حقیقی', 'ارزش سفارش‌های خرید (ریال)', 'ارزش سفارش‌های فروش (ریال)'];
+    if (dayRows().length) S.push(X.sheet('در طول جلسه', H.map(function (h, i) { return [h, function (r) { return i ? r[i] : String(Math.floor(r[0] / 100)).padStart(2, '0') + ':' + String(r[0] % 100).padStart(2, '0'); }]; }), dayRows()));
+    return { name: 'home', sheets: S, info: [['جلسه', a.jdate || ''], ['ساعت داده', a.time || ''], ['منبع', 'TSETMC']] };
+  }
+  window.MarketPlatform = { xl: xl, render: render, set: function (d, day) { D = d; DAY = day; render(); } };
   window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, openNow: openNow, dash: function () { return D; } };
 })();

@@ -65,5 +65,17 @@
     if (!J || Date.now() - Jt > 120000) load().then(draw, draw);
   }
   document.addEventListener('click', function (e) { if (el && el.contains(e.target) && e.target.closest('[data-fw="reload"]')) { J = null; render(null, el); } });
-  window.MarketFundWatch = { render: render };
+  /* ---------- Excel (button: market/export.js): every event, then each holder's TSETMC list and monthly report ---------- */
+  function xl() {
+    var K = window.MKX; if (!K || !J) return null;
+    var pcv = function (v) { return v == null || !isFinite(+v) ? null : +v / 100; }, kd = function (k) { return (KIND[k] || [k || ''])[0]; };
+    var S = [K.sheet('خرید و فروش‌ها', [['دارنده', function (e) { return label(e.t); }], ['رویداد', function (e) { return kd(e.kind); }], ['نماد', function (e) { return e.kind === 'report' ? '' : e.s || e.cIsin; }], ['نام', function (e) { return e.n || ''; }], ['درصد پیش از تغییر', function (e) { return pcv(e.pctPrev); }, 'p'], ['درصد پس از تغییر', function (e) { return pcv(e.pct); }, 'p'], ['تعداد پیش از تغییر', function (e) { return e.prev; }], ['تعداد پس از تغییر', function (e) { return e.shares; }], ['تاریخ TSETMC', function (e) { return e.kind === 'report' ? e.date || '' : K.j(e.dEven); }]], (J.events || []).slice().reverse())];
+    (J.targets || []).forEach(function (t) {
+      var H = J.holdings && J.holdings[t.id], Mo = J.monthly && J.monthly[t.id];
+      if (H) S.push(K.sheet(t.label + ' · TSETMC', [['نماد', function (r) { return r.s; }], ['نام', function (r) { return r.n || ''; }], ['تعداد سهم', function (r) { return r.shares; }], ['درصد از شرکت', function (r) { return pcv(r.pct); }, 'p'], ['تاریخ', function () { return K.j(H.asOf); }]], H.rows));
+      if (Mo && Mo.rows) S.push(K.sheet(t.label + ' · گزارش ماهانه', [['شرکت', function (r) { return r.n; }], ['درصد از صندوق', function (r) { return pcv(r.pct); }, 'p'], ['تعداد سهم', function (r) { return r.shares; }], ['تغییر در ماه', function (r) { return r.move ? kd(r.move) : ''; }], ['توضیح', function (r) { return r.note || ''; }], ['تا تاریخ', function () { return Mo.asOf; }]], Mo.rows));
+    });
+    return { name: 'fundwatch', sheets: S, info: [['به‌روزرسانی', tm(J.at)], ['منبع', 'فهرست سهامداران TSETMC و گزارش ماهانهٔ صندوق‌ها'], ['توضیح', J.note || '']] };
+  }
+  window.MarketFundWatch = { render: render, xl: xl };
 })();

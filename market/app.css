@@ -261,3 +261,8 @@ svg.fcchart text.tg { fill: var(--good); } svg.fcchart text.sl, svg.fcchart text
 details.fcwhy { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 12.5px; }
 details.fcwhy summary { cursor: pointer; color: var(--dim); }
 
+
+/* the Excel button in a page heading (market/export.js) */
+.hasxl { flex-wrap: wrap; } .hd.hasxl .sub { margin-inline-start: auto; } .btn.xl { align-self: center; }
+.pagehd .btn.xl, .xlbar .btn.xl { margin-inline-start: auto; }
+.xlbar { display: flex; }
