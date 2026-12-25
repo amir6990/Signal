@@ -3,7 +3,8 @@
 #   1. reference series read from TSETMC and TGJU (TEDPIX, gold and coins, dollar, tether, euro, dirham) -> market/data/engine/ref.json
 #   2. calibrated 80 % / 95 % ranges for 5 and 20 sessions recorded, due ones graded (append-only)       -> market/data/engine/fcledger/YYYY-MM.json, fc-latest.json, scenario.json
 #   3. walk-forward back-test of the same method (out of sample)                                        -> market/data/engine/fc-backtest.json
-#   4. the forecast page data rebuilt; it shows a range only where step 3 has measured its coverage     -> market/data/forecast.json
+#   4. timing rules for gold, currencies and crypto tested walk-forward after cost, today's signals     -> market/data/engine/assetsig.json
+#   5. the forecast page data rebuilt; it shows a range only where step 3 has measured its coverage     -> market/data/forecast.json
 # The method is identical to Finance Hub's (tests/market/test_engine_ranges.mjs checks it). No direction probabilities: none validated.
 name: market-ranges
 on:
@@ -40,6 +41,7 @@ jobs:
           node "$ENG/fc/ledger.mjs"
           node "$ENG/fc/walkforward.mjs"
           node "$ENG/fc/corrisk.mjs"
+          node "$ENG/assets/run.mjs" || echo "::warning::asset signals kept as they were"
       - name: rebuild the forecast page data and run its tests
         run: |
           node scripts/market/forecast.mjs
@@ -49,7 +51,7 @@ jobs:
       - name: publish (data only)
         run: |
           git config user.name "market-ranges"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$OUTD/ref.json" "$OUTD/fcledger" "$OUTD/fc-latest.json" "$OUTD/fc-backtest.json" "$OUTD/scenario.json" "$OUTD/index-risk.json" market/data/forecast.json
+          git add "$OUTD/ref.json" "$OUTD/fcledger" "$OUTD/fc-latest.json" "$OUTD/fc-backtest.json" "$OUTD/scenario.json" "$OUTD/index-risk.json" "$OUTD/assetsig.json" market/data/forecast.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           node "$ENG/desk/status.mjs" guard-ranges
           git commit -q -m "data: Altis range forecasts $(date -u +%F) [skip ci]"

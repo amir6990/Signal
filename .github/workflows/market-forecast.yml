@@ -1,8 +1,9 @@
 # Altis · پیش‌بینی: rebuilds market/data/forecast.json outside the session hours too, so a desk or model published in the evening
 # or the morning reaches the page without waiting for market-live. It reads the Altis engine's own files first
 # (market/data/engine/*, built by market-engine.yml from the engine's own data); a Finance Hub file is read only for a part the
-# engine has not published yet, and forecast.json's src.from says which. No network read. It writes market/data/forecast.json only,
-# and only when its content changed.
+# engine has not published yet, and forecast.json's src.from says which. The gold, currency and crypto signals are worked out again first
+# from the prices the repo already holds (engine/assets/run.mjs), so a new daily close reaches the page within two hours.
+# No network read. It writes market/data/forecast.json and market/data/engine/assetsig.json only, and only when their content changed.
 name: market-forecast
 on:
   schedule:
@@ -25,8 +26,9 @@ jobs:
       - name: build and publish when changed
         run: |
           BR=claude/iran-stock-signals-excel-guqwon
+          node scripts/market/engine/assets/run.mjs || echo "::warning::asset signals kept as they were"
           node scripts/market/forecast.mjs
-          git add market/data/forecast.json
+          git add market/data/forecast.json market/data/engine/assetsig.json
           if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
           git config user.name "market-forecast"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
