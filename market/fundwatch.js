@@ -8,7 +8,8 @@
   var M = window.MK; if (!M) return;
   var fa = M.fa, num = M.num, esc = M.esc, b = M.b;
   var el = null, J = null, Jt = 0, loading = null, err = null;
-  var KIND = { new: ['ورود به فهرست سهامداران عمده', 'good'], add: ['افزایش سهام', 'good'], cut: ['کاهش سهام', ''], exit: ['خروج از فهرست', 'crit'], report: ['گزارش ماهانه منتشر شد', ''] };
+  var KIND = { new: ['خرید · ورود به فهرست', 'good'], add: ['خرید · درصد بالا رفت', 'good'], cut: ['فروش · درصد پایین آمد', 'crit'], exit: ['فروش · خروج از فهرست', 'crit'], report: ['گزارش ماهانه منتشر شد', ''] };
+  function pc(v) { return num(Math.round((+v || 0) * 1000) / 1000) + '٪'; }
   var fD = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' });
   var fT = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' });
   function de(d) { d = String(d || ''); if (!/^\d{8}$/.test(d)) return '—'; return fa(fD.format(new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))))); }
@@ -26,11 +27,12 @@
   function events() {
     var L = (J.events || []).slice().reverse().slice(0, 40);
     if (!L.length) return '<div class="empty">هنوز تغییری ثبت نشده است. سرور داده در ایران هر روز معاملاتی بعد از ساعت ۱۷ فهرست سهامداران را می‌خواند و هر ۳۰ دقیقه تغییرهای تازهٔ TSETMC را می‌پرسد.</div>';
-    return '<div class="scroll"><table class="rows"><thead><tr><th>دارنده</th><th>رویداد</th><th>نماد</th><th class="l">تعداد سهم</th><th class="l">درصد از شرکت</th><th class="l">تاریخ TSETMC</th><th class="l">دیده‌شده</th></tr></thead><tbody>' +
+    return '<div class="scroll"><table class="rows"><thead><tr><th>دارنده</th><th>رویداد</th><th>نماد</th><th class="l">درصد سهامداری</th><th class="l">تعداد سهم</th><th class="l">تاریخ TSETMC</th><th class="l">دیده‌شده</th></tr></thead><tbody>' +
       L.map(function (e) {
         var k = KIND[e.kind] || [e.kind, ''], what = e.kind === 'report' ? (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.n || 'گزارش') + '</a>' : esc(e.n || '')) : '<span class="sym">' + esc(e.s || e.cIsin) + '</span>' + (e.n ? ' <span class="muted">' + esc(e.n) + '</span>' : '');
         var sh = e.kind === 'report' ? '' : e.kind === 'new' ? b(mil(e.shares)) : e.kind === 'exit' ? mil(e.prev) + ' ← ۰' : mil(e.prev) + ' ← ' + b(mil(e.shares));
-        return '<tr><td>' + esc(label(e.t)) + '</td><td>' + b(k[0], k[1]) + '</td><td>' + what + '</td><td class="l">' + sh + '</td><td class="l">' + (e.kind === 'report' || e.kind === 'exit' ? '' : b(num(e.pct) + '٪')) + '</td><td class="l">' + (e.kind === 'report' ? fa(e.date || '—') : de(e.dEven)) + '</td><td class="l muted">' + tm(e.seen) + '</td></tr>';
+        var pp = e.kind === 'report' ? '' : e.kind === 'new' ? b(pc(e.pct)) : e.kind === 'exit' ? pc(e.pctPrev) + ' ← زیر ۱٪' : pc(e.pctPrev) + ' ← ' + b(pc(e.pct), k[1]);
+        return '<tr><td>' + esc(label(e.t)) + '</td><td>' + b(k[0], k[1]) + '</td><td>' + what + '</td><td class="l">' + pp + '</td><td class="l">' + sh + '</td><td class="l">' + (e.kind === 'report' ? fa(e.date || '—') : de(e.dEven)) + '</td><td class="l muted">' + tm(e.seen) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function holder(t) {

@@ -17,8 +17,14 @@
  *
  * Sources and requests (all GET, through the server's fetch):
  *   universe        amir6990.github.io/Signal/market/data/all.json          the names Altis follows (insCode, symbol, name)
- *   full scan       cdn.tsetmc.com/api/Shareholder/GetInstrumentShareHolderLast/{insCode}   once per trading day, after 17:00
+ *   full scan       cdn.tsetmc.com/api/Shareholder/GetInstrumentShareHolderLast/{insCode}   once per trading day, after 17:00,
+ *                   every name Altis follows (finds a name a holder newly entered)
+ *   watch scan      the same request for each company where a holder is already listed          every 30 minutes, 08:30–23:30
  *   quick check     cdn.tsetmc.com/api/Shareholder/GetShareHolderChanges/false             every 30 minutes, market-wide changes
+ * A buy is a rise in the holder's percentage of the company with more shares; a sale is a fall with fewer shares (Amir,
+ * 2026-12-25: «وقتی سهمی را می‌خرند ... درصد سهامداری‌شان افزایش می‌یابد ... وقتی می‌فروشند درصد سهامداری‌شان کاهش می‌یابد»).
+ * More shares at the same percentage is a capital increase (bonus or rights), and a new percentage at the same number of
+ * shares is a change in the company's share count: neither is a trade, so neither is announced; the snapshot just follows.
  *   session date    cdn.tsetmc.com/api/MarketData/GetMarketOverview/1
  *   monthly report  {fund site}/Reports/FundFinancialStatements              every 3 hours
  * The quick check's answer has not been seen from here (TSETMC does not answer outside Iran); it is read defensively and the
@@ -64,15 +70,25 @@ function rowsOf(j, keys) {
 }
 /* compare one holder's visible holdings: prev and now are {cIsin: {s, n, shares, pct}}; readOk(cIsin) says whether the company's
  * list was actually read this time (an unread list is never taken as "sold"). Returns events without id or time. */
+// TSETMC gives the percentage with three decimals; a smaller move is rounding
+const PCT_EPS = 0.0005;
+/* one holding before and after: 'add' (buy: higher % and more shares), 'cut' (sale: lower % and fewer shares), or null when
+ * nothing was traded (same numbers, or a capital increase / share-count change that moved only one of the two) */
+function classify(a, b) {
+  const dp = b.pct - a.pct, ds = b.shares - a.shares;
+  if (dp > PCT_EPS && ds > 0) return 'add';
+  if (dp < -PCT_EPS && ds < 0) return 'cut';
+  return null;
+}
 function diff(prev, now, readOk) {
   const ev = [];
   for (const c of Object.keys(now)) {
     const a = prev[c], b = now[c];
-    if (!a) ev.push({ kind: 'new', cIsin: c, s: b.s, n: b.n, shares: b.shares, prev: 0, pct: b.pct });
-    else if (b.shares > a.shares) ev.push({ kind: 'add', cIsin: c, s: b.s, n: b.n, shares: b.shares, prev: a.shares, pct: b.pct });
-    else if (b.shares < a.shares) ev.push({ kind: 'cut', cIsin: c, s: b.s, n: b.n, shares: b.shares, prev: a.shares, pct: b.pct });
+    if (!a) { ev.push({ kind: 'new', cIsin: c, s: b.s, n: b.n, shares: b.shares, prev: 0, pct: b.pct, pctPrev: 0 }); continue; }
+    const k = classify(a, b);
+    if (k) ev.push({ kind: k, cIsin: c, s: b.s, n: b.n, shares: b.shares, prev: a.shares, pct: b.pct, pctPrev: a.pct });
   }
-  for (const c of Object.keys(prev)) if (!now[c] && readOk(c)) { const a = prev[c]; ev.push({ kind: 'exit', cIsin: c, s: a.s, n: a.n, shares: 0, prev: a.shares, pct: 0 }); }
+  for (const c of Object.keys(prev)) if (!now[c] && readOk(c)) { const a = prev[c]; ev.push({ kind: 'exit', cIsin: c, s: a.s, n: a.n, shares: 0, prev: a.shares, pct: 0, pctPrev: a.pct }); }
   return ev;
 }
 const evId = (t, e) => t + ':' + e.cIsin + ':' + e.kind + ':' + e.shares;
@@ -125,13 +141,18 @@ function create(opt) {
     try { const j = await getJson(TSE + 'MarketData/GetMarketOverview/1', 20000); const d = num(j && j.marketOverview && j.marketOverview.marketActivityDEven); return d > 19000000 ? d : null; } catch (e) { return null; }
   }
 
-  /* full scan: every followed company's latest shareholder list; the targets' rows become the new snapshot */
-  async function scan() {
+  /* full scan: every followed company's latest shareholder list; the targets' rows become the new snapshot.
+   * watch scan (list given): only the companies where a holder is already listed; the rest of the snapshot is kept */
+  async function scan(list) {
+    const part = Array.isArray(list), key = part ? 'watch' : 'scan';
     const st = { at: new Date(now()).toISOString(), ok: 0, asked: 0, failed: 0, found: 0, err: null };
     let U;
-    try { const j = await getJson(ALL_URL + '?t=' + now(), 60000); U = (j.r || []).map((r) => ({ ins: String(r[0]), s: String(r[1] || ''), n: String(r[2] || '') })).filter((u) => /^\d{5,25}$/.test(u.ins)); }
-    catch (e) { st.err = 'فهرست نمادها خوانده نشد: ' + e.message; S.status.scan = st; save(); return st; }
-    if (!U.length) { st.err = 'فهرست نمادها خالی بود'; S.status.scan = st; save(); return st; }
+    if (part) U = list;
+    else {
+      try { const j = await getJson(ALL_URL + '?t=' + now(), 60000); U = (j.r || []).map((r) => ({ ins: String(r[0]), s: String(r[1] || ''), n: String(r[2] || '') })).filter((u) => /^\d{5,25}$/.test(u.ins)); }
+      catch (e) { st.err = 'فهرست نمادها خوانده نشد: ' + e.message; S.status.scan = st; save(); return st; }
+      if (!U.length) { st.err = 'فهرست نمادها خالی بود'; S.status.scan = st; save(); return st; }
+    }
     const dEven = await session();
     const now0 = {}, readIsin = new Set(); targets.forEach((t) => { now0[t.id] = {}; });
     for (const u of U) {
@@ -151,20 +172,28 @@ function create(opt) {
       if (gap) await sleep(gap);
     }
     // a scan that missed more than a fifth of the names is kept as a status only: a half-read market must not look like sales
-    if (st.asked && st.failed / st.asked > 0.2) { st.err = 'بیش از یک پنجم نمادها خوانده نشد (' + st.failed + ' از ' + st.asked + ')'; S.status.scan = st; save(); return st; }
+    if (st.asked && st.failed / st.asked > 0.2) { st.err = 'بیش از یک پنجم نمادها خوانده نشد (' + st.failed + ' از ' + st.asked + ')'; S.status[key] = st; save(); return st; }
     let events = 0;
     for (const t of targets) {
       const prev = S.holdings[t.id];
+      if (part && !(prev && prev.rows)) continue;                     // a watch scan never starts a snapshot
       if (prev && prev.rows) {
-        events += addEvents(t.id, diff(prev.rows, now0[t.id], (c) => readIsin.has(c)), 'scan', dEven);
+        events += addEvents(t.id, diff(prev.rows, now0[t.id], (c) => readIsin.has(c)), key, dEven);
         // a company whose list was not read this time keeps the holding it had
         for (const c of Object.keys(prev.rows)) if (!readIsin.has(c) && !now0[t.id][c]) now0[t.id][c] = prev.rows[c];
       }
-      S.holdings[t.id] = { asOf: dEven, at: st.at, rows: now0[t.id], baseline: !prev };
+      S.holdings[t.id] = { asOf: dEven || (prev && prev.asOf) || null, at: st.at, rows: now0[t.id], baseline: !prev };
     }
-    st.events = events; st.session = dEven; S.status.scan = st; S.status.lastOk = st.at; save();
-    log('fundwatch: scan ' + st.ok + '/' + st.asked + ' read, ' + st.found + ' holdings, ' + events + ' changes');
+    st.events = events; st.session = dEven; S.status[key] = st; S.status.lastOk = st.at; save();
+    log('fundwatch: ' + key + ' ' + st.ok + '/' + st.asked + ' read, ' + st.found + ' holdings, ' + events + ' changes');
     return st;
+  }
+  /* the companies where any holder is listed now, for the watch scan */
+  function watchList() {
+    const seen = new Set(), L = [];
+    for (const t of targets) { const h = S.holdings[t.id]; if (!h || !h.rows) continue;
+      for (const c of Object.keys(h.rows)) { const m = S.isin[c]; if (m && m.ins && !seen.has(m.ins)) { seen.add(m.ins); L.push({ ins: m.ins, s: m.s, n: m.n }); } } }
+    return L;
   }
 
   /* quick check: TSETMC's market-wide list of shareholder changes; a target's change that the snapshot does not have yet
@@ -182,11 +211,13 @@ function create(opt) {
         const { t, r } = last[k]; st.found++;
         const H = S.holdings[t]; if (!H || !H.rows) continue;            // before the first full scan there is nothing to compare with
         const was = H.rows[r.cIsin], map = S.isin[r.cIsin] || {};
-        if (was && was.shares === r.shares) continue;
-        const kind = r.shares <= 0 ? 'exit' : !was ? 'new' : r.shares > was.shares ? 'add' : 'cut';
-        const e = { kind, cIsin: r.cIsin, s: map.s || null, n: map.n || null, shares: Math.max(0, r.shares), prev: was ? was.shares : 0, pct: r.pct };
-        st.events += addEvents(t, [e], 'changes', r.dEven || null);
-        if (kind === 'exit') delete H.rows[r.cIsin]; else H.rows[r.cIsin] = { s: e.s || r.cIsin, n: e.n || '', shares: r.shares, pct: r.pct };
+        if (was && was.shares === r.shares && Math.abs(was.pct - r.pct) <= PCT_EPS) continue;
+        if (!was && r.shares <= 0) continue;
+        const kind = r.shares <= 0 ? 'exit' : !was ? 'new' : classify(was, r);
+        const sym = map.s || (was && was.s) || null, nm = map.n || (was && was.n) || null;
+        if (kind) st.events += addEvents(t, [{ kind, cIsin: r.cIsin, s: sym, n: nm, shares: Math.max(0, r.shares), prev: was ? was.shares : 0, pct: kind === 'exit' ? 0 : r.pct, pctPrev: was ? was.pct : 0 }], 'changes', r.dEven || null);
+        // the snapshot follows also when nothing was traded (a capital increase), so the next comparison starts from here
+        if (r.shares <= 0) delete H.rows[r.cIsin]; else H.rows[r.cIsin] = { s: sym || r.cIsin, n: nm || '', shares: r.shares, pct: r.pct };
       }
     } catch (e) { st.err = e.message; }
     S.status.quick = st; if (!st.err) S.status.lastOk = st.at; save();
@@ -221,7 +252,7 @@ function create(opt) {
     const R = {}; for (const t of targets) { const r = S.reports[t.id]; if (r && r.latest) R[t.id] = r.latest; }
     return {
       v: 1, at: new Date(now()).toISOString(), by: opt.version || 'server',
-      note: 'فهرست سهامداران TSETMC فقط دارندگان حدود یک درصد سهام هر شرکت و بیشتر را نشان می‌دهد و مدتی بعد از معامله به‌روز می‌شود، نه لحظهٔ خرید. فهرست کامل هر صندوق ماهی یک بار در گزارش ماهانهٔ خودش می‌آید.',
+      note: 'خرید یعنی بالا رفتن درصد سهامداری با تعداد سهم بیشتر و فروش یعنی پایین آمدن آن با تعداد سهم کمتر؛ افزایش سرمایهٔ شرکت معامله حساب نمی‌شود. فهرست سهامداران TSETMC فقط دارندگان حدود یک درصد سهام هر شرکت و بیشتر را نشان می‌دهد و مدتی بعد از معامله به‌روز می‌شود، نه لحظهٔ خرید؛ خروج از فهرست یعنی فروش کامل یا رسیدن به زیر حدود یک درصد. فهرست کامل هر صندوق ماهی یک بار در گزارش ماهانهٔ خودش می‌آید.',
       targets: targets.map((t) => ({ id: t.id, label: t.label, title: t.title, site: t.site || null })),
       holdings: H, monthly: seed.monthly || {}, reports: R,
       events: S.events.slice(-150), status: S.status
@@ -237,15 +268,16 @@ function create(opt) {
     catch (e) { S.status.pubErr = e.message; save(); log('fundwatch: publish failed: ' + e.message); return false; }
   }
 
-  /* the schedule, every 30 minutes: quick check 08:30–23:30 Tehran; full scan once per trading day after 17:00 (Saturday to
-   * Wednesday); the fund sites every 3 hours; publish when something changed, and at least every 6 hours as a sign of life */
+  /* the schedule, every 30 minutes: quick check and watch scan 08:30–23:30 Tehran; full scan once per trading day after 17:00
+   * (Saturday to Wednesday); the fund sites every 3 hours; publish when something changed, and at least every 6 hours */
   async function tick() {
     if (busy) return; busy = true;
     try {
       const T = tehran(now()), work = T.dow !== 4 && T.dow !== 5;
-      if (T.min >= 510 && T.min <= 1410) await quick();
       const sc = S.status.scan, scannedToday = sc && !sc.err && tehran(Date.parse(sc.at)).ymd === T.ymd;
-      if (work && T.min >= 17 * 60 && !scannedToday) await scan();
+      const full = work && T.min >= 17 * 60 && !scannedToday;
+      if (T.min >= 510 && T.min <= 1410) { await quick(); if (!full) { const L = watchList(); if (L.length) await scan(L); } }
+      if (full) await scan();
       const rp = S.status.reports; if (!rp || now() - Date.parse(rp.at) >= 3 * 36e5) await reports();
       await publish(now() - lastPub >= 6 * 36e5);
     } catch (e) { log('fundwatch: ' + e.message); } finally { busy = false; }
@@ -253,7 +285,7 @@ function create(opt) {
   function start() { if (timer) return; setTimeout(tick, 120e3); timer = setInterval(tick, 30 * 6e4); }
   function stop() { clearInterval(timer); timer = null; }
   async function once() { await quick(); await reports(); await scan(); await publish(true); return snapshot(); }
-  return { start, stop, tick, scan, quick, reports, publish, snapshot, once, state: () => S };
+  return { start, stop, tick, scan, quick, reports, publish, snapshot, once, watchList, state: () => S };
 }
 
-module.exports = { create, norm, matcher, holderRow, rowsOf, diff, evId, parseReports, tehran, OUT_PATH, SITE_HOSTS };
+module.exports = { create, norm, matcher, holderRow, rowsOf, classify, diff, evId, parseReports, tehran, OUT_PATH, SITE_HOSTS };

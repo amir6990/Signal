@@ -8,9 +8,9 @@ const seedFile = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../hub/d
 const now = Date.parse('2026-12-24T15:00:00Z');
 const ev = (o) => Object.assign({ t: 'ahrom', src: 'scan', dEven: 20261223, seen: new Date(now - 36e5).toISOString(), cIsin: 'IRO1MSMI0007', s: 'فملی', n: 'ملی صنایع مس ایران', pct: 2.6 }, o);
 const J = Object.assign({}, seedFile, { at: new Date(now).toISOString(), events: [
-  ev({ id: 'ahrom:IRO1MSMI0007:add:500000000', kind: 'add', shares: 5e8, prev: 4e8 }),
+  ev({ id: 'ahrom:IRO1MSMI0007:add:500000000', kind: 'add', shares: 5e8, prev: 4e8, pctPrev: 2.1 }),
   ev({ id: 'moj:IRO1SSTA0007:new:2000000000', t: 'moj', kind: 'new', cIsin: 'IRO1SSTA0007', s: 'شستا', n: 'سرمایه گذاری تامین اجتماعی', shares: 2e9, prev: 0, pct: 1.1 }),
-  ev({ id: 'moj:IRO1KHAZ0007:cut:3100000000', t: 'moj', kind: 'cut', cIsin: 'IRO1KHAZ0007', s: 'وخارزم', shares: 3.1e9, prev: 3.5e9, pct: 3.9 }),
+  ev({ id: 'moj:IRO1KHAZ0007:cut:3100000000', t: 'moj', kind: 'cut', cIsin: 'IRO1KHAZ0007', s: 'وخارزم', shares: 3.1e9, prev: 3.5e9, pct: 3.9, pctPrev: 4.4 }),
   ev({ id: 'moj:r1801:report:0', t: 'moj', kind: 'report', cIsin: 'r1801', s: null, n: 'گزارش صورت وضعیت پرتفوی آذر ماه ۱۴۰۵', date: '1405/10/08', url: 'https://mojfund.ir/Download/DownloadPDFByAttachmentId?attachmentId=1801', shares: 0, prev: 0, pct: 0 }),
   ev({ id: 'ahrom:OLD:add:1', kind: 'add', seen: new Date(now - 6 * 864e5).toISOString(), shares: 1, prev: 0 })
 ] });
@@ -20,10 +20,13 @@ const E = FW.detect(J, st, now);
 const add = E.find(e => e.id === 'fw:ahrom:IRO1MSMI0007:add:500000000'), nw = E.find(e => /moj:IRO1SSTA0007/.test(e.id)), cut = E.find(e => /cut/.test(e.id)), rep = E.find(e => /report/.test(e.id));
 ok('four recent events, the six-day-old one left out', E.length === 4 && !E.some(e => /OLD/.test(e.id)), E.map(e => e.id));
 ok('a purchase is priority 1 (sent at once, also at night)', add.pri === 1 && nw.pri === 1 && SG.route({}, [add], Date.parse('2026-12-24T21:00:00Z')).now.length === 1);
-ok('a smaller stake waits for the daily digest; a monthly report goes out by day', cut.pri === 3 && rep.pri === 2);
-ok('purchase text: holder, symbol, before → after, % of the company, TSETMC date, seen time', /افزایش سهام — اهرم/.test(add.text) && /فملی/.test(add.text) && /۴۰۰ میلیون ← ۵۰۰ میلیون/.test(add.text) && /۲\.۶٪ از سهام شرکت/.test(add.text) && /تاریخ دادهٔ TSETMC/.test(add.text), add.text);
+ok('a sale (lower %) also goes out at once, also at night; a monthly report goes out by day', cut.pri === 1 && SG.route({}, [cut], Date.parse('2026-12-24T21:00:00Z')).now.length === 1 && rep.pri === 2);
+ok('sale text: the % before → after and the number of shares', /فروش — کاهش درصد سهامداری — موج/.test(cut.text) && /۴\.۴٪ ← ۳\.۹٪/.test(cut.text) && /۳٬?۵۰۰ میلیون ← ۳٬?۱۰۰ میلیون|۳,۵۰۰ میلیون ← ۳,۱۰۰ میلیون/.test(cut.text), cut.text);
+const exT = FW.text(J, ev({ t: 'prx63048', kind: 'exit', s: 'شستا', shares: 0, prev: 2e9, pct: 0, pctPrev: 1.1 }));
+ok('exit text: a sale that took the holder below about 1%, said honestly', /فروش — خروج از فهرست سهامداران عمده — سبد PRX/.test(exT) && /۱\.۱٪ ← زیر حدود ۱٪/.test(exT) && /مقدار باقی‌مانده را نشان نمی‌دهد/.test(exT), exT);
+ok('buy text: holder, symbol, % before → after, shares, TSETMC date, seen time', /خرید — افزایش درصد سهامداری — اهرم/.test(add.text) && /فملی/.test(add.text) && /۲\.۱٪ ← ۲\.۶٪/.test(add.text) && /۴۰۰ میلیون ← ۵۰۰ میلیون/.test(add.text) && /تاریخ دادهٔ TSETMC/.test(add.text), add.text);
 ok('purchase text carries the risk line and no promise', /ریسک دارد/.test(add.text) && /تضمین نمی‌کند/.test(add.text) && /نه دستور معامله/.test(add.text) && !/سود تضمینی (است|دارد)/.test(add.text));
-ok('new listing text says it entered the major-holder list', /ورود به فهرست سهامداران عمده — موج/.test(nw.text) && /شستا/.test(nw.text), nw.text);
+ok('new listing text says it is a buy that entered the major-holder list', /خرید — ورود به فهرست سهامداران عمده — موج/.test(nw.text) && /شستا/.test(nw.text) && /۱\.۱٪/.test(nw.text), nw.text);
 ok('report text has the title and the fund site link', /آذر/.test(rep.text) && /mojfund\.ir\/Download/.test(rep.text));
 // already delivered: not again
 st.sent['42|' + add.id] = now;

@@ -16,7 +16,11 @@ ok(FW.norm('۱۴۰۵/۰۹/۱۰') === '1405/09/10', 'Persian digits become Latin'
 const D = FW.diff({ A: { s: 'a', shares: 100, pct: 1.1 }, B: { s: 'b', shares: 50, pct: 1 }, C: { s: 'c', shares: 70, pct: 1.2 }, X: { s: 'x', shares: 10, pct: 1 } },
   { A: { s: 'a', shares: 150, pct: 1.6 }, B: { s: 'b', shares: 40, pct: 0.9 }, N: { s: 'n', shares: 5, pct: 1 } }, (c) => c !== 'X');
 const k = (c) => (D.find((e) => e.cIsin === c) || {}).kind;
-ok(k('A') === 'add' && k('B') === 'cut' && k('N') === 'new' && k('C') === 'exit' && !k('X'), 'diff: more shares = add, fewer = cut, new name = new, gone = exit, unread company = no event');
+ok(k('A') === 'add' && k('B') === 'cut' && k('N') === 'new' && k('C') === 'exit' && !k('X'), 'diff: higher % = buy, lower % = sale, new name = new, gone = exit, unread company = no event');
+ok(FW.classify({ shares: 100, pct: 2 }, { shares: 150, pct: 2 }) === null && FW.classify({ shares: 100, pct: 2 }, { shares: 100, pct: 1.6 }) === null,
+  'a capital increase (more shares, same %) and a share-count change (same shares, new %) are not trades');
+ok(FW.classify({ shares: 100, pct: 2 }, { shares: 100.0001, pct: 2.0004 }) === null && FW.classify({ shares: 100, pct: 2 }, { shares: 101, pct: 2.02 }) === 'add', 'a % move within TSETMC\'s rounding is not a trade; a real one is');
+ok(D.find((e) => e.cIsin === 'A').pctPrev === 1.1 && D.find((e) => e.cIsin === 'C').pctPrev === 1.2, 'each event keeps the % before and after');
 
 const html = '<table><tr><th>تاریخ</th></tr><tr><td>۱۴۰۵/۰۹/۱۰</td><td>گزارش صورت وضعیت پرتفوی آبان ماه ۱۴۰۵ صندوق</td><td><a href="/Download/DownloadPDFByAttachmentId?attachmentId=1783">دانلود</a></td></tr>' +
   '<tr><td>۱۴۰۵/۰۸/۱۳</td><td>صورت های مالی میان دوره ای</td><td><a href="/Download/DownloadPDFByAttachmentId?attachmentId=1780">دانلود</a></td></tr></table>';
@@ -69,10 +73,27 @@ const W = FW.create({ fetch, file: path.join(dir, 'state.json'), gap: 0, now: ()
   for (const c of ['35425587644337450', '41935584690956944', '23214828924506640', '11111111111111111']) fail.add(c);
   const bad = await W.scan();
   ok(bad.err && W.state().holdings.ahrom.rows['IRO1MSMI0007'].shares === 5e8, 'a scan that could not read most names changes nothing');
+  // the 30-minute watch scan: only the companies where a holder is listed; a mid-day sale and a capital increase
+  fail.clear(); holders['41935584690956944'] = [row(MOJ, 'IRO1KHAZ0007', 2.6e9, 3.3)]; holders['35425587644337450'][0] = row(AHROM, 'IRO1MSMI0007', 6e8, 2.6);
+  const L = W.watchList();
+  ok(L.length === 3 && L.some((u) => u.s === 'فملی') && L.some((u) => u.s === 'شستا') && !L.some((u) => u.s === 'الف'), 'watch list: only the companies where a holder is listed');
+  const n0 = W.state().events.length; await W.scan(L);
+  const sale = W.state().events.slice(n0).find((e) => e.kind === 'cut' && e.s === 'وخارزم');
+  ok(sale && sale.pctPrev === 3.9 && sale.pct === 3.3 && sale.src === 'watch' && W.state().events.slice(n0).length === 1, 'watch scan: Moj\'s % in وخارزم fell = one sale event; Ahrom\'s capital increase in فملی is no event');
+  ok(W.state().holdings.ahrom.rows['IRO1MSMI0007'].shares === 6e8 && W.state().holdings.moj.rows['IRO1SSTA0007'], 'the snapshot follows the capital increase and keeps the names not in the list');
+  // the quick check reports a holder that left the list
+  changes = [row(MOJ, 'IRO1SSTA0007', 0, 0, { dEven: 20261225, change: 3 })];
+  const n1 = W.state().events.length; await W.quick();
+  const ex = W.state().events.slice(n1)[0];
+  ok(ex && ex.kind === 'exit' && ex.s === 'شستا' && ex.pctPrev === 1.1 && !W.state().holdings.moj.rows['IRO1SSTA0007'], 'quick check: a holder that left the list is a sale (exit), with the % it had');
+  // the schedule: at 10:00 Tehran on a trading day one tick runs the quick check and the watch scan, not the full scan
+  fail.clear(); changes = []; clock = Date.parse('2026-12-27T06:30:00Z');   // Sunday 10:00 Tehran
+  const fullBefore = W.state().status.scan.at; await W.tick();
+  ok(W.state().status.quick.at === new Date(clock).toISOString() && W.state().status.watch.at === new Date(clock).toISOString() && W.state().status.scan.at === fullBefore, 'every 30 minutes in the day: quick check and watch scan; the full scan waits for 17:00');
   // the published file
   await W.publish(true);
   const P = pubs[pubs.length - 1];
-  ok(P.p === 'hub/data/fundwatch.json' && P.j.targets.length === 3 && P.j.holdings.ahrom.rows[0].s === 'فملی' && P.j.monthly.moj.rows.length === 24 && P.j.events.length >= 4 && !/token/i.test(JSON.stringify(P.j)), 'published file: targets, holdings, monthly lists, events; nothing secret');
+  ok(P.p === 'hub/data/fundwatch.json' && P.j.targets.length === 3 && P.j.holdings.ahrom.rows[0].s === 'فملی' && P.j.monthly.moj.rows.length === 24 && P.j.events.length >= 6 && !/token/i.test(JSON.stringify(P.j)), 'published file: targets, holdings, monthly lists, events; nothing secret');
   ok(!(await W.publish(false)), 'an unchanged file is not published again');
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('\nfund watch: ' + n + ' checks passed');
