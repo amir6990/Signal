@@ -1,19 +1,50 @@
 {
  "version": 1,
- "at": "2026-12-24T22:05:43.812Z",
- "ok": false,
- "deskAsOf": "2026-12-20",
- "run": "https://github.com/amir6990/Signal/actions/runs/51674363961",
+ "at": "2026-12-25T12:46:05.790Z",
+ "ok": true,
+ "deskAsOf": "2026-12-21",
+ "run": "https://github.com/amir6990/Signal/actions/runs/51784849747",
  "checks": [
   {
-   "ok": false,
-   "code": "missing-session",
-   "why": "TSETMC reports session 20261221 but no rows after 20261220 arrived"
+   "ok": true,
+   "code": "ok",
+   "why": "appended sessions [20261221]; TSETMC session 20261222 not yet in the daily lists",
+   "new": [
+    20261221
+   ],
+   "names": [
+    792
+   ],
+   "usual": 782.5,
+   "behind": {
+    "session": 20261222,
+    "through": 20261221,
+    "why": "TSETMC had not yet published the daily rows of session 20261222 when the file was read (2026-12-25T12:10:35.543Z); published through 20261221"
+   }
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "live champion c1-20261214: 37 refits, 18 probability maps"
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "desk 2026-12-21: 418 items, 417 log rows added",
+   "kinds": {
+    "buy": 157,
+    "alloc": 1,
+    "sq": 37,
+    "bq": 223
+   }
   }
  ],
  "source": "altis-relay",
- "relayReadAt": "2026-12-21T10:32:07.406Z",
- "code": "missing-session",
- "why": "TSETMC reports session 20261221 but no rows after 20261220 arrived",
- "fa": "میز اقدام امروز منتشر نشد: جلسهٔ تازه اعلام شد ولی قیمت‌هایش نرسید. میز قبلی (2026-12-20) سر جایش است. دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند."
+ "relayReadAt": "2026-12-25T12:10:35.543Z",
+ "behind": {
+  "session": 20261222,
+  "through": 20261221,
+  "why": "TSETMC had not yet published the daily rows of session 20261222 when the file was read (2026-12-25T12:10:35.543Z); published through 20261221"
+ },
+ "fa": "میز با دادهٔ جلسهٔ 2026/12/21 منتشر شد. قیمت‌های پایانی جلسهٔ 2026/12/22 هنگام خواندن در TSETMC منتشر نشده بود؛ اجرای بعدی آن را اضافه می‌کند."
 }
