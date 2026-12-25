@@ -98,7 +98,7 @@
   function routeCard(r) {
     const off = !avail(r);
     return `<a class="card rc f-${r.fam} ${off ? 'off' : ''}" href="#r-${r.id}">
-      <div class="row"><h3 style="margin:0">${esc(r.name)}</h3><span class="tag f-${r.fam}">${C.FAM[r.fam].n.split(' ').slice(0, 2).join(' ')}</span></div>
+      <div class="row"><h3 style="margin:0">${esc(r.name)}</h3><span class="tag f-${r.fam}">${C.FAM[r.fam].s}</span></div>
       <p>${esc(r.one)}</p>
       <div class="meta"><span>پول تازه: ${esc(r.newCash.split('؛')[0])}</span><span>حق تقدم: ${esc(r.rights.split('؛')[0])}</span>${off ? '<span>برای این نوع شرکت نیست</span>' : ''}</div>
     </a>`;
