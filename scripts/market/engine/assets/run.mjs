@@ -5,13 +5,14 @@
 //            whole class; that year is then traded with it. The years are joined into one out-of-sample record.
 //   gate     the class may give signals only when that record passes every line of GATE below. The lines were written down before the
 //            out-of-sample years were looked at and are not to be moved to let a signal through.
-//   dates    that verdict is given only on the fixed days of PLAN (the launch, then the end of every quarter) and stands until the next one.
-//            Asking every day until the answer is yes would let a class through by luck: a 5% line asked daily for five years is an 11-12%
-//            line. GATE.p is therefore the line at which luck passes at any of the planned dates in at most PLAN.alpha of cases.
+//   watch    the verdict is given again with every new close, in both directions: a class can pass on any day, and one that passed is dropped the
+//            day a line breaks. Asking every day has a price: over five years luck crosses a 5% line on some day in 12% of cases. GATE.p is
+//            therefore the line that luck crosses on any day of PLAN in at most PLAN.alpha of cases. Each day's figures and every change of
+//            verdict are kept (mon, log), so the page can show where a class stands.
 //   asset    and only for an asset whose own trades in that record are enough and positive at double cost.
 // A signal is an order for the rule's own entry only: the rule has just switched on (or off) in the last FRESH closes. A rule that has been
 // in for weeks is not a new buy. Whatever fails is published with its numbers, so the page can say why an asset has no signal.
-// Entries and exits of a class that has passed are still read every day.
+// An asset that was given as a buy keeps its exit: the sell order comes when the rule switches off, also if its class has lost its pass since.
 // Data: ref.json (TGJU), hub/data/tgju.json (world silver, BTC, ETH), crypto-hist.json (long crypto history). No network.
 // Usage: node scripts/market/engine/assets/run.mjs [--out file] [--now ms]
 import fs from 'node:fs';
@@ -20,9 +21,9 @@ import { fileURLToPath } from 'node:url';
 import * as K from './rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-/** verdict days: the launch and every quarter end up to `last`; a new plan has to be written after that */
-export const PLAN = { v: 1, first: 20261224, last: 20311231, looks: 21, alpha: 0.05 };
-export const GATE = { n: 30, pf: 1.3, years: 0.6, p: 0.02, pKeep: 0.05, ownN: 8 }; // pKeep: a class that already passed is dropped above it (or on any other line)
+/** the watch: every day from the launch to `last`; a new plan has to be written after that */
+export const PLAN = { v: 2, first: 20261224, last: 20311231, every: 'day', alpha: 0.05 };
+export const GATE = { n: 30, pf: 1.3, years: 0.6, p: 0.015, pKeep: 0.05, ownN: 8 }; // pKeep: a class that already passed is dropped above it (or on any other line)
 const FRESH = 3;
 export const CLASSES = {
   gold: { fa: 'طلا و سکه', rt: 0.02, yr: 290, from: 2017, age: 5, list: [['gold18', 'g:geram18', 'طلای ۱۸ عیار', 1, 0.75], ['g:geram24', 'g:geram24', 'طلای ۲۴ عیار', 1, 0.9999], ['g:mesghal', 'g:mesghal', 'مثقال طلا', 4.3318, 0.705], ['g:sekee', 'g:sekee', 'سکهٔ امامی', 8.133, 0.9], ['g:sekeb', 'g:sekeb', 'سکهٔ بهار آزادی', 8.133, 0.9], ['g:nim', 'g:nim', 'نیم‌سکه', 4.0665, 0.9], ['g:rob', 'g:rob', 'ربع‌سکه', 2.0332, 0.9], ['g:gerami', 'g:gerami', 'سکهٔ گرمی', 1.01, 0.9]] },
@@ -53,11 +54,6 @@ export function premium(rows, ons, usd, g, pu) {
   let i = -1, j = -1; return rows.map(([d, c]) => { while (i + 1 < ons.length && ons[i + 1][0] <= d) i++; while (j + 1 < usd.length && usd[j + 1][0] <= d) j++; return i < 0 || j < 0 ? NaN : Math.log(c / (ons[i][1] / 31.1035 * g * pu * usd[j][1])); });
 }
 
-/* ---------- the verdict days ---------- */
-export function lookDays() { const L = [PLAN.first]; for (let y = Math.floor(PLAN.first / 1e4); y * 1e4 < PLAN.last; y++) for (const q of [331, 630, 930, 1231]) { const d = y * 1e4 + q; if (d > PLAN.first + 14 && d <= PLAN.last) L.push(d); } return L; }
-/** the last verdict day whose closes are in (three days are left for late prices); null once the plan has run out */
-export function lookOf(now) { const t = dayOf(now - 3 * 864e5), L = lookDays().filter((d, i) => !i || d <= t); return now - ymdMs(PLAN.last) > 100 * 864e5 ? null : L[L.length - 1]; }
-
 /* ---------- one class ---------- */
 /** the walk-forward choice: each year's rule from the data before it, and the positions that follow */
 export function choose(id, S, now) {
@@ -76,7 +72,7 @@ export function choose(id, S, now) {
   return { C, keys, Y, cl, runs, names, sel, wf, ruleAge, rule: sel[Y] };
 }
 /** the verdict on that record with the closes up to the day `look` */
-export function testClass(id, S0, look, prevPassed) {
+export function testClass(id, S0, look, prevPassed, lite) {
   const S = {}; for (const k of Object.keys(S0)) S[k] = S0[k].filter((r) => r[0] <= look);
   const { C, keys, Y, runs, names, sel, wf } = choose(id, S, ymdMs(look));
   const W = keys.map((k, i) => K.run(S[k], wf[i], C.rt)), a = C.from * 1e4, z = 99999999;
@@ -87,7 +83,7 @@ export function testClass(id, S0, look, prevPassed) {
   if (!(T.n >= GATE.n)) fails.push('n'); if (!(T.avg > 0)) fails.push('avg'); else if (!(T.c2 > 0)) fails.push('c2'); if (!(T.pf >= GATE.pf || T.pf === null)) fails.push('pf');
   if (ys.filter((v) => v > 1).length / ys.length < GATE.years) fails.push('years'); if (!(last2 > 0)) fails.push('recent');
   if (!(M.s.s.dd >= M.s.b.dd)) fails.push('dd'); if (!(p <= (prevPassed ? GATE.pKeep : GATE.p))) fails.push('p');
-  const rows = names.map((r) => { const x = rec(runs[r], a); return { r, n: x.T.n, hit: r4(x.T.hit), avg: r4(x.T.avg), c2: r4(x.T.c2), pf: r4(x.T.pf), ann: r4(x.s.s.ann), dd: r4(x.s.s.dd), p: r4(K.shiftTest(runs[r], C.rt, a, z).p) }; });
+  const rows = lite ? null : names.map((r) => { const x = rec(runs[r], a); return { r, n: x.T.n, hit: r4(x.T.hit), avg: r4(x.T.avg), c2: r4(x.T.c2), pf: r4(x.T.pf), ann: r4(x.s.s.ann), dd: r4(x.s.s.dd), p: r4(K.shiftTest(runs[r], C.rt, a, z).p) }; });
   const own = {}; keys.forEach((k, i) => { const t = K.trStats(W[i].tr.filter((q) => q.d >= a), C.rt); own[k] = { n: t.n, hit: r4(t.hit), avg: r4(t.avg), c2: r4(t.c2), ok: t.n >= GATE.ownN && t.c2 > 0 }; });
   return { look, passed: !fails.length, fails, own, tested: sel[Y], rows, series: keys.length,
     rec: { from: C.from, to: S[keys[0]][S[keys[0]].length - 1][0], n: T.n, hit: r4(T.hit), avg: r4(T.avg), c2: r4(T.c2), pf: r4(T.pf), q10: r4(T.q10), med: r4(T.med), q90: r4(T.q90), days: T.days ? Math.round(T.days) : null, win: r4(T.win), loss: r4(T.loss), ypos: ys.filter((v) => v > 1).length, yn: ys.length, last2: r4(last2), ann: r4(M.s.s.ann), dd: r4(M.s.s.dd), hold: r4(M.s.b.ann), holdDd: r4(M.s.b.dd), exp: r4(M.s.exp), p: r4(p) } };
@@ -101,22 +97,37 @@ export function exitLevel(rule, c, need) {
 }
 
 /* ---------- the published file ---------- */
-export function build({ ref, store, hist, prev, now }) {
-  const S = loadSeries({ ref, store, hist, now }), look = lookOf(now), next = lookDays().find((d) => d > (look || 0)), id0 = JSON.stringify([PLAN, GATE]);
-  const out = { v: 2, builtAt: new Date(now).toISOString(), plan: PLAN, gate: GATE, fresh: FRESH, look, next: look ? next || null : null, rules: {}, cls: {}, assets: [] };
-  const same = !!(prev && JSON.stringify([prev.plan, prev.gate]) === id0); // a verdict given under these very lines stands until the next date
+const LINES = 7; // the lines of the gate: trades, average (also at double cost), gains to losses, years, last two years, drawdown, chance
+export function build({ ref, store, hist, prev, now, back }) {
+  const S = loadSeries({ ref, store, hist, now }), over = now > ymdMs(PLAN.last) + 2 * 864e5, was = new Map(((prev && prev.assets) || []).map((a) => [a.key, a]));
+  const out = { v: 3, builtAt: new Date(now).toISOString(), plan: PLAN, gate: GATE, fresh: FRESH, rules: {}, cls: {}, assets: [] };
+  const same = !!(prev && JSON.stringify([prev.plan, prev.gate]) === JSON.stringify([PLAN, GATE])); // only a verdict given under these very lines counts as «already passed»
   for (const r of Object.keys(K.RULES)) out.rules[r] = K.RULES[r].fa;
   for (const id of Object.keys(CLASSES)) {
-    const C = CLASSES[id], old = same && prev.cls && prev.cls[id]; let X, V;
-    try { X = choose(id, S, now); V = old && old.v && old.v.look === look ? old.v : look ? testClass(id, S, look, !!(old && old.passed)) : { look: null, passed: false, fails: ['plan'], own: {} }; } catch (e) { out.cls[id] = { fa: C.fa, passed: false, fails: ['error'], error: String(e.message || e).slice(0, 160) }; continue; }
-    out.cls[id] = { fa: C.fa, passed: V.passed, fails: V.fails, rule: X.rule, sel: X.sel, cost: C.rt, v: V };
+    const C = CLASSES[id], old = (same && prev.cls && prev.cls[id]) || {}, mon = (old.mon || []).slice(), log = (old.log || []).slice(); let X, V;
+    try {
+      X = choose(id, S, now); const look = Math.max(...C.list.map(([k]) => (S[k] && S[k].length ? S[k][S[k].length - 1][0] : 0)));
+      V = over ? { look, passed: false, fails: ['plan'], own: {} } : testClass(id, S, look, !!old.passed);
+      if (!over) {
+        if (!mon.length && back) for (let q = 12; q >= 1; q--) { const d = dayOf(ymdMs(look) - q * 30 * 864e5), B = testClass(id, S, d, false, true); mon.push([d, B.rec.p, LINES - B.fails.length, null]); } // readings from before the watch: figures only, no verdict
+        const m = [look, V.rec.p, LINES - V.fails.length, V.passed ? 1 : 0], e = mon[mon.length - 1]; if (e && e[0] >= look) mon[mon.length - 1] = m; else mon.push(m);
+      }
+      if (old.v && !!old.passed !== V.passed) log.push({ d: look, to: V.passed ? 1 : 0, why: V.fails });
+    } catch (e) { // keep what is known: a buy that was given must not lose its exit over one failed run
+      out.cls[id] = { fa: C.fa, passed: !!old.passed, fails: ['error'], error: String(e.message || e).slice(0, 160), v: old.v, mon, log };
+      C.list.forEach(([, key, sym]) => { const a = Object.assign({ key, sym, cls: id }, was.get(key), { no: ['data'] }); delete a.sig; out.assets.push(a); }); continue;
+    }
+    out.cls[id] = { fa: C.fa, passed: V.passed, fails: V.fails, rule: X.rule, sel: X.sel, cost: C.rt, v: V, mon: mon.slice(-400), log: log.slice(-40) };
     C.list.forEach(([k, key, sym]) => {
-      const i = X.keys.indexOf(k); if (i < 0) { out.assets.push({ key, sym, cls: id, no: ['data'] }); return; }
+      const i = X.keys.indexOf(k); if (i < 0) { const a = Object.assign({ key, sym, cls: id }, was.get(key), { no: ['data'] }); delete a.sig; out.assets.push(a); return; }
       const R = S[k], c = X.cl[i], n = c.length, w = X.wf[i], st = w[n - 1]; let b = n - 1; while (b > 0 && w[b - 1] === st) b--;
       const o = { key, sym, cls: id, d: R[n - 1][0], px: rp(c[n - 1]), chg20: n > 20 ? r4(c[n - 1] / c[n - 21] - 1) : null, on: st, since: R[b][0], sincePx: rp(c[b]), age: n - 1 - b, own: V.own[k] || { n: 0, ok: false }, no: [], h: { d: R.slice(-130).map((r) => r[0]), c: c.slice(-130).map(rp) } };
       const late = (now - ymdMs(o.d)) / 864e5 > C.age + 1; if (late) o.no.push('stale'); if (!V.passed) o.no.push('gate'); else if (!o.own.ok) o.no.push('own');
       const e = st ? exitLevel(X.rule, c, K.RULES[X.rule].need) : null; if (e) o.exit = { x: rp(e.x), days: e.days };
-      if (!o.no.length) {
+      // a buy given earlier: kept while the rule stays in, closed with a sell order when it switches off, whatever the class's verdict is by then
+      const pr = was.get(key), b0 = pr && (pr.bought || (pr.sig && pr.sig.side === 'buy' ? pr.since : null)); if (b0 && (st ? o.since <= b0 : o.age < FRESH)) o.bought = b0;
+      if (o.bought && !st && !late) { o.sig = { side: 'sell' }; o.no = []; }
+      if (!o.no.length && !o.sig) {
         if (o.age < FRESH && st && X.ruleAge[i] < FRESH) {
           // the entry range: the test fills at the next close and stays positive at double cost, so paying up to one extra round-trip cost is covered by it
           const lo = Math.max(o.sincePx * (1 - C.rt), e && e.x < o.sincePx ? e.x : 0), hi = o.sincePx * (1 + C.rt), tg = K.RULES[X.rule].f(c, null).tg, t1 = tg && tg[n - 1];
@@ -132,7 +143,7 @@ export function build({ ref, store, hist, prev, now }) {
 function main() {
   const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; }, rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { return null; } };
   const OUT = path.resolve(arg('--out', path.join(ROOT, 'market/data/engine/assetsig.json'))); let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch { /* first run */ }
-  const j = build({ ref: rd('market/data/engine/ref.json'), store: rd('hub/data/tgju.json'), hist: rd('market/data/engine/crypto-hist.json'), prev, now: Number(arg('--now', Date.now())) });
+  const j = build({ ref: rd('market/data/engine/ref.json'), store: rd('hub/data/tgju.json'), hist: rd('market/data/engine/crypto-hist.json'), prev, now: Number(arg('--now', Date.now())), back: true });
   if (prev && JSON.stringify(Object.assign({}, prev, { builtAt: 0 })) === JSON.stringify(Object.assign({}, j, { builtAt: 0 }))) { console.log('assetsig.json unchanged'); return; }
   fs.writeFileSync(OUT, JSON.stringify(j));
   for (const [k, c] of Object.entries(j.cls)) console.log(k, c.passed ? 'PASSED' : 'failed (' + c.fails.join(',') + ')', c.rule, JSON.stringify((c.v || {}).rec));

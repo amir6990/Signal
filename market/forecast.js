@@ -32,7 +32,7 @@
     if (F && !force && Date.now() - Ft < 120000) return Promise.resolve(F);
     if (Fload) return Fload;
     // the gold, currency and crypto signals are a file of their own (engine/assetsig.json); without it the rest of the page still opens
-    Fload = Promise.all([M.get('forecast.json'), M.get('engine/assetsig.json').catch(function () { return null; })]).then(function (a) { var j = a[0], A = a[1]; if (A && A.cls && A.assets) { Object.keys(A.cls).forEach(function (k) { var c = A.cls[k], v = c.v || {}; c.rec = v.rec; c.rows = v.rows; c.series = v.series; }); j.assets = { at: A.builtAt, gate: A.gate || {}, look: A.look, next: A.next, rules: A.rules || {}, cls: A.cls, list: A.assets }; } F = j; Ft = Date.now(); Fload = null; return j; }, function (e) { Fload = null; throw e; });
+    Fload = Promise.all([M.get('forecast.json'), M.get('engine/assetsig.json').catch(function () { return null; })]).then(function (a) { var j = a[0], A = a[1]; if (A && A.cls && A.assets) { Object.keys(A.cls).forEach(function (k) { var c = A.cls[k], v = c.v || {}; c.rec = v.rec; c.rows = v.rows; c.series = v.series; }); j.assets = { at: A.builtAt, gate: A.gate || {}, until: (A.plan || {}).last, rules: A.rules || {}, cls: A.cls, list: A.assets }; } F = j; Ft = Date.now(); Fload = null; return j; }, function (e) { Fload = null; throw e; });
     return Fload;
   }
   // Codal: what the desktop app in Iran read (published copy, and the app's own reader when the page runs inside it)
@@ -390,7 +390,7 @@
       recent: ['قاعده‌اش در سال جاری و سال قبل میلادی زیان داده است (' + pct(R.last2, 0) + ')', 'نتیجهٔ سال جاری و سال قبل میلادی با هم ' + pct(R.last2, 1) + ' بود؛ قاعده‌ای که تازگی زیان داده سیگنال نمی‌دهد.'],
       years: ['قاعده‌اش فقط در ' + fa(R.ypos) + ' سال از ' + fa(R.yn) + ' سال سود داد', 'در ' + fa(R.ypos) + ' سال از ' + fa(R.yn) + ' سال مثبت بود؛ حد قبولی ' + P(G.years) + ' سال‌هاست.'],
       avg: ['قاعده‌اش پس از هزینه سود نداد', 'میانگین معامله‌ها پس از هزینه مثبت نبود.'], c2: ['قاعده‌اش با هزینهٔ دو برابر سود نداد', 'با هزینهٔ دو برابر، میانگین معامله‌ها مثبت نماند.'],
-      pf: ['سودهای قاعده‌اش به‌اندازهٔ کافی از زیان‌ها بیشتر نبود', 'نسبت جمع سودها به جمع زیان‌ها ' + num(R.pf, 2) + ' بود؛ حد قبولی ' + num(G.pf, 1) + ' است.'], n: ['معاملهٔ آزمون کم است', 'فقط ' + fa(R.n) + ' معامله در آزمون بود؛ حد قبولی ' + fa(G.n) + ' است.'], plan: ['برنامهٔ آزمون این گروه تمام شده و باید تازه شود', 'تاریخ‌های آزمون این گروه تمام شده است؛ تا نوشتن برنامهٔ تازه سیگنالی نمی‌آید.'], error: ['آزمون اجرا نشد', 'آزمون این گروه این بار اجرا نشد.'] };
+      pf: ['سودهای قاعده‌اش به‌اندازهٔ کافی از زیان‌ها بیشتر نبود', 'نسبت جمع سودها به جمع زیان‌ها ' + num(R.pf, 2) + ' بود؛ حد قبولی ' + num(G.pf, 1) + ' است.'], n: ['معاملهٔ آزمون کم است', 'فقط ' + fa(R.n) + ' معامله در آزمون بود؛ حد قبولی ' + fa(G.n) + ' است.'], plan: ['دورهٔ پایش این گروه تمام شده و باید تازه شود', 'دورهٔ پایش این گروه تمام شده است؛ تا نوشتن دورهٔ تازه سیگنالی نمی‌آید.'], error: ['آزمون اجرا نشد', 'آزمون این گروه این بار اجرا نشد.'] };
     var x = T[k] || ['آزمون را نگذراند', 'آزمون را نگذراند.']; return x[full ? 1 : 0];
   }
   function astPx(a) { return a.px == null ? '' : b(num(a.px, a.px < 1000 ? 2 : 0)) + ' <span class="dim">' + (/^x:|^g:ons$/.test(a.key) ? 'دلار' : 'ریال') + ' · ' + jdt(a.d) + '</span>'; }
@@ -413,9 +413,27 @@
     if (f.length) L.push('<b>چرا سیگنال ندارد:</b> ' + f.map(function (k) { return astFail(k, c, true); }).join(' ')); else L.push('<b>چرا سیگنال ندارد:</b> ' + esc(astWhy(a)) + '.');
     if (c.rec) L.push(astTest(c));
     if (c.rule && a.since) L.push('<b>وضعیت قاعدهٔ برتر این گروه (' + esc(astRule(c)) + '):</b> ' + (a.on ? 'از ' + jdt(a.since) + ' در روند صعودی، از قیمت ' + b(num(a.sincePx)) + '.' + (a.exit ? ' با ' + (a.exit.days > 1 ? fa(a.exit.days) + ' قیمت پایانی پیاپی' : 'یک قیمت پایانی') + ' در ' + b(num(a.exit.x)) + ' یا پایین‌تر، روند خاموش می‌شود.' : '') : 'از ' + jdt(a.since) + ' بیرون از بازار.') + (f.length ? ' این وضعیت سیگنال نیست، چون آزمون قبول نشده است.' : ''));
-    L.push('<b>کی سیگنال می‌آید:</b> گروه فقط در تاریخ‌های ازپیش‌تعیین‌شده، پایان هر فصل میلادی، دوباره آزموده می‌شود' + (F.assets.next ? '؛ نوبت بعد ' + jdt(F.assets.next) + ' است' : '') + '. اگر گروه قبول شده باشد، روشن شدن قاعده هر روز دیده می‌شود و دستور با بازهٔ ورود، حد خروج و افق همین‌جا می‌آید.');
+if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.bought) + ' هنوز باز است؛ خروج با خاموش شدن همان قاعده است و سیگنال فروش همین‌جا می‌آید، حتی اگر گروه دیگر قبول نباشد.');
+    L.push('<b>کی سیگنال می‌آید:</b> گروه با هر قیمت پایانی تازه دوباره سنجیده می‌شود و هر روز ممکن است قبول یا رد شود. وقتی همهٔ شرط‌ها قبول باشد و قاعده تازه روشن شود، دستور با بازهٔ ورود، حد خروج و افق همین‌جا می‌آید.');
     var ov = { base: null, px: 0, h: 0, fan: [], lines: a.on && a.exit && a.exit.x < a.px * 0.999 ? [{ y: a.exit.x, cls: 'sl', t: 'خاموشی روند' }] : [] };
-    return panel(a.key, '', ov, L);
+    return panel(a.key, '', ov, L) + astWatch(c);
+  }
+  // where a class stands now, line by line, with how it got there: every new close is a new reading
+  function astLines(c) {
+    var R = c.rec || {}, G = F.assets.gate, f = c.fails || [], P = function (v, d) { return pct(v, d || 0, false); }, no = function (k) { return f.indexOf(k) >= 0; };
+    return [['احتمال شانسی بودن', P(R.p, 1), 'حداکثر ' + P(c.passed ? G.pKeep : G.p, 1), no('p')], ['بیشترین افت', P(Math.abs(R.dd), 1), 'حداکثر ' + P(Math.abs(R.holdDd), 1) + ' (نگه‌داشتن خود دارایی)', no('dd')],
+      ['سال جاری و سال قبل میلادی', pct(R.last2, 1), 'مثبت', no('recent')], ['سال‌های مثبت', fa(R.ypos) + ' از ' + fa(R.yn), 'دست‌کم ' + P(G.years) + ' سال‌ها', no('years')],
+      ['جمع سود به جمع زیان', num(R.pf, 1), 'دست‌کم ' + num(G.pf, 1), no('pf')], ['میانگین معامله با هزینهٔ دو برابر', pct(R.c2, 1), 'مثبت', no('c2') || no('avg')], ['تعداد معامله', fa(R.n), 'دست‌کم ' + fa(G.n), no('n')]];
+  }
+  function astNow(c) { var m = (c.mon || [])[(c.mon || []).length - 1]; return m ? 'سنجش ' + jdt(m[0]) + ': ' + fa(m[2]) + ' شرط از ۷ قبول' : ''; }
+  function astChange(x) { return jdt(x.d) + ': ' + (x.to ? '<span class="good">قبول شد</span>' : '<span class="crit">رد شد</span>' + (x.why && x.why.length ? ' (' + x.why.map(function (k) { return { p: 'احتمال شانس', dd: 'افت', recent: 'دو سال اخیر', years: 'سال‌های مثبت', pf: 'سود به زیان', avg: 'میانگین', c2: 'هزینهٔ دو برابر', n: 'تعداد معامله', plan: 'پایان دوره' }[k] || k; }).join('، ') + ')' : '')); }
+  function astWatch(c) {
+    if (!c.rec || (c.fails || []).indexOf('plan') >= 0) return '';
+    var M = c.mon || [], n = M.length, last = M[n - 1], g = c.log || [], back = function (days) { var t = J && last ? J.gd(last[0]) - days : null, i; if (t == null) return null; for (i = n - 1; i >= 0; i--) if (J.gd(M[i][0]) <= t) return M[i]; return null; };
+    var tr = [[180, '۶ ماه پیش'], [90, '۳ ماه پیش'], [30, 'یک ماه پیش']].map(function (x) { var m = back(x[0]); return m ? x[1] + ' ' + pct(m[1], 1, false) : ''; }).filter(Boolean);
+    return '<h3 class="fch">پایش گروه «' + esc(c.fa) + '» · ' + astNow(c) + '</h3>' +
+      tbl([{ h: 'شرط', f: function (r) { return r[0]; } }, { h: 'اکنون', l: 1, f: function (r) { return b(r[1]); } }, { h: 'حد قبولی', f: function (r) { return '<span class="fcw">' + r[2] + '</span>'; } }, { h: '', f: function (r) { return r[3] ? '<span class="crit">رد</span>' : '<span class="good">قبول</span>'; } }], astLines(c)) +
+      (tr.length ? '<p class="dim">احتمال شانسی بودن: ' + tr.join(' · ') + ' · اکنون ' + pct(last[1], 1, false) + '</p>' : '') + (g.length ? '<p><b>تغییر وضعیت:</b> ' + g.slice(-5).reverse().map(astChange).join(' · ') + '</p>' : '');
   }
   // valid buys as orders, in the shape the order table and the Excel file read
   function astOrders() {
@@ -434,7 +452,7 @@
     L.forEach(function (a) { if (ids.indexOf(a.cls) < 0) ids.push(a.cls); });
     ids.forEach(function (k) {
       var G = L.filter(function (a) { return a.cls === k; }), w = G.map(astWhy), one = w.every(function (x) { return x === w[0]; });
-      h += '<tr class="astg"><td colspan="3"><b>' + esc(astCls(G[0]).fa || '') + '</b>' + (one ? '<br><span class="muted">' + esc(w[0]) + '</span>' : '') + '</td></tr>';
+      h += '<tr class="astg"><td colspan="3"><b>' + esc(astCls(G[0]).fa || '') + '</b>' + (one ? '<br><span class="muted">' + esc(w[0]) + '</span>' : '') + '<br><span class="dim">' + astNow(astCls(G[0])) + ((astCls(G[0]).log || []).length ? ' · ' + astChange(astCls(G[0]).log[astCls(G[0]).log.length - 1]) : '') + '</span></td></tr>';
       G.forEach(function (a, n) {
         var o = S.open['a' + a.key];
         h += '<tr class="clk' + (o ? ' on' : '') + '" data-fc="open" data-k="a' + esc(a.key) + '"><td><span class="sym">' + esc(a.sym) + '</span>' + (one ? '' : '<span class="sn">' + esc(w[n]) + '</span>') + '</td><td>' + astPx(a) + '</td><td><span class="muted">ندارد</span></td></tr>' +
@@ -448,12 +466,12 @@
     var ids = Object.keys(A.cls), rows = [];
     ids.forEach(function (k) { (A.cls[k].rows || []).forEach(function (r) { rows.push(Object.assign({ c: A.cls[k] }, r)); }); });
     return '<p>برای هر گروه، اول هر سال قاعده‌ای که تا آن روز بهترین نسبت بازده به نوسان را داشته انتخاب و همان سال با آن معامله شده است؛ پس نتیجهٔ هر سال روی داده‌ای است که قاعده ندیده بود. خرید و فروش در قیمت پایانی روز بعد و پس از هزینه است. فقط خرید و خروج آزموده شده، نه فروش تعهدی.</p>' +
-      '<p>قبول یا رد هر گروه فقط در پایان هر فصل میلادی اعلام می‌شود' + (A.next ? ' (نوبت بعد ' + jdt(A.next) + ')' : '') + '. اگر هر روز دوباره آزموده می‌شد، دیر یا زود یکی به شانس قبول می‌شد؛ برای همین حد شانس هم با تعداد نوبت‌ها سخت‌تر شده و ' + pct((A.gate || {}).p, 1, false) + ' است.</p>' +
+      '<p>هر گروه با هر قیمت پایانی تازه دوباره سنجیده می‌شود؛ هر روز ممکن است قبول شود و گروه قبول‌شده هم با شکستن هر شرط رد می‌شود. چون هر سنجش تازه یک فرصت دیگر برای شانس است، حد شانس برای پایش هرروزه سخت‌تر شده و ' + pct(A.gate.p, 1, false) + ' است.</p>' +
       tbl([{ h: 'گروه', f: function (k) { return esc(A.cls[k].fa); } }, { h: 'نتیجه', f: function (k) { return A.cls[k].passed ? '<span class="good">قبول</span>' : '<span class="crit">رد</span>'; } },
         { h: 'دلیل', f: function (k) { var c = A.cls[k]; return '<span class="fcw">' + (c.fails || []).map(function (x) { return esc(astFail(x, c)); }).join('؛ ') + '</span>'; } },
         { h: 'قاعدهٔ امسال', f: function (k) { return '<span class="fcw">' + esc(astRule(A.cls[k])) + '</span>'; } }, { h: 'معامله', l: 1, f: function (k) { return b(fa((A.cls[k].rec || {}).n)); } },
         { h: 'سودده', l: 1, f: function (k) { return b(pct((A.cls[k].rec || {}).hit, 0, false)); } }, { h: 'سالانهٔ قاعده', l: 1, f: function (k) { return b(pct((A.cls[k].rec || {}).ann, 0)); } }, { h: 'سالانهٔ نگه‌داری', l: 1, f: function (k) { return b(pct((A.cls[k].rec || {}).hold, 0)); } },
-        { h: 'افت قاعده', l: 1, f: function (k) { return b(pct((A.cls[k].rec || {}).dd, 0)); } }, { h: 'افت نگه‌داری', l: 1, f: function (k) { return b(pct((A.cls[k].rec || {}).holdDd, 0)); } }], ids) +
+        { h: 'افت قاعده', l: 1, f: function (k) { return b(pct((A.cls[k].rec || {}).dd, 0)); } }, { h: 'افت نگه‌داری', l: 1, f: function (k) { return b(pct((A.cls[k].rec || {}).holdDd, 0)); } }], ids) + ids.map(function (k) { return astWatch(A.cls[k]); }).join('') +
       '<h3 class="fch">همهٔ قاعده‌های آزموده‌شده</h3><p class="dim">هر قاعده به‌تنهایی در همان دوره. انتخاب بهترین ردیف این جدول، انتخاب بعد از دیدن جواب است؛ برای همین سیگنال از آن ساخته نمی‌شود.</p>' +
       tbl([{ h: 'گروه', f: function (r) { return esc(r.c.fa); } }, { h: 'قاعده', f: function (r) { return '<span class="fcw">' + esc(A.rules[r.r] || r.r) + '</span>'; } }, { h: 'معامله', l: 1, f: function (r) { return b(fa(r.n)); } }, { h: 'سودده', l: 1, f: function (r) { return p0(r.hit); } },
         { h: 'میانگین خالص', l: 1, f: function (r) { return b(pct(r.avg, 1), tone(r.avg)); } }, { h: 'با هزینهٔ دو برابر', l: 1, f: function (r) { return b(pct(r.c2, 1), tone(r.c2)); } }, { h: 'بیشترین افت', l: 1, f: function (r) { return b(pct(r.dd, 0)); } }, { h: 'احتمال شانسی بودن زمان', l: 1, f: function (r) { return b(pct(r.p, 1, false)); } }], rows) +
@@ -742,6 +760,8 @@
         astList().map(function (a) { var g = astFresh() ? a.sig : null, w = a.own || {}; return [a.sym, astCls(a).fa || '', jdt(a.d), r(a.px), g ? (g.side === 'buy' ? 'خرید' : 'فروش') : 'ندارد', g ? r(g.lo) : null, g ? r(g.hi) : null, g ? r(g.stop) : null, g ? '' : astWhy(a), astRule(astCls(a)), a.on ? 'روشن' : 'خاموش', jdt(a.since), r(w.n), r(w.hit), r(w.avg)]; }), [14, 15]] : null,
       F.assets ? ['آزمون قاعده‌های طلا و ارز', ['گروه', 'قاعده', 'معامله', 'سودده', 'میانگین خالص', 'با هزینهٔ دو برابر', 'بیشترین افت', 'احتمال شانسی بودن زمان'],
         Object.keys(F.assets.cls).reduce(function (o, k) { var g = F.assets.cls[k]; return o.concat((g.rows || []).map(function (x) { return [g.fa, F.assets.rules[x.r] || x.r, r(x.n), r(x.hit), r(x.avg), r(x.c2), r(x.dd), r(x.p)]; })); }, []), [4, 5, 6, 7, 8]] : null,
+      F.assets ? ['پایش طلا، ارز و رمزارز', ['گروه', 'تاریخ', 'احتمال شانسی بودن', 'شرط‌های قبول از ۷', 'وضعیت'],
+        Object.keys(F.assets.cls).reduce(function (o, k) { var g = F.assets.cls[k]; return o.concat((g.mon || []).slice().reverse().map(function (m) { return [g.fa, jdt(m[0]), r(m[1]), r(m[2]), m[3] == null ? 'پیش از شروع پایش' : m[3] ? 'قبول' : 'رد']; })); }, []), [2]] : null,
       ['صف خرید', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.bq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['صف فروش', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.sq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['پیش‌بینی‌ها', ['دارایی', 'گروه', 'افق (جلسه)', 'تاریخ داده', 'قیمت پایه', 'احتمال رشد', 'احتمال افت', 'قیمت ۱۰٪', 'قیمت میانه', 'قیمت ۹۰٪', 'سقف محتمل', 'کف محتمل', 'احتمال کف', 'احتمال سقف', 'احتمال هدف پیش از ضرر', 'پایهٔ همین احتمال', 'هدف', 'حد ضرر', 'ارزش مورد انتظار مدل (آزموده نشده)', 'احتمال افت شدید', 'پایهٔ افت شدید'],
