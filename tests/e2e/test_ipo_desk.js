@@ -73,7 +73,11 @@ async function standIns(pg) {
   src = await pg.evaluate(() => window.IPOAPP.LV().src); const cands = await pg.evaluate(() => window.IPOAPP.LV().cands.map((c) => c.sym + ':' + c.ex));
   ok(src.tse.st === 'ok' && src.tseipo.st === 'ok' && src.ifb.st === 'ok', 'all sources read when they answer');
   ok(cands.indexOf('تستاب:TSE') >= 0 && cands.indexOf('نوتست:IFB') >= 0 && cands.length === 2, 'new offerings added: ' + cands.join(', '));
-  ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'data tab: no sideways scroll on a phone');
+  const over = await pg.evaluate(() => { const W = document.documentElement.clientWidth, out = [];
+    document.querySelectorAll('body *').forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && (r.right > W + 1 || r.left < -1) && !e.closest('.tw')) out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+    return { W, sw: document.documentElement.scrollWidth, vv: window.visualViewport ? [window.visualViewport.width, window.visualViewport.pageLeft, window.visualViewport.scale] : null, els: out.slice(0, 8) }; });
+  console.log('data tab layout', JSON.stringify(over));
+  ok(over.sw <= over.W + 1 && over.els.length === 0, 'data tab: nothing wider than a phone');
   await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-update-phone.png') }); await logShot(pg, 'update');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.close();
