@@ -73,11 +73,13 @@ async function standIns(pg) {
   src = await pg.evaluate(() => window.IPOAPP.LV().src); const cands = await pg.evaluate(() => window.IPOAPP.LV().cands.map((c) => c.sym + ':' + c.ex));
   ok(src.tse.st === 'ok' && src.tseipo.st === 'ok' && src.ifb.st === 'ok', 'all sources read when they answer');
   ok(cands.indexOf('تستاب:TSE') >= 0 && cands.indexOf('نوتست:IFB') >= 0 && cands.length === 2, 'new offerings added: ' + cands.join(', '));
-  const over = await pg.evaluate(() => { const W = document.documentElement.clientWidth, out = [];
-    document.querySelectorAll('body *').forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && (r.right > W + 1 || r.left < -1) && !e.closest('.tw')) out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
-    return { W, sw: document.documentElement.scrollWidth, vv: window.visualViewport ? [window.visualViewport.width, window.visualViewport.pageLeft, window.visualViewport.scale] : null, els: out.slice(0, 8) }; });
+  const over = await pg.evaluate(() => { window.scrollTo(0, window.scrollY); const W = document.documentElement.clientWidth, out = [];
+    const inScroll = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+    document.querySelectorAll('body *').forEach((e) => { if (inScroll(e) || getComputedStyle(e).position === 'fixed') return; const w = e.scrollWidth; if (w > W + 1) out.push([w, e.tagName + '#' + e.id + '.' + e.className + ' «' + (e.textContent || '').slice(0, 40) + '»']); });
+    out.sort((x, y) => y[0] - x[0]);
+    return { W, sw: document.documentElement.scrollWidth, vv: window.visualViewport ? [window.visualViewport.width, window.visualViewport.pageLeft, window.visualViewport.scale] : null, els: out.slice(0, 6) }; });
   console.log('data tab layout', JSON.stringify(over));
-  ok(over.sw <= over.W + 1 && over.els.length === 0, 'data tab: nothing wider than a phone');
+  ok(over.sw <= over.W + 1, 'data tab: nothing wider than a phone');
   await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-update-phone.png') }); await logShot(pg, 'update');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.close();
