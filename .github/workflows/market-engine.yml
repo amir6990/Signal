@@ -148,7 +148,10 @@ jobs:
             git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add "$OUTD/desk-status.json" market/data/forecast.json; node "$ENG/desk/status.mjs" guard
             git commit -q -m "data: Altis engine no new session $(date -u +%F) [skip ci]" || exit 0
-            for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+            # earlier steps leave other files changed (reference series and the like), which this step does not publish;
+            # --autostash sets them aside so the pull can rebase (without it the push never ran: run 51801945051)
+            for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+            git log origin/"$GITHUB_REF_NAME" -1 --format=%s | grep -q "no new session" && echo "status published" || echo "::warning::the no-new-session status was not published"
           else echo "the status already says the desk is current"; fi
       - name: rebuild the scores and the calibration (engine champion)
         if: steps.data.outputs.skip != '1'
