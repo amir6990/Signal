@@ -120,6 +120,7 @@ jobs:
               tests/e2e/test_intel_screens.js
               tests/e2e/test_area_nav.js
               tests/e2e/test_market_layout.js
+              tests/e2e/test_market_export.js
           - group: every-tool smoke
             tests: tests/e2e/test_smoke_all_tools.js
     steps:

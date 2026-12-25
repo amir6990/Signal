@@ -175,8 +175,8 @@
       (D.akhza || []).map(function (x) { return [x.sym, x.name, x.mat, x.days, r(x.close), r(x.chg), r(x.ytm), r(x.simple), r(x.ap), r(x.ytmAsk), r(x.bp), r(x.ytmBid), r(x.val), r(x.trades)]; }), [6, 7, 8, 10, 12]],
       ['سایر اوراق', ['نماد', 'نام کامل', 'نوع', 'قیمت پایانی', 'تغییر', 'آخرین', 'بهترین خرید', 'بهترین فروش', 'ارزش معامله (ریال)', 'تعداد معامله'],
       (D.other || []).map(function (x) { return [x.sym, x.name, x.kind, r(x.close), r(x.chg), r(x.last), r(x.bp), r(x.ap), r(x.val), r(x.trades)]; }), [5]]].concat(H ? [
-      ['روند بازده (میانه)', ['تاریخ', 'میانهٔ بازده تا سررسید', 'تعداد ورقه'], BC.medianSeries(H, 3).map(function (p) { return [window.MKJ.toJ(window.MKJ.gd(p[0])), r(p[1]), p[2]]; }), [1]],
-      ['روند بازده (هر ورقه)', ['نماد', 'سررسید', 'تاریخ', 'قیمت پایانی', 'بازده تا سررسید'], [].concat.apply([], bills().filter(function (x) { return H[x.ins]; }).map(function (x) { return H[x.ins].map(function (p) { return [x.sym, x.mat, window.MKJ.toJ(window.MKJ.gd(p[0])), r(p[1]), r(p[2])]; }); })), [4]]] : []);
+      ['روند بازده (میانه)', ['تاریخ', 'میانهٔ بازده تا سررسید', 'تعداد ورقه'], BC.medianSeries(H, 3).map(function (p) { return [window.MKJ.toJ(window.MKJ.gd(p[0])), r(p[1]), p[2]]; }), [2]],
+      ['روند بازده (هر ورقه)', ['نماد', 'سررسید', 'تاریخ', 'قیمت پایانی', 'بازده تا سررسید'], [].concat.apply([], bills().filter(function (x) { return H[x.ins]; }).map(function (x) { return H[x.ins].map(function (p) { return [x.sym, x.mat, window.MKJ.toJ(window.MKJ.gd(p[0])), r(p[1]), r(p[2])]; }); })), [5]]] : []);
   }
   function draw() {
     if (!el || !D) return;

@@ -248,6 +248,7 @@
     ['pw', 'قدرت خریدار حقیقی (قطعی)', 15, function (r) { return r.pw; }, 'سرانهٔ خرید ÷ سرانهٔ فروش حقیقی، ارقام ریالی آخرین جلسهٔ تسویه‌شده'],
     ['vr', 'حجم نسبی امروز', 15, vr, 'ارزش معاملات امروز ÷ میانگین ۲۰ جلسه']
   ];
+  var RKL = null;        // the ranked list as last drawn, for the Excel file
   function ranking() {
     var U = A.rows.filter(function (r) { return r.td && r.v20 >= 1e10; });
     var pr = {};
@@ -261,6 +262,7 @@
       RANK.forEach(function (C) { var x = C[3](r), s = C[0] === 'tr' ? (x == null ? null : x * 100) : pr[C[0]](x); sc[C[0]] = s; if (s != null) { w += C[2]; t += C[2] * s; } });
       return { r: r, sc: sc, score: w >= 60 ? t / w : null, part: w < 100 };
     }).filter(function (o) { return o.score != null && (!S.rk || o.r.ind === S.rk); }).sort(function (a, c) { return c.score - a.score; });
+    RKL = L;
     var inds = '<select id="rind"><option value="">همهٔ صنعت‌ها</option>' + A.inds.map(function (x) { return '<option' + (x === S.rk ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
     var formula = '<div class="formula"><p>امتیاز هر نماد از ۰ تا ۱۰۰ است: میانگین وزنی شش جزء. هر جزء رتبهٔ صدکی نماد در میان همهٔ سهم‌های امروز است (۱۰۰ یعنی بهترین)، جز «روند» که مستقیم ۰، ۵۰ یا ۱۰۰ است. اگر جزئی برای نمادی منتشر نشده باشد، وزنش میان بقیه پخش می‌شود و نماد با علامت * مشخص است؛ نمادی که کمتر از ۶۰٪ وزن را دارد رتبه نمی‌گیرد.</p><ul class="notes">' +
       RANK.map(function (C) { return '<li><b>' + C[1] + ' (' + num(C[2]) + '٪):</b> ' + C[4] + '</li>'; }).join('') + '</ul><p class="note">جامعه: ' + num(U.length) + ' سهم که امروز معامله شدند و میانگین معاملات ۲۰ جلسه‌شان دست‌کم ۱ میلیارد تومان است. این رتبه‌بندی وضعیت امروز را توصیف می‌کند؛ پیش‌بینی بازده نیست. فرمول رتبه‌بندی فیبو منتشر نشده است و این فرمول خود این سامانه است.</p></div>';
@@ -484,6 +486,67 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'sq') { var btn = el && el.querySelector('[data-act="sgo"]'); if (btn) btn.click(); } });
 
+  /* ================= Excel of the pages in this file (button: market/export.js) =================
+   * The rows are those of the page with its search, filters and order, but all of them, not only the ones shown so far. */
+  var XC = {
+    s: ['نماد', function (r) { return r.s; }], n: ['نام', function (r) { return r.n; }], ind: ['صنعت', function (r) { return r.ind; }], mk: ['بازار', function (r) { return r.mk; }],
+    p: ['آخرین قیمت', function (r) { return live[r.ins] ? live[r.ins].p : r.p; }], c: ['تغییر امروز', function (r) { return live[r.ins] ? live[r.ins].c : r.td ? r.c : null; }, 'p'],
+    v: ['ارزش معاملات (ریال)', function (r) { return r.td ? r.v : null; }], vol: ['حجم', function (r) { return r.td ? r.vol : null; }], tr: ['تعداد معامله', function (r) { return r.td ? r.tr : null; }], mcap: ['ارزش بازار (ریال)', function (r) { return r.mcap; }],
+    m1: ['تغییر ماه', function (r) { return r.m1; }, 'p'], ni: ['خالص حقیقی امروز ÷ حجم', function (r) { return r.ni; }, 'p'], vr: ['حجم نسبی (برابر میانگین ۲۰ جلسه)', function (r) { return vr(r); }], pw: ['قدرت خریدار حقیقی', function (r) { return power(r); }]
+  };
+  function xcols(k) { return k.split(' ').map(function (x) { return XC[x]; }); }
+  function xlSym(X) {
+    var d = SY.d, cp = d.cp || {}, ii = d.ii || {}, th = ii.staticThreshold || {}, ct = d.ct, r = A.by[SY.ins] || {}, eps = ii.eps || {}, e = parseFloat(eps.estimatedEPS), pr = cp.pDrCotVal || cp.pClosing, R1 = 'ریال', S = [];
+    if (!d.cp && !d.ii && !d.sh) return null;
+    var y = cp.priceYesterday;
+    S.push(X.kv('خلاصه', [['نماد', r.s || ii.lVal18AFC || ''], ['نام', r.n || ii.lVal30 || ''], ['صنعت', r.ind || ''], ['بازار', ii.flowTitle || r.mk || ''], ['وضعیت', (cp.instrumentState || {}).cEtavalTitle || ''],
+      ['آخرین قیمت', X.n(cp.pDrCotVal), R1], ['تغییر آخرین', y > 0 && cp.pDrCotVal > 0 ? X.p(cp.pDrCotVal / y - 1) : null], ['قیمت پایانی', X.n(cp.pClosing), R1], ['تغییر پایانی', y > 0 && cp.pClosing > 0 ? X.p(cp.pClosing / y - 1) : null], ['قیمت دیروز', X.n(y), R1],
+      ['اولین قیمت', X.n(cp.priceFirst), R1], ['کمترین', X.n(cp.priceMin), R1], ['بیشترین', X.n(cp.priceMax), R1], ['کف مجاز', X.n(th.psGelStaMin), R1], ['سقف مجاز', X.n(th.psGelStaMax), R1],
+      ['تعداد معاملات', X.n(cp.zTotTran), 'معامله'], ['حجم', X.n(cp.qTotTran5J), 'سهم'], ['ارزش معاملات', X.n(cp.qTotCap), R1], ['ارزش بازار', X.n(r.mcap), R1], ['تعداد سهام', X.n(ii.zTitad), 'سهم'], ['حجم مبنا', X.n(ii.baseVol), 'سهم'],
+      ['EPS پیش‌بینی شرکت', X.n(e), R1], ['P/E', e > 0 && pr > 0 ? pr / e : null], ['P/E گروه', X.n(parseFloat(eps.sectorPE))]]));
+    if ((d.bl || []).length) S.push(X.sheet('دفتر سفارش', [['ردیف', function (x) { return x.number; }], ['تعداد خریدار', function (x) { return x.zOrdMeDem; }], ['حجم خرید', function (x) { return x.qTitMeDem; }], ['قیمت خرید', function (x) { return x.pMeDem; }], ['قیمت فروش', function (x) { return x.pMeOf; }], ['حجم فروش', function (x) { return x.qTitMeOf; }], ['تعداد فروشنده', function (x) { return x.zOrdMeOf; }]], d.bl.slice().sort(function (a, c) { return a.number - c.number; })));
+    if (ct) S.push(['حقیقی و حقوقی', ['گروه', 'حجم خرید', 'تعداد خریدار', 'حجم فروش', 'تعداد فروشنده', 'سرانهٔ خرید', 'سرانهٔ فروش'],
+      [['حقیقی', 'I'], ['حقوقی', 'N']].map(function (g) { var bv = ct['buy_' + g[1] + '_Volume'], bc = ct['buy_Count' + g[1]], sv = ct['sell_' + g[1] + '_Volume'], sc = ct['sell_Count' + g[1]]; return [g[0], X.n(bv), X.n(bc), X.n(sv), X.n(sc), bc > 0 ? bv / bc : null, sc > 0 ? sv / sc : null]; }), []]);
+    if (SY.day && SY.day.length) S.push(X.sheet('قیمت روزانه', [['تاریخ', function (x) { return X.j(x.dEven); }], ['اولین', function (x) { return x.priceFirst; }], ['بیشترین', function (x) { return x.priceMax; }], ['کمترین', function (x) { return x.priceMin; }], ['پایانی', function (x) { return x.pClosing; }], ['پایانی تعدیل‌شده', function (x) { return x.adj; }], ['آخرین معامله', function (x) { return x.pDrCotVal; }], ['تعداد معامله', function (x) { return x.zTotTran; }], ['حجم', function (x) { return x.qTotTran5J; }], ['ارزش (ریال)', function (x) { return x.qTotCap; }]], SY.day.slice().reverse()));
+    if (SY.ct && SY.ct.length) S.push(X.sheet('پول حقیقی', [['جلسه', function (x) { return X.j(x.recDate); }], ['خرید حقیقی (ریال)', function (x) { return x.buy_I_Value; }], ['فروش حقیقی (ریال)', function (x) { return x.sell_I_Value; }], ['خالص حقیقی (ریال)', function (x) { return x.buy_I_Value - x.sell_I_Value; }], ['تعداد خریدار', function (x) { return x.buy_I_Count; }], ['تعداد فروشنده', function (x) { return x.sell_I_Count; }]], SY.ct.filter(function (x) { return x.buy_I_Value != null; }).sort(function (a, c) { return c.recDate - a.recDate; })));
+    if (SY.tr && SY.tr.length) S.push(X.sheet('معاملات امروز', [['ساعت', function (x) { var t = String(x.hEven || 0).padStart(6, '0'); return t.slice(0, 2) + ':' + t.slice(2, 4) + ':' + t.slice(4, 6); }], ['شماره', function (x) { return x.nTran; }], ['حجم', function (x) { return x.qTitTran; }], ['قیمت', function (x) { return x.pTran; }], ['ارزش (ریال)', function (x) { return x.qTitTran * x.pTran; }]], SY.tr.filter(function (x) { return !x.canceled; }).sort(function (a, c) { return a.nTran - c.nTran; })));
+    if (d.sh) S.push(X.sheet('سهامداران عمده', [['سهامدار', function (x) { return x.shareHolderName; }], ['تعداد سهم', function (x) { return x.numberOfShares; }], ['درصد', function (x) { return X.n(+x.perOfShares) == null ? null : +x.perOfShares / 100; }, 'p'], ['تغییر (سهم)', function (x) { return x.changeAmount || null; }]], d.sh.slice().sort(function (a, c) { return c.perOfShares - a.perOfShares; })));
+    if (d.cd) S.push(X.sheet('اطلاعیه‌های کدال', [['تاریخ', function (x) { return X.j(x.publishDateTime_Gregorian || x.sentDateTime_Gregorian); }], ['عنوان', function (x) { return X.link(x.title, typeof x.url === 'string' && /^\/[A-Za-z]/.test(x.url) ? 'https://www.codal.ir' + x.url : ''); }]], d.cd));
+    return { name: 'symbol', sheets: S, info: [['نماد', r.s || ''], ['منبع', 'TSETMC، خوانده‌شده در همین دستگاه']].concat(Object.keys(SY.err).length ? [['نرسید', 'بخشی از داده‌های این نماد از TSETMC نرسید و در فایل نیست']] : []) };
+  }
+  function xl(R0) {
+    var X = window.MKX, k = R0[0]; if (!X || !A) return null;
+    var info = [['جلسه', A.asOf.jdate], ['ساعت داده', A.time || ''], ['منبع', 'TSETMC']], o = null;
+    if (k === 'watch') {
+      var mine = ls('watch', []), P = pfRows(), S1 = [];
+      if (P.length) S1.push(X.sheet('پرتفوی من', [['نماد', function (x) { return x.s; }], ['نام', function (x) { return (A.by[x.ins] || {}).n || ''; }], ['تعداد', function (x) { return x.qty; }], ['میانگین خرید (ریال)', function (x) { return x.cost; }], ['قیمت روز', function (x) { return px(x); }], ['بهای خرید (ریال)', function (x) { return x.qty * x.cost; }], ['ارزش روز (ریال)', function (x) { return px(x) ? px(x) * x.qty : null; }], ['سود و زیان (ریال)', function (x) { return px(x) ? (px(x) - x.cost) * x.qty : null; }], ['بازده', function (x) { return px(x) ? px(x) / x.cost - 1 : null; }, 'p']], P));
+      S1.push(X.sheet(S.mine ? 'دیده‌بان من' : 'دیده‌بان', xcols('s n ind mk p c v vol tr mcap m1 ni vr pw').concat([['در دیده‌بان من', function (r) { return mine.indexOf(r.ins) >= 0 ? 'بله' : ''; }]]), watchRows()));
+      o = { name: 'watch', sheets: S1 }; if (S.q) info.push(['جست‌وجو', S.q]); if (S.ind) info.push(['صنعت', S.ind]);
+    } else if (k === 'map') {
+      o = { name: 'map', sheets: [X.sheet('نقشهٔ بازار', xcols('ind s n mk mcap p c m1 v'), A.rows.filter(function (r) { return r.mcap > 0 && (!S.mk || (S.mk === 'b' ? r.mk === 'بورس' : r.mk !== 'بورس')); }).sort(function (a, c) { return a.ind.localeCompare(c.ind, 'fa') || c.mcap - a.mcap; }))] };
+    } else if (k === 'tape') {
+      o = { name: 'tape', sheets: TAPE.map(function (T) { return X.sheet(T.t, xcols('s n ind').concat([[T.col.h, T.v, T.k === 'hi' || T.k === 'lo' || /^(ni|div)/.test(T.k) ? 'p' : '']], xcols('p c v')), A.rows.filter(T.f).sort(function (a, c) { return T.dir * (T.v(a) - T.v(c)); })); }) }; TAPE.forEach(function (T) { info.push([T.t, T.s]); });
+    } else if (k === 'filters') {
+      var f = filterRows(), base = A.rows.filter(function (r) { return !S.liq || r.v20 >= S.liq; });
+      o = { name: 'filters', sheets: [] };
+      if (f.on.length) o.sheets.push(X.sheet('نتیجهٔ فیلتر', xcols('s n ind p c v vr ni pw m1 mcap'), f.L));
+      o.sheets.push(X.sheet('فیلترها', [['فیلتر', function (F) { return F[1]; }], ['تعریف', function (F) { return F[2]; }], ['تعداد نماد', function (F) { return base.filter(F[3]).length; }], ['انتخاب‌شده', function (F) { return S.f[F[0]] ? 'بله' : ''; }]], FILTERS));
+      if (!f.on.length) FILTERS.forEach(function (F) { o.sheets.push(X.sheet(F[1], xcols('s n ind p c v vr ni pw m1'), base.filter(F[3]).sort(function (a, c) { return c.v - a.v; }))); });
+      info.push(['نقدشوندگی', (LIQ.filter(function (x) { return x[0] === S.liq; })[0] || ['', ''])[1]]);
+    } else if (k === 'rank') {
+      if (!RKL) return null;
+      o = { name: 'rank', sheets: [X.sheet('رتبه‌بندی', [['رتبه', function (x, i) { return i + 1; }], ['نماد', function (x) { return x.r.s; }], ['نام', function (x) { return x.r.n; }], ['صنعت', function (x) { return x.r.ind; }], ['امتیاز', function (x) { return x.score; }]]
+        .concat(RANK.map(function (C) { return ['امتیاز ' + C[1], function (x) { return x.sc[C[0]]; }]; }), [['همهٔ اجزا موجود است', function (x) { return x.part ? 'نه' : 'بله'; }], ['تغییر امروز', function (x) { return x.r.c; }, 'p']]), RKL),
+        X.sheet('فرمول', [['جزء', function (C) { return C[1]; }], ['وزن', function (C) { return C[2] / 100; }, 'p'], ['تعریف', function (C) { return C[4]; }]], RANK)] };
+      if (S.rk) info.push(['صنعت', S.rk]);
+    } else if (k === 'sym') {
+      if (R0[1]) return SY.ins === R0[1] ? xlSym(X) : null;
+      o = { name: 'symbols', sheets: [X.sheet('نمادها', xcols('s n ind mk p c v vol tr mcap m1'), A.rows.slice().sort(function (a, c) { return c.v - a.v; }))] };
+    }
+    if (o) o.info = info; return o;
+    function px(x) { return live[x.ins] ? live[x.ins].p : (A.by[x.ins] || {}).p || null; }
+  }
+
   var TAAPI = { tse: tse, rows: function () { return A.rows; }, by: function (i) { return A.by[i]; }, bySym: function (x) { return A.bySym[x]; }, asOf: function () { return A && A.asOf; }, datalist: datalist };
-  window.MarketPages = { render: render };
+  window.MarketPages = { render: render, xl: xl };
 })();

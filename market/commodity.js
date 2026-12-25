@@ -68,10 +68,12 @@
     if (k === 'ch') return r.ch == null ? '<span class="muted">—</span>' : b(pct(r.ch, 1), tone(r.ch)); if (k === 'val') return r.val > 0 ? b(toman(r.val)) : '<span class="muted">—</span>';
     return r[k] == null ? '<span class="muted">—</span>' : b(num(r[k]));
   }
+  var XL = null;        // the filtered list as last drawn, for the Excel file
   function exch() {
     var all = W.L.filter(function (r) { return r.flow === S.tab; });
     var G = {}; all.forEach(function (r) { var g = G[r.g] || (G[r.g] = { n: 0, t: 0, val: 0 }); g.n++; if (r.tr > 0) g.t++; g.val += r.val; });
     var L = sortL(all.filter(function (r) { return (!S.grp || r.g === S.grp) && (!S.traded || r.tr > 0) && (!S.q || r.s.indexOf(S.q) >= 0 || r.n.indexOf(S.q) >= 0); }));
+    XL = L;
     var stats = Object.keys(G).sort(function (a, c) { return G[c].val - G[a].val; }).map(function (k) { var g = G[k]; return '<button class="stat fk' + (S.grp === k ? ' on' : '') + '" data-cg="' + esc(k) + '"><div class="t">' + esc(k) + ' · ' + num(g.n) + ' نماد</div><div class="v sm">' + (g.val > 0 ? b(toman(g.val)) : '<span class="muted">—</span>') + '</div><div class="s">' + num(g.t) + ' نماد معامله شد</div></button>'; }).join('');
     var tools = '<div class="tools"><input id="cq" type="search" placeholder="نماد یا نام" value="' + esc(S.q) + '"><label class="chk"><input type="checkbox" id="ctr"' + (S.traded ? ' checked' : '') + '> فقط معامله‌شده‌های امروز</label>' + (S.grp ? '<button class="btn sm" data-cg="">همهٔ گروه‌ها</button>' : '') + '</div>';
     var body = L.slice(0, S.lim).map(function (r) { return '<tr>' + XC.map(function (c) { return '<td' + (c[2] ? ' class="l"' : '') + '>' + xcell(r, c[0]) + '</td>'; }).join('') + '</tr>'; }).join('');
@@ -122,5 +124,14 @@
     if (!el || !el.contains(e.target) || !W || e.target.id !== 'cq') return;
     S.q = e.target.value.trim(); var pos = e.target.selectionStart; exch(); var i = document.getElementById('cq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
   });
-  window.MarketCommodity = { render: render };
+  /* ---------- Excel of the open tab (button: market/export.js) ---------- */
+  function xl() {
+    var K = window.MKX, u = S.tab === 'fut', D = u ? Fu : W; if (!K || !D || (!u && !XL)) return null;
+    var cols = (u ? FC : XC).map(function (c) { var k = c[0]; return [c[1] + (k === 'val' ? ' (ریال)' : ''), function (r) { return r[k]; }, k === 'ch' || k === 'basis' || k === 'carry' ? 'p' : '']; });
+    if (u) { cols.splice(1, 0, ['نام', function (r) { return r.n; }]); cols.splice(4, 0, ['سررسید', function (r) { return K.j(+r.end); }]); cols.push(['اندازهٔ قرارداد', function (r) { return r.size; }]); }
+    var info = [['زمان خواندن از TSETMC', D.at.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })], ['قیمت‌ها', 'ریال']];
+    if (!u) { info.push(['فقط معامله‌شده‌های امروز', S.traded ? 'بله' : 'نه']); if (S.grp) info.push(['گروه', S.grp]); if (S.q) info.push(['جست‌وجو', S.q]); }
+    return { name: u ? 'futures' : S.tab === '7' ? 'commodity' : 'energy', sheets: [K.sheet(u ? 'قراردادهای آتی' : S.tab === '7' ? 'بورس کالا' : 'بورس انرژی', cols, u ? sortL(Fu.L.slice()) : XL)], info: info };
+  }
+  window.MarketCommodity = { render: render, xl: xl };
 })();

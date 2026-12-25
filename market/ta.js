@@ -276,5 +276,24 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'tq') { var g = el && el.querySelector('[data-ta-go]'); if (g) g.click(); } });
   window.addEventListener('hashchange', function () { if (!/^#\/ta\//.test(location.hash)) kill(); });
 
-  window.MarketTA = { render: render, lib: lib };
+  /* ---------- Excel: every bar with its indicators, in the chosen time frame and price (button: market/export.js) ---------- */
+  function xl(R) {
+    var K = window.MKX; if (!K || !api) return null;
+    if (!R[1]) {
+      var A = api.rows().slice().sort(function (a, c) { return c.v - a.v; });
+      return { name: 'technical', sheets: [K.sheet('نمادها', [['نماد', function (r) { return r.s; }], ['نام', function (r) { return r.n; }], ['صنعت', function (r) { return r.ind; }], ['آخرین قیمت', function (r) { return r.p; }], ['تغییر امروز', function (r) { return r.td ? r.c : null; }, 'p'], ['تغییر ماه', function (r) { return r.m1; }, 'p'],
+        ['بالای میانگین ۲۰ جلسه', function (r) { return r.a20 == null ? null : r.a20 ? 'بله' : 'نه'; }], ['بالای میانگین ۵۰ جلسه', function (r) { return r.a50 == null ? null : r.a50 ? 'بله' : 'نه'; }], ['بیشترین پایانی ۲۰ جلسه', function (r) { return r.hi20; }], ['کمترین پایانی ۲۰ جلسه', function (r) { return r.lo20; }], ['ارزش معاملات (ریال)', function (r) { return r.td ? r.v : null; }]], A)],
+        info: [['جلسه', (api.asOf() || {}).jdate || ''], ['منبع', 'TSETMC'], ['شاخص‌های یک نماد', 'برای خروجی RSI، MACD و بقیه، نمودار همان نماد را باز کنید و دوباره خروجی بگیرید']] };
+    }
+    if (X.ins !== R[1] || !X.raw || X.raw.length < 2) return null;
+    var B = bars(), I = calc(B), r = api.by(X.ins) || {}, tf = S.tf === 'D' ? 'روزانه' : S.tf === 'W' ? 'هفتگی' : 'ماهانه', idx = B.map(function (x, i) { return i; }).reverse();
+    var c = [['تاریخ', function (i) { return K.j(B[i].time); }], ['باز', function (i) { return B[i].open; }], ['بیشترین', function (i) { return B[i].high; }], ['کمترین', function (i) { return B[i].low; }], ['بسته', function (i) { return B[i].close; }], ['تغییر', function (i) { return i ? B[i].close / B[i - 1].close - 1 : null; }, 'p'], ['حجم', function (i) { return B[i].v; }], ['ارزش (ریال)', function (i) { return B[i].val; }]]
+      .concat([['میانگین ساده ۲۰', 'sma20'], ['میانگین ساده ۵۰', 'sma50'], ['میانگین ساده ۲۰۰', 'sma200'], ['میانگین نمایی ۲۰', 'ema20'], ['بولینگر بالا', 'bbU'], ['بولینگر پایین', 'bbL'], ['RSI ۱۴', 'rsi'], ['MACD', 'macd'], ['خط سیگنال MACD', 'sig'], ['هیستوگرام MACD', 'hist'], ['استوکاستیک K%', 'k'], ['استوکاستیک D%', 'd'], ['ADX ۱۴', 'adx'], ['DI+', 'pdi'], ['DI−', 'ndi'], ['ATR ۱۴', 'atr'], ['OBV', 'obv'], ['تنکان‌سن', 'ten'], ['کیجون‌سن', 'kij']]
+        .map(function (m) { return [m[0], function (i) { return I[m[1]][i]; }]; }))
+      // the cloud over a bar was computed 26 bars before it, as the chart draws it
+      .concat([['ابر ایچیموکو، خط اول', function (i) { return i > 25 ? I.spA[i - 26] : null; }], ['ابر ایچیموکو، خط دوم', function (i) { return i > 25 ? I.spB[i - 26] : null; }]]);
+    return { name: 'technical', sheets: [K.sheet('قیمت و شاخص‌ها', c, idx)], info: [['نماد', r.s || ''], ['نام', r.n || ''], ['دوره', tf], ['قیمت بسته', S.close === 'pc' ? 'قیمت پایانی' : 'آخرین معامله'], ['تعدیل', 'افزایش سرمایه و سود نقدی'], ['منبع', 'TSETMC؛ شاخص‌ها در همین برنامه حساب شده‌اند']] };
+  }
+
+  window.MarketTA = { render: render, lib: lib, xl: xl };
 })();
