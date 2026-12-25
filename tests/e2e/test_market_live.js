@@ -14,7 +14,7 @@ all.date = D0; all.asOf = Object.assign({}, all.asOf, { date: D0, jdate: J0 }); 
 const col = (k) => all.k.indexOf(k), shares = all.r.filter((r) => r[col('p')] > 0);
 { const ci = col('cl'); if (ci >= 0) shares.forEach((r) => { r[ci] = r[col('p')]; }); }
 const first = shares.slice().sort((a, b) => b[col('v')] - a[col('v')])[0], want = Math.round(first[col('p')] * 1.02);
-let down = false; const put = {}, asked = { tse: 0, gh: [] };
+let down = false; const put = {}, asked = { tse: 0, gh: [] }, notes = [];
 
 function tse(p) {
   asked.tse++; if (down) return null;
@@ -41,13 +41,16 @@ function serve() {
     const s = http.createServer((q, r) => {
       const u = decodeURIComponent(q.url.split('?')[0]); let b = '';
       if (u.startsWith('/__tse')) { const x = tse(u); if (x === null) return q.destroy(); r.writeHead(x ? 200 : 404, { 'content-type': 'application/json' }); return r.end(JSON.stringify(x || {})); }
+      if (u === '/__note') { q.on('data', (d) => { b += d; }); q.on('end', () => { notes.push(JSON.parse(b)); r.writeHead(204); r.end(); }); return; }
       if (u.startsWith('/__gh')) { q.on('data', (d) => { b += d; }); q.on('end', () => { const [c, x] = github(q.method, u.slice(5), b); r.writeHead(c, { 'content-type': 'application/json' }); r.end(x ? JSON.stringify(x) : ''); }); return; }
       if (u.endsWith('/market/data/dash.json') || u.endsWith('/market/data/all.json')) { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(/dash/.test(u) ? dash : all)); }
       const f = path.join(ROOT, u.endsWith('/') ? u + 'index.html' : u); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
       fs.readFile(f, (e, d) => {
         if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
         // the worker's requests to TSETMC and GitHub go to the stand-ins (page routes do not cover a service worker)
-        if (u.endsWith('/market/sw.js')) d = "{ const F = self.fetch.bind(self); self.fetch = (u, o) => F(typeof u === 'string' ? u.replace('https://cdn.tsetmc.com', '/__tse').replace('https://api.github.com', '/__gh') : u, o); }\n" + d;
+        if (u.endsWith('/market/sw.js')) d = "{ const F = self.fetch.bind(self); self.fetch = (u, o) => F(typeof u === 'string' ? u.replace('https://cdn.tsetmc.com', '/__tse').replace('https://api.github.com', '/__gh') : u, o);"
+          // what the worker asks the system to show, and whether this browser agreed (a headless one may have no notifications)
+          + " const N = self.registration.showNotification.bind(self.registration); self.registration.showNotification = (t, k) => N(t, k).then(() => F('/__note', { method: 'POST', body: JSON.stringify([t, k.body, 'shown']) }), (e) => F('/__note', { method: 'POST', body: JSON.stringify([t, k.body, String(e)]) }).then(() => { throw e; })); }\n" + d;
         r.end(d);
       });
     });
@@ -108,8 +111,8 @@ function serve() {
     for (let i = 0; i < 50 && !asked.gh.some((x) => /market-engine\.yml\/dispatches/.test(x)); i++) await page.waitForTimeout(100);
     check('the cloud engine is started', asked.gh.some((x) => /market-engine\.yml\/dispatches/.test(x)), asked.gh.join());
     await page.goto(base, { waitUntil: 'load' }); await page.waitForTimeout(1500);
-    const r = await page.evaluate(async () => { const g = await navigator.serviceWorker.getRegistration(), x = await g.getNotifications(); return { n: x.map((k) => k.title + ' · ' + k.body), push: await window.AltisPhone.box.get('push') }; });
-    check('one notification says the data arrived', r.n.length === 1 && /رسید/.test(r.n[0]) && r.push && r.push.code === 'sent', JSON.stringify(r)); await ctx.close();
+    const push = await page.evaluate(() => window.AltisPhone.box.get('push')); console.log('notification: ' + JSON.stringify(notes));
+    check('exactly one notification is asked for, saying the data arrived', notes.length === 1 && /رسید/.test(notes[0][0]) && notes[0][1].includes(J1) && push && push.code === 'sent', JSON.stringify([notes, push])); await ctx.close();
   }
   await browser.close(); srv.close(); console.log(`${n - bad}/${n} checks passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

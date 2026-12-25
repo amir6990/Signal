@@ -33,7 +33,7 @@ async function onPush() {
   R = await Promise.race([work, new Promise((ok) => setTimeout(() => { late = true; ok({ code: 'slow', text: 'خواندن از TSETMC طول کشید.' }); }, PUSH_MS))]);
   const good = R.code === 'sent' || R.code === 'dup', calm = good || R.code === 'notrade' || R.code === 'open';
   await self.registration.showNotification(good ? 'Altis · دادهٔ بورس رسید' : calm ? 'Altis · چیزی برای فرستادن نبود' : 'Altis · دادهٔ امروز هنوز نرسیده', {
-    body: R.text + (calm ? '' : ' Altis را باز کنید تا دوباره بخواند.'), tag: 'altis-data', renotify: false, icon: 'icons/icon-192.png', lang: 'fa', dir: 'rtl', data: { url: './' } });
+    body: R.text + (calm ? '' : ' Altis را باز کنید تا دوباره بخواند.'), tag: 'altis-data', renotify: false, icon: 'icons/icon-192.png', lang: 'fa', dir: 'rtl', data: { url: './' } }).catch(() => {});   // no permission any more: the send still counts
   if (R.code === 'slow') await work;                      // the send may still finish while the worker is awake
   if (Date.now() - t0 < 14e3 && (good || R.code === 'notrade')) {
     try {
