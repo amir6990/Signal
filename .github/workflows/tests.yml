@@ -159,9 +159,6 @@ jobs:
             [ "$r" = PASS ] || echo "::error title=$t::browser test failed"
           done
           exit $fail
-      - name: tmp print
-        if: always()
-        run: for f in "$RUNNER_TEMP"/shots/*.jpg; do [ -f "$f" ] && { echo "== $(basename "$f")"; base64 -w 3000 "$f" | nl -ba -w4 -s'|'; }; done; true
       - name: Keep the pictures of the signal page (desktop and phone)
         if: always()
         uses: actions/upload-artifact@v5
