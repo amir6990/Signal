@@ -1,0 +1,19 @@
+name: tmp-card-shots
+on: { push: { branches: [claude/signal-card-shots] } }
+permissions: { contents: read }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { TZ: Asia/Tehran }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" shots && cd "$RUNNER_TEMP/pw"
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node shot-tmp.js
+      - uses: actions/upload-artifact@v5
+        with: { name: shots, path: shots/, retention-days: 3 }
