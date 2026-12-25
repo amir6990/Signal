@@ -62,10 +62,11 @@ export function mergeRows(old, add) { const m = new Map(old || []); for (const [
 // index close, so a series on another scale can never be mixed in.
 export function relayRows(b, key, nowMs = Date.now(), old = null) {
   if (!b || b.v !== 1 || (b.by !== 'altis' && b.by !== 'brsapi')) return [];
-  if (b.by === 'brsapi') {
+  // a phone's quick read (kind 'watch', MK_RELAY3) also carries one value of the total index: the same rule
+  if (b.by === 'brsapi' || b.kind === 'watch') {
     if (key !== 'tedpix' || !old || !old.length) return [];
     const p = old[old.length - 1][1];
-    const rr = relayRows(Object.assign({}, b, { by: 'altis' }), key, nowMs);
+    const rr = relayRows(Object.assign({}, b, { by: 'altis', kind: null }), key, nowMs);
     return rr.filter((r) => r[0] > old[old.length - 1][0] && Math.abs(r[1] / p - 1) <= 0.15);
   }
   const at = Date.parse(b.at); if (!Number.isFinite(at) || nowMs - at > 5 * 864e5 || at - nowMs > 36e5) return [];
@@ -92,9 +93,9 @@ export function storeRows(j, key, nowMs = Date.now()) {
 }
 
 async function main() {
-  // MK_RELAY: the Altis relay file; MK_RELAY2: the BrsApi file (desk/brs-in.mjs). The first that has the series is used.
+  // MK_RELAY: the Altis relay file; MK_RELAY2: the BrsApi file (desk/brs-in.mjs). MK_RELAY3: the phone's quick read. The newest rows win.
   const relays = [];
-  for (const f of [process.env.MK_RELAY, process.env.MK_RELAY2]) { if (!f || !fs.existsSync(f)) continue; try { relays.push(JSON.parse(zlib.gunzipSync(fs.readFileSync(f)))); } catch (e) { console.log('relay file unreadable:', e.message); } }
+  for (const f of [process.env.MK_RELAY, process.env.MK_RELAY3, process.env.MK_RELAY2]) { if (!f || !fs.existsSync(f)) continue; try { relays.push(JSON.parse(zlib.gunzipSync(fs.readFileSync(f)))); } catch (e) { console.log('relay file unreadable:', e.message); } }
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
   let store = null; try { store = JSON.parse(fs.readFileSync(process.env.MK_TGJU_STORE || 'hub/data/tgju.json', 'utf8')); } catch {}
   const S = { tedpix: index, gold18: () => tgju('geram18'), usd: () => tgju('price_dollar_rl') };
@@ -106,7 +107,7 @@ async function main() {
     const old = prev && prev.series && prev.series[k];
     try { const rows = await f(); out.series[k] = mergeRows(old, rows); out.read[k] = { at: out.builtAt, rows: rows.length, last: rows[rows.length - 1][0] }; ok++; }
     catch (e) {
-      let rr = [], relay = null; for (const b of relays) { rr = relayRows(b, k, Date.now(), old); if (rr.length) { relay = b; break; } }
+      let rr = [], relay = null; for (const b of relays) { const x = relayRows(b, k, Date.now(), old); if (x.length && (!rr.length || x[x.length - 1][0] > rr[rr.length - 1][0])) { rr = rr.length ? mergeRows(rr, x) : x; relay = b; } }
       if (rr.length) { out.series[k] = mergeRows(old, rr); out.read[k] = { at: out.builtAt, rows: rr.length, last: rr[rr.length - 1][0], via: relay.by === 'brsapi' ? 'brsapi' : 'altis-relay', relayAt: relay.at, directError: String(e.message || e).slice(0, 120) }; ok++; }
       else {
         const sr = storeRows(store, k);

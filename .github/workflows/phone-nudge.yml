@@ -1,0 +1,47 @@
+# The reminder that wakes the phone after each session, so stock data reaches the cloud with the PC off (scripts/market/nudge.mjs says how
+# and why). Saturday to Wednesday at 13:10, 14:10, 16:10, 18:10, 20:10 and 22:10 Tehran; a slot is silent once the day's session has arrived.
+# Saturday's Tehran afternoon is Saturday in UTC too. Pushing this file publishes the public key the page needs (market/data/phone.json).
+name: phone-nudge
+run-name: "phone-nudge${{ inputs.via == 'pacer' && ' · paced' || '' }}"
+on:
+  schedule:
+    # one line: the pacer reads only the first cron line and dispatches the slots GitHub drops
+    - cron: '40 9,10,12,14,16,18 * * 0-3,6'
+  push:
+    branches: ['claude/iran-stock-signals-excel-guqwon']
+    paths: ['.github/workflows/phone-nudge.yml']
+  workflow_dispatch:
+    inputs:
+      test: { description: 'send one reminder now, whatever the day (the test button in Altis)', required: false, default: 'false', type: string }
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+permissions:
+  contents: write
+concurrency:
+  group: phone-nudge
+  cancel-in-progress: false
+jobs:
+  nudge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TEST: ${{ inputs.test }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: remind the phone when the day's session has not arrived
+        run: |
+          FLAG=""; if [ "$GITHUB_EVENT_NAME" = "push" ]; then FLAG="--key-only"; elif [ "$TEST" = "true" ]; then FLAG="--test"; fi
+          node scripts/market/nudge.mjs $FLAG
+      - name: publish the reminder's status (market/data/phone.json only)
+        run: |
+          [ -f market/data/phone.json ] || exit 0
+          git add market/data/phone.json
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git config user.name "phone-nudge"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: phone reminder status [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin claude/iran-stock-signals-excel-guqwon && git push -q origin HEAD:claude/iran-stock-signals-excel-guqwon && exit 0 || sleep 5; done
+          echo "::warning::the reminder status was not published"

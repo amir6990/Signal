@@ -104,15 +104,15 @@
 
     // the names the engine follows: codes.json on the branch (the engine writes it each run) and the platform's own list
     function codes() {
-      var out = {}, from = [];
+      var out = {}, from = [], last = null;
       return gh('GET', 'contents/codes.json?ref=' + BRANCH, null, 'application/vnd.github.raw+json').then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
-      }).then(function (j) { (j.codes || []).forEach(function (c) { if (validCode(c)) out[c] = 1; }); if (Object.keys(out).length) from.push('engine'); }, function () { /* the platform's list still follows */ })
+      }).then(function (j) { last = Number(j.last) || null; (j.codes || []).forEach(function (c) { if (validCode(c)) out[c] = 1; }); if (Object.keys(out).length) from.push('engine'); }, function () { /* the platform's list still follows */ })
         .then(function () {
           var b = Object.keys(out).length; (opt.allCodes || []).forEach(function (c) { if (validCode(c)) out[String(c)] = 1; });
           if (Object.keys(out).length > b) from.push('all.json');
           var list = Object.keys(out); if (!list.length) throw new Error('فهرست نمادها دریافت نشد');
-          return { codes: list, from: from.join('+') };
+          return { codes: list, from: from.join('+'), last: last };
         });
     }
 
@@ -122,16 +122,19 @@
         var session = n(ov && ov.marketOverview && ov.marketOverview.marketActivityDEven) || 0;
         if (!session) throw new Error('TSETMC تاریخ آخرین جلسه را نداد');
         var tn = tehran(now());
-        if (session === tn.ymd && tn.min < CLOSED) return { skipped: 'جلسهٔ امروز هنوز بسته نشده است؛ بعد از ساعت ۱۳ خوانده می‌شود.', session: session };
+        // opt.missing: an earlier session is missing in the cloud, so the finished sessions are read even while today's is still open
+        // (today's own rows are left out below; the cloud then publishes through the last finished session)
+        var openDay = session === tn.ymd && tn.min < CLOSED;
+        if (openDay && !opt.missing) return { skipped: 'جلسهٔ امروز هنوز بسته نشده است؛ بعد از ساعت ۱۳ خوانده می‌شود.', session: session };
         var last = opt.last || {};
-        if (last.session === session && last.complete && last.live) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده و فرستاده شده است.', session: session };
+        if (last.session === session && last.complete && last.live && !(opt.missing && last.openDay)) return { skipped: 'جلسهٔ ' + session + ' قبلاً کامل خوانده و فرستاده شده است.', session: session };
         return codes().then(function (c) {
           var list = c.codes, px = {}, fail = {}, i = 0, done = 0;
           function work() {
             if (i >= list.length) return Promise.resolve();
             var code = list[i++];
             return get(TSE + 'ClosingPrice/GetClosingPriceDailyList/' + code + '/60', 30e3, 3)
-              .then(function (j) { var r = parseDaily(j); if (r.length) px[code] = r; }, function (e) { fail[code] = String(e && e.message || e).slice(0, 100); })
+              .then(function (j) { var r = parseDaily(j); if (openDay) r = r.filter(function (x) { return x[0] < session; }); if (r.length) px[code] = r; }, function (e) { fail[code] = String(e && e.message || e).slice(0, 100); })
               .then(function () { done++; prog({ step: 'names', done: done, of: list.length }); return GAP ? sleep(GAP) : null; }).then(work);
           }
           var ws = []; for (var w = 0; w < (opt.workers || 3); w++) ws.push(work());
@@ -182,7 +185,7 @@
               var ob = R.ob, at = now(), atLast = Object.keys(px).filter(function (c) { var r = px[c]; return r[r.length - 1][0] === session; }).length;
               var ok = Object.keys(px).length, failed = Object.keys(fail).length;
               var bundle = { v: 1, by: 'altis', app: 'altis-web', at: new Date(at).toISOString(), session: session, codesFrom: c.from, asked: list.length, ok: ok, failed: failed, atSession: atLast, k: K, px: px, fail: fail, index: index, indexErr: indexErr, tgju: tgju, tgjuErr: tgjuErr, opt: ob, live: R.live, liveErr: R.liveErr };
-              return { bundle: bundle, name: fileName(session, at), complete: failed <= list.length * 0.02 && ok > 0 };
+              return { bundle: bundle, name: fileName(session, at), complete: failed <= list.length * 0.02 && ok > 0, openDay: openDay };
             });
           });
         });
@@ -190,21 +193,45 @@
     }
 
     // the file goes to relay/ on the branch; older files there beyond the newest KEEP are removed; then the engine is asked to run
-    function send(name, gz) {
-      if (!/^relay-\d{8}-\d{8}T\d{6}\.json\.gz$/.test(name)) return Promise.reject(new Error('نام فایل نادرست است'));
+    // quick (o.quick, a phone woken for a few seconds): the older files are left for the next full send
+    function send(name, gz, o) {
+      var kind = /^(relay|relayw|funds)-\d{8}-\d{8}T\d{6}\.json\.gz$/.exec(name); if (!kind) return Promise.reject(new Error('نام فایل نادرست است'));
       var path = 'contents/relay/' + name;
       return gh('PUT', path, { message: 'data: Altis relay ' + name + ' (sent by the Altis page) [skip ci]', content: b64(gz), branch: BRANCH }).then(function (r) {
         if (r.status === 404 || r.status === 422) throw new Error('شاخهٔ altis-relay-data هنوز ساخته نشده است؛ موتور ابری در اجرای بعدی آن را می‌سازد.');
         if (!r.ok) throw ghErr(r, 'فرستادن فایل');
+        if (o && o.quick) return null;
         return gh('GET', 'contents/relay?ref=' + BRANCH);
-      }).then(function (r) { return r.ok ? r.json() : []; }).then(function (files) {
-        var old = (Array.isArray(files) ? files : []).filter(function (f) { return /^relay-.*\.json\.gz$/.test(f.name); }).sort(function (a, b) { return a.name < b.name ? 1 : -1; }).slice(KEEP);
+      }).then(function (r) { return r && r.ok ? r.json() : []; }).then(function (files) {
+        var old = (Array.isArray(files) ? files : []).filter(function (f) { return f.name.indexOf(kind[1] + '-') === 0 && /\.json\.gz$/.test(f.name); }).sort(function (a, b) { return a.name < b.name ? 1 : -1; }).slice(KEEP);
         return old.reduce(function (p, f) { return p.then(function () { return gh('DELETE', 'contents/relay/' + f.name, { message: 'data: remove old Altis relay file [skip ci]', sha: f.sha, branch: BRANCH }).catch(function () {}); }); }, Promise.resolve());
       }).then(function () {
-        return gh('POST', 'actions/workflows/market-engine.yml/dispatches', { ref: ENGINE_REF, inputs: { via: 'altis-relay' } }).then(function (d) { return d.status === 204; }, function () { return false; });
+        return gh('POST', 'actions/workflows/' + (kind[1] === 'funds' ? 'fund-watch.yml' : 'market-engine.yml') + '/dispatches', { ref: ENGINE_REF, inputs: { via: 'altis-relay' } }).then(function (d) { return d.status === 204; }, function () { return false; });
       }).then(function (started) { return { name: name, engineStarted: started }; });
     }
-    return { check: check, read: read, send: send, codes: codes };
+    // one small JSON file under phone/ on the branch, read, changed by fn and written back
+    function change(path, fn, message) {
+      return gh('GET', 'contents/' + path + '?ref=' + BRANCH).then(function (r) {
+        if (r.status === 404) return { sha: null, j: null }; if (!r.ok) throw ghErr(r, 'خواندن از GitHub');
+        return r.json().then(function (f) { var j; try { j = JSON.parse(atob(String(f.content || '').replace(/\s/g, ''))); } catch (e) { j = null; } return { sha: f.sha, j: j }; });
+      }).then(function (x) {
+        var n2 = fn(x.j); if (!n2) return false;
+        var body = { message: message, content: b64(new TextEncoder().encode(JSON.stringify(n2, null, 1))), branch: BRANCH }; if (x.sha) body.sha = x.sha;
+        return gh('PUT', 'contents/' + path, body).then(function (r) { if (!r.ok) throw ghErr(r, 'نوشتن در GitHub'); return true; });
+      });
+    }
+    // this device's push address, for the reminder after each session (scripts/market/nudge.mjs): phone/subs.json {v, subs: [{endpoint, at, label}]}, at most 6
+    function subscribe(rec, remove) {
+      if (!rec || !/^https:\/\/[^\/]+\//.test(rec.endpoint || '')) return Promise.reject(new Error('نشانی اعلان نادرست است'));
+      return change('phone/subs.json', function (j) {
+        var rest = (j && Array.isArray(j.subs) ? j.subs : []).filter(function (y) { return y.endpoint !== rec.endpoint && y.endpoint !== rec.old; });
+        var row = { endpoint: rec.endpoint, at: new Date(now()).toISOString(), label: String(rec.label || '').replace(/[^\w -]/g, '').slice(0, 20) };
+        return { v: 1, subs: (remove ? rest : rest.concat([row])).slice(-6) };
+      }, 'data: Altis reminder list [skip ci]');
+    }
+    // a weekday on which TSETMC shows no trade after the close (a public holiday): no more reminders that day
+    function closedDay(ymd) { return change('phone/closed.json', function (j) { return j && j.day === ymd ? null : { v: 1, day: ymd, at: new Date(now()).toISOString() }; }, 'data: no trading on ' + ymd + ' [skip ci]'); }
+    return { check: check, read: read, send: send, codes: codes, subscribe: subscribe, closedDay: closedDay };
   }
 
   return { create: create, parseDaily: parseDaily, parseIndex: parseIndex, parseTgju: parseTgju, tehran: tehran, fileName: fileName, validToken: validToken, b64: b64, trimOpt: trimOpt, OPT_K: OPT_K, K: K, REPO: REPO, BRANCH: BRANCH, TGJU_KEYS: TGJU_KEYS };
