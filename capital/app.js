@@ -23,6 +23,7 @@
     steps: '<path d="M4 6h4v4H4zM10 14h4v4h-4zM16 6h4v4h-4zM8 8h8M12 10v4"/>',
     book: '<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 20a4 4 0 0 1 0-8h10"/>',
     src: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
+    xl: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12l6 6M15 12l-6 6"/>',
     fx: '<path d="M3 20h18"/><path d="M6 16l4-5 4 3 5-7"/><path d="M15 7h4v4"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     arrow: '<path d="M15 6l-6 6 6 6"/>'
@@ -64,6 +65,10 @@
     $('#types').innerHTML = C.TYPES.map(t => `<button type="button" data-type="${t.id}" aria-pressed="${S.type === t.id}" title="${esc(t.name + '؛ ' + t.hint)}">${esc(t.short)}</button>`).join('');
     $('#foot').innerHTML = `اختصارها: ${C.ABBR.map(a => `<b>${a[0]}</b> ${esc(a[1])}`).join(' · ')}`;
   }
+
+  /* ---------- خروجی اکسل ---------- */
+  const xlBtn = (extra = '') => `<button type="button" class="btn xlb" data-xl="1" ${extra}>${ico('xl')}<span>خروجی اکسل</span></button>`;
+  const xlNote = '<p class="src" style="margin:6px 0 0">فایل اکسل شامل مقایسهٔ روش‌ها، اثرها، جزئیات هر روش، مراحل نوع شرکت انتخاب‌شده، ماشین‌حساب با فرمول زنده و منابع است. روی آیفون، برگهٔ اشتراک‌گذاری باز می‌شود تا فایل را در Files ذخیره کنید یا بفرستید.</p>';
 
   /* ---------- اثرها ---------- */
   const dirTag = d => `<span class="dir d-${d}" title="${F.DIR[d].n}"><i aria-hidden="true">${F.DIR[d].s}</i>${F.DIR[d].n}</span>`;
@@ -249,6 +254,7 @@
     const p1 = v => pct(v, 1), st = F.STUDY;
     return `<h1>اثر افزایش سرمایه بر WACC و سهامدار</h1>
       <p class="lead">هر روش افزایش سرمایه روی پول شرکت، ریسک، هزینهٔ سرمایه، سود هر سهم و مالکیت شما اثر متفاوتی دارد. اول WACC را ساده توضیح می‌دهیم، بعد اثر هر روش را کنار هم می‌گذاریم.</p>
+      <div class="chips">${xlBtn()}</div>
 
       <section class="sec"><h2>WACC به زبان خیلی ساده</h2>
       <div class="grid g2">
@@ -312,6 +318,7 @@
   function compare() {
     return `<h1>مقایسهٔ روش‌ها</h1>
       <p class="lead">پول تازه فقط از روش‌های دستهٔ «پول یا دارایی تازه» وارد می‌شود. روش‌های داخلی فقط سهام جایزه می‌دهند و ارزش دارایی سهامدار را تغییر نمی‌دهند.</p>
+      <div class="chips">${xlBtn()}</div>
       <div class="scroll"><table class="cmp stack"><thead><tr><th>روش</th><th>پول نقد تازه</th><th>حق تقدم</th><th>اثر بر درصد مالکیت</th><th>نوع شرکت</th><th>مستند اصلی</th></tr></thead><tbody>
       ${C.R.map(r => `<tr><td><a href="#r-${r.id}">${esc(r.name)}</a><div><span class="tag f-${r.fam}" style="margin-top:4px">${C.FAM[r.fam].n}</span></div></td><td>${esc(r.newCash)}</td><td>${esc(r.rights)}</td><td>${esc(r.dil)}</td><td>${r.types.length === 3 ? 'همه' : 'فقط سهامی خاص'}</td><td class="src">${esc(r.src[0])}</td></tr>`).join('')}
       </tbody></table></div>`;
@@ -434,7 +441,7 @@
       <div class="chips" role="group" aria-label="نوع محاسبه" style="margin-bottom:14px">${modes.map(([k, n]) => `<button type="button" class="chip" data-cmode="${k}" aria-pressed="${S.cmode === k}">${n}</button>`).join('')}</div>
       <div class="calc">
         <form class="card" id="cform" novalidate>${FIELDS[S.cmode].map(([k, n, h]) => `<div class="fld"><label for="c_${k}">${n}</label><input id="c_${k}" name="${k}" inputmode="decimal" value="${esc(S.c[k])}">${h ? `<small>${h}</small>` : ''}</div>`).join('')}
-          <button type="button" class="btn" data-creset="1">بازگشت به مثال</button></form>
+          <div class="chips"><button type="button" class="btn" data-creset="1">بازگشت به مثال</button>${xlBtn()}</div>${xlNote}</form>
         <div class="out" id="cout">${calcOut()}</div>
       </div>
       <p class="src sec">${formula}</p>`;
@@ -459,7 +466,7 @@
   }
 
   function more() {
-    return `<h1>بیشتر</h1><div class="card more" style="padding:0">${PAGES.filter(p => !p.tab).map(p => `<a href="#${p.h}"><span style="display:flex;gap:10px;align-items:center">${ico(p.i, 'style="width:22px;height:22px"')}${p.n}</span>${ico('arrow', 'style="width:18px;height:18px"')}</a>`).join('<div style="height:1px;background:var(--line)"></div>')}</div>`;
+    return `<h1>بیشتر</h1><div class="card" style="margin-bottom:12px"><h3>خروجی اکسل</h3>${xlNote}<div class="chips" style="margin-top:10px">${xlBtn()}</div></div><div class="card more" style="padding:0">${PAGES.filter(p => !p.tab).map(p => `<a href="#${p.h}"><span style="display:flex;gap:10px;align-items:center">${ico(p.i, 'style="width:22px;height:22px"')}${p.n}</span>${ico('arrow', 'style="width:18px;height:18px"')}</a>`).join('<div style="height:1px;background:var(--line)"></div>')}</div>`;
   }
 
   function notFound() { return `<h1>صفحه پیدا نشد</h1><p><a href="#home">بازگشت به خلاصه</a></p>`; }
@@ -473,6 +480,7 @@
     const p = PAGES.find(x => x.h === h); const r = h.startsWith('r-') && RBY[h.slice(2)];
     document.title = (r ? r.name : p ? p.n : 'خلاصه') + ' · نقشهٔ افزایش سرمایه';
     if (!keepScroll) window.scrollTo(0, 0);
+    if (app.querySelector('[data-xl]') && window.CIXL) { const go = () => window.CIXL.lib().catch(() => { }); window.requestIdleCallback ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 800); }
   }
 
   /* ---------- رویدادها ---------- */
@@ -480,6 +488,7 @@
     const g = e.target.closest('a[data-go-cmode]'); if (g) { S.cmode = g.dataset.goCmode; save(); snap(); if (location.hash === '#calc') render(false); return; }
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
+    if (d.xl) { if (!t.disabled && window.CIXL) window.CIXL.run(t, { C, F, K, S }); return; }
     if (d.type) { S.type = d.type; if (S.type !== 'private') delete S.ans.noncash; commit(true); }
     else if (d.bs) { S.bsr = d.bs; save(); snap(); $('#bsw').outerHTML = bsWidget(S.bsr); }
     else if (d.q) { if (d.v === 'u') delete S.ans[d.q]; else S.ans[d.q] = d.v; commit(true); }
