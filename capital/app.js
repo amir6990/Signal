@@ -284,7 +284,7 @@
       </ul></div></section>
 
       <section class="sec"><h2>اثر روش‌ها کنار هم</h2>
-      <p class="mut">${Object.values(F.DIR).map(d => `<b>${d.s}</b> ${d.n}`).join(' · ')}. برای توضیح هر خانه، روی نام روش بزنید.</p>
+      <p class="mut">رنگ‌ها خوب یا بد بودن را نشان نمی‌دهند؛ فقط جهت تغییر را نشان می‌دهند. مثلاً کمتر شدن ریسک خوب است، ولی کمتر شدن سود هر سهم در سهام جایزه به ضرر شما نیست. برای توضیح هر خانه، روی نام روش بزنید.</p>
       <div class="scroll"><table class="cmp stack fxt"><thead><tr><th>روش</th>${F.DIMS.map(m => `<th>${m.n}</th>`).join('')}</tr></thead><tbody>
       ${C.R.map(r => `<tr><td><a href="#r-${r.id}">${esc(r.name)}</a></td>${F.DIMS.map(m => `<td>${dirTag(F.BY[r.id][m.k].d)}</td>`).join('')}</tr>`).join('')}
       </tbody></table></div></section>
