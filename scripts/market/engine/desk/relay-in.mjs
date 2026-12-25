@@ -102,11 +102,15 @@ export function ingest(st, recDir, bundle, asset, nowMs = Date.now()) {
     const r = through ? rows.filter((x) => x[0] <= through) : rows;
     fs.writeFileSync(path.join(px, code + '.json.gz'), zlib.gzipSync(JSON.stringify({ insCode: code, k: K, r })));
   }
+  // a closed day (1405/10/01 shutdown, 10/02 holiday): TSETMC's overview names the day as its session with no trade at all,
+  // so no name can have a row for it; check.py then treats it as no new session, not as missing data
+  const O = bundle.live && bundle.live.o1 && bundle.live.o1.marketOverview;
+  const closedDay = !!(O && Number(O.marketActivityDEven) === s && Number(O.marketActivityZTotTran) === 0 && atS <= ok * 0.02);
   const src = bundle.by === 'brsapi' ? 'brsapi' : 'altis-relay';
   const report = { at: new Date(nowMs).toISOString(), source: src, relay: { asset: asset || null, readAt: bundle.at, app: bundle.app || null, codesFrom: bundle.codesFrom || null },
     direct: direct ? { session: direct.session, overviewError: direct.overviewError, stopped: direct.stopped, asked: direct.asked, failed: direct.failed } : null,
     panelLast: st.last, session: s, overviewError: null, stopped: null, asked: st.codes.length, ok, failed: Object.keys(fail).length, failures: fail, latestRowDates: latest,
-    watch: { used: Object.keys(W.rows).length, why: W.why, compared: W.cmp || 0, agree: W.agree || 0 }, through, throughWhy };
+    watch: { used: Object.keys(W.rows).length, why: W.why, compared: W.cmp || 0, agree: W.agree || 0 }, through, throughWhy, closedDay };
   fs.writeFileSync(path.join(recDir, 'fetch-report.json'), JSON.stringify(report, null, 1));
   return { used: true, why: 'TSETMC did not answer the runner; using the ' + (src === 'brsapi' ? 'BrsApi read' : 'Altis relay read') + ' at ' + bundle.at, report };
 }

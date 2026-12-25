@@ -32,6 +32,9 @@ if mode == 'data':
         # Until the market has closed that is not missing data: the desk built from the last closed session is the current one.
         if int(rep['session']) == int(now.strftime('%Y%m%d')) and now.hour * 60 + now.minute < CLOSED:
             done(False, 'session-open', 'TSETMC lists today (%s) as its session but trading has not closed yet; the desk from %d stays current' % (rep['session'], da[-1]))
+        # a closed day: TSETMC names it as its session but nothing traded (relay-in.mjs / fetch-recent.mjs set closedDay)
+        if rep.get('closedDay'):
+            done(False, 'no-new-session', 'TSETMC lists %s as its session but nothing traded that day (market closed); the desk from %d stays current' % (rep['session'], da[-1]))
         done(False, 'missing-session', 'TSETMC reports session %s but no rows after %d arrived' % (rep['session'], da[-1]))
     today = int(tehran_now().strftime('%Y%m%d'))
     if new[-1] > today: done(False, 'future', 'a session dated after today: %d' % new[-1])
