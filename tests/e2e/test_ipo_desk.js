@@ -73,6 +73,7 @@ async function standIns(pg) {
   src = await pg.evaluate(() => window.IPOAPP.LV().src); const cands = await pg.evaluate(() => window.IPOAPP.LV().cands.map((c) => c.sym + ':' + c.ex));
   ok(src.tse.st === 'ok' && src.tseipo.st === 'ok' && src.ifb.st === 'ok', 'all sources read when they answer');
   ok(cands.indexOf('تستاب:TSE') >= 0 && cands.indexOf('نوتست:IFB') >= 0 && cands.length === 2, 'new offerings added: ' + cands.join(', '));
+  ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'data tab: no sideways scroll on a phone');
   await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-update-phone.png') }); await logShot(pg, 'update');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.close();

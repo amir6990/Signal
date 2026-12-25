@@ -30,6 +30,7 @@ main{padding:14px max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area
 h1{font-size:17px;margin:0 0 2px}h2{font-size:13px;margin:0 0 10px;color:var(--acc);font-weight:600}
 .sub{color:var(--muted);font-size:12px;margin:0 0 12px}
 .panel{background:var(--panel);border:1px solid var(--line);padding:12px;margin-bottom:12px}
+.panel p,.panel li{overflow-wrap:anywhere}
 .grid{display:grid;gap:12px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
 @media(max-width:860px){.g2,.g3{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
 .kpi{background:var(--panel);border:1px solid var(--line);padding:10px 12px}.kpi .l{color:var(--muted);font-size:11.5px}.kpi .v{font:600 19px/1.3 var(--fn);direction:ltr;text-align:right}.kpi .s{color:var(--muted);font-size:11px}
@@ -207,8 +208,8 @@ function stPill(k){var s=LV.src[k];if(!s)return '<span class="pill">هنوز ا�
 function ago(t){if(!t)return '—';try{var p=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Tehran'}).formatToParts(new Date(t)),g=function(k){var x=p.find(function(y){return y.type===k});return x?x.value.replace(/\D/g,''):''};return fa(g('year')+'/'+g('month')+'/'+g('day')+' '+g('hour')+':'+g('minute'))}catch(e){return fa(new Date(t).toISOString().slice(0,16).replace('T',' '))+' UTC'}}
 function stPanel(){return '<div class="panel" id="stp"><h2>به‌روزرسانی داده</h2><p>راه خواندن از این دستگاه: <b>'+via()+'</b>'+(inAltis()?' (TSETMC، کدال و سایت‌های بورس مستقیم خوانده می‌شوند)':BR?' (اسکریپت Userscripts نسخه '+esc(BR.v)+' درخواست‌ها را می‌برد)':' (سایت‌هایی که به صفحه وب اجازه خواندن نمی‌دهند اینجا خوانده نمی‌شوند؛ داده منتشرشده در مخزن همیشه خوانده می‌شود)')+'</p>'+
  '<div class="tw"><table class="t"><thead><tr><th>منبع</th><th>وضعیت</th><th>آخرین داده سالم</th><th>توضیح</th></tr></thead><tbody>'+SRCS.map(function(x){var s=LV.src[x[0]]||{};return '<tr><td>'+x[1]+'</td><td>'+stPill(x[0])+'</td><td class="num">'+ago(s.good)+'</td><td class="muted" style="font-size:12px">'+esc(s.msg||'')+'</td></tr>'}).join('')+'</tbody></table></div>'+
- (LV.cands.length?'<p>عرضه‌های تازه خوانده‌شده: '+LV.cands.map(function(c){return '<a href="#ipo/'+encodeURIComponent(c.sym)+'">'+esc(c.sym)+'</a> <span class="muted num">'+fa(c.d)+' · '+esc(c.src)+'</span>'}).join('، ')+'</p>':'')+
- '<div class="row"><button class="btn" id="runall"'+(RUN?' disabled':'')+'>'+(RUN?'در حال به‌روزرسانی…':'به‌روزرسانی همین حالا')+'</button><button class="btn s" id="diag">گزارش آزمایش (فایل)</button><button class="btn s" id="clrv2">پاک کردن داده‌های خوانده‌شده</button></div></div>'}
+ (LV.cands.length?'<p style="overflow-wrap:anywhere">عرضه‌های تازه خوانده‌شده: '+LV.cands.map(function(c){return '<a href="#ipo/'+encodeURIComponent(c.sym)+'">'+esc(c.sym)+'</a> <span class="muted num">'+fa(c.d)+' · '+esc(c.src)+'</span>'}).join('، ')+'</p>':'')+
+ '<div class="row" style="flex-wrap:wrap"><button class="btn" id="runall"'+(RUN?' disabled':'')+'>'+(RUN?'در حال به‌روزرسانی…':'به‌روزرسانی همین حالا')+'</button><button class="btn s" id="diag">گزارش آزمایش (فایل)</button><button class="btn s" id="clrv2">پاک کردن داده‌های خوانده‌شده</button></div></div>'}
 function paintSt(){var p=$('#stp');if(p){p.outerHTML=stPanel();bindSt()}var c=$('#stchip');if(c)c.innerHTML=chip()}
 function chip(){var g=SRCS.map(function(x){return LV.src[x[0]]}).filter(Boolean),ok=g.filter(function(s){return s.st==='ok'||s.st==='part'}).length;return RUN?'در حال به‌روزرسانی…':g.length?'به‌روز: '+fa(ok)+' از '+fa(SRCS.length)+' منبع':'به‌روزرسانی'}
 function bindSt(){var a=$('#runall');if(a)a.onclick=function(){runAll(true)};var d=$('#diag');if(d)d.onclick=function(){save('ipo-desk-test.json',JSON.stringify({at:new Date().toISOString(),ua:navigator.userAgent,href:location.href,via:via(),altis:inAltis(),bridge:BR?BR.v:null,src:LV.src,cands:LV.cands,nRows:Object.keys(LV.rows).length},null,1),'application/json')};
@@ -278,7 +279,7 @@ function baseRow(r0){var r=Object.assign({},r0),e=EDIT[r.sym];if(e)Object.keys(e
  // fill an empty base field from the record's sources; the base list keeps priority and differences are listed, not overwritten
  ['pct','pf','n','al','cap'].forEach(function(k){if(!isF(r[k])){var c=dcell(r,k);if(c&&isF(c.v)){r[k]=c.v;r._s[k]='d:'+c.s}}});
  if(!isF(r.sh)){var c=dcell(r,'shOff');if(c){r.sh=c.v;r._s.shOff='d:'+c.s}}r.shOff=r.sh||(isF(r.pct)&&isF(r.tot)?r.pct*r.tot:null);if(r.sh&&!r._s.shOff)r._s.shOff='b';if(!r.sh&&isF(r.shOff))r._s.shOff='c';
- if(!isF(r.tot)){var t=dcell(r,'shTot');if(t){r.tot=t.v;r._s.shTot='d:'+t.s}}if(isF(r.tot)&&!r._s.shTot)r._s.shTot=r.totD?'c':'b';r.shTot=r.tot;
+ var t0=dcell(r,'shTot');if(t0&&isF(t0.v)&&(!isF(r.tot)||r.totD)){r.tot=t0.v;r.totD=null;r._s.shTot='d:'+t0.s}if(isF(r.tot)&&!r._s.shTot)r._s.shTot=r.totD?'c':'b';r.shTot=r.tot;
  return r}
 function rows(withNew){var R=D.rows.map(baseRow);if(withNew)R=R.concat((LV.cands||[]).map(function(c){return baseRow({y:+c.d.slice(0,4),sym:c.sym,name:c.name||'',d:c.d,ex:c.ex,cand:c,src:[]})}));return R.map(function(r){
  var L=LIVE&&LIVE.rows&&LIVE.rows[r.sym];r.live=L||null;var P=REP&&REP.rows&&REP.rows[r.sym];r.rep=P||null;r.ind=P&&P.ind||null;var V2=LV.rows[r.sym]||{},T=V2.tse;
@@ -628,7 +629,7 @@ function bindData(){var imp=$('#imp');if(imp)imp.onchange=function(){var fl=imp.
 function vIpo(sym){var r=rows(true).find(function(x){return x.sym===sym});if(!r)return '<p class="muted">نماد «'+esc(sym)+'» در فهرست نیست.</p><p><a href="#list">بازگشت به فهرست</a></p>';
  var c=r.comp,h='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><a href="#list" class="muted">← فهرست عرضه‌ها</a><h1 style="margin:4px 0">'+esc(r.sym)+' · '+esc(r.name)+'</h1>'+
  '<p class="sub">'+EXN[r.ex]+' · <span class="num">'+fa(r.d)+'</span>'+(r.m?' · '+MN[r.m]:'')+' · <span class="pill '+(c.n===c.of?'g':c.n>=c.of*0.6?'a':'c')+'">'+fa(c.n)+' از '+fa(c.of)+' فیلد اصلی</span>'+(r.cand?' <span class="pill c">تازه، خوانده‌شده از '+esc(r.cand.src)+'، بررسی‌نشده</span>':'')+'</p></div>'+
- '<div class="row"><button class="btn" data-xl="one" data-s="'+esc(r.sym)+'">خروجی اکسل این عرضه</button><button class="btn s" id="edit1">ورود دستی</button></div></div>';
+ '<div class="row" style="flex-wrap:wrap"><button class="btn" data-xl="one" data-s="'+esc(r.sym)+'">خروجی اکسل این عرضه</button><button class="btn s" id="edit1">ورود دستی</button></div></div>';
  if(r.conf.length)h+='<div class="panel" style="border-color:var(--warn,#b58a2a)"><h2>اختلاف منابع</h2><ul>'+r.conf.map(function(x){return '<li>'+esc(x.t)+'</li>'}).join('')+'</ul><p class="muted">مقدار فهرست اصلی نگه داشته شده و چیزی بی‌صدا جایگزین نشده است.</p></div>';
  SEC.forEach(function(sx){if(sx[0]==='perf'){h+=perfPanel(r);return}
   var fs=FLD.filter(function(x){return x[2]===sx[0]}),body='',miss=[];
