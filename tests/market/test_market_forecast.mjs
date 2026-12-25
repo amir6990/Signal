@@ -248,7 +248,7 @@ ok(BP.w.MarketBonds._sheets()[0][2][0][6] === bo.akhza[0].ytm, 'bonds page: the 
   ok(fh.miss.includes('s:نبود') && fh.miss.includes('i:tot') && !fh.s['s:نبود'], 'chart history: an asset with no stored history is listed as missing, not made up');
   const data = { 'forecast.json': Object.assign(JSON.parse(JSON.stringify(out)), { fc: fcIn.fc, ta: { 'صندوق': { d: 20261215, sup: 101, res: 111 } } }), 'fchist.json': fh };
   const CP = page('forecast.js', '#/fc', data['forecast.json'], { asOf: () => null, bySym: () => null });
-  CP.w.MK.get = (f) => Promise.resolve(JSON.parse(JSON.stringify(data[f])));
+  CP.w.MK.get = (f) => (data[f] ? Promise.resolve(JSON.parse(JSON.stringify(data[f]))) : Promise.reject(new Error('404')));   // like the page's own reader: a missing file is a refusal
   const asked = [];
   CP.w.fetch = (u) => { asked.push(u); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ closingPriceDaily: [{ dEven: 20261213, pClosing: 200, priceYesterday: 200 }, { dEven: 20261214, pClosing: 210, priceYesterday: 200 }, { dEven: 20261215, pClosing: 106, priceYesterday: 105 }, { dEven: 20261216, pClosing: 108, priceYesterday: 106 }] }) }); };
   const FS = CP.w.MarketForecast._s; FS.tab = 'fc'; FS.fam = 'gold'; FS.h = 5;
