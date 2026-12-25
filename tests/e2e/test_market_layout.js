@@ -85,7 +85,7 @@ function serve() {
         const hist = await page.$('.tabs[data-bt] button[data-v="hist"]');
         if (hist) { await hist.click(); await page.waitForTimeout(1500); }
         { const bad = await narrow(); const t = await page.$eval('main', (m) => m.innerText); check(`bonds yield-history tab @${w}px draws and fills the width`, !!hist && !bad.length && /روند بازده/.test(t), (hist ? '' : 'no history tab ') + JSON.stringify(bad)); }
-        for (const r of ['', '#/watch', '#/fa', '#/opt', '#/funds', '#/com', '#/relay']) await visit(r, 'page ' + (r || 'home'));
+        for (const r of ['', '#/watch', '#/fa', '#/opt', '#/funds', '#/fw', '#/com', '#/relay']) await visit(r, 'page ' + (r || 'home'));
       } else {
         await visit('#/bond', 'bonds without a file');
         const t = await page.$eval('main', (m) => m.innerText);

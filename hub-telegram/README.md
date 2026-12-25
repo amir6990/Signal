@@ -33,3 +33,10 @@ No holdings anywhere in the bot: `/buy`, `/sell`, `/positions`, position-change 
 ## Fast replies in the cloud (listener)
 
 `.github/workflows/telegram-bot.yml` runs `node bot.js --live=335`: one GitHub Actions job stays up about 5.5 hours, long-polls Telegram (taps on "✓ دریافت شد" and commands are answered within seconds) and runs the data/signal cycle every 30 minutes (`live.cycleMinutes` in config). Each leg queues the next one at its start (concurrency group `telegram-bot`), so the gap between legs is the few seconds of the state-cache save. An hourly cron and `pacer.yml` only restart a broken chain. State is in the Actions cache; `hub/data/alert-status.json` is committed every ~10 minutes. Acceptance A09.3 for the bot measures listener uptime over the last 3 days (≥ 50 %). Limits: while no leg is up (GitHub outage, a failed leg) taps wait until the pacer restarts it (≤ 30 min); long-running Actions jobs are within GitHub's usage terms only for light work like this, so a free Cloudflare Worker webhook is the alternative if GitHub objects.
+
+## Fund watch (2026-12-24)
+`fundwatch.js` reads `hub/data/fundwatch.json`, which the Altis data server in Iran publishes (`iran-server/fundwatch.js`): the holdings of the leveraged funds «اهرم» and «موج» and of the managed account «PRXسبد-شرک63048--شرک79403-» as TSETMC's shareholder lists show them, every change, and each new monthly portfolio report of the two funds.
+- Buy = the holder's % of the company up with more shares (or a new name in the list); sale = % down with fewer shares (or the name left the list, i.e. sold out or below about 1%). A capital increase is not a trade. Buys and sales are **P1**, sent at once, also in quiet hours (the owner asked for both, 2026-12-24/25). A new monthly report: P2.
+- Checked every data cycle and, in the listener, every 3 minutes. Five or more new events at once become one message per holder.
+- `/funds [اهرم|موج]`: latest changes, holdings visible in TSETMC, and the last monthly list.
+- Limits stated in every message: TSETMC lists a holder only at about 1% of a company and up, some time after the trade; copying a fund with a delay carries risk.

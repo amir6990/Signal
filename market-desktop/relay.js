@@ -36,8 +36,9 @@ function trimOpt(j) { return ((j && j.instrumentOptMarketWatch) || []).filter(fu
 // old.tsetmc.com: the older TSETMC site, read only by opthist.js as a second source of past option prices
 const READ_HOSTS = new Set(['cdn.tsetmc.com', 'old.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'github.com', 'amir6990.github.io']);
 const TOKEN_HOSTS = new Set(['api.github.com', 'uploads.github.com']);
-// the only files the app writes into the repository: what it read from Codal, for the web and iPhone platform and the Telegram bot
-const PUT_PATHS = new Set(['hub/data/codal.json', 'hub/data/codal-status.json']);
+// the only files the app (and the Iran server) writes into the repository: what it read from Codal, and the fund watch
+// (iran-server/fundwatch.js), for the web and iPhone platform and the Telegram bot
+const PUT_PATHS = new Set(['hub/data/codal.json', 'hub/data/codal-status.json', 'hub/data/fundwatch.json']);
 // the market read the cloud builds the Altis home page from (scripts/market/live.mjs fromRaw) and today's rows from
 // (scripts/market/engine/desk/relay-in.mjs watchRows): the same TSETMC requests as live.mjs, answers kept as they came
 const MW = 'ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&paperTypes[1]=2&paperTypes[2]=3&paperTypes[3]=4&paperTypes[4]=5&paperTypes[5]=6&paperTypes[6]=7&paperTypes[7]=8&paperTypes[8]=9&showTraded=false&withBestLimits=true&hEven=0&RefID=0';

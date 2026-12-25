@@ -4,7 +4,7 @@
    read every cycle (altis.js) — signals, forecasts, queue warnings, index, options. Finance Hub is optional: when its files load,
    its older commands (/opportunities, /trades, /desk, /hub …) keep working; when they don't, Altis still works. */
 const fs = require('fs'), path = require('path'), https = require('https'), http = require('http');
-const feed = require('./hubfeed'), M = require('./messages'), AU = require('./audit'), SG = require('./signals'), AL = require('./altis');
+const feed = require('./hubfeed'), M = require('./messages'), AU = require('./audit'), SG = require('./signals'), AL = require('./altis'), FW = require('./fundwatch');
 const DAY = 864e5;
 
 function loadConfig(file) {
@@ -29,7 +29,7 @@ function api(cfg, method, params) {
   });
 }
 const ackMarkup = n => ({ inline_keyboard: [[{ text: '✓ دریافت شد', callback_data: 'a:' + n }]] });
-const MENU = { keyboard: [[{ text: '/signals' }], [{ text: '/fc' }, { text: '/queue' }], [{ text: '/options' }, { text: '/bonds' }], [{ text: '/index' }, { text: '/status' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: '/signals' }], [{ text: '/fc' }, { text: '/queue' }], [{ text: '/options' }, { text: '/bonds' }, { text: '/funds' }], [{ text: '/index' }, { text: '/status' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
 async function send(cfg, chat, text, markup) {
   const t = text.length > 4000 ? text.slice(0, Math.max(text.lastIndexOf('\n', 3990), 3000)) + '\n…' : text;   // cut at a line end so no HTML tag is left open
   for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: markup || MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
@@ -94,7 +94,7 @@ async function deliver(cfg, st, events, now) {
   const cut = now - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Altis — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود). داده همان پلتفرم Altis است.', '/signals [صفحه] — سیگنال‌های خرید، فروش و اختیار معامله برای جلسهٔ پیش رو', '/signals نماد — جزئیات، دلیل، تأیید/ابطال و ریسک یک سیگنال', '/fc [نماد] — پیش‌بینی جلسه‌های بعد (هر سهم، صندوق، طلا، ارز، جهانی)', '/queue [sq] — هشدار صف خرید / صف فروش', '/index — پیش‌بینی و احتمال اصلاح شاخص', '/options — استراتژی‌های اختیار و دستورهای آن', '/bonds — بازده اخزا', '', 'Finance Hub (اختیاری):', '/hub [buy|sell] [فیلتر] [صفحه] — سیگنال‌های Hub', '/market — وضعیت بازار', '/opportunities [نماد] [صفحه] — میز اقدام: فهرست سخت‌گیرانه (همان فهرست اپ، به ترتیب رتبه)', '/trades [نماد] [صفحه] — میز اقدام: معامله‌های صف خرید', '/desk نماد — جزئیات، دلیل، تأیید/ابطال و ریسک‌های یک مورد میز اقدام', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Altis — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود). داده همان پلتفرم Altis است.', '/signals [صفحه] — سیگنال‌های خرید، فروش و اختیار معامله برای جلسهٔ پیش رو', '/signals نماد — جزئیات، دلیل، تأیید/ابطال و ریسک یک سیگنال', '/fc [نماد] — پیش‌بینی جلسه‌های بعد (هر سهم، صندوق، طلا، ارز، جهانی)', '/queue [sq] — هشدار صف خرید / صف فروش', '/index — پیش‌بینی و احتمال اصلاح شاخص', '/options — استراتژی‌های اختیار و دستورهای آن', '/bonds — بازده اخزا', '/funds [اهرم|موج] — سهام صندوق‌های اهرم و موج و سبد PRX، و آخرین خریدهای آن‌ها', '', 'Finance Hub (اختیاری):', '/hub [buy|sell] [فیلتر] [صفحه] — سیگنال‌های Hub', '/market — وضعیت بازار', '/opportunities [نماد] [صفحه] — میز اقدام: فهرست سخت‌گیرانه (همان فهرست اپ، به ترتیب رتبه)', '/trades [نماد] [صفحه] — میز اقدام: معامله‌های صف خرید', '/desk نماد — جزئیات، دلیل، تأیید/ابطال و ریسک‌های یک مورد میز اقدام', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -115,6 +115,7 @@ async function onMessage(cfg, st, S, msg) {
     case '/index': return AL.index(S.altis || {});
     case '/options': return AL.options(S.altis || {}, Date.now());
     case '/bonds': return AL.bonds(S.altis || {}, Date.now());
+    case '/funds': return FW.funds(FW.last(), args);
     case '/hub': return S.hubOk === false ? 'دادهٔ Finance Hub این دور خوانده نشد؛ سیگنال‌های Altis: /signals' : M.confList(S, args);
     case '/near': return M.nearList(S, args);
     case '/issued': { const L = Object.keys(st.sig).map(k => st.sig[k]).sort((a, b) => b.first - a.first).slice(0, 20); if (!L.length) return 'هنوز سیگنالی صادر نشده است. (این فهرست، سیگنال‌های صادرشدهٔ همین ربات است؛ پرتفوی واقعی شما در ربات نیست.)';
@@ -172,6 +173,9 @@ async function cycle(cfg, st, hooks) {
   if (A && A.F) { try { ev.push(...AL.detect(A, st, Date.now())); } catch (e) { st.last.altisErr = String(e.message).slice(0, 120); } st.last.altis = (A.F.src && A.F.src.desk && A.F.src.desk.dataThrough) || null; }
   const cf = hooks && hooks.codal ? hooks.codal : hooks && hooks.refresh ? null : fetchCodalStatus;
   if (cf && cfg.codalWatch !== false) { try { ev.push(...codalCheck(st, await cf(cfg), Date.now())); } catch (e) { st.last.codalErr = String(e.message).slice(0, 120); } }
+  // fund watch (hub/data/fundwatch.json from the Iran server): what «اهرم», «موج» and the PRX account changed
+  const fw = hooks && hooks.fundwatch ? hooks.fundwatch : hooks && hooks.refresh ? null : FW.load;
+  if (fw && cfg.fundWatch !== false) { try { ev.push(...FW.detect(await fw(cfg), st, Date.now())); } catch (e) { st.last.fundErr = String(e.message).slice(0, 120); } }
   if (S.live && S.live.ev) ev.push(...S.live.ev.filter(e => { const k = e.id; return !st.liveSeen || st.liveSeen !== k; })); if (S.live && S.live.ev && S.live.ev[0]) st.liveSeen = S.live.ev[0].id; const sent = await deliver(cfg, st, ev); st.last.cycle = Date.now(); st.last.lastCycle = st.last.cycle; delete st.lastErr; st.last.lastErr = null; saveState(cfg, st); return { S, ev, sent };
 }
 /* the owner pressed "✓ received" under an alert: this is the only proof that a person saw it */
@@ -196,7 +200,7 @@ try { r = await onMessage(cfg, st, S, u.message); } catch (e) { r = 'خطا: ' +
 }
 /* long-running listener: returns after maxMs or when stop() is called. Every tap/command is answered right after Telegram delivers it (long-poll), independent of the slower data cycle. */
 async function live(cfg, st, o) {
-  const log = o.log || (() => {}), t0 = Date.now(), until = t0 + o.maxMs; let S = null, lastCycle = 0, stopped = false, fails = 0, handled = 0, lastPub = 0;
+  const log = o.log || (() => {}), t0 = Date.now(), until = t0 + o.maxMs; let S = null, lastCycle = 0, stopped = false, fails = 0, handled = 0, lastPub = 0, lastFw = Date.now();
   const stop = () => { stopped = true; }; process.once('SIGTERM', stop); process.once('SIGINT', stop);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const pub = () => { try { publishStatus(cfg, st); lastPub = Date.now(); } catch (e) { log('status error:', e.message); } };
@@ -204,6 +208,10 @@ async function live(cfg, st, o) {
     if (Date.now() - lastCycle >= o.cycleMs) {
       try { const r = await cycle(cfg, st, o.hooks); S = r.S; log(new Date().toISOString(), 'cycle ok · opps', S.opps.length, '· events', r.ev.length, '· sent', r.sent); } catch (e) { st.last.lastErr = e.message; log('cycle error:', e.message); }
       lastCycle = Date.now(); try { saveState(cfg, st); } catch (e) { /* retried next loop */ } pub();
+    }
+    if (cfg.fundWatch !== false && !(o.hooks && o.hooks.refresh) && Date.now() - lastFw >= 3 * 60000) {
+      lastFw = Date.now();
+      try { const ev = FW.detect(await (o.hooks && o.hooks.fundwatch ? o.hooks.fundwatch(cfg) : FW.load(cfg)), st, Date.now()); if (ev.length) { const n = await deliver(cfg, st, ev); saveState(cfg, st); log(new Date().toISOString(), 'fund watch sent', n); } } catch (e) { st.last.fundErr = String(e.message).slice(0, 120); }
     }
     const left = Math.max(1, Math.min(o.pollSeconds, Math.floor((until - Date.now()) / 1000)));
     try { const n = await pollOnce(cfg, st, S, left); fails = 0; if (n) { handled += n; log(new Date().toISOString(), 'updates handled', n); pub(); } }
