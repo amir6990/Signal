@@ -66,5 +66,15 @@ function page(app) {
   P2.win.MarketFundamental.render(['fa', '111'], P2.el, P2.api); await tick(120);
   ok(/این نماد از کدال خوانده نشد/.test(P2.el.innerHTML) && /عددی حدس زده نشد/.test(P2.el.innerHTML) && /data-fa="codalsym"/.test(P2.el.innerHTML), 'unreachable: the reason, no number, a «read again» button');
 
+  // 5. coverage, a wait asked by Codal, and a newer statement that could not be read
+  const app3 = Object.assign({}, app, { codal: () => Promise.resolve({ store: { cv: 'codal1', at, data: { 'فولاد': { at: at - 5 * 864e5, seen: at, letters: [], eps: { ok: true, ttm: 600, months: 6, end: '1405/6/31' }, skip: { title: 'صورت ۹ ماهه', url: 'https://codal.ir/x', why: 'صفحه داده نداشت' } } } },
+    status: { by: 'app', at: new Date().toISOString(), reach: 'ok', lastOk: new Date(at).toISOString(), lastTry: new Date(at).toISOString(), holdUntil: new Date(Date.now() + 18e5).toISOString(), withEps: 180, coverage: { universe: 798, read: 400, withEps: 380, noEps: 6, waiting: 412 }, pace: { perHour: 55 } } }) });
+  const P3 = page(app3); P3.win.location.hash = '#/fa';
+  P3.win.MarketFundamental.render(['fa'], P3.el, P3.api); await tick(80);
+  ok(/<b>400<\/b> از <b>798<\/b>/.test(P3.el.innerHTML) && /<b>412<\/b>/.test(P3.el.innerHTML) && /<b>55<\/b> درخواست در ساعت/.test(P3.el.innerHTML), 'coverage: read of all shares, waiting, the hourly pace');
+  ok(/کدال موقتاً محدود کرده/.test(P3.el.innerHTML) && !/کدال جواب نداد/.test(P3.el.innerHTML), 'a wait asked by Codal is not shown as «did not answer»');
+  P3.win.location.hash = '#/fa/111'; P3.win.MarketFundamental.render(['fa', '111'], P3.el, P3.api); await tick(80);
+  ok(/صورت مالی تازه‌تری هم منتشر شده/.test(P3.el.innerHTML) && /صفحه داده نداشت/.test(P3.el.innerHTML), 'an unreadable newer statement is named beside the older EPS');
+
   console.log(n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

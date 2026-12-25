@@ -38,6 +38,9 @@ jobs:
       - name: commit refreshed data
         run: |
           git config user.name "hub-cloud-engine"; git config user.email "actions@users.noreply.github.com"
+          # Codal and the fund watch are written by Altis and the Iran server only. This run took them when it started, 15 to 30
+          # minutes ago; committing its copy put an older file over what they had published meanwhile (2026-12-25 12:30 → 12:34)
+          git checkout -- hub/data/codal.json hub/data/codal-status.json hub/data/fundwatch.json
           git add hub/data/*.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "data: cloud engine snapshot $(date -u +%FT%TZ)"

@@ -83,6 +83,18 @@ ok(W.nextDelay(false, Date.parse('2026-12-14T06:00:00Z')) === 15 * 6e4, 'failure
   Hub.dataSync.cfg = () => ({ token: '' });
   st = await W.tick(true);
   ok(gets.length === 1 && gets[0] === 'ب1' && pubs === 1 && /توکن/.test(st.pubWhy), 'new letter read; no token → not published, reason kept');
+  // Altis reads Codal (its status file is fresh): a scheduled cycle asks Codal nothing; «now» still does; a stale status does not count
+  let asked = 0; Hub.data.web = () => { asked++; return Promise.resolve({ Letters: [] }); };
+  Hub.desktop = { ui: true }; let stat = { by: 'app', at: new Date(Date.now() - 3 * H).toISOString() };
+  global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(stat) });
+  st = await W.tick(false); ok(asked === 0 && st.by === 'altis' && st.reach === 'ok', 'Altis reads: Finance Hub stands back');
+  st = await W.tick(true); ok(asked === 1 && !st.by, 'the button still reads');
+  stat = { by: 'app', at: new Date(Date.now() - 30 * H).toISOString() }; st = await W.tick(false); ok(asked === 2, 'a status older than 26 hours: Finance Hub reads itself');
+  // HTTP 429: nothing for an hour
+  Hub.data.web = () => { asked++; return Promise.reject(new Error('HTTP 429')); };
+  st = await W.tick(false); ok(st.reach === 'no' && st.next - Date.now() > 59 * 6e4, '429 → the next cycle in an hour');
+  asked = 0; st = await W.tick(false); ok(asked === 0 && /429/.test(st.why), 'during that hour nothing is sent');
+  delete Hub.desktop;
   // switched off: a scheduled cycle does nothing
   W.setOn(false); gets = []; st = await W.tick(false);
   ok(gets.length === 0 && st.on === false, 'switched off');

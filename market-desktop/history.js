@@ -15,7 +15,8 @@
  *      them, so the parsing can be redone in the cloud without reading Codal again. Newest letters first, so a stop half-way
  *      still leaves the most recent years for every company.
  *
- * Pace: Codal blocks bursts, so every request waits its turn in codal.js (2.5 s apart, shared with the 10-minute watch).
+ * Pace: Codal blocks bursts, so every request waits its turn in codal.js and counts against the same hourly allowance as the
+ * regular reading (codalread.js); the backfill gets at most half of it, so it is slow on purpose.
  * Three failures in a row (no internet, a VPN, Codal down) pause it for 15 minutes; an HTTP 429 (Codal limiting this
  * computer) pauses it, without counting against any company, until codal.js lets requests through again. It survives closing the app: the state
  * is a small JSON file and each statement is one line appended to statements.ndjson in the app's folder.
@@ -192,7 +193,7 @@ function create(opt) {
     running = true; const t0 = now();
     let until = 0;
     step().then(() => { fails = 0; why = null; spent.push(now() - t0); if (spent.length > 50) spent.shift(); }, (e) => {
-      if (e && e.limited) { until = e.until || now() + CFG.pause; why = 'کدال تعداد درخواست‌ها را محدود کرده است (HTTP 429)؛ بازخوانی تا پایان این مهلت صبر می‌کند.'; log('history: HTTP 429, waiting'); return; }
+      if (e && e.limited) { until = e.until || now() + CFG.pause; why = e.budget ? 'سهم این ساعت پر شده است؛ بازخوانی کمی بعد ادامه می‌یابد.' : 'کدال تعداد درخواست‌ها را محدود کرده است (HTTP 429)؛ بازخوانی تا پایان این مهلت صبر می‌کند.'; if (!e.budget) log('history: HTTP 429, waiting'); return; }
       fails++; why = String(e && e.message || e); log('history: ' + why); })
       .then(() => { running = false; onChange();
         if (until > now()) { fails = 0; save(); since = until; T = setTimeout(loop, until - now()); return; }

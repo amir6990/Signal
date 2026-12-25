@@ -12,8 +12,12 @@
  *   2. the symbols that matter: the user's holdings, then the desk's sell-queue warnings, buys and buy-queue items,
  *      then every company in the market list (the newest filers), so the market platform's fundamental pages fill up too.
  *      A symbol is refreshed (announcements + trailing EPS, Hub.codal.get) when the market list shows a letter it does
- *      not have yet, when it has never been read, or when its record is older than 12 hours. At most 12 a cycle,
- *      2.5 s apart (Codal blocks bursts).
+ *      not have yet, when it has never been read, or when its record is older than 12 hours. At most 5 a cycle,
+ *      6 s apart: Codal answers HTTP 429 after a burst of about 40 requests and then blocks the address for up to an hour.
+ *      After a 429 nothing is sent for an hour.
+ *   0. since 2026-12-25 Altis (market-desktop/codalread.js) reads every company. While its status file is younger than 26 hours,
+ *      this cycle asks Codal nothing on its own schedule: two readers on one address added up to a block, and Finance Hub
+ *      takes the published codal.json when it opens (js/core/datasync.js).
  *   3. old records are pruned (12 letters a symbol; symbols off the list for 60 days are dropped).
  *   4. if anything changed and a GitHub token is on this computer: codal.json is published (at most once an hour),
  *      so the iPhone app, the desk and the market platform read the same letters. A change made inside the hour waits
@@ -30,7 +34,7 @@
   var Hub = root.Hub = root.Hub || {};
   var KEY = 'hub.codalwatch.v1';
   var FEED = 'https://search.codal.ir/api/search/v2/q?&Audited=true&AuditorRef=-1&Category=-1&Childs=true&CompanyState=-1&CompanyType=-1&Consolidatable=true&IsNotAudited=false&Length=-1&LetterType=-1&Mains=true&NotAudited=true&NotConsolidatable=true&PageNumber=1&Publisher=false&TracingNo=-1&search=false';
-  var CFG = { every: 10 * 6e4, night: 60 * 6e4, retry: 15 * 6e4, first: 90e3, perCycle: 12, gap: 2500, ttl: 12 * 36e5, keep: 12, drop: 60 * 864e5, pubEvery: 60 * 6e4, newsEvery: 30 * 6e4, failStop: 3, beatEvery: 2 * 36e5 };
+  var CFG = { every: 10 * 6e4, night: 60 * 6e4, retry: 15 * 6e4, first: 90e3, perCycle: 5, gap: 6000, held: 60 * 6e4, other: 26 * 36e5, ttl: 12 * 36e5, keep: 12, drop: 60 * 864e5, pubEvery: 60 * 6e4, newsEvery: 30 * 6e4, failStop: 3, beatEvery: 2 * 36e5 };
 
   var FD = '۰۱۲۳۴۵۶۷۸۹', AD = '٠١٢٣٤٥٦٧٨٩';
   function digits(s) { return String(s == null ? '' : s).replace(/[۰-۹]/g, function (c) { return FD.indexOf(c); }).replace(/[٠-٩]/g, function (c) { return AD.indexOf(c); }); }
@@ -119,12 +123,19 @@
     return 'کدال جواب نداد (اینترنت قطع است یا IP ایران نیست، مثلاً فیلترشکن روشن است): ' + m;
   }
   var RUN = null, T = null;
+  // is Altis (or its Iran server) reading Codal? Its status file on the platform says so; unreadable = no
+  function altisReads() {
+    if (!root.fetch || !(Hub.desktop && Hub.desktop.ui)) return Promise.resolve(false);
+    return root.fetch('https://amir6990.github.io/Signal/hub/data/codal-status.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return !!(j && j.by === 'app' && Date.now() - Date.parse(j.at) < CFG.other); }).catch(function () { return false; });
+  }
   function tick(force) {
     if (RUN) return RUN;
     var st = state(), now = Date.now(); if (!st.on && !force) return Promise.resolve(st);
     if (!Hub.codal || !Hub.data || !Hub.data.web) return Promise.resolve(st);
-    st.lastTry = now;
-    RUN = Hub.data.web(FEED, 'codal').then(function (j) {
+    st.lastTry = now; st.by = null;
+    var stand = {}, first = force ? Promise.resolve() : altisReads().then(function (yes) { if (yes) throw stand; if (now < (st.holdUntil || 0)) throw new Error('HTTP 429'); });
+    RUN = first.then(function () { return Hub.data.web(FEED, 'codal'); }).then(function (j) {
       var feed = null; try { feed = parseFeed(j); } catch (e) { st.feedWhy = e.message; }
       st.reach = 'ok'; st.why = null;
       var C = get(Hub.codal.KEY, null) || { cv: 'codal1', at: 0, data: {} }, list = watchList(get('hub.actiondesk.v1', null), holdings(), feed), todo = plan(list, C.data, feed, now), done = 0, fails = 0, i = 0, lastErr = null;
@@ -139,10 +150,13 @@
         if (done) st.dirty = true;
         return st.dirty ? publish(st) : null;
       });
-    }, function (e) { st.reach = 'no'; st.why = failWhy(e); st.log.push({ at: Date.now(), err: String(e && e.message || e).slice(0, 160) }); })
+    }, function (e) {
+      if (e === stand) { st.reach = 'ok'; st.why = null; st.by = 'altis'; return null; }
+      st.reach = 'no'; st.why = failWhy(e); st.log.push({ at: Date.now(), err: String(e && e.message || e).slice(0, 160) }); })
       .then(function () { return news(st); })
-      .then(function () { return beat(st); })
-      .then(function () { st.next = Date.now() + nextDelay(st.reach === 'ok', Date.now()); save(st); RUN = null; return st; }, function (e) { st.why = String(e && e.message || e); st.next = Date.now() + CFG.retry; save(st); RUN = null; return st; });
+      .then(function () { return st.by === 'altis' ? null : beat(st); })
+      .then(function () { var lim = st.reach === 'no' && /HTTP 429/.test(st.why || ''); if (lim && now >= (st.holdUntil || 0)) st.holdUntil = Date.now() + CFG.held; if (!lim) st.holdUntil = 0;
+        st.next = Math.max(Date.now() + nextDelay(st.reach === 'ok', Date.now()), st.holdUntil || 0); save(st); RUN = null; return st; }, function (e) { st.why = String(e && e.message || e); st.next = Date.now() + CFG.retry; save(st); RUN = null; return st; });
     return RUN;
   }
   // codal.json for the iPhone app and the desk: only with a token on this computer, at most once an hour

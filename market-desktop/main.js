@@ -186,6 +186,7 @@ function setupCodal() {
   codal = Codal.create({
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
     file: path.join(app.getPath('userData'), 'codal-store.json'),
+    seed: Codal.SEED,
     version: app.getVersion(),
     // with the token saved for the market-data relay, Codal's result is published for the web and iPhone platform and the bot
     publish: (p, text, msg) => (relay && relay.hasToken() ? relay.putFile(p, text, msg) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ نتیجهٔ کدال فقط روی همین رایانه دیده می‌شود'))),
@@ -199,7 +200,7 @@ function setupCodal() {
 // ---- Codal history (history.js): every company's past income statements, started by the user from the menu ----
 function setupHistory() {
   history = History.create({
-    req: codal.req, codal: codal._codal, version: app.getVersion(),
+    req: (url, as) => codal.req(url, as, 2), codal: codal._codal, version: app.getVersion(),
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
     dir: path.join(app.getPath('userData'), 'codal-history'),
     onChange: historyShown
@@ -233,7 +234,7 @@ function historyStart() {
   if (s.phase === 'done') return historyInfo();
   dialog.showMessageBox(w, { type: 'question', title: TITLE, buttons: ['شروع', 'انصراف'], defaultId: 0, cancelId: 1,
     message: s.phase === 'idle' ? 'بازخوانی صورت‌های مالی همهٔ شرکت‌ها از کدال شروع شود؟' : 'بازخوانی صورت‌های مالی ادامه پیدا کند؟',
-    detail: 'صورت سود و زیان هر شرکت از ۱۳۹۹ به بعد، صفحه‌به‌صفحه و با فاصلهٔ ۲.۵ ثانیه خوانده می‌شود؛ این کار چند ساعت تا بیش از یک روز طول می‌کشد.\n' +
+    detail: 'صورت سود و زیان هر شرکت از ۱۳۹۹ به بعد، صفحه‌به‌صفحه و آهسته خوانده می‌شود. کدال تعداد درخواست‌های هر رایانه را محدود می‌کند، پس این کار ممکن است چند هفته طول بکشد و اولویت با خواندن روزانه است.\n' +
       'فیلترشکن باید خاموش باشد و برنامه باز بماند. تا وقتی کار ادامه دارد، رایانه به خواب نمی‌رود. اگر برنامه را ببندید، دفعهٔ بعد از همان‌جا ادامه می‌دهد.\n' +
       'چیزی به جایی فرستاده نمی‌شود؛ در پایان از همین منو «ذخیرهٔ فایل برای ارسال» را بزنید.' })
     .then((r) => { if (r.response === 0) { history.start(); historyShown(); } }).catch(() => {});
@@ -463,7 +464,7 @@ function codalNow() {
     const ok = s.reach === 'ok';
     dialog.showMessageBox(w, { type: ok ? 'info' : 'warning', title: TITLE,
       message: ok ? 'کدال خوانده شد.' : 'کدال جواب نداد.',
-      detail: ok ? ('نمادهای خوانده‌شده: ' + s.symbols + ' · با EPS از صورت مالی: ' + s.withEps + ' · اطلاعیه‌ها: ' + s.letters) : ((s.why || '') + (s.holdUntil ? ' خواندن دوباره: حدود ساعت ' + tehranClock(Date.parse(s.holdUntil)) + '.' : '')) }).catch(() => {});
+      detail: ok ? ('سهم‌های خوانده‌شده: ' + s.coverage.read + ' از ' + s.coverage.universe + ' · با EPS از صورت مالی: ' + s.coverage.withEps + ' · در نوبت: ' + s.coverage.waiting + ' · اطلاعیه‌ها: ' + s.letters) : ((s.why || '') + (s.holdUntil ? ' خواندن دوباره: حدود ساعت ' + tehranClock(Date.parse(s.holdUntil)) + '.' : '')) }).catch(() => {});
   }).catch(() => {});
 }
 

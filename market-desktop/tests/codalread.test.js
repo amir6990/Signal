@@ -1,0 +1,129 @@
+// Altis's Codal reader (market-desktop/codalread.js through codal.js): the pure parts, then a simulated Codal with 210 companies
+// that blocks an address for an hour after a burst, read on a virtual clock. No network, no Electron; the pages are written for
+// this test in the layout hub/js/core/codal.js reads, not copies of live ones. Usage: node tests/codalread.test.js
+'use strict';
+const assert = require('assert');
+const V = require('../codalread.js');
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
+const H = 36e5, M = 6e4, DAY = 864e5;
+const memStore = () => { const S = {}; return { S, get: (k, d) => (k in S ? S[k] : d), set: (k, v) => { S[k] = v; return true; }, flush() {} }; };
+
+/* ---------- dates ---------- */
+ok(V.jms('1405/10/04 03:30:00') === Date.UTC(2026, 11, 25) && V.jms('1405/09/30 15:30:00') === Date.UTC(2026, 11, 21, 12) && V.jms('1404/12/29 00:00:00') === Date.UTC(2026, 2, 19, 20, 30) && V.jms('1403/12/30 12:00') === Date.UTC(2025, 2, 20, 8, 30) && V.jms('') === 0,
+  'Jalali letter times to UTC, across a leap year');
+
+/* ---------- the allowance ---------- */
+{ let t = Date.UTC(2026, 11, 25, 6); const st = memStore(), P = V.Pace(st, () => t);
+  let k = 0; while (!P.wait(1)) { P.sent(); k++; t += 6000; }
+  ok(k === 12, 'pace: at most 12 requests in one 10-minute cycle (' + k + ')');
+  ok(P.wait(0) === 0 && P.wait(1) > t, 'pace: a symbol the user opens still goes through');
+  let h = 0; const t1 = t; while (t < t1 + 6 * H) { if (!P.wait(1)) { P.sent(); P.ok(); h++; } t += 6000; }
+  const inf = P.info(); ok(inf.perHour > 45 && inf.perHour <= 120, 'pace: clean busy hours raise the allowance slowly (45 → ' + inf.perHour + ' in 6 hours)');
+  const before = inf.perHour; P.hit('HTTP 429', 0); const af = P.info(); ok(af.perHour < before && af.perHour >= 20 && af.blocks24h === 1, 'pace: a block lowers it (' + before + ' → ' + af.perHour + ')');
+  t += 2 * H; P.sent(); P.hit('HTTP 429', 0); ok(P.info().perHour === af.perHour, 'pace: a refused probe after the wait does not lower it again');
+  ok(V.Pace(st, () => t).info().perHour === af.perHour, 'pace: kept across a restart'); }
+
+/* ---------- a simulated Codal ---------- */
+const FA = 'ابپتجحدرزسشفقکگلمنوهی';
+const name = (i) => 'س' + FA[i % 21] + FA[Math.floor(i / 21) % 21] + FA[(i * 7) % 21] + FA[Math.floor(i / 441) % 21];
+function jal(ms) { const p = {}; new Intl.DateTimeFormat('en-US-u-ca-persian', { timeZone: 'Asia/Tehran', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).forEach((x) => { p[x.type] = x.value; });
+  const z = (x) => String(x).padStart(2, '0'); return parseInt(p.year, 10) + '/' + z(p.month) + '/' + z(p.day) + ' ' + z(p.hour) + ':' + z(p.minute) + ':' + z(p.second); }
+function page(o) {
+  const cells = []; [['درآمدهای عملیاتی', 900, 800, 700], ['سود (زیان) پایه هر سهم ناشی از عملیات در حال تداوم', 1, 2, 3], ['سود (زیان) پایه هر سهم'].concat(o.v)].forEach((r, i) => { cells.push({ rowSequence: i + 1, value: r[0] }); r.slice(1).forEach((v, j) => cells.push({ rowSequence: i + 1, value: String(v), periodEndToDate: o.ends[j] })); });
+  return '<html><script>var datasource = ' + JSON.stringify({ period: o.m, periodEndToDate: o.ends[0], yearEndToDate: o.y, sheets: [{ tables: [{ cells }] }] }) + ';</script></html>';
+}
+function world(N) {
+  const W = { t: Date.UTC(2026, 11, 25, 5), letters: [], pages: {}, tn: 1000, sent: [], block: 0, hits: 0, byKind: {}, pub: null, down: false };
+  W.add = (sym, title, ms, code, html) => { const tn = W.tn++, L = { Symbol: sym, Title: title, PublishDateTime: jal(ms), Url: '/Reports/Decision.aspx?LetterSerial=L' + tn, TracingNo: tn, LetterCode: code, _t: ms }; W.letters.push(L); W.letters.sort((a, b) => b._t - a._t); if (html) W.pages['L' + tn] = html; return L; };
+  W.syms = Array.from({ length: N }, (_, i) => name(i)); if (N > 5) W.syms[5] = 'فن افزار'; ok(new Set(W.syms).size === N, N + ' different symbols');
+  const six = (e) => page({ m: 6, ends: ['1405/06/31', '1404/06/31', '1404/12/29'], y: '1405/12/29', v: [e, 100, 500] });
+  W.syms.forEach((s, i) => { const b = W.t - 30 * DAY - i * 36e5;
+    const cs = s === 'فن افزار' ? 'فن‌افزار' : s;                       // Codal's own spelling, with a half-space
+    W.add(cs, 'اطلاعات و صورت‌های مالی میاندوره‌ای دوره ۶ ماهه منتهی به ۱۴۰۵/۰۶/۳۱ (حسابرسی نشده)', b - 60 * DAY, 'ن-۱۰', six(300 + i));
+    for (let k = 0; k < (i % 10 === 3 ? 25 : 3); k++) W.add(cs, k ? 'توضیحات در خصوص اطلاعات و صورت های مالی منتشر شده' : 'گزارش فعالیت ماهانه', b + k * M, k ? 'ن-۲۶' : 'ن-۳۰', '<html>' + 'x'.repeat(70000) + '</html>'); });
+  const res = (b, s) => ({ ok: (s || 200) === 200, status: s || 200, headers: { get: () => null }, text: () => Promise.resolve(typeof b === 'string' ? b : JSON.stringify(b)), json: () => Promise.resolve(typeof b === 'string' ? JSON.parse(b) : b) });
+  W.fetch = (url) => { const u = new URL(url);
+    if (u.hostname === 'amir6990.github.io') { if (/all\.json/.test(url)) return Promise.resolve(res({ k: ['s', 'ind', 'mcap'], r: W.syms.map((s, i) => [s, 'سیمان', 1e6 - i]).concat([['صندوقیک', 'صندوق کالایی', 9e9]]) }));
+      if (/codal\.json/.test(url)) return Promise.resolve(W.pub ? res(W.pub) : res('', 404)); return Promise.resolve(res({ stores: { 'hub.actiondesk.v1': { items: [{ kind: 'buy', sym: W.syms[N - 1], rank: 1 }] } } })); }
+    W.t += 6000; if (W.down) return Promise.reject(new Error('net::ERR_INTERNET_DISCONNECTED'));
+    // the block seen in practice: about 40 requests in a few minutes, or 130 in an hour → refused for an hour
+    W.sent = W.sent.filter((x) => x > W.t - H); if (W.t < W.block) return Promise.resolve(res('', 429));
+    if (W.sent.filter((x) => x > W.t - 5 * M).length >= 40 || W.sent.length >= (W.limit || 130)) { W.block = W.t + H; W.hits++; return Promise.resolve(res('', 429)); }
+    W.sent.push(W.t); W.total = (W.total || 0) + 1;
+    if (u.hostname === 'codal.ir') { const id = u.searchParams.get('LetterSerial'); W.byKind[id] = (W.byKind[id] || 0) + 1; return Promise.resolve(res(W.pages[id] || '<html></html>')); }
+    const s = u.searchParams.get('Symbol'), typed = u.searchParams.get('LetterType') === '6', p = +u.searchParams.get('PageNumber'); W.searches = (W.searches || 0) + (s ? 1 : 0); if (!s) W.feeds = (W.feeds || 0) + 1;
+    const L = W.letters.filter((x) => x._t <= W.t && (!s || x.Symbol === s) && (!typed || x.LetterCode === 'ن-۱۰'));
+    return Promise.resolve(res({ Total: L.length, Page: Math.ceil(L.length / 20), Letters: L.slice((p - 1) * 20, p * 20) })); };
+  return W;
+}
+function app(W, store, extra) { globalThis.Hub = {}; Object.keys(require.cache).forEach((p) => { if (/vendor[\\/]codal/.test(p)) delete require.cache[p]; });
+  return require('../codal.js').create(Object.assign({ fetch: W.fetch, store, gap: 0, now: () => W.t }, extra)); }
+async function run(W, C, ms, until) { const end = W.t + ms; let k = 0; while (W.t < end) { const t0 = W.t; await C._cycle(); k++; if (until && until()) return k; const nx = Date.parse(C.status().next); W.t = Math.max(W.t + 1000, Math.min(nx, end)); if (W.t <= t0) W.t = t0 + 1000; } return k; }
+
+(async () => {
+  const N = 210, W = world(N), st = memStore(); let C = app(W, st), t0 = W.t;
+
+  // 1. every share is read, without one block
+  await run(W, C, 3 * DAY, () => C.status().coverage.waiting === 0);
+  let c = C.status().coverage; const hours = (W.t - t0) / H;
+  ok(c.universe === N && c.read === N && c.withEps === N, 'all ' + N + ' shares read with EPS (' + W.total + ' requests, ' + hours.toFixed(1) + ' hours)');
+  ok(W.hits === 0, 'no block on the way');
+  ok(Object.values(W.byKind).every((x) => x === 1) && Object.keys(W.byKind).length === N, 'each statement page opened once, no explanation letter opened');
+  const D = () => C.snapshot().store.data;
+  ok(D()[W.syms[0]].eps.ttm === 300 + 500 - 100 && D()[W.syms[13]].eps, 'the right number, also where 25 newer letters hide the statement');
+  ok(D()['فن افزار'] && D()['فن افزار'].eps, 'a symbol Codal spells with a half-space is found');
+  ok(!D()['صندوقیک'], 'funds are not asked for');
+
+  // 2. a day later: only the feed and new statements
+  const k0 = W.total, s0 = W.searches; for (let i = 0; i < 60; i++) W.add(W.syms[i * 3], 'گزارش فعالیت ماهانه', W.t + (i + 1) * 8 * M, 'ن-۳۰');
+  const A = W.syms[40]; W.add(A, 'صورت‌های مالی سال مالی منتهی به ۱۴۰۵/۰۹/۳۰ (حسابرسی نشده)', W.t + 100 * M, 'ن-۱۰', page({ m: 12, ends: ['1405/09/30', '1404/09/30', '1404/09/30'], y: '1405/09/30', v: [777, 500, 480] }));
+  await run(W, C, DAY);
+  ok(D()[A].eps.ttm === 777 && D()[A].eps.months === 12, 'a new annual statement replaces the interim one, although its earlier year has two figures (restated)');
+  ok(W.searches === s0 && W.total - k0 < 160 && D()[W.syms[30]].letters[0].title === 'گزارش فعالیت ماهانه' && C.status().coverage.waiting === 0, 'a whole day costs ' + (W.total - k0) + ' requests and no search per symbol');
+  ok(D()[W.syms[200]].seen > W.t - 2 * H, 'a symbol with nothing new is still marked as checked');
+
+  // 3. the app is closed for 20 hours and 150 letters appear: it pages back and searches nobody again
+  for (let i = 0; i < 150; i++) W.add(W.syms[i], 'افشای اطلاعات بااهمیت', W.t + (i + 1) * 7 * M, 'ن-۲۰');
+  W.t += 20 * H; C = app(W, st); const s1 = W.searches; await run(W, C, 3 * H);
+  ok(W.searches === s1 && W.syms.slice(0, 150).every((s) => D()[s].letters.some((L) => /افشای/.test(L.title))) && !C.status().coverage.feedOpen, 'after a 20-hour stop all 150 missed letters are caught up through the feed alone');
+
+  // 4. a statement that cannot be parsed keeps the older EPS and says so; it is not opened again
+  const B = W.syms[50], bad = W.add(B, 'اطلاعات و صورت‌های مالی میاندوره‌ای دوره ۹ ماهه منتهی به ۱۴۰۵/۰۹/۳۰ (حسابرسی نشده)', W.t + M, 'ن-۱۰', '<html>' + 'x'.repeat(70000) + '</html>');
+  await run(W, C, 3 * H);
+  ok(D()[B].eps.end === '1405/6/31' && D()[B].skip && /ساختاریافته/.test(D()[B].skip.why) && W.byKind['L' + bad.TracingNo] === 1, 'an unreadable newer statement: older EPS kept, the reason shown, one request');
+  // a late correction of an older period does not take over
+  W.add(A, 'اطلاعات و صورت‌های مالی میاندوره‌ای دوره ۶ ماهه منتهی به ۱۴۰۵/۰۳/۳۱ (اصلاحیه)', W.t + M, 'ن-۱۰', page({ m: 6, ends: ['1405/03/31', '1404/03/31', '1404/09/30'], y: '1405/09/30', v: [1, 1, 1] }));
+  await run(W, C, H); ok(D()[A].eps.ttm === 777, 'a late correction of an older period does not replace the newer EPS');
+
+  // 5. a stricter Codal: blocked, waits, slows down, still finishes; no failed page is recorded as «no EPS»
+  const W2 = world(120); W2.limit = 35; const st2 = memStore(), C2 = app(W2, st2); let refused = 0; const f0 = W2.fetch; W2.fetch = f0;
+  await run(W2, C2, 6 * DAY, () => { const s = C2.status(); Object.values(C2.snapshot().store ? C2.snapshot().store.data : {}).forEach((E) => { if (/429/.test(E.why || '')) refused++; }); return s.coverage.waiting === 0; });
+  const s2 = C2.status(); ok(s2.coverage.withEps === 120 && refused === 0, 'a Codal that allows only 35 an hour: still complete (' + W2.hits + ' blocks, pace now ' + s2.pace.perHour + ' an hour)');
+  ok(W2.hits <= 6, 'and few blocks: the pace settles under the limit');
+
+  // 6. a captcha page is a block, not a statement without data
+  const W3 = world(3), st3 = memStore(), g = W3.fetch; W3.fetch = (u) => (/Decision/.test(u) ? Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve('<html>لطفاً کد امنیتی را وارد کنید <img src="captcha.png"></html>') }) : g(u));
+  const C3 = app(W3, st3); await C3._cycle(); const s3 = C3.status();
+  ok(s3.holdUntil && s3.pace.kind === 'captcha' && s3.reach === 'ok' && Object.values(C3.snapshot().store.data).every((E) => !Object.keys(E.tried || {}).length), 'a captcha page stops the reading for a while and marks nothing as unreadable');
+
+  // 6b. the plain list is empty, or fails: the site's own list, or symbol by symbol; nothing stops because of the feed alone
+  const feedless = (W, how) => { const g0 = W.fetch; W.fetch = (u) => { const q = new URL(u); if (q.hostname === 'search.codal.ir' && !q.searchParams.get('Symbol') && (how === 'err' || q.searchParams.get('Childs') === 'false')) { W.t += 6000; return Promise.resolve(how === 'err' ? { ok: false, status: 500, headers: { get: () => null }, text: () => Promise.resolve('') } : { ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve('{"Letters":[],"Page":0}') }); } return g0(u); }; return W; };
+  const W5 = feedless(world(12), 'empty'), C5 = app(W5, memStore()); await run(W5, C5, 8 * H); W5.add(W5.syms[2], 'افشای تازه', W5.t + M, 'ن-۲۰'); await run(W5, C5, H);
+  ok(C5.status().coverage.withEps === 12 && C5.snapshot().store.data[W5.syms[2]].letters[0].title === 'افشای تازه', 'plain list empty: the site\'s list takes over and a new letter leads to a search');
+  const W6 = feedless(world(12), 'err'), C6 = app(W6, memStore()); await run(W6, C6, 8 * H);
+  ok(C6.status().coverage.withEps === 12 && /HTTP 500/.test(C6.status().why) && W6.hits === 0, 'list answers with an error: the symbols are still read one by one');
+
+  // 7. two readers share one file: neither loses the other's symbols, and an overwritten file is repaired
+  const W4 = world(40), pubs = []; const put = (p, text) => { if (/codal\.json/.test(p)) { W4.pub = JSON.parse(text); pubs.push(Object.keys(W4.pub.stores['hub.codal.v1'].data).length); } return Promise.resolve(true); };
+  W4.pub = { stores: { 'hub.codal.v1': { cv: 'codal1', at: 5, data: { [W4.syms[7]]: { at: W4.t - H, letters: [{ title: 'نامهٔ رایانهٔ دیگر', t: jal(W4.t - 2 * H), url: 'https://codal.ir/z', tn: 9 }], eps: { ok: true, ttm: 4321, end: '1405/6/31', months: 6, url: 'https://codal.ir/y', pub: '1405/09/01' } } } } } };
+  const C4 = app(W4, memStore(), { publish: put }); await C4._cycle();
+  ok(W4.pub.stores['hub.codal.v1'].data[W4.syms[7]].eps.ttm === 4321 && pubs[0] > 1, 'publishing keeps the symbol another computer had read');
+  await run(W4, C4, DAY); ok(Math.max.apply(null, pubs) === 40, 'the published file holds every share');
+  W4.pub = { stores: { 'hub.codal.v1': { cv: 'codal1', at: 6, data: { [W4.syms[1]]: { at: 1, letters: [], eps: null, why: 'x' } } } } };
+  await run(W4, C4, 2.2 * H); ok(Object.keys(W4.pub.stores['hub.codal.v1'].data).length === 40, 'a file overwritten by an older copy is put back within two hours');
+
+  // 8. no internet: nothing is lost, the reason is the internet, not the limit
+  W.down = true; await C._cycle(); ok(C.status().reach === 'no' && /اینترنت/.test(C.status().why) && C.status().coverage.withEps === N, 'offline: the reason, and the data stays');
+
+  console.log(n + ' checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });

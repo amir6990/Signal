@@ -127,7 +127,7 @@ async function main() {
   // the service: the relay's own 30-minute schedule (first cycle after 90 s) and the Codal cycle, publishing with the same token
   log('Altis data server ' + VERSION + ' starting, data in ' + DIR);
   relay.start();
-  const codal = Codal.create({ fetch: serverFetch, file: path.join(DIR, 'codal-store.json'), version: VERSION, log,
+  const codal = Codal.create({ fetch: serverFetch, file: path.join(DIR, 'codal-store.json'), seed: Codal.SEED, version: VERSION, log,
     publish: (p, text, msg) => relay.putFile(p, text, msg) });
   codal.start();
   const funds = fundsOf(relay); funds.start();

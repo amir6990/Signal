@@ -30,7 +30,7 @@ const PAGES = {
 };
 const L = (tn, title, pub) => ({ Symbol: 'فولاد', TracingNo: tn, Title: title, PublishDateTime: pub, Url: '/Reports/Decision.aspx?LetterSerial=s' + tn });
 const fake = (url) => { const u = new URL(url);
-  const res = (b) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(b), text: () => Promise.resolve(b) });
+  const res = (b) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(b), text: () => Promise.resolve(typeof b === 'string' ? b : JSON.stringify(b)) });
   if (u.hostname === 'amir6990.github.io') return res({ k: ['s', 'ind', 'mcap'], r: [['فولاد', 'فلزات اساسی', 1]] });
   if (u.hostname === 'search.codal.ir') return res({ Page: 1, Letters: [
     L(12, 'صورت‌های مالی میاندوره‌ای ۳ ماهه منتهی به ۱۴۰۴/۰۳/۳۱', '1404/04/30 17:00:00'),
