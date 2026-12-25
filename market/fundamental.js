@@ -158,6 +158,7 @@
 
   /* ---------- list ---------- */
   function th(c) { return '<th class="' + (c[2] ? 'l ' : '') + 'srt' + (S.sort === c[0] ? ' on' : '') + '" data-fasort="' + c[0] + '">' + c[1] + (S.sort === c[0] ? (S.dir < 0 ? ' ▾' : ' ▴') : '') + '</th>'; }
+  var XL = null;        // the filtered list as last drawn, for the Excel file
   function list() {
     W.L.forEach(function (r) { var E = C && C.by[nk(r.s)], t = E && E.eps && typeof E.eps.ttm === 'number' ? E.eps.ttm : null; r.ttm = t; r.pet = t > 0 && r.p ? r.p / t : null; });
     var q = S.q, L = W.L.filter(function (r) {
@@ -171,6 +172,7 @@
       if (k === 's' || k === 'n' || k === 'ind') return d * String(x).localeCompare(String(y), 'fa');
       if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return d * (x - y);
     });
+    XL = L;
     var withEps = W.L.filter(function (r) { return r.eps; }).length, pos = W.L.filter(function (r) { return r.eps > 0; }).length;
     var allPe = med(W.L.filter(function (r) { return r.pe; }).map(function (r) { return r.pe; }));
     var inds = Array.from(new Set(W.L.map(function (r) { return r.ind; }))).sort(function (a, c) { return a.localeCompare(c, 'fa'); });
@@ -341,5 +343,28 @@
   });
   // the app tells the page when its Codal reader has new data
   if (APP && typeof APP.onCodal === 'function') APP.onCodal(function () { Ct = 0; loadC().then(function () { if (location.hash.indexOf('#/fa') === 0 && (!document.activeElement || !document.activeElement.closest('input,select'))) go(); }, function () {}); });
-  window.MarketFundamental = { render: render };
+  /* ---------- Excel (button: market/export.js): the valuation table as filtered, or one share ---------- */
+  function xl(R) {
+    var K = window.MKX, S1, info; if (!K || !W) return null;
+    info = [['زمان خواندن از TSETMC', W.at.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })], ['EPS پیش‌بینی', 'پیش‌بینی خود شرکت در TSETMC'], ['EPS ۱۲ ماهه', 'از صورت‌های مالی کدال']];
+    if (!R[1]) {
+      if (!XL) return null; var g = function (k) { return function (r) { return r[k]; }; };
+      S1 = [K.sheet('ارزش‌گذاری', [['نماد', g('s')], ['نام', g('n')], ['صنعت', g('ind')], ['قیمت پایانی', g('p')], ['EPS پیش‌بینی شرکت', g('eps')], ['P/E', g('pe')], ['میانهٔ P/E صنعت', g('im')], ['فاصله با میانه', g('gap'), 'p'], ['بازده سود', g('ey'), 'p'], ['EPS ۱۲ ماهه (کدال)', g('ttm')], ['P/E کدال', g('pet')], ['ارزش بازار (ریال)', g('mcap')], ['ارزش معاملات (ریال)', g('v')]], XL),
+        K.sheet('میانهٔ صنعت‌ها', [['صنعت', function (k) { return k; }], ['میانهٔ P/E', function (k) { return W.im[k].m; }], ['تعداد سهم سودده', function (k) { return W.im[k].n; }]], Object.keys(W.im).sort(function (a, c) { return a.localeCompare(c, 'fa'); }))];
+      if (S.ind) info.push(['صنعت', S.ind]); if (S.q) info.push(['جست‌وجو', S.q]); if (S.pos) info.push(['فیلتر', 'فقط سودده']);
+      return { name: 'fundamental', sheets: S1, info: info };
+    }
+    var ins = R[1], d = D[ins]; if (!d || !d.ii) return null;
+    var r0 = api.by(ins) || {}, r = W.by[ins] || {}, ii = d.ii, e = ii.eps || {}, est = n0(e.estimatedEPS), sps = n0(e.psr), sym = r0.s || ii.lVal18AFC || '', p = r.p, E = C && C.by && C.by[nk(sym)], T = E && E.eps, ttm = T && typeof T.ttm === 'number' ? T.ttm : null;
+    S1 = [K.kv('خلاصه', [['نماد', sym], ['نام', r0.n || ii.lVal30 || ''], ['صنعت', r0.ind || ''], ['قیمت پایانی', p, 'ریال'], ['EPS پیش‌بینی شرکت', est, 'ریال'], ['P/E', p && est > 0 ? p / est : null], ['P/E گروه در TSETMC', z(e.sectorPE) == null ? n0(e.sectorPE) : e.sectorPE], ['فروش هر سهم', sps, 'ریال'], ['P/S', p && sps > 0 ? p / sps : null], ['تعداد سهام', z(ii.zTitad), 'سهم'], ['ارزش بازار', r0.mcap, 'ریال'],
+      ['EPS ۱۲ ماهه از صورت مالی کدال', ttm, 'ریال'], ['P/E با EPS کدال', p && ttm > 0 ? p / ttm : null], T && T.end ? ['آخرین صورت مالی', T.end, (T.months || '') + ' ماهه' + (T.audited ? '، حسابرسی‌شده' : '')] : null])];
+    var m = model(d), Rn = m.map(run);
+    S1.push(['مدل سود و زیان', ['شرح', 'سناریو ۱', 'سناریو ۲', 'واحد'], FIELDS.map(function (f) { return ['فرض: ' + f[1], m[0][f[0]], m[1][f[0]], f[2]]; }).concat(
+      [['فروش', 's'], ['سود ناخالص', 'gp'], ['هزینه‌های عمومی، اداری و فروش', 'ox'], ['سود عملیاتی', 'op'], ['سایر درآمدها و هزینه‌ها', 'oth'], ['هزینهٔ مالی', 'fin'], ['سود پیش از مالیات', 'pbt'], ['مالیات', 'tx'], ['سود خالص', 'ni'], ['EPS شبیه‌سازی‌شده', 'eps', 'ریال']].map(function (x) { return ['نتیجه: ' + x[0], Rn[0] ? Rn[0][x[1]] : null, Rn[1] ? Rn[1][x[1]] : null, x[2] || 'میلیارد تومان']; })), []]);
+    if (E && E.letters && E.letters.length) S1.push(K.sheet('اطلاعیه‌های کدال', [['تاریخ', function (l) { return String(l.t || '').slice(0, 16); }], ['عنوان', function (l) { return K.link(l.title || '', codalUrl(l.url)); }]], E.letters));
+    if (d.cd) S1.push(K.sheet('نامه‌های کدال در TSETMC', [['تاریخ', function (x) { return K.j(x.publishDateTime_Gregorian); }], ['گروه', function (x) { return kind(x.title || ''); }], ['عنوان', function (x) { return x.title || ''; }]], d.cd));
+    info.push(['مدل سود و زیان', 'پیش‌بینی بر پایهٔ فرض‌های شما، نه دادهٔ رسمی']);
+    return { name: 'fundamental', sheets: S1, info: info };
+  }
+  window.MarketFundamental = { render: render, xl: xl };
 })();

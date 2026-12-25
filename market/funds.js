@@ -92,11 +92,13 @@
     }
     return f[k] == null ? '<span class="muted">—</span>' : b(pct(f[k], 1), tone(f[k]));
   }
+  var XL = null;        // the filtered list as last drawn, for the Excel file
   function list() {
     var q = S.q, L = F.L.filter(function (f) { return f.kind === S.kind && (!q || f.name.indexOf(q) >= 0 || (f.manager || '').indexOf(q) >= 0) && (S.stale || !f.old); });
     var hidden = F.L.filter(function (f) { return f.kind === S.kind && f.old; }).length;
     var k = S.sort === 'mix' ? 'stock' : S.sort, d = S.dir;
     L.sort(function (a, c) { var x = a[k], y = c[k]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return typeof x === 'string' ? d * x.localeCompare(y, 'fa') : d * (x - y); });
+    XL = L;
     var th = COLS.map(function (c) { return '<th class="' + (c[2] ? 'l ' : '') + 'srt' + (S.sort === c[0] ? ' on' : '') + '" data-fsort="' + c[0] + '">' + c[1] + (S.sort === c[0] ? (S.dir < 0 ? ' ▾' : ' ▴') : '') + '</th>'; }).join('');
     var body = L.slice(0, S.lim).map(function (f) { return '<tr' + (f.old ? ' class="dim"' : '') + '>' + COLS.map(function (x) { return '<td' + (x[2] ? ' class="l"' : '') + '>' + cell(f, x[0]) + '</td>'; }).join('') + '</tr>'; }).join('');
     var tools = '<div class="tools"><input id="fq" type="search" placeholder="نام صندوق یا مدیر" value="' + esc(S.q) + '">' +
@@ -156,5 +158,18 @@
     if (!el || !el.contains(e.target) || !F || e.target.id !== 'fq') return;
     S.q = e.target.value.trim(); var pos = e.target.selectionStart; list(); var i = document.getElementById('fq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
   });
-  window.MarketFunds = { render: render };
+  /* ---------- Excel (button: market/export.js): the chosen kind as filtered, then every fund; or one fund ---------- */
+  function xl(R) {
+    var K = window.MKX; if (!K || !F) return null;
+    var g = function (k) { return function (f) { return f[k]; }; }, w = function (k) { return function (f) { return f[k] == null ? null : f[k] / 100; }; };
+    var C = [['صندوق', g('name')], ['گروه', function (f) { return KN[f.kind]; }], ['شمارهٔ ثبت', g('reg')], ['تاریخ آمار', function (f) { return K.j(f.date); }], ['آمار کهنه', function (f) { return f.old ? 'بله' : ''; }], ['خالص دارایی (ریال)', g('netAsset')], ['تعداد واحد', g('units')], ['قیمت ابطال', g('navRed')], ['قیمت صدور', g('navSub')], ['قیمت آماری', g('navStat')],
+      ['بازده یک روز', g('d1'), 'p'], ['بازده ۷ روز', g('d7'), 'p'], ['بازده ۳۰ روز', g('d30'), 'p'], ['بازده ۹۰ روز', g('d90'), 'p'], ['بازده ۱۸۰ روز', g('d180'), 'p'], ['بازده یک سال', g('d365'), 'p'], ['بازده از آغاز', g('d0'), 'p'], ['سهام', w('stock'), 'p'], ['اوراق', w('bond'), 'p'], ['سپرده و نقد', w('dep'), 'p'], ['سایر', w('other'), 'p'], ['پنج سهم بزرگ', w('top5'), 'p'],
+      ['مدیر', g('manager')], ['متولی', g('custodian')], ['ضامن', g('guarantor')], ['بازارگردان', g('maker')], ['حسابرس', g('auditor')], ['تاریخ آغاز', function (f) { return K.j(f.start); }], ['سایت', g('web')]];
+    var info = [['زمان خواندن از TSETMC', F.at.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })], ['بازده', 'بازده سادهٔ دوره، همان عدد TSETMC']], S1;
+    if (F.bad.length) info.push(['گروه‌های نرسیده', F.bad.join('، ')]);
+    if (R[1]) { var f = F.by[R[1]]; if (!f) return null; S1 = [[f.name, ['شرح', 'مقدار', 'واحد'], K.sheet('', C, [f])[2][0].map(function (v, i) { return [C[i][0], v, /قیمت/.test(C[i][0]) ? 'ریال' : '']; }), []]]; }
+    else { if (!XL) return null; S1 = [K.sheet('صندوق‌های ' + KN[S.kind], C, XL), K.sheet('همهٔ صندوق‌ها', C, F.L)]; if (S.q) info.push(['جست‌وجو', S.q]); }
+    return { name: 'funds', sheets: S1, info: info };
+  }
+  window.MarketFunds = { render: render, xl: xl };
 })();
