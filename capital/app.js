@@ -299,7 +299,7 @@
           <div class="kv"><span>${has ? 'اگر حق تقدم را استفاده کنید: سهام' : 'سهام شما پس از افزایش'}</span><b>${fa(o.inShares)} سهم</b></div>
           ${has ? `<div class="kv"><span>پولی که می‌پردازید</span><b>${rial(o.pay)}</b></div>` : ''}
           <div class="kv"><span>${has ? 'ارزش سهام شما پس از استفاده' : 'ارزش سهام شما پس از افزایش'}</span><b>${rial(o.inValue)}</b></div>
-          ${has ? `<div class="kv"><span>اگر حق تقدم را بفروشید: سهام + پول فروش</span><b>${fa(o.outShares)} سهم + ${rial(o.sold)}</b></div>
+          ${has ? `<div class="kv"><span>اگر حق تقدم را بفروشید: سهام + پول فروش</span><b><span class="nw">${fa(o.outShares)} سهم</span> + <span class="nw">${rial(o.sold)}</span></b></div>
           <div class="kv"><span>تغییر درصد مالکیت در صورت فروش حق تقدم</span><b>${signed((o.ownOut / o.own0 - 1) * 100, 1)}٪</b></div>` : ''}
           <div class="cmpbars">
             <div class="cb"><span>پیش از افزایش</span><div class="bar"><i style="width:${o.before / mx * 100}%"></i></div><span class="num">${fa(o.before / 1e6, 2)} م.ر</span></div>
