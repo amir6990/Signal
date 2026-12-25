@@ -1,56 +1,56 @@
 {
  "version": 1,
- "asOf": 20261220,
+ "asOf": 20261221,
  "champion": "c1-20261214",
  "window": {
-  "start": 20260920,
-  "end": 20261212,
+  "start": 20260921,
+  "end": 20261213,
   "sessions": 60
  },
  "age": {
-  "sinceRefit": 4,
-  "sinceMap": 4,
+  "sinceRefit": 5,
+  "sinceMap": 5,
   "lastRefit": 20261214,
   "lastMap": 20261214
  },
  "auc_up5": {
-  "recent": 0.6311,
+  "recent": 0.6294,
   "usualLow": 0.6755,
-  "median": 0.743
+  "median": 0.7429
  },
  "auc_dn5": {
-  "recent": 0.6952,
-  "usualLow": 0.7422,
+  "recent": 0.699,
+  "usualLow": 0.7421,
   "median": 0.8224
  },
  "cal_up5": {
-  "n": 8580,
+  "n": 8703,
   "sessions": 60,
-  "pred": 0.2548,
-  "obs": 0.42,
-  "z": 8.69
+  "pred": 0.2549,
+  "obs": 0.4184,
+  "z": 8.74
  },
  "cal_dn5": {
-  "n": 3509,
-  "sessions": 47,
-  "pred": 0.1868,
-  "obs": 0.1052,
-  "z": -3.02
+  "n": 3180,
+  "sessions": 46,
+  "pred": 0.1836,
+  "obs": 0.1135,
+  "z": -2.66
  },
  "bq10": {
   "days": 55,
-  "trades": 4049,
-  "meanPerDay": 0.0652
+  "trades": 4071,
+  "meanPerDay": 0.0648
  },
  "orderEdge": {
-  "start": 20251112,
-  "end": 20261205,
-  "days": 146,
+  "start": 20251115,
+  "end": 20261206,
+  "days": 147,
   "firstK": 8,
-  "meanDiff": 0.0041,
-  "p_better": 0.1318,
-  "p_worse": 0.8682,
-  "shareDaysBetter": 0.541,
+  "meanDiff": 0.0044,
+  "p_better": 0.1168,
+  "p_worse": 0.8832,
+  "shareDaysBetter": 0.544,
   "fillFirstK": 0.72,
   "fillAll": 0.819
  },
@@ -68,19 +68,15 @@
  "triggers": [
   {
    "code": "auc-up5",
-   "why": "up5 ranking AUC 0.631 is below its usual low (0.676)"
+   "why": "up5 ranking AUC 0.629 is below its usual low (0.676)"
   },
   {
    "code": "auc-dn5",
-   "why": "dn5 ranking AUC 0.695 is below its usual low (0.742)"
+   "why": "dn5 ranking AUC 0.699 is below its usual low (0.742)"
   },
   {
    "code": "cal-up5",
-   "why": "up5 odds >= 20%: predicted 25.5%, observed 42.0% (z 8.69)"
-  },
-  {
-   "code": "cal-dn5",
-   "why": "dn5 odds >= 15%: predicted 18.7%, observed 10.5% (z -3.02)"
+   "why": "up5 odds >= 20%: predicted 25.5%, observed 41.8% (z 8.74)"
   }
  ],
  "TRIG": {
