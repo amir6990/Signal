@@ -119,7 +119,12 @@ function create(opt) {
   const seed = opt.seed || JSON.parse(fs.readFileSync(SEED, 'utf8'));
   const targets = seed.targets;
   const who = matcher(targets);
+  // which names a target's holdings were read with: when the seed's match words change (2026-12-25: «موج» is cut to
+  // «...موج فيروز» in TSETMC), that target's snapshot is dropped and the next full read starts it again as a baseline,
+  // so holdings that were simply not recognised before are not reported as buys
+  const sigOf = (t) => JSON.stringify([t.all || [], t.not || []]);
   let S = load();
+  for (const t of targets) { const h = S.holdings[t.id]; if (h && h.sig !== sigOf(t)) delete S.holdings[t.id]; }
   let busy = false, timer = null, lastPub = 0;
 
   function blank() { return { v: 1, holdings: {}, isin: {}, reports: {}, events: [], status: {} }; }
@@ -189,7 +194,7 @@ function create(opt) {
         // a company whose list was not read this time keeps the holding it had
         for (const c of Object.keys(prev.rows)) if (!readIsin.has(c) && !now0[t.id][c]) now0[t.id][c] = prev.rows[c];
       }
-      S.holdings[t.id] = { asOf: dEven || (prev && prev.asOf) || null, at: st.at, rows: now0[t.id], baseline: !prev };
+      S.holdings[t.id] = { asOf: dEven || (prev && prev.asOf) || null, at: st.at, rows: now0[t.id], baseline: !prev, sig: sigOf(t) };
     }
     st.events = events; st.session = dEven; S.status[key] = st; S.status.lastOk = st.at; save();
     log('fundwatch: ' + key + ' ' + st.ok + '/' + st.asked + ' read, ' + st.found + ' holdings, ' + events + ' changes');
@@ -290,7 +295,7 @@ function create(opt) {
       const sc = S.status.scan, scannedToday = sc && !sc.err && tehran(Date.parse(sc.at)).ymd === T.ymd;
       // a full scan once per trading day after 17:00; also at once when there is no snapshot yet, and (opt.catchUp hours)
       // when the last good full scan is older than that, since the Altis app is not always open at 17:00
-      const never = !targets.some((t) => S.holdings[t.id] && S.holdings[t.id].rows);
+      const never = targets.some((t) => !(S.holdings[t.id] && S.holdings[t.id].rows));
       const stale = opt.catchUp && (!sc || sc.err || now() - Date.parse(sc.at) >= opt.catchUp * 36e5);
       const full = (work && T.min >= 17 * 60 && !scannedToday) || never || !!stale;
       if (T.min >= 510 && T.min <= 1410) { await quick(); if (!full) { const L = watchList(); if (L.length) await scan(L); } }

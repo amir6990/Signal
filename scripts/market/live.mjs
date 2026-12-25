@@ -93,6 +93,39 @@ export function fromRaw(raw, src) {
   return out;
 }
 
+// A read made when the market is closed finds TSETMC's market watch with 0 trades for every instrument: on a holiday the
+// overview even names the closed day (for example 1405/10/01, a national shutdown) as its session, with no trades. The home
+// page could then not be built and stayed on an old session (1405/09/25). The Altis relay file also carries each name's daily
+// rows (px, fields in b.k). Then the session shown is the newest one that has daily rows for at least 100 names (the last day
+// that actually traded, unless the overview's own session has them), and those rows fill the watch's prices, volume, value and
+// trades. The reset watch's order book, client types and the overview's zero totals are dropped (they are not that session's).
+// Returns how many rows were filled (0 when the watch already had trades, or nothing fits).
+export function fillFromDaily(out, b) {
+  const R = out.mw.r;
+  if (R.filter((r) => r[11] > 0).length >= 100 || !b || !b.px || typeof b.px !== 'object') return 0;
+  const k = Array.isArray(b.k) ? b.k : ['date', 'open', 'high', 'low', 'close', 'last', 'yclose', 'vol', 'val', 'trades'];
+  const at = (f) => k.indexOf(f), F = { date: at('date'), open: at('open'), high: at('high'), low: at('low'), close: at('close'), last: at('last'), yclose: at('yclose'), vol: at('vol'), val: at('val'), trades: at('trades') };
+  const count = new Map();
+  for (const P of Object.values(b.px)) if (Array.isArray(P)) for (const x of P) if (Array.isArray(x) && x[F.close] > 0 && x[F.trades] > 0) count.set(x[F.date], (count.get(x[F.date]) || 0) + 1);
+  const D = [...count.keys()].filter((d) => count.get(d) >= 100 && d <= out.ov[1].date).sort((a, b2) => b2 - a)[0];
+  if (!D) return 0;
+  let filled = 0;
+  for (const r of R) {
+    const P = b.px[r[0]]; if (!Array.isArray(P)) continue;
+    const d = P.find((x) => Array.isArray(x) && x[F.date] === D); if (!d || !(d[F.close] > 0)) continue;
+    r[3] = d[F.last]; r[4] = d[F.close]; r[5] = d[F.yclose]; r[6] = d[F.open]; r[7] = d[F.high]; r[8] = d[F.low];
+    r[9] = d[F.vol]; r[10] = d[F.val]; r[11] = d[F.trades];
+    r[15] = r[16] = r[17] = r[18] = null; r[20] = r[21] = 0;
+    filled++;
+  }
+  if (!filled) return 0;
+  const was = out.ov[1].date;
+  for (const o of [out.ov[1], out.ov[2]]) { if (!o) continue; o.date = D; o.hEven = 123000; o.val = o.vol = o.trades = null; }
+  out.src += ' · session ' + D + ' from the daily rows (' + filled + ' names; the market watch read on ' + was + ' had no trades)';
+  out.fromDaily = { session: D, names: filled, readOn: was }; out.ct = null; out.day = {};
+  return filled;
+}
+
 if (process.argv[1] && process.argv[1].endsWith('live.mjs')) {
   try {
     const RELAY = (() => { const i = args.indexOf('--relay'); return i >= 0 ? args[i + 1] : null; })();
@@ -103,6 +136,7 @@ if (process.argv[1] && process.argv[1].endsWith('live.mjs')) {
       const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(RELAY)));
       if (!b || !b.live || !b.live.mw) throw new Error('the relay file has no market read (bundle.live)');
       out = fromRaw(b.live, 'altis-relay ' + (b.at || ''));
+      const f = fillFromDaily(out, b); if (f) console.log('the market watch in the relay file had no trades: ' + f + ' names filled from the daily rows of session ' + out.ov[1].date);
     } else {
       const [o1, o2, i1, i2, mw, ct] = await Promise.all([
         retry(() => get('MarketData/GetMarketOverview/1', 20000)), retry(() => get('MarketData/GetMarketOverview/2', 20000)),
