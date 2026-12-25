@@ -385,14 +385,15 @@
   function astFail(k, c, full) {
     var R = c.rec || {}, G = (F.assets && F.assets.gate) || {}, P = function (v, d) { return pct(v, d == null ? 0 : d, false); };
     var T = {
-      p: ['زمان خریدش از شانس مطمئن بهتر نبود (' + P(R.p, 1) + '؛ حد قبولی ' + P(G.p) + ')', 'اگر همان خریدها به روزهای دیگری جابه‌جا می‌شد، در ' + P(R.p, 1) + ' حالت‌ها نتیجه همین‌قدر خوب یا بهتر بود؛ حد قبولی ' + P(G.p) + ' است.'],
-      dd: ['در آزمون، افتش از نگه‌داشتن خود دارایی بیشتر بود (' + P(Math.abs(R.dd)) + ' در برابر ' + P(Math.abs(R.holdDd)) + ')', 'بیشترین افت قاعده ' + P(Math.abs(R.dd), 1) + ' بود و بیشترین افت نگه‌داشتن خود دارایی ' + P(Math.abs(R.holdDd), 1) + '؛ قاعده باید کم‌افت‌تر باشد.'],
-      recent: ['در سال جاری و سال قبل میلادی زیان داده است (' + pct(R.last2, 0) + ')', 'نتیجهٔ سال جاری و سال قبل میلادی با هم ' + pct(R.last2, 1) + ' بود؛ قاعده‌ای که تازگی زیان داده سیگنال نمی‌دهد.'],
-      years: ['فقط در ' + fa(R.ypos) + ' سال از ' + fa(R.yn) + ' سال سود داد', 'در ' + fa(R.ypos) + ' سال از ' + fa(R.yn) + ' سال مثبت بود؛ حد قبولی ' + P(G.years) + ' سال‌هاست.'],
-      avg: ['پس از هزینه سود نداد', 'میانگین معامله‌ها پس از هزینه مثبت نبود.'], c2: ['با هزینهٔ دو برابر سود نداد', 'با هزینهٔ دو برابر، میانگین معامله‌ها مثبت نماند.'],
-      pf: ['سودهایش به‌اندازهٔ کافی از زیان‌ها بیشتر نبود', 'نسبت جمع سودها به جمع زیان‌ها ' + num(R.pf, 2) + ' بود؛ حد قبولی ' + num(G.pf, 1) + ' است.'], n: ['معاملهٔ آزمون کم است', 'فقط ' + fa(R.n) + ' معامله در آزمون بود؛ حد قبولی ' + fa(G.n) + ' است.'], error: ['آزمون اجرا نشد', 'آزمون این گروه این بار اجرا نشد.'] };
+      p: ['برتری قاعده‌اش بر خرید در روزهای تصادفی ثابت نشد (احتمال شانس ' + P(R.p, 1) + '، حد ' + P(G.p) + ')', 'اگر همان خریدها به روزهای دیگری جابه‌جا می‌شد، در ' + P(R.p, 1) + ' حالت‌ها نتیجه همین‌قدر خوب یا بهتر بود؛ حد قبولی ' + P(G.p) + ' است.'],
+      dd: ['افت قاعده‌اش از نگه‌داشتن خود دارایی بیشتر بود (' + P(Math.abs(R.dd), 1) + ' در برابر ' + P(Math.abs(R.holdDd), 1) + ')', 'بیشترین افت قاعده ' + P(Math.abs(R.dd), 1) + ' بود و بیشترین افت نگه‌داشتن خود دارایی ' + P(Math.abs(R.holdDd), 1) + '؛ قاعده باید کم‌افت‌تر باشد.'],
+      recent: ['قاعده‌اش در سال جاری و سال قبل میلادی زیان داده است (' + pct(R.last2, 0) + ')', 'نتیجهٔ سال جاری و سال قبل میلادی با هم ' + pct(R.last2, 1) + ' بود؛ قاعده‌ای که تازگی زیان داده سیگنال نمی‌دهد.'],
+      years: ['قاعده‌اش فقط در ' + fa(R.ypos) + ' سال از ' + fa(R.yn) + ' سال سود داد', 'در ' + fa(R.ypos) + ' سال از ' + fa(R.yn) + ' سال مثبت بود؛ حد قبولی ' + P(G.years) + ' سال‌هاست.'],
+      avg: ['قاعده‌اش پس از هزینه سود نداد', 'میانگین معامله‌ها پس از هزینه مثبت نبود.'], c2: ['قاعده‌اش با هزینهٔ دو برابر سود نداد', 'با هزینهٔ دو برابر، میانگین معامله‌ها مثبت نماند.'],
+      pf: ['سودهای قاعده‌اش به‌اندازهٔ کافی از زیان‌ها بیشتر نبود', 'نسبت جمع سودها به جمع زیان‌ها ' + num(R.pf, 2) + ' بود؛ حد قبولی ' + num(G.pf, 1) + ' است.'], n: ['معاملهٔ آزمون کم است', 'فقط ' + fa(R.n) + ' معامله در آزمون بود؛ حد قبولی ' + fa(G.n) + ' است.'], error: ['آزمون اجرا نشد', 'آزمون این گروه این بار اجرا نشد.'] };
     var x = T[k] || ['آزمون را نگذراند', 'آزمون را نگذراند.']; return x[full ? 1 : 0];
   }
+  function astPx(a) { return a.px == null ? '' : num(a.px, a.px < 1000 ? 2 : 0) + (/^x:|^g:ons$/.test(a.key) ? ' دلار' : ' ریال') + ' · ' + jdt(a.d); }
   var ASTORD = ['error', 'n', 'avg', 'c2', 'pf', 'p', 'dd', 'recent', 'years'];
   function astWhy(a) {
     var c = astCls(a), n = a.no || [], f = ASTORD.filter(function (k) { return (c.fails || []).indexOf(k) >= 0; });
@@ -429,7 +430,7 @@
   function isAst(o) { return o.src === 'ast' || (o.src === 'hub' && /^(gold|fx|crypto|commodity)$/.test(o.cls)); }
   function astTable(all) {
     var L = astList().filter(function (a) { return !(a.sig && astFresh()) && (all || ASTKEY[a.key]); });
-    var h = tbl([{ h: 'دارایی', f: function (a) { return '<span class="sym">' + esc(a.sym) + '</span><span class="sn">' + (a.px != null ? num(a.px) + ' · ' + jdt(a.d) : '') + '</span>'; } },
+    var h = tbl([{ h: 'دارایی', f: function (a) { return '<span class="sym">' + esc(a.sym) + '</span><span class="sn">' + astPx(a) + '</span>'; } },
       { h: 'سیگنال', f: function () { return '<span class="muted">ندارد</span>'; } }, { h: 'چرا', f: function (a) { return '<span class="fcw">' + esc(astWhy(a)) + '</span>'; } }], L,
       function (a, i, n) { return S.open['a' + a.key] ? '<tr class="fcx"><td colspan="' + n + '">' + astPanel(a) + '</td></tr>' : ''; }, function (a) { return 'a' + a.key; });
     return L.length ? '<div class="ast">' + h + '</div>' : '';
@@ -524,7 +525,7 @@
     if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
     var ast = '';
     if (F.assets || AB.length) ast = '<h3 class="fch">طلا، ارز و رمزارز · ' + fa(na) + '</h3>' + (AB.length ? tbl(bc, AB, ordExtra('b'), function (o, i) { return 'b' + i; }) : '') +
-      (AS.length ? tbl([{ h: 'دارایی', f: function (a) { return '<span class="sym">' + esc(a.sym) + '</span><span class="sn">' + num(a.px) + ' · ' + jdt(a.d) + '</span>'; } }, { h: 'سیگنال', f: function () { return '<b class="crit">فروش</b><br><span class="dim">خاموش شدن روند</span>'; } },
+      (AS.length ? tbl([{ h: 'دارایی', f: function (a) { return '<span class="sym">' + esc(a.sym) + '</span><span class="sn">' + astPx(a) + '</span>'; } }, { h: 'سیگنال', f: function () { return '<b class="crit">فروش</b><br><span class="dim">خاموش شدن روند</span>'; } },
         { h: 'برای چه کسی', f: function (a) { return 'اگر این دارایی را با سیگنال همین قاعده خریده‌اید؛ قاعده در ' + jdt(a.since) + ' خاموش شد'; } }], AS) : '') + astTable(one === 'ast');
     var L = { buy: buy, sell: sell, opt: opt, ast: ast }, none = { buy: 'سیگنال خرید', sell: 'سیگنال فروش', opt: 'دستور اختیار معامله', ast: 'سیگنال طلا، ارز و رمزارز' };
     var out = top + (one ? '<button type="button" class="more" data-fcs="">نمایش همهٔ فهرست‌ها</button>' + (L[one] || '<p class="note">الان ' + none[one] + ' معتبری نیست؛ دلیلش پایین همین صفحه آمده است.</p>') + note
