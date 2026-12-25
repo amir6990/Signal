@@ -24,7 +24,8 @@ body{background:var(--bg);color:var(--fg);font:13.5px/1.6 var(--f);-webkit-text-
 a{color:var(--acc)}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line2)}
 .brand{font-weight:700;letter-spacing:.2px;white-space:nowrap}.brand b{color:var(--acc2);font-family:var(--fn);margin-left:6px}
-.tabs{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;flex:1}.tabs::-webkit-scrollbar{display:none}
+.tabs{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+#stchip{flex:none;max-width:28vw;overflow:hidden;text-overflow:ellipsis}.tabs::-webkit-scrollbar{display:none}
 .tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;padding:6px 11px;cursor:pointer;white-space:nowrap}
 .tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--acc2)}
 .ib{background:var(--panel2);border:1px solid var(--line2);color:var(--fg);font:inherit;padding:4px 9px;cursor:pointer}
@@ -218,7 +219,7 @@ function stPanel(){return '<div class="panel" id="stp"><h2>به‌روزرسان
  (LV.cands.length?'<p style="overflow-wrap:anywhere">عرضه‌های تازه خوانده‌شده: '+LV.cands.map(function(c){return '<a href="#ipo/'+encodeURIComponent(c.sym)+'">'+esc(c.sym)+'</a> <span class="muted num">'+fa(c.d)+' · '+esc(c.src)+'</span>'}).join('، ')+'</p>':'')+
  '<div class="row" style="flex-wrap:wrap"><button class="btn" id="runall"'+(RUN?' disabled':'')+'>'+(RUN?'در حال به‌روزرسانی…':'به‌روزرسانی همین حالا')+'</button><button class="btn s" id="diag">گزارش آزمایش (فایل)</button><button class="btn s" id="clrv2">پاک کردن داده‌های خوانده‌شده</button></div></div>'}
 function paintSt(){var p=$('#stp');if(p){p.outerHTML=stPanel();bindSt()}var c=$('#stchip');if(c)c.innerHTML=chip()}
-function chip(){var g=SRCS.map(function(x){return LV.src[x[0]]}).filter(Boolean),ok=g.filter(function(s){return s.st==='ok'||s.st==='part'}).length;return RUN?'در حال به‌روزرسانی…':g.length?'به‌روز: '+fa(ok)+' از '+fa(SRCS.length)+' منبع':'به‌روزرسانی'}
+function chip(){var g=SRCS.map(function(x){return LV.src[x[0]]}).filter(Boolean),ok=g.filter(function(s){return s.st==='ok'||s.st==='part'}).length;return RUN?'…':g.length?'منابع '+fa(ok)+'/'+fa(SRCS.length):'به‌روزرسانی'}
 function bindSt(){var a=$('#runall');if(a)a.onclick=function(){runAll(true)};var d=$('#diag');if(d)d.onclick=function(){save('ipo-desk-test.json',JSON.stringify({at:new Date().toISOString(),ua:navigator.userAgent,href:location.href,via:via(),altis:inAltis(),bridge:BR?BR.v:null,src:LV.src,cands:LV.cands,nRows:Object.keys(LV.rows).length},null,1),'application/json')};
  var c=$('#clrv2');if(c)c.onclick=function(){LV={src:{},rows:{},cands:[]};lvSave();render(true)}}
 
