@@ -259,9 +259,11 @@ svg.fcchart text.tg { fill: var(--good); } svg.fcchart text.sl, svg.fcchart text
 .sigsum > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sigsum b { font-size: 22px; font-variant-numeric: tabular-nums; }
 @media (max-width: 620px) { .sigsum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* gold, currencies, crypto: the reason wraps, so the short table never scrolls sideways on a phone */
-.ast table.rows td:last-child { white-space: normal; line-height: 1.7; }
-.ast table.rows td:nth-child(2) { width: 56px; }
+/* gold, currencies, crypto: one block per class, its reason once over its assets */
+.ast tr.astg td { white-space: normal; padding-top: 14px; line-height: 1.7; }
+.ast tr.astg .muted { font-size: 12.5px; }
+.ast td .sn { white-space: normal; }
+@media (max-width: 620px) { .ast td .dim { display: block; font-size: 11px; } }
 details.fcwhy { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 12.5px; }
 details.fcwhy summary { cursor: pointer; color: var(--dim); }
 

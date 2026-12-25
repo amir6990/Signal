@@ -148,7 +148,7 @@
   }
   // the series to draw: the live TSETMC read when it reached the page and covers the base date, otherwise the stored history
   function seriesOf(key, ins) {
-    var h = (HX && HX.s && HX.s[key]) || astHist(key); ins = ins || (h && h.ins) || '';
+    var h = HX && HX.s && HX.s[key], g = astHist(key); if (g && (!h || g.d[g.d.length - 1] >= h.d[h.d.length - 1])) h = g; ins = ins || (h && h.ins) || '';
     if (ins) loadLive(ins);
     var L = ins && LV[ins] && LV[ins].s;
     if (L && L.d.length > 1 && (!h || L.d[L.d.length - 1] >= h.d[h.d.length - 1])) return { d: L.d, c: L.c, live: 1, ins: ins };
@@ -393,7 +393,7 @@
       pf: ['سودهای قاعده‌اش به‌اندازهٔ کافی از زیان‌ها بیشتر نبود', 'نسبت جمع سودها به جمع زیان‌ها ' + num(R.pf, 2) + ' بود؛ حد قبولی ' + num(G.pf, 1) + ' است.'], n: ['معاملهٔ آزمون کم است', 'فقط ' + fa(R.n) + ' معامله در آزمون بود؛ حد قبولی ' + fa(G.n) + ' است.'], error: ['آزمون اجرا نشد', 'آزمون این گروه این بار اجرا نشد.'] };
     var x = T[k] || ['آزمون را نگذراند', 'آزمون را نگذراند.']; return x[full ? 1 : 0];
   }
-  function astPx(a) { return a.px == null ? '' : num(a.px, a.px < 1000 ? 2 : 0) + (/^x:|^g:ons$/.test(a.key) ? ' دلار' : ' ریال') + ' · ' + jdt(a.d); }
+  function astPx(a) { return a.px == null ? '' : b(num(a.px, a.px < 1000 ? 2 : 0)) + ' <span class="dim">' + (/^x:|^g:ons$/.test(a.key) ? 'دلار' : 'ریال') + ' · ' + jdt(a.d) + '</span>'; }
   var ASTORD = ['error', 'n', 'avg', 'c2', 'pf', 'p', 'dd', 'recent', 'years'];
   function astWhy(a) {
     var c = astCls(a), n = a.no || [], f = ASTORD.filter(function (k) { return (c.fails || []).indexOf(k) >= 0; });
@@ -428,12 +428,20 @@
     });
   }
   function isAst(o) { return o.src === 'ast' || (o.src === 'hub' && /^(gold|fx|crypto|commodity)$/.test(o.cls)); }
+  // assets without a signal, one block per class: a reason that is the same for the whole class is written once, over its assets
   function astTable(all) {
-    var L = astList().filter(function (a) { return !(a.sig && astFresh()) && (all || ASTKEY[a.key]); });
-    var h = tbl([{ h: 'دارایی', f: function (a) { return '<span class="sym">' + esc(a.sym) + '</span><span class="sn">' + astPx(a) + '</span>'; } },
-      { h: 'سیگنال', f: function () { return '<span class="muted">ندارد</span>'; } }, { h: 'چرا', f: function (a) { return '<span class="fcw">' + esc(astWhy(a)) + '</span>'; } }], L,
-      function (a, i, n) { return S.open['a' + a.key] ? '<tr class="fcx"><td colspan="' + n + '">' + astPanel(a) + '</td></tr>' : ''; }, function (a) { return 'a' + a.key; });
-    return L.length ? '<div class="ast">' + h + '</div>' : '';
+    var L = astList().filter(function (a) { return !(a.sig && astFresh()) && (all || ASTKEY[a.key]); }), ids = [], h = '';
+    L.forEach(function (a) { if (ids.indexOf(a.cls) < 0) ids.push(a.cls); });
+    ids.forEach(function (k) {
+      var G = L.filter(function (a) { return a.cls === k; }), w = G.map(astWhy), one = w.every(function (x) { return x === w[0]; });
+      h += '<tr class="astg"><td colspan="3"><b>' + esc(astCls(G[0]).fa || '') + '</b>' + (one ? '<br><span class="muted">' + esc(w[0]) + '</span>' : '') + '</td></tr>';
+      G.forEach(function (a, n) {
+        var o = S.open['a' + a.key];
+        h += '<tr class="clk' + (o ? ' on' : '') + '" data-fc="open" data-k="a' + esc(a.key) + '"><td><span class="sym">' + esc(a.sym) + '</span>' + (one ? '' : '<span class="sn">' + esc(w[n]) + '</span>') + '</td><td>' + astPx(a) + '</td><td><span class="muted">ندارد</span></td></tr>' +
+          (o ? '<tr class="fcx"><td colspan="3">' + astPanel(a) + '</td></tr>' : '');
+      });
+    });
+    return h ? '<div class="ast scroll"><table class="rows"><thead><tr><th>دارایی</th><th>آخرین قیمت</th><th>سیگنال</th></tr></thead><tbody>' + h + '</tbody></table></div>' : '';
   }
   function astMore() {
     var A = F.assets; if (!A) return '<div class="empty">این بخش هنوز ساخته نشده است.</div>';
@@ -524,7 +532,7 @@
     if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
     if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
     var ast = '';
-    if (F.assets || AB.length) ast = '<h3 class="fch">طلا، ارز و رمزارز · ' + fa(na) + '</h3>' + (AB.length ? tbl(bc, AB, ordExtra('b'), function (o, i) { return 'b' + i; }) : '') +
+    if (F.assets || AB.length) ast = '<h3 class="fch">طلا، ارز و رمزارز' + (na ? ' · ' + fa(na) : '') + '</h3>' + (AB.length ? tbl(bc, AB, ordExtra('b'), function (o, i) { return 'b' + i; }) : '') +
       (AS.length ? tbl([{ h: 'دارایی', f: function (a) { return '<span class="sym">' + esc(a.sym) + '</span><span class="sn">' + astPx(a) + '</span>'; } }, { h: 'سیگنال', f: function () { return '<b class="crit">فروش</b><br><span class="dim">خاموش شدن روند</span>'; } },
         { h: 'برای چه کسی', f: function (a) { return 'اگر این دارایی را با سیگنال همین قاعده خریده‌اید؛ قاعده در ' + jdt(a.since) + ' خاموش شد'; } }], AS) : '') + astTable(one === 'ast');
     var L = { buy: buy, sell: sell, opt: opt, ast: ast }, none = { buy: 'سیگنال خرید', sell: 'سیگنال فروش', opt: 'دستور اختیار معامله', ast: 'سیگنال طلا، ارز و رمزارز' };

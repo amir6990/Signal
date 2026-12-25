@@ -69,7 +69,9 @@ export function testClass(id, S, now, prevPassed) {
   if (!(M.s.s.dd >= M.s.b.dd)) fails.push('dd'); if (!(p <= (prevPassed ? GATE.pKeep : GATE.p))) fails.push('p');
   const rows = names.map((r) => { const x = rec(runs[r], a); return { r, n: x.T.n, hit: r4(x.T.hit), avg: r4(x.T.avg), c2: r4(x.T.c2), pf: r4(x.T.pf), ann: r4(x.s.s.ann), dd: r4(x.s.s.dd), p: r4(K.shiftTest(runs[r], C.rt, a, z).p) }; });
   const own = {}; keys.forEach((k, i) => { const t = K.trStats(W[i].tr.filter((q) => q.d >= a), C.rt); own[k] = { n: t.n, hit: r4(t.hit), avg: r4(t.avg), c2: r4(t.c2), ok: t.n >= GATE.ownN && t.c2 > 0 }; });
-  return { id, keys, cl, wf, W, own, sel, rule: sel[Y], passed: !fails.length, fails, rows, series: keys.length,
+  // closes since this year's rule itself last switched: at the turn of a year the class can move to another rule that has been in for months, which is not a new entry
+  const ruleAge = keys.map((k, i) => { const q = pos[sel[Y]] ? pos[sel[Y]][i] : [0], m = q.length; let a0 = m - 1; while (a0 > 0 && q[a0 - 1] === q[m - 1]) a0--; return m - 1 - a0; });
+  return { id, keys, cl, wf, W, own, sel, ruleAge, rule: sel[Y], passed: !fails.length, fails, rows, series: keys.length,
     rec: { from: C.from, to: S[keys[0]][S[keys[0]].length - 1][0], n: T.n, hit: r4(T.hit), avg: r4(T.avg), c2: r4(T.c2), pf: r4(T.pf), q10: r4(T.q10), med: r4(T.med), q90: r4(T.q90), days: T.days ? Math.round(T.days) : null, win: r4(T.win), loss: r4(T.loss), ypos: ys.filter((v) => v > 1).length, yn: ys.length, last2: r4(last2), ann: r4(M.s.s.ann), dd: r4(M.s.s.dd), hold: r4(M.s.b.ann), holdDd: r4(M.s.b.dd), exp: r4(M.s.exp), p: r4(p) } };
 }
 
@@ -94,7 +96,7 @@ export function build({ ref, store, hist, prev, now }) {
       const old = (now - ymdMs(o.d)) / 864e5 > C.age + 1; if (old) o.no.push('stale'); if (!X.passed) o.no.push('gate'); else if (!X.own[k].ok) o.no.push('own');
       const e = st ? exitLevel(X.rule, c, K.RULES[X.rule].need) : null; if (e) o.exit = { x: rp(e.x), days: e.days };
       if (!o.no.length) {
-        if (o.age < FRESH && st) {
+        if (o.age < FRESH && st && X.ruleAge[i] < FRESH) {
           // the entry range: the test fills at the next close and stays positive at double cost, so paying up to one extra round-trip cost is covered by it
           const lo = Math.max(o.sincePx * (1 - C.rt), e && e.x < o.sincePx ? e.x : 0), hi = o.sincePx * (1 + C.rt), tg = K.RULES[X.rule].f(c, null).tg, t1 = tg && tg[n - 1];
           if (c[n - 1] > hi) o.no.push('above'); else o.sig = { side: 'buy', lo: rp(lo), hi: rp(hi), stop: e ? rp(e.x) : null, tgt: isF(t1) ? [rp(t1)] : [], days: X.rec.days, exp: { m: X.rec.avg, lo: X.rec.q10, hi: X.rec.q90 }, rr: X.rec.loss ? r4(X.rec.win / Math.abs(X.rec.loss)) : null };
