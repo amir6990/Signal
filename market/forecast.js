@@ -19,7 +19,7 @@
   var M = window.MK, J = window.MKJ; if (!M) return;
   var fa = M.fa, num = M.num, pct = M.pct, esc = M.esc, tone = M.tone, b = M.b, toman = M.toman;
   var F = null, Fload = null, Ft = 0, api = null, el = null;
-  var S = { tab: 'sig', fam: 'stock', h: 5, q: '', lim: 80, qk: 'bq', open: {}, more: 'val' };
+  var S = { tab: 'sig', fam: 'stock', h: 5, q: '', lim: 80, qk: 'bq', open: {}, more: 'val', sig: '' };
   var NA = '<span class="muted">—</span>';
   var HUB = true; try { localStorage.removeItem('mk.fc.hub'); } catch (e) {}
   var TABS = [['sig', 'سیگنال'], ['ord', 'دستورهای اجرایی'], ['q', 'صف خرید و فروش'], ['fc', 'پیش‌بینی دارایی‌ها'], ['idx', 'شاخص'], ['more', 'بیشتر']];
@@ -410,11 +410,10 @@
   function signals() {
     var O = liveOrders(), B = O.filter(function (o) { return o.kind === 'buy'; }), AL = O.filter(function (o) { return o.kind === 'alloc'; }), X = exitsDue(), OP = optOrders();
     var nb = B.length, nx = X.length, no = optGroups(OP).length, d = F.src && F.src.desk;
-    var top = '<div class="sigsum">' +
-      '<div><span class="dim">خرید</span><b class="good">' + fa(nb) + '</b></div>' +
-      '<div><span class="dim">فروش (موعد خروج)</span><b class="crit">' + fa(nx) + '</b></div>' +
-      '<div><span class="dim">اختیار معامله</span><b>' + fa(no) + '</b></div></div>' +
-      '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
+    // each count is a button: it leaves only its own list, right under the counts; a second tap brings all three back
+    var one = S.sig, cnt = function (k, t, n, c) { return '<button type="button" data-fcs="' + k + '" aria-pressed="' + (one === k) + '"' + (one === k ? ' class="on"' : '') + '><span class="dim">' + t + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + fa(n) + '</b></button>'; };
+    var top = '<div class="sigsum">' + cnt('buy', 'خرید', nb, 'good') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit') + cnt('opt', 'اختیار معامله', no, '') + '</div>';
+    var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
     var bc = [
       { h: 'نماد', f: function (o) { return o.src === 'hub' && o.cls !== 'stock' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
       { h: 'سیگنال', f: function (o) { return (o.kind === 'alloc' ? '<b class="accent">سبد</b>' : '<b class="good">خرید</b>') + '<br><span class="dim">' + (o.src === 'hub' ? 'حکم مرکزی' : o.kind === 'alloc' ? 'بازتنظیم دوره‌ای' : 'میز اقدام') + '</span>'; } },
@@ -437,11 +436,13 @@
         '<p>قاعدهٔ آزموده‌شده بعد از ' + fa(x.h) + ' جلسه، در قیمت پایانی، می‌فروشد؛ حد ضرر یا هدف قیمتی در آزمون نبود و این فروش زمانی است. اگر هنگام فروش صف فروش بود، فروش ممکن است چند جلسه طول بکشد.</p>' +
         '<p class="dim">تاریخ فروش با تقویم صفحه شمرده شده که تعطیلات رسمی را نمی‌شناسد؛ اگر در این بازه تعطیلی بود، جلسهٔ ' + fa(x.h) + 'م یک یا چند روز دیرتر است. بازده خالص مورد انتظار هنگام خرید: ' + (x.exp != null ? pct(x.exp, 1) : '—') + '.</p></td></tr>';
     };
-    var out = top;
-    if (B.length || AL.length) out += '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
-    if (X.length) out += '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
-    if (OP.length) out += '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
-    out += sigWhy(nb, nx, no);
+    var buy = '', sell = '', opt = '';
+    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
+    if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
+    if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
+    var L = { buy: buy, sell: sell, opt: opt }, none = { buy: 'سیگنال خرید', sell: 'سیگنال فروش', opt: 'دستور اختیار معامله' };
+    var out = top + (one ? '<button type="button" class="more" data-fcs="">نمایش هر سه فهرست</button>' + (L[one] || '<p class="note">الان ' + none[one] + ' معتبری نیست؛ دلیلش پایین همین صفحه آمده است.</p>') + note
+      : note + buy + sell + opt) + sigWhy(nb, nx, no);
     return card('span12', 'سیگنال‌ها', 'خرید، فروش و اختیار معامله؛ فقط معتبرها', out);
   }
 
@@ -683,6 +684,7 @@
     if ((t = e.target.closest('[data-fcq] button'))) { S.qk = t.getAttribute('data-v'); S.lim = 80; draw(); return; }
     if ((t = e.target.closest('[data-fch] button'))) { S.h = +t.getAttribute('data-v'); S.lim = 80; draw(); return; }
     if ((t = e.target.closest('[data-fcm] button'))) { S.more = t.getAttribute('data-v'); draw(); return; }
+    if ((t = e.target.closest('[data-fcs]'))) { var sg = t.getAttribute('data-fcs'); S.sig = S.sig === sg ? '' : sg; draw(); return; }
     if ((t = e.target.closest('[data-fcf]'))) { S.fam = t.getAttribute('data-fcf'); S.lim = 80; draw(); return; }
     if (e.target.closest('a')) return;
     if ((t = e.target.closest('[data-fc="open"]'))) { var k = t.getAttribute('data-k'); S.open[k] = !S.open[k]; draw(); return; }
