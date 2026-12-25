@@ -72,16 +72,23 @@ function serve() {
         }
         { // signal tab: a tap on a count leaves only its own list, right under the counts; a second tap brings the page back
           await page.click('.tabs[data-fct] button[data-v="sig"]'); await page.waitForTimeout(300);
-          const heads = () => page.$$eval('main h3.fch', (h) => h.map((x) => x.textContent.trim().split(' · ')[0]).filter((x) => /^(خرید|فروش|اختیار معامله)$/.test(x)));
+          const heads = () => page.$$eval('main h3.fch', (h) => h.map((x) => x.textContent.trim().split(' · ')[0]).filter((x) => /^(خرید|فروش|اختیار معامله|طلا، ارز و رمزارز)$/.test(x)));
           const all = await heads();
-          for (const [k, t] of [['buy', 'خرید'], ['sell', 'فروش'], ['opt', 'اختیار معامله']]) {
+          for (const [k, t] of [['buy', 'خرید'], ['sell', 'فروش'], ['opt', 'اختیار معامله'], ['ast', 'طلا، ارز و رمزارز']]) {
             await page.click(`.sigsum [data-fcs="${k}"]`); await page.waitForTimeout(200);
             const got = await heads(), want = all.filter((x) => x === t), on = await page.$eval(`.sigsum [data-fcs="${k}"]`, (x) => x.getAttribute('aria-pressed'));
             const gap = await page.evaluate(() => { const c = document.querySelector('.sigsum').getBoundingClientRect(), h = document.querySelector('.sigsum ~ h3.fch, .sigsum ~ p.note').getBoundingClientRect(); return Math.round(h.top - c.bottom); });
             check(`signal card ${k} @${w}px shows only its list, right under the cards`, on === 'true' && got.join() === want.join() && gap >= 0 && gap < 80, JSON.stringify({ all, got, on, gap }));
             const bad = await narrow(); check(`signal card ${k} @${w}px fills the width`, !bad.length, JSON.stringify(bad));
           }
-          await page.click('.sigsum [data-fcs="opt"]'); await page.waitForTimeout(200);
+          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-ast-${w}.png`, fullPage: true });
+          { // a tap on an asset opens its chart and reasons, inside the page width
+            const row = await page.$('.ast tr.clk'); if (row) { await row.click(); await page.waitForTimeout(400); }
+            const bad = await narrow(), open = await page.$('.ast tr.fcx svg.fcchart'); check(`asset row opens its chart @${w}px`, !!open && !bad.length, JSON.stringify(bad));
+            if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-ast-open-${w}.png`, fullPage: true });
+          }
+          await page.click('.sigsum [data-fcs="ast"]'); await page.waitForTimeout(200);
+          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/signals-${w}.png`, fullPage: true });
           const back = await heads(); check(`second tap on a signal card @${w}px shows every list again`, back.join() === all.join(), JSON.stringify({ all, back }));
           await page.click('.tabs[data-fct] button[data-v="more"]'); await page.waitForTimeout(300);
         }
