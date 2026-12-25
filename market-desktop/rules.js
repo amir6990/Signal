@@ -4,10 +4,14 @@
 
 const SITE = 'https://amir6990.github.io/Signal/market/';
 const ORIGIN = 'https://amir6990.github.io';
+// IPO Desk, the IPO app of the same repo, opens in this window from the menu so it can read TSETMC, Codal and the two exchanges' IPO sites from Iran
+const IPO_SITE = 'https://amir6990.github.io/Signal/ipo-desk/';
 // the platform's own pages and the Codal files the desktop Finance Hub publishes next to it
-const INSIDE = ['/Signal/market/', '/Signal/hub/data/'];
+const INSIDE = ['/Signal/market/', '/Signal/hub/data/', '/Signal/ipo-desk/'];
 // TSETMC hosts the symbol pages read straight from the market (market/pages.js)
 const TSE_HOSTS = ['cdn.tsetmc.com', 'old.tsetmc.com', 'www.tsetmc.com', 'tsetmc.com', 'members.tsetmc.com'];
+// the IPO pages of Tehran Stock Exchange and Iran Fara Bourse, read by IPO Desk for new offerings
+const IPO_HOSTS = ['ipo.tse.ir', 'listing.ifb.ir'];
 
 function parse(u) { try { return new URL(u); } catch (e) { return null; } }
 
@@ -31,6 +35,20 @@ function tseHost(u) {
   return !!x && x.protocol === 'https:' && TSE_HOSTS.includes(x.hostname);
 }
 
+function ipoHost(u) {
+  const x = parse(u);
+  return !!x && x.protocol === 'https:' && IPO_HOSTS.includes(x.hostname);
+}
+
+// answers of these hosts get a CORS header in this app's own window
+function corsHost(u) { return tseHost(u) || ipoHost(u); }
+
+// pages of the repo that get the Codal bridge (window.mktApp)
+function bridged(u) {
+  const x = parse(u);
+  return !!x && x.protocol === 'https:' && x.origin === ORIGIN && !x.username && !x.password && (x.pathname.startsWith('/Signal/market/') || x.pathname.startsWith('/Signal/ipo-desk/'));
+}
+
 // response headers with exactly one Access-Control-Allow-Origin: *
 function withCors(headers) {
   const out = {};
@@ -39,4 +57,4 @@ function withCors(headers) {
   return out;
 }
 
-module.exports = { SITE, ORIGIN, TSE_HOSTS, inside, external, tseHost, withCors };
+module.exports = { SITE, ORIGIN, IPO_SITE, TSE_HOSTS, IPO_HOSTS, inside, external, tseHost, ipoHost, corsHost, bridged, withCors };

@@ -111,6 +111,7 @@ function buildMenu() {
       { label: 'برگشت', accelerator: 'Alt+Left', click: () => { const w = wc(); if (w && w.navigationHistory.canGoBack()) w.navigationHistory.goBack(); } },
       { label: 'جلو', accelerator: 'Alt+Right', click: () => { const w = wc(); if (w && w.navigationHistory.canGoForward()) w.navigationHistory.goForward(); } },
       { type: 'separator' },
+      { label: 'عرضه اولیه (IPO Desk)', click: () => { const w = wc(); if (w) w.loadURL(R.IPO_SITE).catch(() => {}); } },
       { label: 'خواندن کدال همین حالا', click: () => codalNow() },
       { label: 'بازخوانی صورت‌های مالی کدال', submenu: [
         { label: 'شروع یا ادامه…', click: () => historyStart() },
@@ -181,7 +182,7 @@ function checkNow() {
 }
 
 // ---- Codal, read on this computer (codal.js); the window gets it through preload.js ----
-function fromPlatform(e) { try { const u = new URL(e.senderFrame.url); return u.origin === R.ORIGIN && u.pathname.startsWith('/Signal/market/'); } catch (x) { return false; } }
+function fromPlatform(e) { try { return R.bridged(e.senderFrame.url); } catch (x) { return false; } }
 function setupCodal() {
   codal = Codal.create({
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
@@ -475,9 +476,9 @@ app.whenReady().then(() => {
   const ses = session.defaultSession;
   // the platform asks for nothing on this computer: no camera, microphone, place or notifications
   ses.setPermissionRequestHandler((wc, perm, cb) => cb(false));
-  // TSETMC answers carry a CORS header in this app, so symbol pages read the market straight from Iran
-  ses.webRequest.onHeadersReceived({ urls: R.TSE_HOSTS.map((h) => 'https://' + h + '/*') }, (d, cb) => {
-    cb({ responseHeaders: R.tseHost(d.url) ? R.withCors(d.responseHeaders) : d.responseHeaders });
+  // TSETMC answers carry a CORS header in this app, so symbol pages read the market straight from Iran; so do ipo.tse.ir and listing.ifb.ir, for IPO Desk
+  ses.webRequest.onHeadersReceived({ urls: R.TSE_HOSTS.concat(R.IPO_HOSTS).map((h) => 'https://' + h + '/*') }, (d, cb) => {
+    cb({ responseHeaders: R.corsHost(d.url) ? R.withCors(d.responseHeaders) : d.responseHeaders });
   });
   buildMenu();
   setupCodal();
