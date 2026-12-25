@@ -25,6 +25,8 @@ async function getJson(url) {
 const st = JSON.parse(fs.readFileSync(STATE, 'utf8')); fs.mkdirSync(path.join(OUT, 'px'), { recursive: true });
 const ov = await getJson(API + 'MarketData/GetMarketOverview/1').catch(e => ({ err: String(e.message || e) }));
 const session = n(ov && ov.marketOverview && ov.marketOverview.marketActivityDEven) || null;
+// a closed day: the overview names it as the session but nothing traded at all (check.py then sees no new session)
+const closedDay = !!(session && ov.marketOverview && ov.marketOverview.marketActivityZTotTran === 0);
 let ok = 0, i = 0, stop = ''; const fail = {}, latest = {}, T0 = Date.now(), BUDGET = (Number(process.env.FETCH_BUDGET_MIN) || 25) * 60e3;
 if (!session) stop = 'no market overview';
 else if (Number(st.last) >= session) stop = 'no session after ' + st.last;
@@ -44,6 +46,6 @@ await Promise.all([worker(), worker()]);
 // a stop for lack of a new session is not a failure (check.py exits 3); any other stop leaves the untried names as failed
 const untried = stop && session && Number(st.last) < session ? st.codes.slice(i) : [];
 for (const c of untried) fail[c] = 'not tried: ' + stop;
-const rep = { at: new Date().toISOString(), panelLast: st.last, session, overviewError: ov && ov.err || null, stopped: stop || null, asked: st.codes.length, ok, failed: Object.keys(fail).length, failures: fail, latestRowDates: latest };
+const rep = { at: new Date().toISOString(), panelLast: st.last, session, overviewError: ov && ov.err || null, stopped: stop || null, asked: st.codes.length, ok, failed: Object.keys(fail).length, failures: fail, latestRowDates: latest, closedDay };
 fs.writeFileSync(path.join(OUT, 'fetch-report.json'), JSON.stringify(rep, null, 1));
 console.log('session', session, 'stopped', stop || '-', 'asked', rep.asked, 'ok', ok, 'failed', rep.failed, 'latest rows', JSON.stringify(latest));

@@ -95,5 +95,15 @@ ok(r.report.watch.used === 0 && /before the session closed/.test(r.report.watch.
 d = rec(DOWN); r = ingest(st, d, Object.assign(early(), { live: liveAt('2026-12-17T11:00:00Z', watchOf((c, i) => (i < 30 ? { ztt: 0 } : {}))) }), 'thin', NOW); c = check(d);
 ok(r.report.watch.used === 10 && c.code === 1 && c.out.code === 'coverage', 'a session that only a few names traded in the market watch still fails the coverage check');
 
+// a closed day (1405/10/01): the overview names the day as its session with no trade at all; the panel already has the last
+// day that traded, so this is no new session (3), not missing data
+{
+  const st2 = Object.assign({}, st, { last: 20261216 });
+  const closed = bundle({ session: 20261217, at: '2026-12-17T11:00:00Z', live: { o1: { marketOverview: { marketActivityDEven: 20261217, marketActivityZTotTran: 0 } } } });
+  const dd = rec(DOWN); const rr = ingest(st2, dd, closed, 'closed', NOW);
+  ok(rr.used && rr.report.closedDay === true, 'a relay read on a closed day is marked closedDay');
+  const op = bundle({ session: 20261217, at: '2026-12-17T11:00:00Z', live: { o1: { marketOverview: { marketActivityDEven: 20261217, marketActivityZTotTran: 12345 } } } });
+  ok(ingest(st2, rec(DOWN), op, 'open', NOW).report.closedDay === false, 'a day with trades is not marked closed');
+}
 fs.rmSync(W, { recursive: true, force: true });
 console.log('\nengine relay: ' + n + ' checks passed');

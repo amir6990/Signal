@@ -24,6 +24,8 @@ rc, j = run('data', old, old, report(D[23])); ok('no new session -> nothing to p
 rc, j = run('data', old, old, report(D[24])); ok('session announced but no rows -> stop', rc == 1 and j['code'] == 'missing-session', j)
 rc, j = run('data', old, old, report(D[24]), now='%d0635' % D[24]); ok('TSETMC lists today before the market closed -> nothing to publish yet (3), not a failure', rc == 3 and j['code'] == 'session-open', j)
 rc, j = run('data', old, old, report(D[24]), now='%d1400' % D[24]); ok('today listed, market closed, still no rows -> stop', rc == 1 and j['code'] == 'missing-session', j)
+with open(rep, 'w') as f: json.dump(dict(session=D[24], asked=900, ok=900, failed=0, closedDay=True), f)
+rc, j = run('data', old, old, rep); ok('a closed day (TSETMC names it as its session, nothing traded) -> nothing to publish (3), not a failure', rc == 3 and j['code'] == 'no-new-session', j)
 rc, j = run('data', old, new, report(D[24]), now='%d0635' % D[24]); ok('rows for the session do arrive -> passes as before', rc == 0 and j['new'] == [D[24]], j)
 rc, j = run('data', old, new, report(D[24] + 1)); ok('rows end before the latest session -> stop', rc == 1 and j['code'] == 'session-mismatch', j)
 rc, j = run('data', old, new, report(D[24], failed=200)); ok('many failed fetches -> stop', rc == 1 and j['code'] == 'fetch', j)
