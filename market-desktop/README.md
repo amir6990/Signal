@@ -8,21 +8,30 @@ Windows application of the market platform (`market/`, https://amir6990.github.i
   `offline.html` and tries again every 30 s.
 - Symbol pages read TSETMC straight from the market; the app adds a CORS header to TSETMC answers for its own window only (`rules.js`).
 - Links that leave the platform (Codal letters, TSETMC pages) open in the default browser.
-- **Codal, read by the app itself** (`codal.js`, no GitHub token): the same reader as Finance Hub (`vendor/codal.js`,
-  `vendor/codalwatch.js`, byte-identical copies of `hub/js/core/`, checked by `tests/codal.test.js`) runs in the main process:
-  every 10 min from 07:00 to 24:00 Tehran, hourly at night, 15 min after a failure; the market-wide list, the desk's symbols, at most
-  12 symbols a cycle 2.5 s apart; letters + trailing EPS from the statements. Stored in `userData/codal-store.json`. The window gets
+- **Codal, read by the app itself** (`codal.js` + `codalread.js`, no GitHub token). What a page says is read by Finance Hub's code
+  (`vendor/codal.js`, `vendor/codalwatch.js`, byte-identical copies of `hub/js/core/`, checked by `tests/codal.test.js`). Which
+  request goes next is `codalread.js` (since 2026-12-25): one page of the whole market's newest letters every 10 min (hourly at
+  night once nothing is left), paging back only to the letters it already knows; every share of `market/data/all.json` searched
+  once (desk first, then by market value); one page per new income statement, never opened twice. Codal answers HTTP 429 after a
+  burst of about 40 requests and then blocks the address for up to an hour or more, so requests are 6 s apart, at most 12 in 10
+  minutes, and count against an hourly allowance (45, rising to 120 in clean hours, ×0.7 after a block, never under 20) kept across
+  restarts in `userData/codal-store-pace.json`. After a 429 or a captcha page nothing is sent for 30 min, doubling to 2 h; a captcha
+  is never answered. A first full read of about 800 shares takes about 1,400 to 1,700 requests: 15 to 24 hours of the app being open.
+  With the token, the result is merged with the published `hub/data/codal.json` (second computer, Iran server, Finance Hub) before
+  each publish, so no reader removes another's symbols. `codal-status.json` reports `coverage` (shares, read, with EPS, waiting, and the
+  names without a readable statement with the reason) and `pace` (allowance, requests this hour, blocks in 24 h).
+  Letters + trailing EPS are stored in `userData/codal-store.json`. The window gets
   it through `preload.js` (`window.mktApp`, only on the live platform's pages); `market/fundamental.js` merges it with Finance Hub's
   published `hub/data/codal.json` (newer record per symbol wins), shows the app's own status and last read, and reads a symbol on the
   spot when its page is opened. `market/forecast.js` («پیش‌بینی») reads the same store to show trailing EPS, P/E and the newest
-  letter beside each order, as context only. Menu: «خواندن کدال همین حالا». Codal answers only from an Iranian IP (VPN off). Nothing is published.
+  letter beside each order, as context only. Menu: «خواندن کدال همین حالا». Codal answers only from an Iranian IP (VPN off).
 - **Codal history backfill** (`history.js`, menu «بازخوانی صورت‌های مالی کدال»): reads, once, every listed company's income
   statements published since 1399/01/01, for testing fundamental signals with only what was known on each past day. Companies from
   `market/data/all.json` (largest market value first, funds left out); for each, its statement letters from search.codal.ir (first
   the query narrowed to statements, `Category=1&LetterType=6` as codalpy uses, kept only if ≥80% of results are statement titles,
   else the full list filtered by title); the FIRST letter published per (company, period end, consolidated/separate); its income
   statement page (SheetId=1) kept as rows with labels and numbers by period end, plus Finance Hub's trailing EPS. Newest first.
-  Shares codal.js's request line (one request, 2.5 s apart). Three failures in a row pause it 15 min; a company whose list fails
+  Shares codal.js's request line and gets at most half of its hourly allowance, so it is slow on purpose. Three failures in a row pause it 15 min; a company whose list fails
   3 times is set aside and named. State in `userData/codal-history/state.json`, one line per statement in `statements.ndjson`;
   it carries on after the app is closed and reopened. The PC is kept from sleeping while it runs; the taskbar shows progress.
   «ذخیرهٔ فایل برای ارسال» writes one `.ndjson.gz` (a first line describing the run, then the statements). Nothing is sent anywhere.

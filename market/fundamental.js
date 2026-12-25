@@ -101,14 +101,23 @@
     return { k: 'ok', last: last };
   }
   var NONE = 'کدال فقط از داخل ایران جواب می‌دهد. برنامهٔ ویندوزی «Altis» آن را خودش روی رایانهٔ شما می‌خواند و همان‌جا نشان می‌دهد؛ برای این نسخهٔ وب و گوشی، Altis آن را با همان توکن GitHub که برای «فرستادن دادهٔ بازار به Altis» ثبت شده منتشر می‌کند. تا وقتی چیزی منتشر نشده، این بخش خالی می‌ماند و هیچ عددی جایش حدس زده نمی‌شود.';
-  var APPNOTE = 'این بخش را خود «Altis» روی همین رایانه از کدال می‌خواند: هر ۱۰ دقیقه از ۷ صبح تا نیمه‌شب و ساعتی یک بار در شب، به‌علاوهٔ هر نمادی که صفحه‌اش را باز کنید. توکن GitHub لازم ندارد. کدال فقط از IP ایران جواب می‌دهد، پس فیلترشکن باید خاموش باشد.';
+  var APPNOTE = 'این بخش را خود «Altis» روی همین رایانه از کدال می‌خواند: هر ۱۰ دقیقه از ۷ صبح تا نیمه‌شب و ساعتی یک بار در شب، به‌علاوهٔ هر نمادی که صفحه‌اش را باز کنید. کدال اگر در چند دقیقه حدود ۴۰ درخواست بگیرد، تا یک ساعت جواب نمی‌دهد؛ برای همین برنامه آهسته می‌خواند و هر صورت مالی را فقط یک بار باز می‌کند. توکن GitHub لازم ندارد. کدال فقط از IP ایران جواب می‌دهد، پس فیلترشکن باید خاموش باشد.';
+  // Codal limits this address: the wait, in place of «did not answer»
+  function heldNow(st) { return st && st.holdUntil && tms(st.holdUntil) > Date.now(); }
+  // how complete the reading is (readers since 2026-12-25 report it; older ones do not)
+  function cover(st) {
+    var c = st && st.coverage; if (!c || !c.universe) return '';
+    var left = c.waiting, pace = st.pace && st.pace.perHour;
+    return '<div class="stat"><div class="t">پوشش کدال</div><div class="v">' + b(num(c.read)) + ' از ' + b(num(c.universe)) + '</div><div class="s">' + b(num(c.withEps)) + ' با EPS از صورت مالی' + (c.noEps ? '، ' + b(num(c.noEps)) + ' بدون صورت مالی خواندنی' : '') + '</div></div>' +
+      '<div class="stat"><div class="t">در نوبت خواندن</div><div class="v">' + (left ? b(num(left)) : 'کامل') + '</div><div class="s">' + (left ? 'حداکثر ' + b(num(pace || 45)) + ' درخواست در ساعت' : 'فقط اطلاعیه‌های تازه خوانده می‌شود') + '</div></div>';
+  }
   // the app's own reader: when it last read Codal, whether Codal answered, how much it holds
   function cstripApp() {
-    var st = C.st, tag = !st.lastTry ? '<span class="dim">هنوز نخوانده</span>' : st.reach === 'ok' ? '<span class="good">کدال جواب می‌دهد</span>' : '<span class="crit">کدال جواب نداد</span>';
+    var st = C.st, tag = !st.lastTry ? '<span class="dim">هنوز نخوانده</span>' : heldNow(st) ? '<span class="accent">کدال موقتاً محدود کرده · ادامه از ' + b(when(st.holdUntil)) + '</span>' : st.reach === 'ok' ? '<span class="good">کدال جواب می‌دهد</span>' : '<span class="crit">کدال جواب نداد</span>';
     return card('span12', 'کدال · خوانده‌شده در همین برنامه', tag, '<div class="stats">' +
       '<div class="stat"><div class="t">آخرین خواندن موفق کدال</div><div class="v sm">' + (st.lastOk ? b(ago(st.lastOk)) : '—') + '</div><div class="s">' + (st.lastOk ? b(when(st.lastOk)) : 'هنوز موفق نشده') + '</div></div>' +
       '<div class="stat"><div class="t">آخرین تلاش</div><div class="v sm">' + (st.lastTry ? b(ago(st.lastTry)) : '—') + '</div><div class="s">' + (st.next ? 'نوبت بعد ' + b(when(st.next)) : 'اولین خواندن چند ثانیه پس از باز شدن برنامه') + '</div></div>' +
-      '<div class="stat"><div class="t">نمادهای دارای دادهٔ کدال</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + b(num(st.withEps || 0)) + ' با EPS از صورت مالی در همین برنامه</div></div>' +
+      (cover(st) || '<div class="stat"><div class="t">نمادهای دارای دادهٔ کدال</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + b(num(st.withEps || 0)) + ' با EPS از صورت مالی در همین برنامه</div></div>') +
       '<div class="stat"><div class="t">تازه‌ترین اطلاعیه</div><div class="v sm">' + (st.newestLetter ? b(jl(st.newestLetter)) : '—') + '</div><div class="s">' + b(num(st.letters || 0)) + ' اطلاعیه در حافظهٔ برنامه</div></div>' +
       '</div>' + (st.reach === 'no' && st.why ? '<p class="note">پیام برنامه: ' + esc(st.why) + '</p>' : '') +
       '<div class="tools"><button class="btn sm" data-fa="codalnow">خواندن کدال همین حالا</button></div><p class="note">' + APPNOTE + '</p>');
@@ -122,7 +131,7 @@
     var body = '<div class="stats">' +
       '<div class="stat"><div class="t">آخرین گزارش رایانه</div><div class="v sm">' + b(ago(x.last)) + '</div><div class="s">' + b(when(x.last)) + '</div></div>' +
       '<div class="stat"><div class="t">آخرین خواندن موفق کدال</div><div class="v sm">' + (st && st.lastOk ? b(ago(st.lastOk)) : '—') + '</div><div class="s">' + (st ? (st.reach === 'ok' ? 'کدال جواب می‌دهد' : st.reach === 'no' ? 'کدال جواب نداد' : 'هنوز بررسی نشده') : 'گزارش وضعیت هنوز نرسیده (نسخهٔ قدیمی برنامه)') + '</div></div>' +
-      '<div class="stat"><div class="t">نمادهای خوانده‌شده</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + (st ? b(num(st.withEps || 0)) + ' با EPS از صورت مالی' : '') + '</div></div>' +
+      (cover(st) || '<div class="stat"><div class="t">نمادهای خوانده‌شده</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + (st ? b(num(st.withEps || 0)) + ' با EPS از صورت مالی' : '') + '</div></div>') +
       '<div class="stat"><div class="t">تازه‌ترین اطلاعیه</div><div class="v sm">' + (st && st.newestLetter ? b(jl(st.newestLetter)) : '—') + '</div><div class="s">دادهٔ کدال منتشرشده ' + (C.pub ? b(ago(C.pub)) : '—') + '</div></div>' +
       '</div>' + (x.k !== 'ok' && st && st.why ? '<p class="note">پیام رایانه: ' + esc(st.why) + '</p>' : '') +
       (x.k === 'stale' ? '<p class="note">یعنی رایانه خاموش است، برنامه بسته است، فیلترشکن روشن است یا توکن GitHub کار نمی‌کند. ربات تلگرام هم همین را خبر می‌دهد.</p>' : '');
@@ -140,18 +149,19 @@
       if (q.on) return card('span12', TT, '', boot('در حال خواندن این نماد از کدال…'));
       return card('span12', TT, '', '<div class="empty">این نماد از کدال خوانده نشد: ' + esc(q.why || '') + '. عددی حدس زده نشد. <button class="btn sm" data-fa="codalsym" data-sym="' + esc(sym) + '">دوباره بخوان</button></div><p class="note">' + APPNOTE + '</p>');
     }
-    if (!E) return card('span12', 'کدال از رایانهٔ شما', 'آخرین گزارش رایانه ' + b(ago(x.last)), '<div class="empty">این نماد هنوز در فهرست کدال‌خوان رایانه نیست. رایانه اول دارایی‌های شما و میز اقدام را می‌خواند و بعد شرکت‌هایی را که تازه اطلاعیه داده‌اند؛ این نماد با اولین اطلاعیهٔ تازه‌اش اضافه می‌شود.</div>');
+    if (!E) return card('span12', 'کدال از رایانهٔ شما', 'آخرین گزارش رایانه ' + b(ago(x.last)), '<div class="empty">این نماد هنوز در نوبت خواندن از کدال است. رایانه اول نمادهای میز اقدام و بعد همهٔ سهم‌ها را به ترتیب ارزش بازار می‌خواند.</div>');
     var e = E.eps, eu = e && codalUrl(e.url), html;
     if (e && typeof e.ttm === 'number') {
       html = '<div class="stats">' +
         '<div class="stat"><div class="t">EPS دوازده‌ماهه از صورت مالی</div><div class="v">' + b(num(e.ttm), e.ttm < 0 ? 'crit' : 'accent') + '</div><div class="s">ریال · ' + esc(e.how || '') + '</div></div>' +
         '<div class="stat"><div class="t">P/E با همین EPS</div><div class="v">' + (p && e.ttm > 0 ? b(num(p / e.ttm, 1)) : e.ttm < 0 ? 'زیان' : '—') + '</div><div class="s">قیمت پایانی ÷ EPS دوازده‌ماهه</div></div>' +
         '<div class="stat"><div class="t">آخرین صورت مالی</div><div class="v sm">' + b(fa(e.end || '')) + '</div><div class="s">' + fa(e.months || '') + ' ماهه · ' + (e.audited ? 'حسابرسی‌شده' : 'حسابرسی‌نشده') + (e.cons ? ' · تلفیقی' : '') + '</div></div>' +
-        '</div>' + (eu ? '<p class="note"><a href="' + esc(eu) + '" target="_blank" rel="noopener">همین صورت مالی در کدال</a>' + (e.title ? ' · ' + esc(e.title) : '') + '</p>' : '');
+        '</div>' + (eu ? '<p class="note"><a href="' + esc(eu) + '" target="_blank" rel="noopener">همین صورت مالی در کدال</a>' + (e.title ? ' · ' + esc(e.title) : '') + '</p>' : '') +
+        (E.skip ? '<p class="note"><span class="accent">صورت مالی تازه‌تری هم منتشر شده که خوانده نشد:</span> ' + (codalUrl(E.skip.url) ? '<a href="' + esc(codalUrl(E.skip.url)) + '" target="_blank" rel="noopener">' + esc(E.skip.title || '') + '</a>' : esc(E.skip.title || '')) + ' · ' + esc(E.skip.why || '') + '. EPS بالا از صورت مالی دورهٔ قبلی است.</p>' : '');
     } else html = '<div class="empty">EPS دوازده‌ماهه از صورت مالی خوانده نشد: ' + esc(E.why || 'صورت مالی در اطلاعیه‌های خوانده‌شده نبود') + '. عددی حدس زده نشد.</div>';
     var L = (E.letters || []).slice(0, 12), rows = L.map(function (l) { var u = codalUrl(l.url);
       return '<tr><td class="l">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(l.title || '') + '</a>' : esc(l.title || '')) + '</td><td>' + b(jl(l.t)) + '</td></tr>'; }).join('');
-    return card('span12', TT, 'این نماد ' + b(ago(E.at)) + ' خوانده شد' + (C.app ? ' · ' + b(when(E.at)) : ' · گزارش رایانه ' + b(ago(x.last))), html +
+    return card('span12', TT, 'این نماد ' + b(ago(E.seen || E.at)) + ' بررسی شد' + (C.app ? ' · ' + b(when(E.seen || E.at)) : ' · گزارش رایانه ' + b(ago(x.last))), html +
       (rows ? '<h3 class="sub">اطلاعیه‌های اخیر · ' + num(L.length) + '</h3><table class="rows"><tbody>' + rows + '</tbody></table>' : '<div class="empty">اطلاعیه‌ای برای این نماد خوانده نشد.</div>') +
       '<p class="note">' + (C.app ? 'این بخش روی همین رایانه در ایران از کدال خوانده شده است (Altis، یا Finance Hub اگر رکوردش تازه‌تر بود)' : 'این بخش را برنامهٔ ویندوزی Altis (یا Finance Hub) روی رایانهٔ شما در ایران از کدال خوانده و منتشر کرده است') + '؛ عنوان، تاریخ و پیوند همان کدال است. اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
   }

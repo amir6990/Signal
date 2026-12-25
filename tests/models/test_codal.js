@@ -50,6 +50,14 @@ ok('refuses, with a reason, instead of guessing', () => {
   assert.ok(/دو عدد/.test(no({ rows: ROWS.concat([['سود پایه هر سهم (تجدید ارائه شده)', '۳۰۰', '۲۱۰', '۵۰۰']]) })));
   assert.ok(/دورهٔ جاری/.test(no({ end: '۱۴۰۴/۰۳/۳۱', rows: ROWS })));
   assert.strictEqual(C.eps(null).ok, false); });
+ok('12-month statement with a restated earlier year beside the old figure: its own year is enough', () => {
+  const E = C.eps(C.datasource(page({ period: 12, ends: ['۱۴۰۵/۰۶/۳۱', '۱۴۰۴/۰۶/۳۱', '۱۴۰۴/۰۶/۳۱'], yearEnd: '۱۴۰۵/۰۶/۳۱', rows: [['سود (زیان) پایه هر سهم', '900', '700', '650']] })));
+  assert.ok(E.ok, E.why); assert.strictEqual(E.ttm, 900);
+  const X = C.eps(C.datasource(page({ period: 12, ends: ['۱۴۰۵/۰۶/۳۱', '۱۴۰۵/۰۶/۳۱', '۱۴۰۴/۰۶/۳۱'], yearEnd: '۱۴۰۵/۰۶/۳۱', rows: [['سود (زیان) پایه هر سهم', '900', '700', '650']] }))); assert.ok(!X.ok && /دو عدد/.test(X.why)); });
+ok('which letters are statements, and their order', () => {
+  const L = [{ title: 'توضیحات در خصوص اطلاعات و صورت های مالی منتشر شده', t: '9', url: 'u', code: 'ن-۲۶' }, { title: 'افشای اطلاعات بااهمیت - (صورتهای مالی حسابرسی شده شرکت های وابسته)', t: '8', url: 'u', code: 'ن-۲۰' },
+    { title: 'صورت‌های مالی دوره ۶ ماهه منتهی به ۱۴۰۵/۰۳/۳۱ (اصلاحیه)', t: '1405/09/20', url: 'a', code: 'ن-۱۰' }, { title: 'صورت‌های مالی سال مالی منتهی به  ۱۴۰۵/۰۶/۳۱', t: '1405/08/20', url: 'b', code: 'ن-۱۰' }];
+  assert.deepStrictEqual(C._statements(L).map(x => x.url), ['b', 'a']); });
 ok('keys are read without regard to case or «_» (snake_case page)', () => {
   const ds = { period: 12, period_end_to_date: '1403/12/29', year_end_to_date: '1403/12/29', sheets: [{ tables: [{ cells: [
     { row_sequence: 1, value: 'سود پایه هر سهم' }, { row_sequence: 1, value: '700', period_end_to_date: '1403/12/29' }] }] }] };

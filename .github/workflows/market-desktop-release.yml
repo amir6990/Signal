@@ -40,7 +40,7 @@ jobs:
           echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
       - name: tests (rules, Codal reader, data relay, read progress)
         working-directory: market-desktop
-        run: node tests/rules.test.js && node tests/codal.test.js && node tests/page.test.js && node tests/relay.test.js && node tests/opthist.test.js && node tests/progress.test.js
+        run: node tests/rules.test.js && node tests/codal.test.js && node tests/codalread.test.js && node tests/page.test.js && node tests/relay.test.js && node tests/opthist.test.js && node tests/progress.test.js
       - name: install
         working-directory: market-desktop
         run: npm install --no-audit --no-fund

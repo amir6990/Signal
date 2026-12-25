@@ -128,7 +128,7 @@
     var when = function (t) { return t ? new Date(t).toLocaleString('fa-IR') : '—'; };
     function paintLine() { var s = W.state(), last = (s.log || [])[s.log.length - 1];
       line.textContent = (s.on ? 'روشن' : 'خاموش') + ' · دسترسی به کدال: ' + (s.reach === 'ok' ? 'برقرار' : s.reach === 'no' ? 'برقرار نیست' : 'هنوز بررسی نشده') + ' · آخرین موفق: ' + when(s.lastOk) + ' · نوبت بعد: ' + when(s.next)
-        + (last && last.done != null ? ' · آخرین نوبت: ' + last.done + ' نماد خوانده شد' : '') + ' · انتشار برای گوشی: ' + (s.pubAt ? when(s.pubAt) : '—') + ' · گزارش وضعیت: ' + (s.beatAt ? when(s.beatAt) : '—') + (s.why ? ' · ' + s.why : '') + (s.pubWhy ? ' · ' + s.pubWhy : '') + (s.beatWhy && s.beatWhy !== s.pubWhy ? ' · ' + s.beatWhy : ''); }
+        + (s.by === 'altis' ? ' · خواندن منظم کدال را برنامهٔ Altis انجام می‌دهد' : last && last.done != null ? ' · آخرین نوبت: ' + last.done + ' نماد خوانده شد' : '') + ' · انتشار برای گوشی: ' + (s.pubAt ? when(s.pubAt) : '—') + ' · گزارش وضعیت: ' + (s.beatAt ? when(s.beatAt) : '—') + (s.why ? ' · ' + s.why : '') + (s.pubWhy ? ' · ' + s.pubWhy : '') + (s.beatWhy && s.beatWhy !== s.pubWhy ? ' · ' + s.beatWhy : ''); }
     var on = h('input', { type: 'checkbox', 'aria-label': 'پایش خودکار کدال' }); on.checked = W.state().on !== false; on.addEventListener('change', function () { W.setOn(on.checked); paintLine(); });
     sw.appendChild(h('label', { class: 'chk-l' }, [on, document.createTextNode(' پایش خودکار کدال و اخبار')]));
     sw.appendChild(h('button', { class: 'btn', type: 'button', text: 'بررسی کدال همین حالا', onclick: function (e) { var b = e.target; b.disabled = true; line.textContent = 'در حال خواندن از کدال…'; W.tick(true).then(function () { b.disabled = false; paintLine(); }); } }));

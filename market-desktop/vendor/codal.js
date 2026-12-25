@@ -62,7 +62,7 @@
 
   /* ---------- basic EPS by period ---------- */
   // the label of the total basic EPS: «سود (زیان) پایه هر سهم»; parts of it (operating, non-operating, continuing, discontinued) and diluted EPS are not it
-  function isEpsLabel(t) { var n = norm(t); return /سود.*هرسهم/.test(n) && !/عملیاتی|متوقف|ادامه|رقیق|تقسیم|نقدی/.test(n); }
+  function isEpsLabel(t) { var n = norm(t); return /سود.*هرسهم/.test(n) && !/عملیاتی|متوقف|ادامه|تداوم|رقیق|تقسیم|نقدی/.test(n); }
   function eps(ds, title) {
     if (!ds || typeof ds !== 'object') return { ok: false, why: 'صفحهٔ صورت مالی دادهٔ ساختاریافته نداشت' };
     var end = jdate(pick(ds, 'periodEndToDate')), yEnd = jdate(pick(ds, 'yearEndToDate')), months = +pick(ds, 'period');
@@ -75,14 +75,18 @@
       Object.keys(by).forEach(function (k) { var C = by[k], label = C.filter(function (c) { return num(pick(c, 'value')) == null; }).map(function (c) { return String(pick(c, 'value') || ''); }).join(' ');
         if (isEpsLabel(label)) rows.push({ label: label.trim(), cells: C }); }); }); });
     if (!rows.length) return { ok: false, why: 'سطر «سود پایه هر سهم» در صورت سود و زیان پیدا نشد' };
-    // when several rows qualify, keep the ones that say «پایه»; they must then agree period by period
+    // when several rows qualify, keep the ones that say «پایه»; they must then agree for the periods used
     var basic = rows.filter(function (r) { return /پایه/.test(norm(r.label)); }); if (basic.length) rows = basic;
-    var per = {}, clash = false;
+    // every value printed for a period; two different values matter only for a period this sum needs. A 12-month statement needs its
+    // own year alone, so a restated earlier year beside the old figure no longer throws the whole statement away (until 2026-12-25 it did)
+    var per = {};
     rows.forEach(function (r) { r.cells.forEach(function (c) { var v = num(pick(c, 'value')), d = jdate(pick(c, 'periodEndToDate')); if (v == null || !d) return;
-      var k = jkey(d); if (k in per && per[k] !== v) clash = true; per[k] = v; }); });
-    if (clash) return { ok: false, why: 'برای یک دوره دو عدد متفاوت EPS در صفحه بود (احتمالاً ستون تجدید ارائه)؛ حدس زده نشد' };
-    var cur = per[jkey(end)];
-    if (cur == null) return { ok: false, why: 'EPS دورهٔ جاری (' + end.join('/') + ') در سطر سود هر سهم نبود' };
+      var k = jkey(d), P = per[k] = per[k] || []; if (P.indexOf(v) < 0) P.push(v); }); });
+    var CL = { ok: false, why: 'برای یک دوره دو عدد متفاوت EPS در صفحه بود (احتمالاً ستون تجدید ارائه)؛ حدس زده نشد' };
+    var C0 = per[jkey(end)];
+    if (!C0) return { ok: false, why: 'EPS دورهٔ جاری (' + end.join('/') + ') در سطر سود هر سهم نبود' };
+    if (C0.length > 1) return CL;
+    var cur = C0[0];
     var out = { ok: true, months: months, end: end.join('/'), cur: cur, cons: !!pick(ds, 'isConsolidated'), audited: !!pick(ds, 'isAudited'), label: rows[0].label };
     if (months === 12) { out.ttm = cur; out.how = 'صورت مالی ۱۲ ماهه'; return out; }
     // same period a year earlier: year − 1, same month (the day may differ by one at the end of Esfand)
@@ -90,7 +94,8 @@
     var fyM = yEnd ? yEnd[1] : null, full = ks.filter(function (k) { return fyM && Math.floor(k / 1e4) === (yEnd[0] - 1) && Math.floor(k / 100) % 100 === fyM; });
     if (prev.length !== 1) return { ok: false, why: 'EPS همان دورهٔ سال قبل در صفحه ' + (prev.length ? 'بیش از یک ستون داشت' : 'نبود') };
     if (full.length !== 1) return { ok: false, why: 'EPS آخرین سال مالی کامل در صفحه ' + (full.length ? 'بیش از یک ستون داشت' : 'نبود') };
-    out.prevSame = per[prev[0]]; out.fullYear = per[full[0]];
+    if (per[prev[0]].length > 1 || per[full[0]].length > 1) return CL;
+    out.prevSame = per[prev[0]][0]; out.fullYear = per[full[0]][0];
     out.ttm = cur + out.fullYear - out.prevSame; out.how = months + ' ماههٔ جاری + سال مالی قبل − ' + months + ' ماههٔ سال قبل';
     return out;
   }
@@ -103,8 +108,14 @@
     return L.filter(function (x) { var s = pick(x, 'Symbol'); return !want || !s || norm(s) === want; }).slice(0, 30).map(function (x) {
       return { title: String(pick(x, 'Title') || ''), t: digits(pick(x, 'PublishDateTime') || pick(x, 'SentDateTime') || ''), url: abs(pick(x, 'Url')), code: String(pick(x, 'LetterCode') || ''), tn: pick(x, 'TracingNo') || null }; });
   }
-  // an income statement letter: «صورت‌های مالی» (interim or annual), with a page to read
-  function isStatement(L) { var n = norm(L.title); return !!L.url && /صورتهایمالی|صورتهاىمالی/.test(n) && !/زمانبندی|پرداختسود|مجمع|دعوت|تمدید|تاخیر|عدمارائه/.test(n); }
+  // an income statement letter: «صورت‌های مالی» (interim or annual), with a page to read. Codal's code for it is «ن-۱۰»; the
+  // explanation letters «توضیحات در خصوص اطلاعات و صورت های مالی منتشر شده» («ن-۲۶») and a disclosure («ن-۲۰») that only names a
+  // statement carry no income statement: in the letters read up to 2026-12-25 these were 202 of 540 pages opened as statements
+  function isStatement(L) { var n = norm(L.title), c = norm(L.code); return !!L.url && /صورتهایمالی|صورتهاىمالی/.test(n) && (!c || c === 'ن10') && !/^توضیحات|^افشا|زمانبندی|پرداختسود|مجمع|دعوت|تمدید|تاخیر|عدمارائه/.test(n); }
+  // the period a statement covers, from its title: «… منتهی به ۱۴۰۵/۰۶/۳۱» → 14050631 (0 when the title has no date)
+  function endOf(L) { var m = /منتهی\s*به\s*(\d{4}\D\d{1,2}\D\d{1,2})/.exec(digits(L && L.title).replace(/ي/g, 'ی')); return m ? jkey(jdate(m[1])) : 0; }
+  // statement letters, the newest period first (a late correction of an older period does not replace a newer period), then the newest letter
+  function statements(L) { return (L || []).filter(isStatement).sort(function (a, b) { return endOf(b) - endOf(a) || (a.t < b.t ? 1 : a.t > b.t ? -1 : 0); }); }
   function sheetUrl(u) { try { var x = new URL(u); x.searchParams.set('SheetId', '1'); if (x.hostname === 'www.codal.ir') x.hostname = 'codal.ir'; return x.href; } catch (e) { return u; } }
 
   /* ---------- network (the computer only) ---------- */
@@ -113,7 +124,7 @@
   function letters(sym) { if (!D() || !D().web) return Promise.reject(new Error('ماژول داده بارگذاری نشده است'));
     return D().web(SEARCH + encodeURIComponent(sym), 'codal').then(function (j) { return parseLetters(j, sym); }); }
   function ttm(sym, L) {
-    var S = (L || []).filter(isStatement).sort(function (a, b) { return a.t < b.t ? 1 : a.t > b.t ? -1 : 0; }).slice(0, MAXSTAT), whys = [];
+    var S = statements(L).slice(0, MAXSTAT), whys = [];
     if (!S.length) return Promise.resolve({ ok: false, why: 'در اطلاعیه‌های اخیر کدال صورت مالی پیدا نشد' });
     var i = 0;
     function next() { if (i >= S.length) return { ok: false, why: whys.join(' · ') };
@@ -136,6 +147,6 @@
   // P/E on the trailing EPS: positive earnings only (a loss has no meaningful P/E)
   function pe(price, E) { return E && E.ok && price > 0 && E.ttm > 0 ? price / E.ttm : null; }
 
-  Hub.codal = { KEY: KEY, get: get, cached: cached, letters: letters, ttm: ttm, pe: pe, datasource: datasource, eps: eps, _num: num, _norm: norm, _parseLetters: parseLetters, _isStatement: isStatement, _sheetUrl: sheetUrl, _cfg: CFG };
+  Hub.codal = { KEY: KEY, get: get, cached: cached, letters: letters, ttm: ttm, pe: pe, datasource: datasource, eps: eps, _num: num, _norm: norm, _parseLetters: parseLetters, _isStatement: isStatement, _statements: statements, _endOf: endOf, _sheetUrl: sheetUrl, SEARCH: SEARCH, _cfg: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = Hub.codal;
 })(typeof window !== 'undefined' ? window : globalThis);

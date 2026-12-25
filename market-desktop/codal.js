@@ -4,9 +4,10 @@
  * Finance Hub did this and published the result to GitHub with a token. Market Watch now runs the same reader in its own
  * main process and hands the result straight to its window, so the fundamental pages fill up without a token.
  *
- * The reading itself is Finance Hub's code, unchanged: vendor/codal.js (letters + trailing EPS from the statements) and
- * vendor/codalwatch.js (the cycle: market-wide list → symbols that matter → at most 12 a cycle, 2.5 s apart → prune).
- * tests/codal.test.js checks the two copies are byte-identical to hub/js/core/, so a fix there cannot be missed here.
+ * What a Codal page says is read by Finance Hub's code, unchanged: vendor/codal.js (letters, the income statement, trailing EPS).
+ * From vendor/codalwatch.js only its state, status and wording are used. tests/codal.test.js checks the two copies are
+ * byte-identical to hub/js/core/, so a fix there cannot be missed here. Which request goes next, and how many an hour, is
+ * codalread.js (since 2026-12-25): every share of the platform, each letter read once, and an hourly allowance.
  * This file only gives that code what the browser gave it in Finance Hub:
  *   Hub.data.web / Hub.data.text   a fetch limited to Codal's hosts, 25 s timeout
  *   Hub.util.store                 a JSON file in the app's folder (userData/codal-store.json)
@@ -17,9 +18,12 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const Read = require('./codalread.js');
 
 const CODAL_HOSTS = new Set(['search.codal.ir', 'codal.ir', 'www.codal.ir']);
 const DESK_URL = 'https://amir6990.github.io/Signal/hub/data/actiondesk.json';
+const LIST_URL = 'https://amir6990.github.io/Signal/market/data/all.json';
+const PUB_URL = 'https://amir6990.github.io/Signal/hub/data/codal.json';
 
 // a JSON file as the store; written 0.5 s after the last change, through a temporary file
 function fileStore(file) {
@@ -49,17 +53,24 @@ function create(opt) {
   const onChange = opt.onChange || (() => {});
   const log = opt.log || (() => {});
 
-  // one Codal request at a time, at least opt.gap ms apart (2.5 s), shared by the watch cycle and the history backfill
-  const GAP = opt.gap == null ? 2500 : opt.gap;
+  // one Codal request at a time, at least opt.gap ms apart (6 s), and within the hourly allowance (codalread.js Pace)
+  const GAP = opt.gap == null ? 6000 : opt.gap;
   let lastReq = 0, line = Promise.resolve();
-  // HTTP 429 = Codal limits how many requests this computer sends. The app then sends NOTHING to Codal until the wait it
-  // asks for (Retry-After) or, without one, 10 minutes, doubling after each new 429 up to 2 hours; a normal answer resets it.
-  const HOLD = { first: 10 * 6e4, max: 2 * 36e5 };
+  // the allowance and the wait have a small file of their own: they change with every request, the letters do not
+  const pstore = opt.store || fileStore(opt.file.replace(/(\.json)?$/, '-pace.json'));
+  const pace = Read.Pace(pstore, now, opt.pace ? Object.assign({}, Read.CFG, opt.pace) : undefined);
+  // HTTP 429, or a captcha page in place of the answer = Codal limits how many requests this address sends. The app then sends
+  // NOTHING to Codal until the wait it asks for (Retry-After) or, without one, 30 minutes, doubling after each new refusal up to
+  // 2 hours; a normal answer resets it. A captcha is never answered: it is a refusal like the 429.
+  const HOLD = { first: Read.CFG.holdFirst, max: Read.CFG.holdMax };
   // the wait survives a restart of the app (kept in the store), so opening Altis again does not hit Codal at once and lengthen the block
-  const held = store.get('codal.hold', null) || {};
+  const held = pstore.get('codal.hold', null) || store.get('codal.hold', null) || {};
   let holdUntil = Number(held.until) > now() ? Number(held.until) : 0, backoff = Number(held.backoff) || 0;
-  const keepHold = () => { try { store.set('codal.hold', { until: holdUntil, backoff }); } catch (e) { /* in memory only */ } };
+  const keepHold = () => { try { pstore.set('codal.hold', { until: holdUntil, backoff }); } catch (e) { /* in memory only */ } };
   function limitErr(until) { const e = new Error('HTTP 429'); e.limited = true; e.until = until; return e; }
+  // the allowance of this hour is used up: nothing is wrong, the next requests simply come later
+  function budgetErr(until) { const e = new Error('سهم این ساعت برای خواندن کدال پر شده است'); e.limited = true; e.budget = true; e.until = until; return e; }
+  const waitFor = (prio) => (now() < holdUntil ? holdUntil : pace.wait(prio == null ? 1 : prio));
   function retryAfter(r) {
     const v = r && r.headers && typeof r.headers.get === 'function' ? r.headers.get('retry-after') : null; if (v == null || v === '') return 0;
     if (/^\s*\d+\s*$/.test(v)) return +v * 1e3;
@@ -69,36 +80,48 @@ function create(opt) {
     const p = line.then(() => new Promise((r) => setTimeout(r, Math.max(0, GAP - (now() - lastReq))))).then(() => { lastReq = now(); });
     line = p.catch(() => {}); return p;
   }
-  function req(url, as) {
+  // prio: 0 the user is waiting · 1 the regular cycle (default) · 2 the history backfill
+  function req(url, as, prio) {
     let u; try { u = new URL(url); } catch (e) { return Promise.reject(new Error('نشانی نادرست')); }
     if (u.protocol !== 'https:' || !CODAL_HOSTS.has(u.hostname)) return Promise.reject(new Error('فقط کدال: ' + u.hostname));
-    if (now() < holdUntil) return Promise.reject(limitErr(holdUntil));
-    return slot().then(() => (now() < holdUntil ? Promise.reject(limitErr(holdUntil)) : send(u, as)));
+    const no = () => { if (now() < holdUntil) return limitErr(holdUntil); const w = pace.wait(prio == null ? 1 : prio); return w ? budgetErr(w) : null; };
+    const e0 = no(); if (e0) return Promise.reject(e0);
+    return slot().then(() => { const e = no(); if (e) throw e; pace.sent(); return send(u, as); });
   }
+  function blocked(kind, r) {
+    const ra = retryAfter(r);
+    backoff = backoff ? Math.min(HOLD.max, backoff * 2) : HOLD.first;
+    holdUntil = now() + Math.max(backoff, Math.min(ra, 24 * 36e5));
+    pace.hit(kind, ra);
+    log('codal: ' + kind + ', nothing is sent to Codal until ' + new Date(holdUntil).toISOString() + ' ' + JSON.stringify(pace.info()));
+    keepHold();
+    return limitErr(holdUntil);
+  }
+  // a short page that asks for a captcha and carries no statement data
+  const isCaptcha = (t) => t.length < 60000 && /captcha|کد امنیتی|من ربات نیستم/i.test(t) && !/var\s+datasource/i.test(t);
   function send(u, as) {
     const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 25e3);
     return Promise.resolve(fetchFn(u.href, { signal: ac.signal, headers: { accept: as === 'json' ? 'application/json, text/plain, */*' : 'text/html,*/*' } }))
       .then((r) => {
-        if (r.status === 429) {
-          backoff = backoff ? Math.min(HOLD.max, backoff * 2) : HOLD.first;
-          holdUntil = now() + Math.min(HOLD.max, Math.max(backoff, retryAfter(r)));
-          log('codal: HTTP 429, nothing is sent to Codal until ' + new Date(holdUntil).toISOString());
-          keepHold();
-          throw limitErr(holdUntil);
-        }
+        if (r.status === 429) throw blocked('HTTP 429', r);
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        if (backoff || holdUntil) { backoff = 0; holdUntil = 0; keepHold(); }
-        return as === 'json' ? r.json() : r.text();
+        return r.text().then((t) => {
+          if (as === 'json') { let j; try { j = JSON.parse(t); } catch (e) { if (isCaptcha(t)) throw blocked('captcha', r); throw new Error('پاسخ کدال خواندنی نبود'); } accepted(); return j; }
+          if (isCaptcha(t)) throw blocked('captcha', r);
+          accepted(); return t;
+        });
       })
       .finally(() => clearTimeout(tm));
   }
+  function accepted() { pace.ok(); if (backoff || holdUntil) { backoff = 0; holdUntil = 0; keepHold(); } }
 
   // Finance Hub's code runs on globalThis.Hub; give it the network and the store, then load it once
   const Hub = globalThis.Hub = globalThis.Hub || {};
-  Hub.data = { web: (url) => req(url, 'json'), text: (url) => req(url, 'text') };
+  Hub.data = { web: (url) => req(url, 'json', 0), text: (url) => req(url, 'text', 0) };
   Hub.util = { store };
   const codal = require('./vendor/codal.js');
   const watch = require('./vendor/codalwatch.js');
+  const reader = Read.create({ req, wait: waitFor, store, codal, watch, now, valid: validSym, cfg: opt.read });
 
   let T = null, stopped = false, desking = 0;
   // the desk's symbols (buys, sell-queue warnings) come first in the list; read from the live platform at most every 30 min
@@ -110,23 +133,37 @@ function create(opt) {
       .then((r) => (r.ok ? r.json() : null)).then((j) => { const S = j && j.stores && j.stores['hub.actiondesk.v1']; if (S && Array.isArray(S.items)) store.set('hub.actiondesk.v1', S); })
       .catch(() => { /* offline: keep the last desk */ }).finally(() => clearTimeout(tm));
   }
+  function getJ(url) { const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 40e3);
+    return Promise.resolve(fetchFn(url + '?t=' + now(), { signal: ac.signal })).then((r) => (r.ok ? r.json() : null)).catch(() => null).finally(() => clearTimeout(tm)); }
+  // every share of the platform, twice a day; without internet the last list is kept
+  function shares() { return now() - reader.uniAt() < Read.CFG.uniEvery ? Promise.resolve() : getJ(LIST_URL).then((j) => { if (j) reader.setUniverse(j); }); }
+  // what another reader published (a second computer, the Iran server, Finance Hub): merged, so nobody reads the same page twice
+  // and no publisher overwrites the other's symbols. Read at start, then hourly, and always just before publishing.
+  let pubd = null, pubdAt = 0;
+  function adopt(force) { if (!force && now() - pubdAt < 60 * 6e4) return Promise.resolve();
+    return getJ(PUB_URL).then((j) => { const P = j && j.stores && j.stores[codal.KEY]; if (!P || P.cv !== 'codal1') return; pubd = P; pubdAt = now(); const n = reader.adopt(P); if (n) log('codal: ' + n + ' published records merged'); }); }
   // ---- publishing: with the GitHub token saved for «send market data to Altis» (opt.publish, relay.js putFile), what the app
-  // read goes to hub/data/codal.json (at most once an hour, only when something new was read) and hub/data/codal-status.json
+  // read goes to hub/data/codal.json (at most once an hour) and hub/data/codal-status.json
   // (every 2 hours from 07:00 Tehran, and at once when Codal stops or starts answering), so the web and iPhone platform and the
   // Telegram bot see it too. Without a token nothing leaves this computer and the reason is in the status. ----
-  const PUB = { every: 60 * 6e4, beat: 2 * 36e5, change: 10 * 6e4 };
+  const PUB = { every: 60 * 6e4, again: 6 * 36e5, beat: 2 * 36e5, change: 10 * 6e4 };
   const PKEY = 'altis.codalpub';
-  function pubState() { return Object.assign({ pubAt: 0, lastSAt: 0, pubWhy: null, beatAt: 0, beatWhy: null, reach: null }, store.get(PKEY, null) || {}); }
+  function pubState() { return Object.assign({ pubAt: 0, pubWhy: null, beatAt: 0, beatWhy: null, reach: null }, store.get(PKEY, null) || {}); }
   const thour = (t) => new Date(t + 3.5 * 36e5).getUTCHours();
   const why = (e) => String(e && e.message || e).slice(0, 200);
   function publish() {
     if (typeof opt.publish !== 'function') return Promise.resolve(null);
     const P = pubState(), S = store.get(codal.KEY, null), t0 = now(), ws = watch.state();
-    const fresh = S && S.cv === 'codal1' && Object.keys(S.data || {}).length > 0 && (S.at || 0) > (P.lastSAt || 0);
+    const has = S && S.cv === 'codal1' && Object.keys(S.data || {}).length > 0;
     let p = Promise.resolve();
-    if (fresh && t0 - P.pubAt >= PUB.every) {
-      const body = JSON.stringify({ version: 1, publishedAt: new Date(t0).toISOString(), by: 'app', stores: { [codal.KEY]: S } });
-      p = p.then(() => opt.publish('hub/data/codal.json', body, 'data: codal from Altis')).then(() => { P.pubAt = now(); P.lastSAt = S.at || 0; P.pubWhy = null; }, (e) => { P.pubWhy = 'انتشار codal.json ناموفق: ' + why(e); });
+    // published when the file on the platform lacks something this reader has (so a file overwritten by an older one is repaired),
+    // and every 6 hours for the «read until» time alone
+    if (has && t0 - P.pubAt >= PUB.every) {
+      p = p.then(() => adopt(true)).then(() => {
+        if (!reader.differs(pubd) && t0 - P.pubAt < PUB.again) return null;
+        const body = JSON.stringify({ version: 1, publishedAt: new Date(t0).toISOString(), by: 'app', stores: { [codal.KEY]: reader.view() } });
+        return opt.publish('hub/data/codal.json', body, 'data: codal from Altis').then(() => { P.pubAt = now(); P.pubWhy = null; });
+      }).catch((e) => { P.pubWhy = 'انتشار codal.json ناموفق: ' + why(e); });
     }
     const turned = ws.reach && ws.reach !== P.reach && t0 - P.beatAt >= PUB.change;
     if (turned || (t0 - P.beatAt >= PUB.beat && thour(t0) >= 7)) {
@@ -141,37 +178,49 @@ function create(opt) {
     s.by = 'app'; s.next = watch.state().next ? new Date(watch.state().next).toISOString() : null;
     s.codalPublishedAt = P.pubAt ? new Date(P.pubAt).toISOString() : null;
     s.publishWhy = typeof opt.publish !== 'function' ? null : (P.pubWhy || P.beatWhy || null);
+    s.coverage = reader.coverage(); s.pace = pace.info();
     if (now() < holdUntil) {
       s.holdUntil = new Date(holdUntil).toISOString();
       if (!s.next || Date.parse(s.next) < holdUntil) s.next = s.holdUntil;
     }
     return s;
   }
-  function snapshot() { const S = store.get(codal.KEY, null); return { store: S && S.cv === 'codal1' ? S : null, status: status() }; }
+  function snapshot() { const S = store.get(codal.KEY, null); return { store: S && S.cv === 'codal1' ? reader.view() : null, status: status() }; }
+  let RUN = null;
   function cycle(force) {
-    return desk().then(() => watch.tick(!!force)).then((st) => publish().catch((e) => log('codal publish: ' + why(e))).then(() => st))
-      .then((st) => { store.flush(); onChange(); log('codal cycle: ' + (st && st.reach) + ' ' + JSON.stringify((st && st.log || []).slice(-1)[0] || {})); return st; });
+    if (RUN) return RUN;
+    const st = watch.state();
+    RUN = Promise.all([desk(), shares(), adopt(false)]).then(() => reader.cycle(st, !!force))
+      .catch((e) => { st.reach = 'no'; st.why = why(e); })
+      .then(() => {
+        // work left over is read around the clock, a finished list keeps the old rhythm (10 minutes by day, hourly at night)
+        const left = reader.plan().length; st.next = now() + (st.reach === 'ok' && left ? watch.CFG.every : watch.nextDelay(st.reach !== 'no', now()));
+        st.log = (st.log || []).slice(-30); store.set(watch.KEY, st);
+        return publish().catch((e) => log('codal publish: ' + why(e)));
+      })
+      .then(() => { store.flush(); if (pstore !== store) pstore.flush(); onChange(); log('codal cycle: ' + st.reach + ' ' + JSON.stringify(st.log.slice(-1)[0] || {}) + ' ' + JSON.stringify(pace.info())); return st; })
+      .finally(() => { RUN = null; });
+    return RUN;
   }
   function schedule(ms) {
     clearTimeout(T); if (stopped) return;
     T = setTimeout(() => cycle(false).then((st) => schedule(Math.max(6e4, Math.max((st && st.next) || 0, holdUntil) - now()) || watch.CFG.every), () => schedule(watch.CFG.retry)), ms);
   }
-  // one symbol the user opened: read it now if it was never read or its record is older than 12 hours; one at a time
-  let Q = Promise.resolve(), last = 0;
+  // one symbol the user opened: only what is missing is read, ahead of the queue; one symbol at a time
+  let Q = Promise.resolve();
+  const clock = (t) => new Date(t + 3.5 * 36e5).toISOString().slice(11, 16);
   function sym(s) {
     s = validSym(s); if (!s) return Promise.resolve({ ok: false, why: 'نماد نامعتبر' });
-    const E = codal.cached(s); if (E && now() - (E.at || 0) < watch.CFG.ttl) return Promise.resolve({ ok: true, rec: E, cached: true });
-    const p = Q.then(() => new Promise((r) => setTimeout(r, Math.max(0, watch.CFG.gap - (now() - last)))))
-      .then(() => { last = now(); return codal.get(s, true); })
-      .then((rec) => { store.flush(); onChange(); return { ok: true, rec }; }, (e) => ({ ok: false, why: String(e && e.message || e) }));
+    const p = Q.then(() => reader.sym(s)).then((r) => { if (!r.cached) { store.flush(); onChange(); } return Object.assign({ ok: !!r.rec }, r); },
+      (e) => ({ ok: false, why: e && e.limited ? (e.budget ? 'سهم این ساعت برای خواندن کدال پر شده است؛ حدود ساعت ' : 'کدال موقتاً درخواست‌های این رایانه را محدود کرده است؛ حدود ساعت ') + clock(e.until) + ' خوانده می‌شود' : String(e && e.message || e) }));
     Q = p.catch(() => {}); return p;
   }
   return {
     start(first) { stopped = false; schedule(first == null ? 20e3 : first); },
-    stop() { stopped = true; clearTimeout(T); store.flush(); },
+    stop() { stopped = true; clearTimeout(T); store.flush(); if (pstore !== store) pstore.flush(); },
     now() { return cycle(true); },
-    sym, snapshot, status: () => status(), publish, req, limitedUntil: () => (now() < holdUntil ? holdUntil : 0), _watch: watch, _codal: codal, _store: store
+    sym, snapshot, status: () => status(), publish, req, limitedUntil: () => (now() < holdUntil ? holdUntil : 0), _watch: watch, _codal: codal, _store: store, _reader: reader, _pace: pace, _cycle: () => cycle(false)
   };
 }
 
-module.exports = { create, fileStore, validSym, CODAL_HOSTS, DESK_URL };
+module.exports = { create, fileStore, validSym, CODAL_HOSTS, DESK_URL, LIST_URL, PUB_URL };
