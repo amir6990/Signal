@@ -5,13 +5,14 @@
  * Separate from Finance Hub: its own appId, install folder, settings and release (tag market-desktop-latest). */
 'use strict';
 
-const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker, safeStorage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const R = require('./rules.js');
 const Codal = require('./codal.js');
 const History = require('./history.js');
 const Relay = require('./relay.js');
+const FundWatch = require('./fundwatch.js');
 
 // The app was called «Market Watch» until 2026-12-16 (same appId). Its data folder (the Codal store and history, the window size)
 // keeps being used after the rename, so nothing read from Codal on this computer is lost.
@@ -31,6 +32,7 @@ let codal = null;
 let history = null;
 let awake = null;
 let relay = null;
+let funds = null;
 let tokenWin = null;
 let progWin = null;
 
@@ -124,6 +126,11 @@ function buildMenu() {
         { label: 'پیشرفت خواندن', click: () => relayProgress() },
         { label: 'وضعیت', click: () => relayInfo() },
         { label: 'پاک کردن توکن', click: () => relayClear() }
+      ] },
+      { label: 'پیگیری اهرم و موج', submenu: [
+        { label: 'نمایش صفحه', click: () => fundsPage() },
+        { label: 'بررسی همین حالا', click: () => fundsNow() },
+        { label: 'وضعیت', click: () => fundsInfo() }
       ] },
       { label: 'بررسی نسخهٔ تازهٔ برنامه', click: () => checkNow() },
       { label: 'باز کردن در مرورگر', click: () => { const w = wc(); shell.openExternal(w && R.inside(w.getURL()) && !w.getURL().startsWith('file:') ? w.getURL() : R.SITE); } },
@@ -246,6 +253,70 @@ function historyExport() {
     dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'فایل ذخیره شد.', detail: r.filePath + '\n' + (size / 1048576).toFixed(1) + ' مگابایت' }).catch(() => {});
     shell.showItemInFolder(r.filePath);
   }).catch((e) => dialog.showMessageBox(w, { type: 'warning', title: TITLE, message: 'فایل ذخیره نشد.', detail: String(e && e.message || e) }).catch(() => {}));
+}
+
+// ---- fund watch (fundwatch.js, the same code as the Iran server): while Altis is open, this computer reads TSETMC's
+// shareholder lists for «اهرم», «موج» and the PRX account, shows each buy or sell as a Windows notification, and publishes
+// hub/data/fundwatch.json for the page, the iPhone app and the bot. Once the Iran server keeps that file fresh, Altis only
+// reads and notifies, and leaves the publishing to the server. ----
+const FW_RAW = 'https://raw.githubusercontent.com/' + Relay.REPO + '/' + Relay.BRANCH + '/hub/data/fundwatch.json';
+const FW_KIND = { add: 'خرید', cut: 'فروش', new: 'خرید سهم تازه', exit: 'خروج از فهرست سهامداران', report: 'گزارش ماهانهٔ تازه' };
+function pct(x) { return (Math.round((Number(x) || 0) * 100) / 100).toLocaleString('fa-IR') + '٪'; }
+function setupFunds() {
+  funds = FundWatch.create({
+    fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
+    file: path.join(app.getPath('userData'), 'fundwatch-state.json'),
+    version: 'Altis ' + app.getVersion(), source: 'altis', catchUp: 20,
+    publish: (p, text, msg) => (relay && relay.hasToken() ? relay.putFile(p, text, msg) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ نتیجه فقط در اعلان‌های همین رایانه دیده می‌شود'))),
+    defer: async () => {
+      const r = await net.fetch(FW_RAW + '?t=' + Date.now(), { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) return null;
+      const j = await r.json(), at = Date.parse((j.status && j.status.pubAt) || j.at || '');
+      return j.src === 'server' && j.by !== 'seed' && at && Date.now() - at < 3 * 36e5 ? 'سرور داخل ایران همین فایل را به‌روز نگه می‌دارد' : null;
+    },
+    onEvents: fundsNotify
+  });
+  if (!process.env.MKT_SMOKE) funds.start();
+}
+function fundsNotify(list) {
+  if (!Notification.isSupported()) return;
+  const T = {}; for (const t of funds.snapshot().targets) T[t.id] = t.label;
+  const one = (e) => (FW_KIND[e.kind] || e.kind) + ' · ' + (e.s || e.n || '') + (e.kind === 'report' ? '' : ' · ' + pct(e.pctPrev) + ' ← ' + pct(e.pct));
+  const groups = {}; for (const e of list) (groups[e.t] = groups[e.t] || []).push(e);
+  for (const t of Object.keys(groups)) {
+    const L = groups[t];
+    const n = new Notification({ title: 'Altis · ' + (T[t] || t), body: (L.length <= 3 ? L.map(one).join('\n') : L.length + ' تغییر تازه در فهرست سهامداران؛ برای دیدن همه، اینجا را بزنید.') + '\nاطلاع‌رسانی است، نه دستور معامله.' });
+    n.on('click', () => fundsPage());
+    n.show();
+  }
+}
+function fundsPage() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore(); win.show(); win.focus();
+  win.loadURL(R.SITE + '#/fw').catch(() => {});
+}
+function fundsNow() {
+  const w = win && !win.isDestroyed() ? win : null;
+  if (!funds) return;
+  if (funds.busy()) return dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'بررسی صندوق‌ها همین حالا در جریان است.', detail: fundsText(funds.state()) }).catch(() => {});
+  dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'بررسی صندوق‌ها شروع شد.', detail: 'بار اول همهٔ نمادها خوانده می‌شود (حدود ۱۵ تا ۲۰ دقیقه). فیلترشکن باید خاموش باشد. نتیجه در صفحهٔ «پیگیری اهرم و موج» و در اعلان‌ها می‌آید.' }).catch(() => {});
+  funds.check().then(() => fundsInfo(), (e) => dialog.showMessageBox(w, { type: 'warning', title: TITLE, message: 'بررسی صندوق‌ها انجام نشد.', detail: String(e && e.message || e) }).catch(() => {}));
+}
+function fundsText(S) {
+  const st = S.status || {}, L = [];
+  const sc = st.scan, wt = st.watch, q = st.quick;
+  L.push(sc ? 'آخرین خواندن کامل: ' + sc.at + ' · ' + sc.ok + ' از ' + sc.asked + ' نماد' + (sc.err ? ' · خطا: ' + sc.err : ' · ' + (sc.events || 0) + ' تغییر') : 'خواندن کامل هنوز انجام نشده است.');
+  if (wt) L.push('آخرین بررسی شرکت‌های زیر نظر: ' + wt.at + ' · ' + wt.ok + ' از ' + wt.asked + (wt.err ? ' · خطا: ' + wt.err : ' · ' + (wt.events || 0) + ' تغییر'));
+  if (q) L.push('آخرین بررسی فهرست تغییرات بازار: ' + q.at + (q.err ? ' · خطا: ' + q.err : ' · ' + q.events + ' تغییر'));
+  if (st.pubAt) L.push('آخرین انتشار برای صفحه و ربات: ' + st.pubAt);
+  if (st.deferred) L.push('انتشار با سرور داخل ایران است: ' + st.deferred.why);
+  if (st.pubErr) L.push('خطای انتشار: ' + st.pubErr);
+  L.push('', 'وقتی Altis باز است هر ۳۰ دقیقه بررسی می‌کند. فهرست سهامداران TSETMC فقط دارندگان حدود یک درصد و بیشتر را نشان می‌دهد و مدتی بعد از معامله به‌روز می‌شود.');
+  return L.join('\n');
+}
+function fundsInfo() {
+  if (!funds) return;
+  dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'info', title: TITLE, message: 'پیگیری اهرم و موج', detail: fundsText(funds.state()) }).catch(() => {});
 }
 
 // ---- data relay (relay.js): this computer reads TSETMC and TGJU from Iran and sends them to the cloud engine ----
@@ -397,8 +468,9 @@ app.whenReady().then(() => {
   createMain();
   setupHistory();
   setupRelay();
+  setupFunds();
   if (!process.env.MKT_SMOKE) updater = setupUpdates();
 });
 
-app.on('before-quit', () => { quitting = true; if (history) history._save(); if (codal) codal.stop(); if (relay) relay.stop(); });
+app.on('before-quit', () => { quitting = true; if (history) history._save(); if (codal) codal.stop(); if (relay) relay.stop(); if (funds) funds.stop(); });
 app.on('window-all-closed', () => app.quit());

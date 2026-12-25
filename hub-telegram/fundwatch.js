@@ -1,6 +1,6 @@
 'use strict';
 /* Fund watch in the Telegram bot: what «اهرم», «موج» and the PRX account changed in TSETMC's shareholder lists, and each new
- * monthly portfolio report of the two funds. The Altis data server in Iran (iran-server/fundwatch.js) reads TSETMC and the fund
+ * monthly portfolio report of the two funds. The Altis data server in Iran or the Altis Windows app (market-desktop/fundwatch.js) reads TSETMC and the fund
  * sites and publishes hub/data/fundwatch.json; this file only reads that file, sends each event once and answers /funds.
  * Information only: no order, no advice. A buy (the holder's % of the company up, or a new name) and a sale (% down, or the name
  * left the list) go out at once, also at night, because Amir asked to hear both quickly (2026-12-24 and 2026-12-25); a new

@@ -1,5 +1,5 @@
 /* Altis · fund watch (#/fw): what the leveraged funds «اهرم» and «موج» and the managed account «PRXسبد-شرک63048--شرک79403-»
- * hold and every change TSETMC shows in it. Source: ../hub/data/fundwatch.json, published by the Altis data server in Iran
+ * hold and every change TSETMC shows in it. Source: ../hub/data/fundwatch.json, published by the Altis data server in Iran or by the Altis Windows app while it is open
  * (iran-server/fundwatch.js) from TSETMC's shareholder lists and the funds' own monthly reports. The page only shows that file.
  * TSETMC lists a holder only where it owns about 1% of a company or more, and some time after the trade; the page says so.
  * Nothing here is a buy or sell call. */
@@ -55,7 +55,7 @@
     if (!J) { el.innerHTML = err ? card('span12', 'پیگیری صندوق‌ها', '', '<div class="empty">فایل پیگیری صندوق‌ها خوانده نشد (' + esc(err) + '). <button class="btn sm" data-fw="reload">دوباره بخوان</button></div>') : '<div class="boot"><div class="spin"></div><p>در حال خواندن…</p></div>'; return; }
     var st = J.status || {}, sc = st.scan || {};
     el.innerHTML =
-      card('span12', 'پیگیری اهرم، موج و سبد PRX', 'به‌روزرسانی ' + b(tm(J.at)) + (sc.at ? ' · آخرین خواندن کامل TSETMC ' + b(tm(sc.at)) : ''),
+      card('span12', 'پیگیری اهرم، موج و سبد PRX', 'به‌روزرسانی ' + b(tm(J.at)) + (sc.at ? ' · آخرین خواندن کامل TSETMC ' + b(tm(sc.at)) : '') + (J.src === 'altis' ? ' · منبع: Altis روی رایانه (فقط وقتی باز است)' : J.src === 'server' ? ' · منبع: سرور داخل ایران' : ''),
         events() + '<p class="note">' + esc(J.note || '') + ' خرید پشت سر یک صندوق با تأخیر انجام می‌شود و صندوق‌های اهرمی بیشتر سهم‌های بزرگ بازار را نگه می‌دارند؛ این ریسک دارد و سودی را تضمین نمی‌کند. صاحب حساب PRX در دادهٔ عمومی TSETMC معلوم نیست.</p>' +
         (sc.err ? '<p class="note crit">آخرین خواندن کامل کامل نشد: ' + esc(sc.err) + '</p>' : '') + (st.seed ? '<p class="note">' + esc(st.seed) + '</p>' : '')) +
       (J.targets || []).map(holder).join('');
