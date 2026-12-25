@@ -33,7 +33,7 @@ main{padding:14px max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area
 h1{font-size:17px;margin:0 0 2px}h2{font-size:13px;margin:0 0 10px;color:var(--acc);font-weight:600}
 .sub{color:var(--muted);font-size:12px;margin:0 0 12px}
 .panel{background:var(--panel);border:1px solid var(--line);padding:12px;margin-bottom:12px}
-.panel p,.panel li{overflow-wrap:anywhere}
+.panel p,.panel li,.panel p .num,.panel li .num{overflow-wrap:anywhere;white-space:normal}
 .grid{display:grid;gap:12px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
 @media(max-width:860px){.g2,.g3{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
 .kpi{background:var(--panel);border:1px solid var(--line);padding:10px 12px}.kpi .l{color:var(--muted);font-size:11.5px}.kpi .v{font:600 19px/1.3 var(--fn);direction:ltr;text-align:right}.kpi .s{color:var(--muted);font-size:11px}
