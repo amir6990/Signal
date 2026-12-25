@@ -139,20 +139,23 @@ function create(o) {
     return E.at >= (F.gap ? F.gap.from0 : F.from) + cfg.margin || t - E.at < 36e5; }
 
   /* ---------- the feed ---------- */
-  function feedUrl(p) { return codal.SEARCH.replace(/&Symbol=$/, '').replace(/PageNumber=\d+/, 'PageNumber=' + p); }
+  // the plain list (letters of subsidiaries left out, as in a symbol's own search). Should Codal answer it with nothing, the site's own
+  // front-page list is used instead; it also carries subsidiaries' letters, so there a new letter only marks its symbol for a search
+  function feedUrl(p) { if (R.feed.site) return watch.FEED.replace(/PageNumber=\d+/, 'PageNumber=' + p); return codal.SEARCH.replace(/&Symbol=$/, '').replace(/PageNumber=\d+/, 'PageNumber=' + p); }
   function take(j) {
     const raw = j && (j.Letters || j.letters); if (!Array.isArray(raw)) throw new Error('پاسخ کدال قالب شناخته‌شده نداشت');
     const L = codal._parseLetters(j, null), out = []; let ch = false;
     raw.slice(0, L.length).forEach((x, i) => { const s = String(x.Symbol || x.symbol || '').trim(), l = L[i]; if (!l.t) return; out.push(l); const k = norm(s); if (!k || !l.title || !valid(s)) return;
       R.raw[k] = s; const E = rec(s); if (!E || (E.letters || []).some((q) => lid(q) === lid(l))) return;
-      E.letters = trim([l].concat(E.letters || []), stm, cfg); ch = true; });
+      if (R.feed.site) E.due = now(); else E.letters = trim([l].concat(E.letters || []), stm, cfg); ch = true; });
     if (ch) { S.at = now(); store.set(codal.KEY, S); }
     return out.sort(newestFirst);
   }
   async function feedPass(prio) {
     const F = R.feed, prev = F.top; let p = 1, top = null, oldest = null, fresh = 0, met = false, last = '', n = 0;
     for (;;) {
-      const L = take(await req(feedUrl(p), 'json', p === 1 ? prio : 1)), ids = L.map(lid).join();
+      let L = take(await req(feedUrl(p), 'json', p === 1 ? prio : 1)); if (!L.length && p === 1 && !F.site) { F.site = true; L = take(await req(feedUrl(1), 'json', 1)); }
+      const ids = L.map(lid).join();
       if (!L.length || ids === last) break;                                    // no further page (or paging is ignored): treated as a break in the feed
       last = ids; n += L.length; if (!top) top = L[0].t; oldest = L[L.length - 1].t; fresh += prev ? L.filter((x) => x.t > prev).length : 0;
       if (!prev || oldest < prev) { met = true; break; }
@@ -182,7 +185,7 @@ function create(o) {
   function itemOf(s) { const E = rec(s), k = norm(s);
     if (!E) return held('s:' + k) ? null : { s, do: 'search', w: 'none' };
     const c = nextStatement(E, codal, cfg); if (c && !held('d:' + lid(c))) return { s, do: 'page', w: 'page', L: c };
-    if (!current(E)) return held('s:' + k) ? null : { s, do: 'search', w: 'old', at: E.at || 0 };
+    if (!current(E) || E.due > (E.at || 0)) return held('s:' + k) ? null : { s, do: 'search', w: 'old', at: E.due ? 0 : E.at || 0 };
     if (!c && !stm(E.letters).length && !(now() - (E.typedAt || 0) < cfg.typedAgain) && !held('t:' + k)) return { s, do: 'typed', w: 'typed' };
     return null; }
   function plan() { const W = { page: 0, none: 1, typed: 2, old: 3 };
@@ -207,7 +210,7 @@ function create(o) {
     if (x.do === 'typed') { E.typedAt = now(); E.letters = (E.letters || []).concat(stm(L)); return settle(s, E); }
     // Codal knows some symbols under another spelling (a space, a half-space, Arabic letters): try them before saying it has nothing
     if (!L.length && !(E.letters || []).length && a + 1 < q.length) { R.alt[k] = a + 1; saveR(); return null; }
-    E.at = now(); E.letters = L.concat(E.letters || []); if (!E.letters.length) { E.typedAt = now(); delete R.alt[k]; saveR(); }
+    E.at = now(); delete E.due; E.letters = L.concat(E.letters || []); if (!E.letters.length) { E.typedAt = now(); delete R.alt[k]; saveR(); }
     return settle(s, E);
   }
   // the reason shown when there is no EPS, and the newer statement that could not be read when an older one is used
@@ -227,13 +230,19 @@ function create(o) {
 
   // one cycle: the feed, then as many steps as the allowance permits. st = codalwatch's state object, filled in place
   async function cycle(st, force) {
-    let n = null, done = 0, bad = 0, err = null, x;
+    let n = null, done = 0, bad = 0, err = null, x, feedErr = null;
     st.lastTry = now();
     try { n = await feedPass(force ? 0 : 1); }
     catch (e) {
       if (R.feed.at >= st.lastTry) { st.reach = 'ok'; st.why = null; st.lastOk = now(); }     // the newest page came; only the catching up stopped
-      else if (!e.budget) { st.reach = 'no'; st.why = watch.failWhy(e); } st.log.push({ at: now(), err: String(e.message || e).slice(0, 160) }); saveR(); return st; }
-    st.reach = 'ok'; st.why = null; st.lastOk = now();
+      else if (!e.budget) { st.reach = 'no'; st.why = watch.failWhy(e); }
+      st.log.push({ at: now(), err: String(e.message || e).slice(0, 160) }); saveR();
+      // the list failed but Codal itself answers (an error page, another format): the symbols can still be read one by one
+      if (e.limited || !/HTTP [45]|پاسخ کدال|خالی/.test(String(e.message))) return st;
+      const f = plan().find((q) => !wait(1) && q); if (!f) return st; try { await run(f, 1); done++; } catch (e2) { return st; }
+      feedErr = String(e.message || e);
+    }
+    st.reach = 'ok'; st.why = feedErr ? 'فهرست کل بازار باز نشد (' + feedErr + ')؛ نمادها یکی‌یکی خوانده می‌شوند.' : null; st.lastOk = now();
     for (let i = 0; i < cfg.steps && !wait(1) && (x = plan()[0]); i++) {
       try { await run(x, 1); done++; bad = 0; } catch (e) { err = e; if (e.limited) break; if (++bad >= cfg.failStop) { st.reach = 'no'; st.why = 'کدال وسط کار جواب نداد: ' + (e.message || e); break; } }
     }

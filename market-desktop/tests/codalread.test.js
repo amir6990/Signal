@@ -106,6 +106,13 @@ async function run(W, C, ms, until) { const end = W.t + ms; let k = 0; while (W.
   const C3 = app(W3, st3); await C3._cycle(); const s3 = C3.status();
   ok(s3.holdUntil && s3.pace.kind === 'captcha' && s3.reach === 'ok' && Object.values(C3.snapshot().store.data).every((E) => !Object.keys(E.tried || {}).length), 'a captcha page stops the reading for a while and marks nothing as unreadable');
 
+  // 6b. the plain list is empty, or fails: the site's own list, or symbol by symbol; nothing stops because of the feed alone
+  const feedless = (W, how) => { const g0 = W.fetch; W.fetch = (u) => { const q = new URL(u); if (q.hostname === 'search.codal.ir' && !q.searchParams.get('Symbol') && (how === 'err' || q.searchParams.get('Childs') === 'false')) { W.t += 6000; return Promise.resolve(how === 'err' ? { ok: false, status: 500, headers: { get: () => null }, text: () => Promise.resolve('') } : { ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve('{"Letters":[],"Page":0}') }); } return g0(u); }; return W; };
+  const W5 = feedless(world(12), 'empty'), C5 = app(W5, memStore()); await run(W5, C5, 8 * H); W5.add(W5.syms[2], 'افشای تازه', W5.t + M, 'ن-۲۰'); await run(W5, C5, H);
+  ok(C5.status().coverage.withEps === 12 && C5.snapshot().store.data[W5.syms[2]].letters[0].title === 'افشای تازه', 'plain list empty: the site\'s list takes over and a new letter leads to a search');
+  const W6 = feedless(world(12), 'err'), C6 = app(W6, memStore()); await run(W6, C6, 8 * H);
+  ok(C6.status().coverage.withEps === 12 && /HTTP 500/.test(C6.status().why) && W6.hits === 0, 'list answers with an error: the symbols are still read one by one');
+
   // 7. two readers share one file: neither loses the other's symbols, and an overwritten file is repaired
   const W4 = world(40), pubs = []; const put = (p, text) => { if (/codal\.json/.test(p)) { W4.pub = JSON.parse(text); pubs.push(Object.keys(W4.pub.stores['hub.codal.v1'].data).length); } return Promise.resolve(true); };
   W4.pub = { stores: { 'hub.codal.v1': { cv: 'codal1', at: 5, data: { [W4.syms[7]]: { at: W4.t - H, letters: [{ title: 'نامهٔ رایانهٔ دیگر', t: jal(W4.t - 2 * H), url: 'https://codal.ir/z', tn: 9 }], eps: { ok: true, ttm: 4321, end: '1405/6/31', months: 6, url: 'https://codal.ir/y', pub: '1405/09/01' } } } } } };
