@@ -31,11 +31,41 @@ async function readStores(src) {
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/desk-status.json'); else { const p = path.resolve(src.dir, 'desk-status.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
     const J = txt && JSON.parse(txt); if (J && typeof J.ok === 'boolean') out['hub.deskstatus.v1'] = J;
   } catch (e) { /* no status file = nothing to say */ }
+  await newerDesk(out, src);
   try {   // optional: the daily range forecasts (forecast ledger); a missing file only means no forecast lines
     let txt; if (src.type === 'url') txt = await get(src.url.replace(/\/$/, '') + '/fc-latest.json'); else { const p = path.resolve(src.dir, 'fc-latest.json'); txt = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
     const J = txt && JSON.parse(txt); out['hub.fclatest.v1'] = J && Array.isArray(J.latest) ? J.latest : [];
   } catch (e) { out['hub.fclatest.v1'] = []; }
   return out;
+}
+/* The Altis market engine builds the same Action desk (same rules, same file shape) from the sessions the Altis app reads in Iran
+   (market/data/engine/actiondesk.json, desk-status.json). The Finance Hub desk job reads TSETMC from the cloud, which has not
+   answered since 2026-12-16, so its desk stops at the last session it could read. The bot shows whichever desk has the later
+   data, with that desk's own job status, so /status, /opportunities, /trades and /desk all carry one current date. */
+const ALTIS_RAW = 'https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/market/data/engine/';
+async function altisFile(f, src) {
+  if (src.altisDeskDir) { const p = path.resolve(src.altisDeskDir, f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; }
+  if (typeof fetch === 'function' && !src.noRaw) {
+    try { const r = await fetch((src.altisDeskBase || ALTIS_RAW) + f + '?t=' + Date.now(), { signal: AbortSignal.timeout(20000), cache: 'no-store' }); if (r.ok) return await r.text(); } catch (e) { /* fall back to the copy checked out with the bot */ }
+  }
+  const p = path.resolve(__dirname, '../market/data/engine', f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
+}
+const asOfOf = D => D && D.meta && /^\d{4}-\d{2}-\d{2}$/.test(D.meta.asOf || '') ? D.meta.asOf : '';
+/* pure: which desk to show. Ties keep the Finance Hub desk (the bot's older source). */
+function pickDesk(hub, hubStatus, alt, altStatus) {
+  if (alt && Array.isArray(alt.desk && alt.desk.items) && asOfOf(alt.desk) > asOfOf(hub && hub.desk)) return { desk: alt.desk, status: altStatus || null, at: alt.at, src: 'altis' };
+  return hub && hub.desk ? { desk: hub.desk, status: hubStatus || null, at: hub.at, src: 'hub' } : null;
+}
+async function newerDesk(out, src) {
+  try {
+    const J = JSON.parse(await altisFile('actiondesk.json', src) || 'null'), D = J && J.stores && J.stores['hub.actiondesk.v1']; if (!D) return;
+    let St = null; try { St = JSON.parse(await altisFile('desk-status.json', src) || 'null'); } catch (e) { /* no status = nothing to say */ }
+    const hub = out['hub.actiondesk.v1'] ? { desk: out['hub.actiondesk.v1'], at: FILEMETA.actiondesk && FILEMETA.actiondesk.at } : null;
+    const P = pickDesk(hub, out['hub.deskstatus.v1'], { desk: D, at: J.publishedAt || (D.meta && D.meta.asOfTs) || null }, St && typeof St.ok === 'boolean' ? St : null);
+    if (!P || P.src !== 'altis') return;
+    out['hub.actiondesk.v1'] = P.desk; if (P.status) out['hub.deskstatus.v1'] = P.status; else delete out['hub.deskstatus.v1'];
+    FILEMETA.actiondesk = { at: P.at, by: 'cloud', src: 'altis' };
+  } catch (e) { /* a missing or broken Altis desk only means the Finance Hub desk stays */ }
 }
 const SHEAD = { dir: process.cwd() };
 async function refresh(cfg) {
@@ -53,15 +83,15 @@ function plain(v) {   // one asset as plain data (no functions) — what the mes
 }
 /* the daily desk job's last result, only when it is about a day after the desk on show (a failed check keeps the old desk) */
 function jobStatus(asOf) {
-  const J = globalThis.ST && ST['hub.deskstatus.v1']; if (!J || J.ok !== false || typeof J.fa !== 'string') return null;
-  return { ok: false, at: J.at || null, code: J.code || null, fa: J.fa.slice(0, 300), deskAsOf: J.deskAsOf || asOf || null };
+  const J = globalThis.ST && ST['hub.deskstatus.v1']; if (!J || typeof J.ok !== 'boolean' || typeof J.fa !== 'string') return null;
+  return { ok: J.ok, at: J.at || null, code: J.code || null, fa: J.fa.slice(0, 300), deskAsOf: J.deskAsOf || asOf || null };
 }
 /* the Action desk as plain data: the strict list (default) and the buy-queue trades, each in its own rank order */
 function desk() {
   const D = globalThis.ST && ST['hub.actiondesk.v1']; if (!D || !Array.isArray(D.items)) return null; const m = D.meta || {};
   const by = l => D.items.filter(x => (x.list || 'strict') === l).sort((a, b) => (a.rank || 0) - (b.rank || 0));
   const strict = by('strict'), buy = by('buy'), kinds = {}; strict.forEach(x => { kinds[x.kind] = (kinds[x.kind] || 0) + 1; });
-  return { asOf: m.asOf || null, dataThrough: m.dataThrough || null, forDay: m.forDay || null, builtAt: m.asOfTs || null, method: m.method || '', methodBuy: m.methodBuy || '', unranked: m.orderDropped || null, strict, buy, kinds, noSig: (D.noSig || []).length, models: Object.keys(D.models || {}).length, job: jobStatus(m.asOf) };
+  return { src: (FILEMETA.actiondesk && FILEMETA.actiondesk.src) || 'hub', asOf: m.asOf || null, dataThrough: m.dataThrough || null, forDay: m.forDay || null, builtAt: m.asOfTs || null, method: m.method || '', methodBuy: m.methodBuy || '', unranked: m.orderDropped || null, strict, buy, kinds, noSig: (D.noSig || []).length, models: Object.keys(D.models || {}).length, job: jobStatus(m.asOf) };
 }
 function snapshot(H) {
   const U = H.unified, D = U.datesInfo(), opps = U.opps().map(plain), near = U.near().map(x => Object.assign(plain(x.v), { nearWhy: x.why })), all = U.all();
@@ -69,4 +99,4 @@ function snapshot(H) {
   const stAt = k => { const v = globalThis.ST && ST[k]; return v && (v.at || v.upd) || null; };
   return { desk: desk(), fcRanges: (globalThis.ST && globalThis.ST['hub.fclatest.v1']) || [], at: Date.now(), files: FILEMETA, stamps: { central: stAt('hub.central.v1'), ammimNow: stAt('hub.ammimnow.v1') }, dates: D, overview: U.overview(), opps, near, confirmed, blockers, alerts: U.alerts().filter(a => a.t === 'model').map(a => ({ t: a.t, fa: a.fa, at: a.at || null })), models: U.modelSummary(), n: all.length, check: U.check() };
 }
-module.exports = { refresh, snapshot, plain, isF, load, desk };
+module.exports = { refresh, snapshot, plain, isF, load, desk, pickDesk, readStores };

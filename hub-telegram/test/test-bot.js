@@ -10,7 +10,7 @@ const srv = http.createServer((q, r) => { const b = []; q.on('data', c => b.push
   if (q.url.indexOf('/bot' + TOKEN + '/') !== 0) { r.statusCode = 404; return r.end(JSON.stringify({ ok: false, error_code: 404, description: 'Not Found' })); }
   let res = true; if (m === 'sendMessage') sent.push({ chat: String(p.chat_id), text: p.text }); if (m === 'getUpdates') { res = queue.splice(0); }
   r.end(JSON.stringify({ ok: true, result: res })); }); });
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hubbot-')), cfg0 = { signals: { quietFrom: 0, quietTo: 0, digestHour: 99 }, token: TOKEN, allowedChatIds: [], hubCore: path.resolve(__dirname, '../../hub/js/core'), dataSource: { type: 'dir', dir: path.resolve(__dirname, '../../hub/data') }, intervalMinutes: 10, staleDays: 6, stateFile: path.join(dir, 'state.json'), defaults: { buy: true, sell: true, alerts: true, model: true, data: true } };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hubbot-')), cfg0 = { signals: { quietFrom: 0, quietTo: 0, digestHour: 99 }, token: TOKEN, allowedChatIds: [], hubCore: path.resolve(__dirname, '../../hub/js/core'), dataSource: { type: 'dir', dir: path.resolve(__dirname, '../../hub/data'), noRaw: true }, intervalMinutes: 10, staleDays: 6, stateFile: path.join(dir, 'state.json'), defaults: { buy: true, sell: true, alerts: true, model: true, data: true } };
 let SC = { stale: false, tweak: null };
 async function refresh(cfg) {   // real Hub data, then re-dated like the app's acceptance fixture so opportunities are current
   const H = await feed.refresh(cfg), S = globalThis.ST, now = Date.now(), t = new Date(), ymd = t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate();
@@ -80,7 +80,7 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
   { const x = S.opps[0] || S.assets[0];
     const f = await cmd('/find ' + String(x.sym).slice(0, 2)); ok('/find searches all assets', f.indexOf(x.sym) >= 0 && /\/asset/.test(f)); ok('/find with no text explains usage', /\/find/.test(await cmd('/find')));
     const sl = await cmd('/opportunities sell'); ok('side filter yields only sell rows', !/🟢/.test(sl)); }
-  { const M = require('../messages'); ok('parseArgs: side/market/page/query', (p => p.side === 'buy' && p.market === 'bourse' && p.page === 3 && p.q === 'ABC')(M.parseArgs(['buy', 'بورس', '3', 'abc']))); } ok('/market', /وضعیت بازار/.test(await cmd('/market'))); o = await cmd('/status'); ok('/status shows the four dates line', /آخرین جلسهٔ داده/.test(o) && /وضعیت سیستم/.test(o), o);
+  { const M = require('../messages'); ok('parseArgs: side/market/page/query', (p => p.side === 'buy' && p.market === 'bourse' && p.page === 3 && p.q === 'ABC')(M.parseArgs(['buy', 'بورس', '3', 'abc']))); } ok('/market', /وضعیت بازار/.test(await cmd('/market'))); o = await cmd('/status'); ok('/status shows the stock session apart from the Hub date', /آخرین جلسهٔ بورس در سامانه/.test(o) && /آخرین دادهٔ پیش‌بینی‌های Hub/.test(o) && /وضعیت سیستم/.test(o) && !/آخرین جلسهٔ داده:/.test(o), o);
   o = await cmd('/asset ' + S.opps[0].sym); ok('/asset shows price & status', o.indexOf(S.opps[0].sym) >= 0 && /وضعیت/.test(o)); ok('/asset unknown symbol handled', /پیدا نشد/.test(await cmd('/asset ZZZZ-NOPE')));
   ok('/issued lists issued signals', /سیگنال‌های صادرشده/.test(await cmd('/issued'))); ok('/signals', (await cmd('/signals')).length > 5);
   // --- no holdings in the bot: the position commands are gone and old holdings are dropped from the state
@@ -118,6 +118,23 @@ const fmt = v => v >= 100 ? String(Math.round(v)) : String(+v.toPrecision(4));
     e = bot.codalCheck(sc, fresh, tue); ok('codal: 28 h silence → stale warning', e.length === 1 && /کهنه/.test(e[0].text) && e[0].id === 'codal:stale:' + Date.parse(fresh.at) && sc.codal.stale === true);
     e = bot.codalCheck(sc, { at: '2026-12-15T08:50:00Z', reach: 'ok', symbols: 41 }, tue + 6e5); ok('codal: back → one message', e.length === 1 && /دوباره/.test(e[0].text) && sc.codal.stale === false);
     ok('codal: no symbol or token in the warnings', !/token|ghp_/.test(JSON.stringify(e))); }
+  // --- the newer desk wins: the Altis engine desk (relayed sessions) over a Finance Hub desk stuck at an older session
+  { const mk = (asOf, n) => ({ meta: { asOf, dataThrough: 'd' + asOf }, items: Array.from({ length: n }, (_, i) => ({ sym: 'S' + i, list: 'strict', kind: 'bq', rank: i + 1 })) });
+    let P = feed.pickDesk({ desk: mk('2026-12-14', 3) }, { ok: false, code: 'no-overview', fa: 'old' }, { desk: mk('2026-12-21', 5) }, { ok: true, code: 'no-new-session', fa: 'closed' });
+    ok('desk: the later Altis desk is shown, with its own status', P.src === 'altis' && P.desk.meta.asOf === '2026-12-21' && P.status.fa === 'closed');
+    P = feed.pickDesk({ desk: mk('2026-12-21', 3) }, null, { desk: mk('2026-12-21', 5) }, null); ok('desk: a tie keeps the Finance Hub desk', P.src === 'hub');
+    P = feed.pickDesk({ desk: mk('2026-12-21', 3) }, null, { desk: { meta: { asOf: 'x' }, items: [] } }, null); ok('desk: a broken Altis date never wins', P.src === 'hub');
+    const td = fs.mkdtempSync(path.join(os.tmpdir(), 'altdesk-'));
+    fs.writeFileSync(path.join(td, 'actiondesk.json'), JSON.stringify({ publishedAt: '2026-12-25T12:00:00Z', stores: { 'hub.actiondesk.v1': Object.assign(mk('2026-12-28', 4), { noSig: [], models: { a: 1 } }) } }));
+    fs.writeFileSync(path.join(td, 'desk-status.json'), JSON.stringify({ ok: true, code: 'no-new-session', deskAsOf: '2026-12-28', fa: 'جلسهٔ تازه‌ای نبود' }));
+    const St = await feed.readStores({ type: 'dir', dir: path.resolve(__dirname, '../../hub/data'), altisDeskDir: td });
+    ok('desk: readStores swaps in the newer desk and its status', St['hub.actiondesk.v1'].meta.asOf === '2026-12-28' && St['hub.deskstatus.v1'].code === 'no-new-session');
+    const K = { asOf: '2026-12-21', dataThrough: '۱۴۰۵/۰۹/۳۰', strict: [], buy: [], kinds: {}, noSig: 0 };
+    ok('desk: a closed day is no "behind" warning', !M.deskAge({ desk: Object.assign({}, K, { job: { ok: true, code: 'no-new-session', deskAsOf: '2026-12-21' } }), dates: { lastData: 20261225 } }));
+    ok('desk: crypto on a Friday is no "behind" warning', !M.deskAge({ desk: K, dates: { lastData: 20261225 } }));
+    ok('desk: a session that did not arrive is a warning', /جلسهٔ تازه‌تر/.test(M.deskAge({ desk: Object.assign({}, K, { job: { ok: false, code: 'missing-session', deskAsOf: '2026-12-21' } }) }) || ''));
+    const L = M.deskSummary({ desk: Object.assign({}, K, { job: { ok: true, code: 'no-new-session', deskAsOf: '2026-12-21', fa: 'بازار بسته' } }) }).join('\n');
+    ok('desk: summary shows the closed-day note without a warning sign', /ℹ️ بازار بسته/.test(L) && !/⚠️/.test(L), L); }
   // --- bad token path: API error does not leak the token
   const bad = Object.assign({}, cfg, { token: 'BAD:TOKENXYZ' }); let em = ''; try { await bot.api(bad, 'getMe', {}); } catch (e) { em = e.message; } ok('wrong token -> clean error, token not echoed', /Not Found/.test(em) && em.indexOf('TOKENXYZ') < 0, em);
   srv.close(); console.log('\n' + pass + ' pass, ' + fail + ' fail'); process.exit(fail ? 1 : 0);

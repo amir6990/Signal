@@ -1,6 +1,6 @@
 // Market engine desk job: market/data/engine/desk-status.json (what the app and the bot show about today's desk) and the publish guard.
-// Usage: node status.mjs ok <workdir> | node status.mjs fail <workdir> | node status.mjs guard | node status.mjs guard-learn | node status.mjs guard-ranges | node status.mjs guard-ammim
-import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process';
+// Usage: node status.mjs ok <workdir> | node status.mjs fail <workdir> | node status.mjs quiet <workdir> | node status.mjs guard | node status.mjs guard-learn | node status.mjs guard-ranges | node status.mjs guard-ammim
+import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process'; import { createRequire } from 'node:module';
 const [, , mode, W] = process.argv;
 const E = 'market/data/engine/';
 const ALLOWED = new Set(['market/data/forecast.json', E + 'actiondesk.json', E + 'desk-forecast-log.csv', E + 'desk-status.json', E + 'model-monitor.json', E + 'ref.json', E + 'symta.json', E + 'index-risk.json']);
@@ -24,7 +24,7 @@ const FA = { 'no-overview': 'تی‌اس‌ای‌تی‌ام‌سی تاریخ 
 const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null;
 let lastDesk = null; try { lastDesk = JSON.parse(fs.readFileSync(E + 'actiondesk.json', 'utf8')).stores['hub.actiondesk.v1'].meta.asOf; } catch (e) {}
 const checks = ['check-data.json', 'check-model.json', 'check-out.json'].map(rd).filter(Boolean);
-const out = { version: 1, at: new Date().toISOString(), ok: mode === 'ok', deskAsOf: lastDesk, run, checks };
+const out = { version: 1, at: new Date().toISOString(), ok: mode === 'ok' || mode === 'quiet', deskAsOf: lastDesk, run, checks };
 // where the day's prices came from: the runner's own TSETMC read, or the Altis app in Iran (desk/relay-in.mjs)
 try { const fr = JSON.parse(fs.readFileSync(path.join(W, 'rec', 'fetch-report.json'), 'utf8')); out.source = fr.source || 'tsetmc'; if (fr.relay) out.relayReadAt = fr.relay.readAt; } catch (e) { /* no fetch yet */ }
 // published through the session before TSETMC's latest one (relay-in.mjs `through`): said plainly, with both dates
@@ -35,4 +35,13 @@ if (mode === 'fail') { const f = checks.find(c => !c.ok); out.code = f ? f.code 
   out.fa = 'میز اقدام امروز منتشر نشد: ' + (f && FA[f.code] || 'یکی از مرحله‌های ساخت خطا داد') + '. میز قبلی (' + (lastDesk || '—') + ') سر جایش است.';
   // short data is usually TSETMC still filling the day's lists after the close: the next slot (evening or morning) retries by itself
   if (out.code === 'coverage' || out.code === 'missing-session') out.fa += ' دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند.'; }
+// nothing to publish (check.py exit 3): the market was closed, or no session after the desk yet. The published desk is still the latest,
+// so the status says so instead of keeping an earlier failure on show (2026-12-25: 1 Dey was closed, the 'prices did not arrive' note stayed)
+if (mode === 'quiet') { const q = checks.find(c => c.code === 'no-new-session' || c.code === 'session-open') || {}; out.code = q.code || 'no-new-session'; out.why = q.why || null;
+  let J = null; try { J = createRequire(import.meta.url)(path.resolve('market/jcal.js')); } catch (e) { /* dates stay Gregorian */ }
+  const jd = d => { const s = String(d || '').replace(/-/g, ''); if (!/^\d{8}$/.test(s)) return '—'; try { return J.toJ(J.gd(+s)).replace(/[0-9]/g, c => '۰۱۲۳۴۵۶۷۸۹'[c]); } catch (e) { return s.slice(0, 4) + '/' + s.slice(4, 6) + '/' + s.slice(6); } };
+  const closed = /nothing traded/.test(out.why || ''), m = /lists (\d{8})/.exec(out.why || '');
+  out.fa = out.code === 'session-open' ? 'جلسهٔ امروز هنوز باز است؛ میز پس از پایان جلسه ساخته می‌شود. میز ' + jd(lastDesk) + ' تا آن موقع جدیدترین است.'
+    : closed ? 'جلسهٔ تازه‌ای نبود: TSETMC روز ' + jd(m && m[1]) + ' را بدون معامله (بازار بسته) نشان می‌دهد. میز ' + jd(lastDesk) + ' همچنان جدیدترین است.'
+    : 'جلسهٔ تازه‌ای پس از ' + jd(lastDesk) + ' اعلام نشده است؛ این میز همچنان جدیدترین است.'; }
 process.stdout.write(JSON.stringify(out, null, 1) + '\n');

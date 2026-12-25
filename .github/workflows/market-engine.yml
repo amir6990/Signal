@@ -107,6 +107,23 @@ jobs:
         run: |
           node "$ENG/desk/brs-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz" "${RELAY:-}"
           if [ -f "$W/brsapi.json.gz" ]; then echo "BRS=$W/brsapi.json.gz" >> "$GITHUB_ENV"; fi
+      # With the PC off no relay file arrives; BrsApi's free AllSymbols and Index answers then give the home page the same way
+      # (brs-in.mjs pageLive → live.mjs fromRaw). Only when newer than the published page; a failure never stops the desk.
+      - name: the Altis home page from BrsApi (only when it is newer than the published page)
+        continue-on-error: true
+        run: |
+          [ -f "$W/brsapi-live.json.gz" ] || { echo "no BrsApi page read"; exit 0; }
+          node scripts/market/live.mjs --relay "$W/brsapi-live.json.gz" --out "$W/brslive.json"
+          NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0;console.log(n>o||(n===o&&(D.open||String(D.read||'')<String(L.at)))?'yes':'no '+o)" "$W/brslive.json")
+          if [ "$NEWER" != "yes" ]; then echo "the published home page is as new ($NEWER)"; exit 0; fi
+          node scripts/market/build.mjs --live "$W/brslive.json"
+          node scripts/market/record.mjs
+          node scripts/market/bonds.mjs --live "$W/brslive.json" || true
+          git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market/data/dash.json market/data/all.json market/data/day.json market/data/bonds.json
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "data: Altis home page from BrsApi $(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1])).ov[1].date)" "$W/brslive.json") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       - name: if TSETMC did not answer, use the sessions the Altis app read in Iran, else BrsApi's (same checks follow)
         run: node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "${RELAY:-}" "${BRS:-}"
       # The reference series come after the panel step on purpose: that step publishes codes.json and creates
@@ -122,6 +139,17 @@ jobs:
           set +e; python3 -I "$ENG/desk/check.py" data "$W/panel.npz" "$W/new.npz" "$W/rec/fetch-report.json" | tee "$W/check-data.json"; rc=${PIPESTATUS[0]}; set -e
           if [ "$rc" = 3 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "No new session: nothing to publish."; exit 0; fi
           exit $rc
+      - name: no new session - replace an earlier failure note with that (the published desk is still the latest)
+        if: steps.data.outputs.skip == '1'
+        run: |
+          if node -e "process.exit(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).ok===false?0:1)" "$OUTD/desk-status.json" 2>/dev/null; then
+            node "$ENG/desk/status.mjs" quiet "$W" > "$W/quiet.json" && mv "$W/quiet.json" "$OUTD/desk-status.json"
+            node scripts/market/forecast.mjs
+            git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$OUTD/desk-status.json" market/data/forecast.json; node "$ENG/desk/status.mjs" guard
+            git commit -q -m "data: Altis engine no new session $(date -u +%F) [skip ci]" || exit 0
+            for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          else echo "the status already says the desk is current"; fi
       - name: rebuild the scores and the calibration (engine champion)
         if: steps.data.outputs.skip != '1'
         working-directory: /tmp/engine
