@@ -25,6 +25,8 @@
       "codal.js",
       "history.js",
       "relay.js",
+      "fundwatch.js",
+      "fundwatch-seed.json",
       "opthist.js",
       "relay-preload.js",
       "relay-token.html",

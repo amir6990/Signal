@@ -53,3 +53,15 @@ The token: a fine-grained token limited to `amir6990/Signal` with **Contents: Re
 **Actions: Read and write**). It is kept encrypted by Windows (Electron `safeStorage`); without that encryption it is not kept.
 It is sent only to `api.github.com` and `uploads.github.com`. «پاک کردن توکن» removes it, and then nothing is sent.
 Reading TSETMC needs the VPN off, as for Codal. Tests: `tests/relay.test.js`.
+
+## Fund watch «پیگیری اهرم و موج» (fundwatch.js, since 2026-12-25)
+
+The same code as the Iran server (`iran-server/fundwatch.js` only points here). While Altis is open, every 30 minutes
+(08:30–23:30 Tehran) it asks TSETMC for its market-wide shareholder changes and re-reads the shareholder lists of the companies
+where «اهرم», «موج» or the PRX account are listed; a full read of every Altis name runs at once when there is no snapshot yet,
+after 17:00 on a trading day, and whenever the last full read is older than 20 hours. A higher % with more shares is a buy, a
+lower % with fewer shares a sale; a capital increase is no trade. Each new change shows as a Windows notification (a click opens
+the page). With the GitHub token saved, the result is published to `hub/data/fundwatch.json` for the page, the iPhone app and
+the bot; once the Iran server keeps that file fresh (its file is newer than 3 hours), Altis only reads and notifies. Menu:
+Altis → «پیگیری اهرم و موج» (show the page, check now, status). Reading TSETMC needs the VPN off. Tests:
+`iran-server/fundwatch.test.js`.

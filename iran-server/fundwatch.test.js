@@ -1,11 +1,11 @@
-// Tests for the fund watch (iran-server/fundwatch.js). No network: fetch is replaced by answers in the shapes TSETMC and the
+// Tests for the fund watch (market-desktop/fundwatch.js, shared by the Iran server and the Altis app). No network: fetch is replaced by answers in the shapes TSETMC and the
 // fund sites use (shareholder rows as pytse-client's test data has them). Usage: node iran-server/fundwatch.test.js
 'use strict';
 const assert = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
 const FW = require('./fundwatch.js');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
 
-const seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'fundwatch-seed.json'), 'utf8'));
+const seed = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'market-desktop', 'fundwatch-seed.json'), 'utf8'));
 // names as TSETMC spells them, with Arabic yeh and kaf
 const AHROM = 'صندوق سرمايه گذاري اهرمي كاريزما', MOJ = 'صندوق س.سهامي اهرمي موج فيروزه', PRX = 'PRXسبد-شرك63048--شرك79403-';
 const who = FW.matcher(seed.targets);
@@ -95,6 +95,26 @@ const W = FW.create({ fetch, file: path.join(dir, 'state.json'), gap: 0, now: ()
   const P = pubs[pubs.length - 1];
   ok(P.p === 'hub/data/fundwatch.json' && P.j.targets.length === 3 && P.j.holdings.ahrom.rows[0].s === 'فملی' && P.j.monthly.moj.rows.length === 24 && P.j.events.length >= 6 && !/token/i.test(JSON.stringify(P.j)), 'published file: targets, holdings, monthly lists, events; nothing secret');
   ok(!(await W.publish(false)), 'an unchanged file is not published again');
+  ok(P.j.src === 'server', 'the server marks its file as the server\'s');
+
+  // the Altis app: notifies each new change, catches up the full scan, and leaves publishing to a fresh server file
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'fw2-')); const got = [], pubs2 = []; let serverFresh = null;
+  holders['35425587644337450'][0] = row(AHROM, 'IRO1MSMI0007', 6e8, 2.6);
+  clock = Date.parse('2026-12-27T06:30:00Z');                                // Sunday 10:00 Tehran, no snapshot yet
+  const A = FW.create({ fetch, file: path.join(dir2, 'state.json'), gap: 0, now: () => clock, seed, version: 'Altis test', source: 'altis', catchUp: 20,
+    onEvents: (L) => got.push(...L), defer: async () => serverFresh, publish: async (p, body) => { pubs2.push(JSON.parse(body)); return true; } });
+  await A.tick();
+  ok(A.state().status.scan && A.state().holdings.ahrom.baseline && got.length === 0, 'Altis: with no snapshot the first tick runs the full scan at once (baseline, no notification)');
+  ok(pubs2.length === 1 && pubs2[0].src === 'altis', 'Altis publishes while no server keeps the file fresh, marked as Altis\'s');
+  clock += 30 * 6e4; holders['35425587644337450'][0] = row(AHROM, 'IRO1MSMI0007', 7e8, 3.1);
+  const c = await A.check();
+  ok(got.length === 1 && got[0].kind === 'add' && got[0].t === 'ahrom' && got[0].s === 'فملی' && c.published, 'Altis «check now»: a buy becomes one notification and is published');
+  clock += 30 * 6e4; holders['35425587644337450'][0] = row(AHROM, 'IRO1MSMI0007', 6.5e8, 2.9); serverFresh = 'سرور داخل ایران';
+  const c2 = await A.check();
+  ok(got.length === 2 && got[1].kind === 'cut' && !c2.published && c2.deferred && pubs2.length === 2, 'with a fresh server file Altis still notifies but does not publish');
+  clock += 21 * 36e5; serverFresh = null; const scanAt = A.state().status.scan.at; await A.tick();
+  ok(A.state().status.scan.at !== scanAt && !A.state().status.deferred, 'Altis: a full scan older than 20 hours is caught up at the next tick; publishing comes back when the server file is stale');
+  fs.rmSync(dir2, { recursive: true, force: true });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('\nfund watch: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

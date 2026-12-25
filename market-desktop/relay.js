@@ -37,7 +37,7 @@ function trimOpt(j) { return ((j && j.instrumentOptMarketWatch) || []).filter(fu
 const READ_HOSTS = new Set(['cdn.tsetmc.com', 'old.tsetmc.com', 'api.tgju.org', 'api.accessban.com', 'github.com', 'amir6990.github.io']);
 const TOKEN_HOSTS = new Set(['api.github.com', 'uploads.github.com']);
 // the only files the app (and the Iran server) writes into the repository: what it read from Codal, and the fund watch
-// (iran-server/fundwatch.js), for the web and iPhone platform and the Telegram bot
+// (market-desktop/fundwatch.js, on the Iran server or in Altis), for the web and iPhone platform and the Telegram bot
 const PUT_PATHS = new Set(['hub/data/codal.json', 'hub/data/codal-status.json', 'hub/data/fundwatch.json']);
 // the market read the cloud builds the Altis home page from (scripts/market/live.mjs fromRaw) and today's rows from
 // (scripts/market/engine/desk/relay-in.mjs watchRows): the same TSETMC requests as live.mjs, answers kept as they came
@@ -354,4 +354,4 @@ function create(opt) {
   return { start, stop, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, putFile, _codes: codes };
 }
 
-module.exports = { create, PUT_PATHS, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO, depthFor, daysBetween };
+module.exports = { create, PUT_PATHS, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO, BRANCH, depthFor, daysBetween };
