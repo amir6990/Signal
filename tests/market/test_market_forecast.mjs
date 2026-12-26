@@ -85,14 +85,15 @@ function page(file, hash, data, api, ls) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', file), 'utf8'), w);
   return { w, el: { innerHTML: '', contains: () => true }, api, listeners };
 }
-const desk = out.src.desk || {}, dJ = J.jd(desk.dataThrough || '');
+const desk = out.src.desk || {}, dJ = J.jd(desk.dataThrough || ''), AFTER = J.sessions(out.cal);
 if (dJ != null) {
   const buy = out.orders.find((o) => o.kind === 'buy');
   const mkApi = (jdate, open) => ({ asOf: () => ({ jdate, open }), bySym: () => null });
+  const eve = (k) => { const g = J.toG(k); return Date.UTC(Math.floor(g / 1e4), Math.floor(g / 100) % 100 - 1, g % 100, 16, 30); };   // 20:00 Tehran of a day: the page's clock in this test
   const P = page('forecast.js', '#/fc', out, mkApi(J.toJ(dJ), true));
-  P.w.MarketForecast.render(['fc'], P.el, P.api); await tick(40);
+  P.w.MarketForecast._s.now = eve(dJ); P.w.MarketForecast.render(['fc'], P.el, P.api); await tick(40);
   ok(!buy || P.el.innerHTML.includes(buy.sym), 'page: on the desk\'s data day its buy orders are shown');
-  const Q = page('forecast.js', '#/fc', out, mkApi(J.toJ(J.nextTrading(J.nextTrading(dJ))), true));
+  const Q = page('forecast.js', '#/fc', out, mkApi(J.toJ(AFTER.next(AFTER.next(dJ))), true));
   Q.w.MarketForecast._s.tab = 'ord'; Q.w.MarketForecast.render(['fc'], Q.el, Q.api); await tick(40);
   ok(!buy || !Q.el.innerHTML.includes('>' + buy.sym + '<'), 'page: once the session the orders were for has passed, they are not shown');
   ok(Q.el.innerHTML.includes('گذشته است') && Q.el.innerHTML.includes(desk.dataThrough), 'page: when the orders have expired, one line says why and how far the data reaches');
@@ -105,7 +106,7 @@ if (dJ != null) {
 
   /* the signal tab: every valid signal in one place */
   const SP = page('forecast.js', '#/fc/sig', out, mkApi(J.toJ(dJ), true));
-  SP.w.MarketForecast.render(['fc', 'sig'], SP.el, SP.api); await tick(40);
+  SP.w.MarketForecast._s.now = eve(dJ); SP.w.MarketForecast.render(['fc', 'sig'], SP.el, SP.api); await tick(40);
   ok(SP.w.MarketForecast._s.tab === 'sig' && SP.el.innerHTML.includes('سیگنال‌ها'), 'signals: #/fc/sig opens the signal tab');
   ok(!buy || (SP.el.innerHTML.includes(buy.sym) && SP.el.innerHTML.includes('>خرید<')), 'signals: on the desk\'s data day its buys are listed as buy signals');
   ok(/چرا بعضی بخش‌ها امروز خالی‌اند/.test(SP.el.innerHTML) && /<details/.test(SP.el.innerHTML), 'signals: why a section is empty sits folded under one line, not as a banner');
@@ -136,7 +137,7 @@ if (dJ != null) {
   const led = ledUp(null, 20261216, OL, {});
   const pass = JSON.parse(JSON.stringify(led)); pass.stats.BullCallSpread = { n: 42, expiries: 4, mean: 0.031, hit: 0.62, posExp: 3, status: 'passed' };
   const opage = (L) => { const P = page('forecast.js', '#/fc', out, { asOf: () => null, bySym: () => null }); vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', 'optstrat.js'), 'utf8'), P.w);
-    P.w.MK.get = (f) => Promise.resolve(JSON.parse(JSON.stringify(f === 'optledger.json' ? L : out))); return P; };
+    P.w.MK.get = (f) => Promise.resolve(JSON.parse(JSON.stringify(f === 'optledger.json' ? L : out))); P.w.MarketForecast._s.now = Date.UTC(2026, 11, 16, 16, 30); return P; };
   let OP = opage(pass); OP.w.MarketForecast._s.tab = 'ord'; OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40); OP.w.MarketForecast.render(['fc'], OP.el, OP.api); await tick(40);
   const h = OP.el.innerHTML, bc = pass.open.find((e) => e.k === 'BullCallSpread');
   ok(h.includes('اسپرد صعودی با اختیار خرید · شستا') && h.includes('بخرید') && h.includes('بفروشید') && h.includes(bc.s[0]) && h.includes(bc.s[1]) && h.includes(String(bc.o[0][2])) && h.includes(String(bc.o[1][2])),

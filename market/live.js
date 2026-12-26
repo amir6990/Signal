@@ -64,7 +64,9 @@
   }
   function inSession() { const d = new Date(Date.now() + C.TEHRAN_MIN * 60e3), w = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return w !== 4 && w !== 5 && m >= 525 && m <= 770; }
 
-  window.AltisLive = { run, patch, bar, state: S, core: C, after: (f) => tail.push(f), note: (t) => { S.sent = t || ''; bar(); }, over: () => memo };
+  // the days this device's own read shows to have had no session (a holiday), for the validity of a buy list (jcal.sessions)
+  function quiet() { try { return S.L && P.dash && P.all ? C.quiet(P.dash, P.all, S.L, S.at) : []; } catch (e) { return []; } }
+  window.AltisLive = { quiet, run, patch, bar, state: S, core: C, after: (f) => tail.push(f), note: (t) => { S.sent = t || ''; bar(); }, over: () => memo };
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-live="again"]')) run(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) run(false); });
   window.addEventListener('online', () => run(true));

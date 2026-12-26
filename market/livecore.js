@@ -176,6 +176,22 @@
    * (yesterday's close in the read equals the published closing price for at least 80% of the shares), 'gap' = a later session with one
    * or more missing in between. Figures that need past closes (month change, 20 and 50 session averages, 20-session value and range) come
    * from columns the builder adds to all.json; after a gap they are left empty, not guessed. */
+  // the share of names whose previous close in this read is the published last close: high only when no session is missing in between
+  function agree(A, L) {
+    const K = A.k, X = (r, k) => { const i = K.indexOf(k); return i < 0 ? null : r[i]; }, y = L.mw.k.indexOf('yclose'), MW = new Map(L.mw.r.map((r) => [r[0], r[y]]));
+    let both = 0, same = 0;
+    for (const r of A.r) { const yc = MW.get(r[0]), cl = X(r, 'cl'); if (!(yc > 0) || !(cl > 0) || !X(r, 'td')) continue; both++; if (Math.abs(yc / cl - 1) <= 0.005) same++; }
+    return { both, same, ok: both >= 100 && same / both >= 0.8 };
+  }
+  /* the days this read shows to have had no session, for jcal.sessions: [from, to] = none after `from` up to and including `to`.
+   * at = ms of the read. Before 13:00 the read says nothing about its own day. */
+  function quiet(D, A, L, at) {
+    const st = L.ov[1].date, P = D && D.asOf && D.asOf.date; if (!P || !A || !A.r || !(st >= P)) return [];
+    const back = (d) => J.toG(J.gd(d) - 1), t = tehran(at), thru = t.min >= CLOSED ? t.ymd : back(t.ymd);
+    if (st > P && !agree(A, L).ok) return [];                                                  // a session may be missing: nothing is claimed
+    if (st > P && tradedIn(L) >= 100) return [[P, back(st)]].concat(thru > st ? [[st, thru]] : []);
+    return thru > P ? [[P, thru]] : [];
+  }
   function overlay(D, A, L) {
     const st = L.ov[1].date, P = D && D.asOf && D.asOf.date;
     if (!P || !A || !A.r) return { why: 'no published file' };
@@ -185,9 +201,7 @@
     const MW = new Map(L.mw.r.map((r) => [r[0], objOf(L.mw.k, r)])), CT = new Map(L.ct ? L.ct.r.map((r) => [r[0], objOf(L.ct.k, r)]) : []);
     let how = 'same';
     if (st > P) {
-      let both = 0, same = 0;
-      for (const r of A.r) { const m = MW.get(r[0]), cl = X(r, 'cl'); if (!m || !(cl > 0) || !(m.yclose > 0) || !X(r, 'td')) continue; both++; if (Math.abs(m.yclose / cl - 1) <= 0.005) same++; }
-      how = both >= 100 && same / both >= 0.8 ? 'next' : 'gap';
+      how = agree(A, L).ok ? 'next' : 'gap';
     }
     const ov1 = L.ov[1], ov2 = L.ov[2] || {}, hh = ov1.hEven || 0;
     const time = hh ? String(Math.floor(hh / 10000)).padStart(2, '0') + ':' + String(Math.floor(hh / 100) % 100).padStart(2, '0') : null;
@@ -252,5 +266,5 @@
       ct: raw.ct ? { clientTypeAllDto: ((raw.ct && raw.ct.clientTypeAllDto) || []).map((c) => pickF(c, CTF)) } : null };
   }
 
-  return { TSE, MWK, CTK, DAYIDX, TEHRAN_MIN, CLOSED, tehran, overview, indices, watch, dayLine, clientTypes, fromRaw, tradedIn, liveRow, aggregate, read, stateOf, overlay, slim, median, sum, r4 };
+  return { TSE, MWK, CTK, DAYIDX, TEHRAN_MIN, CLOSED, tehran, overview, indices, watch, dayLine, clientTypes, fromRaw, tradedIn, liveRow, aggregate, read, stateOf, quiet, overlay, slim, median, sum, r4 };
 });
