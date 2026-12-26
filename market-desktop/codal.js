@@ -23,6 +23,7 @@ const Read = require('./codalread.js');
 const CODAL_HOSTS = new Set(['search.codal.ir', 'codal.ir', 'www.codal.ir']);
 const DESK_URL = 'https://amir6990.github.io/Signal/hub/data/actiondesk.json';
 const LIST_URL = 'https://amir6990.github.io/Signal/market/data/all.json';
+const TSE_URL = 'https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1';
 const PUB_URL = 'https://amir6990.github.io/Signal/hub/data/codal.json';
 
 // a JSON file as the store; written 0.5 s after the last change, through a temporary file
@@ -65,12 +66,20 @@ function create(opt) {
   const HOLD = { first: Read.CFG.holdFirst, max: Read.CFG.holdMax };
   // the wait survives a restart of the app (kept in the store), so opening Altis again does not hit Codal at once and lengthen the block
   const held = pstore.get('codal.hold', null) || store.get('codal.hold', null) || {};
-  let holdUntil = Number(held.until) > now() ? Number(held.until) : 0, backoff = Number(held.backoff) || 0;
+  let reader = null, holdUntil = Number(held.until) > now() ? Number(held.until) : 0, backoff = Number(held.backoff) || 0;
   const keepHold = () => { try { pstore.set('codal.hold', { until: holdUntil, backoff }); } catch (e) { /* in memory only */ } };
   function limitErr(until) { const e = new Error('HTTP 429'); e.limited = true; e.until = until; return e; }
   // the allowance of this hour is used up: nothing is wrong, the next requests simply come later
   function budgetErr(until) { const e = new Error('سهم این ساعت برای خواندن کدال پر شده است'); e.limited = true; e.budget = true; e.until = until; return e; }
-  const waitFor = (prio) => (now() < holdUntil ? holdUntil : pace.wait(prio == null ? 1 : prio));
+  // the history backfill (prio 2) gets nothing while a share of the platform still waits for its own reading: until 1.0.52 it took
+  // half of the hour and all of the ten-minute allowance, so the regular reading never started (seen on 2026-12-26: 22 + 1 requests, 0 shares)
+  const waitFor = (prio) => { if (now() < holdUntil) return holdUntil; const w = pace.wait(prio == null ? 1 : prio); return w || (prio === 2 && reader && reader.busy() ? now() + 10 * 6e4 : 0); };
+  // what Codal answered to the last 40 requests, shown on the page and published with the status: time, what, HTTP code or error, how much
+  const JKEY = 'altis.codaljournal', J = pstore.get(JKEY, null) || [];
+  function note(tag, t0, code, n) { J.push({ t: t0, k: (tag && tag[0]) || 'other', s: (tag && tag[1]) || undefined, code: String(code).slice(0, 80), ms: now() - t0, n: n == null ? undefined : n }); if (J.length > 40) J.splice(0, J.length - 40); pstore.set(JKEY, J); }
+  const errText = (e) => String(e && e.cause && e.cause.code || e && e.message || e);
+  // the request did not get as far as Codal
+  const OFFLINE = /ERR_(NAME|INTERNET|ADDRESS|PROXY|TUNNEL|NETWORK|SOCKS|CONNECTION_(TIMED_OUT|REFUSED|FAILED))|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT/;
   function retryAfter(r) {
     const v = r && r.headers && typeof r.headers.get === 'function' ? r.headers.get('retry-after') : null; if (v == null || v === '') return 0;
     if (/^\s*\d+\s*$/.test(v)) return +v * 1e3;
@@ -80,13 +89,13 @@ function create(opt) {
     const p = line.then(() => new Promise((r) => setTimeout(r, Math.max(0, GAP - (now() - lastReq))))).then(() => { lastReq = now(); });
     line = p.catch(() => {}); return p;
   }
-  // prio: 0 the user is waiting · 1 the regular cycle (default) · 2 the history backfill
-  function req(url, as, prio) {
+  // prio: 0 the feed, or the user is waiting · 1 the regular cycle (default) · 2 the history backfill
+  function req(url, as, prio, tag) {
     let u; try { u = new URL(url); } catch (e) { return Promise.reject(new Error('نشانی نادرست')); }
     if (u.protocol !== 'https:' || !CODAL_HOSTS.has(u.hostname)) return Promise.reject(new Error('فقط کدال: ' + u.hostname));
-    const no = () => { if (now() < holdUntil) return limitErr(holdUntil); const w = pace.wait(prio == null ? 1 : prio); return w ? budgetErr(w) : null; };
+    const no = () => { if (now() < holdUntil) return limitErr(holdUntil); const w = waitFor(prio); return w ? budgetErr(w) : null; };
     const e0 = no(); if (e0) return Promise.reject(e0);
-    return slot().then(() => { const e = no(); if (e) throw e; pace.sent(); return send(u, as); });
+    return slot().then(() => { const e = no(); if (e) throw e; pace.sent(); return send(u, as, tag); });
   }
   function blocked(kind, r) {
     const ra = retryAfter(r);
@@ -95,21 +104,28 @@ function create(opt) {
     pace.hit(kind, ra);
     log('codal: ' + kind + ', nothing is sent to Codal until ' + new Date(holdUntil).toISOString() + ' ' + JSON.stringify(pace.info()));
     keepHold();
-    return limitErr(holdUntil);
+    return Object.assign(limitErr(holdUntil), { kind });
   }
   // a short page that asks for a captcha and carries no statement data
   const isCaptcha = (t) => t.length < 60000 && /captcha|کد امنیتی|من ربات نیستم/i.test(t) && !/var\s+datasource/i.test(t);
-  function send(u, as) {
-    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 25e3);
+  function send(u, as, tag) {
+    const t0 = now(); let code = null, n = null;
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 40e3);
     return Promise.resolve(fetchFn(u.href, { signal: ac.signal, headers: { accept: as === 'json' ? 'application/json, text/plain, */*' : 'text/html,*/*' } }))
       .then((r) => {
+        code = 'HTTP ' + (r.status || 200);
         if (r.status === 429) throw blocked('HTTP 429', r);
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.text().then((t) => {
-          if (as === 'json') { let j; try { j = JSON.parse(t); } catch (e) { if (isCaptcha(t)) throw blocked('captcha', r); throw new Error('پاسخ کدال خواندنی نبود'); } accepted(); return j; }
+          if (as === 'json') { let j; try { j = JSON.parse(t); } catch (e) { if (isCaptcha(t)) throw blocked('captcha', r); throw new Error('پاسخ کدال خواندنی نبود'); } const L = j && (j.Letters || j.letters); n = Array.isArray(L) ? L.length : null; accepted(); return j; }
           if (isCaptcha(t)) throw blocked('captcha', r);
-          accepted(); return t;
+          n = /var\s+datasource/i.test(t) ? 1 : 0; accepted(); return t;
         });
+      })
+      .then((x) => { note(tag, t0, code, n); return x; }, (e) => {
+        const m = e && e.kind ? e.kind : e && e.name === 'AbortError' ? 'timeout 40 s' : errText(e);
+        if (!code && OFFLINE.test(m)) pace.unsent();
+        note(tag, t0, code && code !== 'HTTP 200' ? code : m); throw code || !e || e.limited || e.message === m ? e : Object.assign(new Error(m), { cause: e });
       })
       .finally(() => clearTimeout(tm));
   }
@@ -121,7 +137,9 @@ function create(opt) {
   Hub.util = { store };
   const codal = require('./vendor/codal.js');
   const watch = require('./vendor/codalwatch.js');
-  const reader = Read.create({ req, wait: waitFor, store, codal, watch, now, valid: validSym, cfg: opt.read });
+  // the window is told while a cycle runs, not only at its end, but at most once a minute
+  let told = 0; const onStep = () => { if (now() - told >= 6e4) { told = now(); onChange(); } };
+  reader = Read.create({ req, wait: waitFor, store, codal, watch, now, valid: validSym, cfg: opt.read, onStep });
 
   // records two computers had read before each could see the other's (codal-seed.json): taken over once
   if (opt.seed && !store.get('altis.codalseed', null)) { try { const k = reader.adopt(JSON.parse(fs.readFileSync(opt.seed, 'utf8'))); store.set('altis.codalseed', 1); log('codal: ' + k + ' earlier records taken over'); } catch (e) { log('codal seed: ' + (e.message || e)); } }
@@ -142,12 +160,18 @@ function create(opt) {
   function shares() { return now() - reader.uniAt() < Read.CFG.uniEvery ? Promise.resolve() : getJ(LIST_URL).then((j) => { if (j) reader.setUniverse(j); }); }
   // what another reader published (a second computer, the Iran server, Finance Hub): merged, so nobody reads the same page twice
   // and no publisher overwrites the other's symbols. Read at start, then hourly, and always just before publishing.
+  // Codal did not connect: does TSETMC, which also answers only inside Iran, answer from this computer? That tells a VPN or a cut
+  // line from a fault on Codal's side. One light request, only after a failed connection.
+  function diagnose(m) { const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 15e3);
+    return Promise.resolve(fetchFn(TSE_URL, { signal: ac.signal, headers: { accept: 'application/json' } })).then((r) => !!r.ok, () => false).finally(() => clearTimeout(tm))
+      .then((ok) => (ok ? 'کدال وصل نشد (' + m + ')، ولی TSETMC از همین رایانه جواب می‌دهد. پس اینترنت و IP ایران درست است و مشکل از خود کدال یا مسیر اینترنت تا کدال است.'
+        : 'نه کدال وصل شد (' + m + ') و نه TSETMC. اینترنت قطع است یا فیلترشکن روشن است؛ فیلترشکن را خاموش کنید.') + ' برنامه چند دقیقه بعد خودش دوباره تلاش می‌کند.'); }
   let pubd = null, pubdAt = 0;
   function adopt(force) { if (!force && now() - pubdAt < 60 * 6e4) return Promise.resolve();
     return getJ(PUB_URL).then((j) => { const P = j && j.stores && j.stores[codal.KEY]; if (!P || P.cv !== 'codal1') return; pubd = P; pubdAt = now(); const n = reader.adopt(P); if (n) log('codal: ' + n + ' published records merged'); }); }
   // ---- publishing: with the GitHub token saved for «send market data to Altis» (opt.publish, relay.js putFile), what the app
   // read goes to hub/data/codal.json (at most once an hour) and hub/data/codal-status.json
-  // (every 2 hours from 07:00 Tehran, and at once when Codal stops or starts answering), so the web and iPhone platform and the
+  // (every 2 hours from 07:00 Tehran, hourly while shares still wait, and at once when Codal stops or starts answering), so the web and iPhone platform and the
   // Telegram bot see it too. Without a token nothing leaves this computer and the reason is in the status. ----
   const PUB = { every: 60 * 6e4, again: 6 * 36e5, beat: 2 * 36e5, change: 10 * 6e4 };
   const PKEY = 'altis.codalpub';
@@ -169,7 +193,7 @@ function create(opt) {
       }).catch((e) => { P.pubWhy = 'انتشار codal.json ناموفق: ' + why(e); });
     }
     const turned = ws.reach && ws.reach !== P.reach && t0 - P.beatAt >= PUB.change;
-    if (turned || (t0 - P.beatAt >= PUB.beat && thour(t0) >= 7)) {
+    if (turned || (t0 - P.beatAt >= (reader.busy() ? PUB.every : PUB.beat) && thour(t0) >= 7)) {
       p = p.then(() => { const s = status(P); return opt.publish('hub/data/codal-status.json', JSON.stringify(s, null, 1) + '\n', 'data: codal status from Altis'); })
         .then(() => { P.beatAt = now(); P.beatWhy = null; P.reach = ws.reach; }, (e) => { P.beatWhy = 'انتشار وضعیت کدال ناموفق: ' + why(e); });
     }
@@ -181,7 +205,7 @@ function create(opt) {
     s.by = 'app'; s.next = watch.state().next ? new Date(watch.state().next).toISOString() : null;
     s.codalPublishedAt = P.pubAt ? new Date(P.pubAt).toISOString() : null;
     s.publishWhy = typeof opt.publish !== 'function' ? null : (P.pubWhy || P.beatWhy || null);
-    s.coverage = reader.coverage(); s.pace = pace.info();
+    s.coverage = reader.coverage(); s.pace = pace.info(); s.journal = J.slice(-15).reverse();
     if (now() < holdUntil) {
       s.holdUntil = new Date(holdUntil).toISOString();
       if (!s.next || Date.parse(s.next) < holdUntil) s.next = s.holdUntil;
@@ -195,9 +219,10 @@ function create(opt) {
     const st = watch.state();
     RUN = Promise.all([desk(), shares(), adopt(false)]).then(() => reader.cycle(st, !!force))
       .catch((e) => { st.reach = 'no'; st.why = why(e); })
+      .then(() => { const l = J[J.length - 1]; st.off = st.reach === 'no' && l && !/^HTTP/.test(l.code) ? (st.off || 0) + 1 : 0; return st.off ? diagnose(l.code).then((w) => { st.why = w; }) : null; })
       .then(() => {
         // work left over is read around the clock, a finished list keeps the old rhythm (10 minutes by day, hourly at night)
-        const left = reader.plan().length; st.next = now() + (st.reach === 'ok' && left ? watch.CFG.every : watch.nextDelay(st.reach !== 'no', now()));
+        const left = reader.plan().length; st.next = now() + (st.reach === 'ok' && left ? watch.CFG.every : st.off ? (st.off <= 5 ? 3 : 10) * 6e4 : watch.nextDelay(st.reach !== 'no', now()));
         st.log = (st.log || []).slice(-30); store.set(watch.KEY, st);
         return publish().catch((e) => log('codal publish: ' + why(e)));
       })
@@ -227,4 +252,4 @@ function create(opt) {
 }
 
 const SEED = path.join(__dirname, 'codal-seed.json');
-module.exports = { SEED, create, fileStore, validSym, CODAL_HOSTS, DESK_URL, LIST_URL, PUB_URL };
+module.exports = { SEED, create, fileStore, validSym, CODAL_HOSTS, DESK_URL, LIST_URL, PUB_URL, TSE_URL };

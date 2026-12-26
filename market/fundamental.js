@@ -111,6 +111,19 @@
     return '<div class="stat"><div class="t">پوشش کدال</div><div class="v">' + b(num(c.read)) + ' از ' + b(num(c.universe)) + '</div><div class="s">' + b(num(c.withEps)) + ' با EPS از صورت مالی' + (c.noEps ? '، ' + b(num(c.noEps)) + ' بدون صورت مالی خواندنی' : '') + '</div></div>' +
       '<div class="stat"><div class="t">در نوبت خواندن</div><div class="v">' + (left ? b(num(left)) : 'کامل') + '</div><div class="s">' + (left ? 'حداکثر ' + b(num(pace || 45)) + ' درخواست در ساعت' : 'فقط اطلاعیه‌های تازه خوانده می‌شود') + '</div></div>';
   }
+  // what Codal answered, request by request (status.journal, newest first): the exact last result, never a guess
+  var JK = { feed: 'فهرست کل بازار', search: 'اطلاعیه‌های', page: 'صورت مالی', history: 'بازخوانی گذشته' };
+  function jcode(c) { c = String(c || ''); if (c === 'HTTP 200') return ['جواب داد', 'good']; if (c === 'HTTP 429') return ['محدود کرد', 'crit']; if (c === 'captcha') return ['کد امنیتی خواست', 'crit'];
+    if (/TIMED_OUT|ETIMEDOUT|CONNECT_TIMEOUT|^timeout/.test(c)) return ['وصل نشد، مهلت تمام شد', 'crit']; if (/NAME_NOT|ENOTFOUND|EAI_AGAIN|INTERNET_DISC/.test(c)) return ['اینترنت یا نشانی در دسترس نبود', 'crit']; return [/^HTTP/.test(c) ? 'خطا داد' : 'وصل نشد', 'crit']; }
+  function jwhat(x) { return (JK[x.k] || 'درخواست') + (x.s ? ' ' + esc(x.s) : ''); }
+  function jgot(x) { return x.code !== 'HTTP 200' || x.n == null ? '' : x.k === 'page' ? (x.n ? 'جدول صورت مالی خوانده شد' : 'صفحه جدول نداشت') : b(num(x.n)) + ' اطلاعیه'; }
+  function journal(st) {
+    var J = (st && st.journal) || []; if (!J.length) return '';
+    var x = J[0], c = jcode(x.code), code = '<span dir="ltr">' + esc(x.code) + '</span>';
+    return '<p class="note"><b>آخرین پاسخ کدال:</b> ' + b(when(x.t)) + ' · ' + jwhat(x) + ' · <span class="' + c[1] + '">' + c[0] + '</span> (' + code + ')' + (jgot(x) ? ' · ' + jgot(x) : '') + (st.next ? ' · نوبت بعد ' + b(when(st.next)) : '') + (st.app ? ' · Altis ' + esc(st.app) : '') + '</p>' +
+      '<details><summary class="note">' + num(J.length) + ' درخواست آخر به کدال</summary><table class="rows"><tbody>' + J.map(function (y) { var d = jcode(y.code);
+        return '<tr><td class="l">' + jwhat(y) + '</td><td><span class="' + d[1] + '">' + d[0] + '</span> <span class="sm" dir="ltr">' + esc(y.code) + '</span></td><td>' + jgot(y) + '</td><td>' + b(when(y.t)) + '</td></tr>'; }).join('') + '</tbody></table></details>';
+  }
   // the app's own reader: when it last read Codal, whether Codal answered, how much it holds
   function cstripApp() {
     var st = C.st, tag = !st.lastTry ? '<span class="dim">هنوز نخوانده</span>' : heldNow(st) ? '<span class="accent">کدال موقتاً محدود کرده · ادامه از ' + b(when(st.holdUntil)) + '</span>' : st.reach === 'ok' ? '<span class="good">کدال جواب می‌دهد</span>' : '<span class="crit">کدال جواب نداد</span>';
@@ -119,7 +132,7 @@
       '<div class="stat"><div class="t">آخرین تلاش</div><div class="v sm">' + (st.lastTry ? b(ago(st.lastTry)) : '—') + '</div><div class="s">' + (st.next ? 'نوبت بعد ' + b(when(st.next)) : 'اولین خواندن چند ثانیه پس از باز شدن برنامه') + '</div></div>' +
       (cover(st) || '<div class="stat"><div class="t">نمادهای دارای دادهٔ کدال</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + b(num(st.withEps || 0)) + ' با EPS از صورت مالی در همین برنامه</div></div>') +
       '<div class="stat"><div class="t">تازه‌ترین اطلاعیه</div><div class="v sm">' + (st.newestLetter ? b(jl(st.newestLetter)) : '—') + '</div><div class="s">' + b(num(st.letters || 0)) + ' اطلاعیه در حافظهٔ برنامه</div></div>' +
-      '</div>' + (st.reach === 'no' && st.why ? '<p class="note">پیام برنامه: ' + esc(st.why) + '</p>' : '') +
+      '</div>' + (st.reach === 'no' && st.why ? '<p class="note">پیام برنامه: ' + esc(st.why) + '</p>' : '') + journal(st) +
       '<div class="tools"><button class="btn sm" data-fa="codalnow">خواندن کدال همین حالا</button></div><p class="note">' + APPNOTE + '</p>');
   }
   function cstrip(compact) {
@@ -133,7 +146,7 @@
       '<div class="stat"><div class="t">آخرین خواندن موفق کدال</div><div class="v sm">' + (st && st.lastOk ? b(ago(st.lastOk)) : '—') + '</div><div class="s">' + (st ? (st.reach === 'ok' ? 'کدال جواب می‌دهد' : st.reach === 'no' ? 'کدال جواب نداد' : 'هنوز بررسی نشده') : 'گزارش وضعیت هنوز نرسیده (نسخهٔ قدیمی برنامه)') + '</div></div>' +
       (cover(st) || '<div class="stat"><div class="t">نمادهای خوانده‌شده</div><div class="v">' + b(num(C.n)) + '</div><div class="s">' + (st ? b(num(st.withEps || 0)) + ' با EPS از صورت مالی' : '') + '</div></div>') +
       '<div class="stat"><div class="t">تازه‌ترین اطلاعیه</div><div class="v sm">' + (st && st.newestLetter ? b(jl(st.newestLetter)) : '—') + '</div><div class="s">دادهٔ کدال منتشرشده ' + (C.pub ? b(ago(C.pub)) : '—') + '</div></div>' +
-      '</div>' + (x.k !== 'ok' && st && st.why ? '<p class="note">پیام رایانه: ' + esc(st.why) + '</p>' : '') +
+      '</div>' + (x.k !== 'ok' && st && st.why ? '<p class="note">پیام رایانه: ' + esc(st.why) + '</p>' : '') + journal(st) +
       (x.k === 'stale' ? '<p class="note">یعنی رایانه خاموش است، برنامه بسته است، فیلترشکن روشن است یا توکن GitHub کار نمی‌کند. ربات تلگرام هم همین را خبر می‌دهد.</p>' : '');
     return card('span12', 'دادهٔ کدال از رایانهٔ شما', tag, compact ? body : body);
   }

@@ -17,6 +17,10 @@ Windows application of the market platform (`market/`, https://amir6990.github.i
   minutes, and count against an hourly allowance (45, rising to 120 in clean hours, ×0.7 after a block, never under 20) kept across
   restarts in `userData/codal-store-pace.json`. After a 429 or a captcha page nothing is sent for 30 min, doubling to 2 h; a captcha
   is never answered. A first full read of about 800 shares takes about 1,400 to 1,700 requests: 15 to 24 hours of the app being open.
+  The history backfill gets nothing while a share still waits for its regular reading, and a try that never reached Codal does not
+  count against the allowance (both since 2026-12-26). When Codal does not connect, one request to TSETMC tells a VPN or a cut line
+  from a fault on Codal's side, and the next try is 3 minutes later. `status.journal` holds the last 15 answers (time, what, HTTP
+  code or error, count); the fundamental page shows them.
   With the token, the result is merged with the published `hub/data/codal.json` (second computer, Iran server, Finance Hub) before
   each publish, so no reader removes another's symbols. `codal-status.json` reports `coverage` (shares, read, with EPS, waiting, and the
   names without a readable statement with the reason) and `pace` (allowance, requests this hour, blocks in 24 h).
@@ -31,7 +35,7 @@ Windows application of the market platform (`market/`, https://amir6990.github.i
   the query narrowed to statements, `Category=1&LetterType=6` as codalpy uses, kept only if ≥80% of results are statement titles,
   else the full list filtered by title); the FIRST letter published per (company, period end, consolidated/separate); its income
   statement page (SheetId=1) kept as rows with labels and numbers by period end, plus Finance Hub's trailing EPS. Newest first.
-  Shares codal.js's request line and gets at most half of its hourly allowance, so it is slow on purpose. Three failures in a row pause it 15 min; a company whose list fails
+  Shares codal.js's request line and gets at most half of its hourly allowance, and only once every share is read, so it is slow on purpose. Three failures in a row pause it 15 min; a company whose list fails
   3 times is set aside and named. State in `userData/codal-history/state.json`, one line per statement in `statements.ndjson`;
   it carries on after the app is closed and reopened. The PC is kept from sleeping while it runs; the taskbar shows progress.
   «ذخیرهٔ فایل برای ارسال» writes one `.ndjson.gz` (a first line describing the run, then the statements). Nothing is sent anywhere.

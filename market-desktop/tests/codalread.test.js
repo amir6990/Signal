@@ -122,6 +122,21 @@ async function run(W, C, ms, until) { const end = W.t + ms; let k = 0; while (W.
   W4.pub = { stores: { 'hub.codal.v1': { cv: 'codal1', at: 6, data: { [W4.syms[1]]: { at: 1, letters: [], eps: null, why: 'x' } } } } };
   await run(W4, C4, 2.2 * H); ok(Object.keys(W4.pub.stores['hub.codal.v1'].data).length === 40, 'a file overwritten by an older copy is put back within two hours');
 
+  // 7b. 2026-12-26 on his computer: a morning with the VPN on, then Codal answers, with the history backfill switched on. The regular
+  //     reading must start with the first answer; before the fix it did not (failed tries and the backfill had used the allowance)
+  const W7 = world(60), C7 = app(W7, memStore()); W7.down = true;
+  for (let i = 0; i < 14; i++) { await C7._cycle(); W7.t += 20e3; }
+  const off = C7.status(); ok(off.reach === 'no' && off.pace.lastHour === 0 && Date.parse(off.next) - W7.t <= 10 * M && /DISCONNECTED/.test(off.journal[0].code), 'tries that never reached Codal do not count; the journal has the exact error');
+  W7.down = false; await C7._cycle();
+  let e7 = null; await C7.req('https://search.codal.ir/api/search/v2/q?x=1', 'json', 2, ['history']).catch((e) => { e7 = e; });
+  const on = C7.status(); ok(on.reach === 'ok' && on.coverage.read >= 5 && e7 && e7.budget, 'the first answer starts the reading at once (' + on.coverage.read + ' shares in that cycle), and the backfill waits its turn');
+  ok(on.journal.length === 15 && on.journal[0].code === 'HTTP 200' && on.journal.some((x) => x.k === 'page' && x.n === 1 && x.s) && on.journal.some((x) => x.k === 'search' && x.n > 0), 'status: the last 15 answers with time, code and count');
+  await run(W7, C7, 10 * H, () => !C7._reader.busy()); W7.t += 2 * H; await C7._cycle(); e7 = null; await C7.req('https://search.codal.ir/api/search/v2/q?x=1', 'json', 2, ['history']).catch((e) => { e7 = e; });
+  ok(!e7 && C7.status().coverage.withEps === 60, 'when every share is read the backfill goes on');
+  // Codal alone does not connect: TSETMC tells it apart from a VPN
+  const g7 = W7.fetch; W7.fetch = g7; const C8 = app({ fetch: (u) => (/tsetmc/.test(u) ? Promise.resolve({ ok: true, status: 200 }) : /codal\.ir/.test(u) ? Promise.reject(new Error('net::ERR_CONNECTION_TIMED_OUT')) : g7(u)), get t() { return W7.t; } }, memStore());
+  await C8._cycle(); ok(/TSETMC از همین رایانه جواب می‌دهد/.test(C8.status().why) && /ERR_CONNECTION_TIMED_OUT/.test(C8.status().why), 'Codal down while TSETMC answers: said so, not «VPN»');
+
   // 8. no internet: nothing is lost, the reason is the internet, not the limit
   W.down = true; await C._cycle(); ok(C.status().reach === 'no' && /اینترنت/.test(C.status().why) && C.status().coverage.withEps === N, 'offline: the reason, and the data stays');
 
