@@ -193,7 +193,7 @@ function create(opt) {
     running = true; const t0 = now();
     let until = 0;
     step().then(() => { fails = 0; why = null; spent.push(now() - t0); if (spent.length > 50) spent.shift(); }, (e) => {
-      if (e && e.limited) { until = e.until || now() + CFG.pause; why = e.budget ? 'سهم این ساعت پر شده است؛ بازخوانی کمی بعد ادامه می‌یابد.' : 'کدال تعداد درخواست‌ها را محدود کرده است (HTTP 429)؛ بازخوانی تا پایان این مهلت صبر می‌کند.'; if (!e.budget) log('history: HTTP 429, waiting'); return; }
+      if (e && e.limited) { until = e.until || now() + CFG.pause; why = e.budget ? 'اول اطلاعیه‌ها و صورت مالی تازهٔ همهٔ سهم‌ها خوانده می‌شود؛ بازخوانی بعد از آن خودش ادامه می‌یابد.' : 'کدال تعداد درخواست‌ها را محدود کرده است (HTTP 429)؛ بازخوانی تا پایان این مهلت صبر می‌کند.'; if (!e.budget) log('history: HTTP 429, waiting'); return; }
       fails++; why = String(e && e.message || e); log('history: ' + why); })
       .then(() => { running = false; onChange();
         if (until > now()) { fails = 0; save(); since = until; T = setTimeout(loop, until - now()); return; }

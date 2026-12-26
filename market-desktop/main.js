@@ -201,7 +201,7 @@ function setupCodal() {
 // ---- Codal history (history.js): every company's past income statements, started by the user from the menu ----
 function setupHistory() {
   history = History.create({
-    req: (url, as) => codal.req(url, as, 2), codal: codal._codal, version: app.getVersion(),
+    req: (url, as) => codal.req(url, as, 2, ['history']), codal: codal._codal, version: app.getVersion(),
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
     dir: path.join(app.getPath('userData'), 'codal-history'),
     onChange: historyShown
@@ -462,10 +462,11 @@ function codalNow() {
   }
   codal.now().then(() => {
     const s = codal.status();
-    const ok = s.reach === 'ok';
+    const ok = s.reach === 'ok', j = (s.journal || [])[0];
+    const last = j ? '\nآخرین پاسخ کدال: ' + tehranClock(j.t) + ' · ' + j.code + (j.n != null ? ' · ' + j.n : '') : '';
     dialog.showMessageBox(w, { type: ok ? 'info' : 'warning', title: TITLE,
       message: ok ? 'کدال خوانده شد.' : 'کدال جواب نداد.',
-      detail: ok ? ('سهم‌های خوانده‌شده: ' + s.coverage.read + ' از ' + s.coverage.universe + ' · با EPS از صورت مالی: ' + s.coverage.withEps + ' · در نوبت: ' + s.coverage.waiting + ' · اطلاعیه‌ها: ' + s.letters) : ((s.why || '') + (s.holdUntil ? ' خواندن دوباره: حدود ساعت ' + tehranClock(Date.parse(s.holdUntil)) + '.' : '')) }).catch(() => {});
+      detail: (ok ? ('سهم‌های خوانده‌شده: ' + s.coverage.read + ' از ' + s.coverage.universe + ' · با EPS از صورت مالی: ' + s.coverage.withEps + ' · در نوبت: ' + s.coverage.waiting + ' · اطلاعیه‌ها: ' + s.letters) : ((s.why || '') + (s.holdUntil ? ' خواندن دوباره: حدود ساعت ' + tehranClock(Date.parse(s.holdUntil)) + '.' : ''))) + last }).catch(() => {});
   }).catch(() => {});
 }
 

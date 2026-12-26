@@ -54,6 +54,8 @@ function Pace(store, now, cfg) {
       return until > t ? until : 0;
     },
     sent() { cut(); P.log.push(now()); save(); },
+    // the request never reached Codal (no internet, a VPN): it does not count
+    unsent() { P.log.pop(); save(); },
     ok() { const t = now(); cut(); const last = Math.max(P.raised, P.hits.length ? P.hits[P.hits.length - 1] : 0);
       if (!P.raised) { P.raised = t; save(); return; }
       if (t - last >= 36e5 && P.log.length >= 0.6 * P.cap && P.cap < cfg.capMax) { P.cap = Math.min(cfg.capMax, P.cap + cfg.capUp); P.raised = t; save(); } },
@@ -107,7 +109,7 @@ function listOf(j, valid) {
 }
 
 /* create({req, wait, store, codal, watch, now, valid, desk, log}) → {cycle, sym, coverage, data, adopt, setUniverse}
- *   req(url, 'json'|'text', prio)   codal.js's guarded request: rejects with e.limited while Codal or the allowance says wait */
+ *   req(url, 'json'|'text', prio, [what, symbol])   codal.js's guarded request: rejects with e.limited while Codal or the allowance says wait */
 function create(o) {
   const { req, wait, store, codal, watch, now, valid } = o, cfg = Object.assign({}, CFG, o.cfg), RK = 'altis.codalread.v1', norm = codal._norm, stm = codal._statements;
   const R = Object.assign({ v: 1, feed: { top: null, from: 0, at: 0, gap: null }, raw: {}, alt: {}, fail: {}, uni: { at: 0, list: [] } }, store.get(RK, null) || {});
@@ -154,7 +156,7 @@ function create(o) {
   async function feedPass(prio) {
     const F = R.feed, prev = F.top; let p = 1, top = null, oldest = null, fresh = 0, met = false, last = '', n = 0;
     for (;;) {
-      let L = take(await req(feedUrl(p), 'json', p === 1 ? prio : 1)); if (!L.length && p === 1 && !F.site) { F.site = true; L = take(await req(feedUrl(1), 'json', 1)); }
+      let L = take(await req(feedUrl(p), 'json', p === 1 ? prio : 1, ['feed'])); if (!L.length && p === 1 && !F.site) { F.site = true; L = take(await req(feedUrl(1), 'json', 1, ['feed'])); }
       const ids = L.map(lid).join();
       if (!L.length || ids === last) break;                                    // no further page (or paging is ignored): treated as a break in the feed
       last = ids; n += L.length; if (!top) top = L[0].t; oldest = L[L.length - 1].t; fresh += prev ? L.filter((x) => x.t > prev).length : 0;
@@ -169,7 +171,7 @@ function create(o) {
     saveR();
     // letters published while the app was closed: page back until the last ones it knew
     for (let i = 0, back = 1; F.gap && i < cfg.gapPages && !wait(1); i++, back = 0) {
-      const G = F.gap, L = take(await req(feedUrl(Math.max(1, G.page - back)), 'json', 1)), ids = L.map(lid).join(); n += L.length;
+      const G = F.gap, L = take(await req(feedUrl(Math.max(1, G.page - back)), 'json', 1, ['feed'])), ids = L.map(lid).join(); n += L.length;
       const old = L.length ? L[L.length - 1].t : null;
       if (old && old < G.to) { F.from = G.from0; F.gap = null; }
       else if (!L.length || (ids === last && !back) || G.page > cfg.gapMax) F.gap = null;           // cannot be closed: those symbols are searched again one by one
@@ -197,7 +199,7 @@ function create(o) {
     const s = x.s, k = norm(s);
     if (x.do === 'page') {
       const id = lid(x.L); let html;
-      try { html = await req(codal._sheetUrl(x.L.url), 'text', prio); }
+      try { html = await req(codal._sheetUrl(x.L.url), 'text', prio, ['page', s]); }
       catch (e) { if (e.limited) throw e; if (failed('d:' + id) >= cfg.tries) { const E = rec(s); E.tried[id] = 'صفحهٔ صورت مالی باز نشد: ' + (e.message || e); delete R.fail['d:' + id]; settle(s, E); } throw e; }
       const E = rec(s), r = codal.eps(codal.datasource(html), x.L.title); delete R.fail['d:' + id];
       if (r.ok) { E.eps = Object.assign(r, { title: x.L.title, url: x.L.url, pub: x.L.t }); E.tried[id] = 'ok'; } else E.tried[id] = r.why;
@@ -205,7 +207,7 @@ function create(o) {
     }
     let j; const q = spell(s), a = Math.min(R.alt[k] || 0, q.length - 1);
     const url = x.do === 'typed' ? codal.SEARCH.replace('Category=-1', 'Category=1').replace('LetterType=-1', 'LetterType=6') : codal.SEARCH;
-    try { j = await req(url + encodeURIComponent(q[a]), 'json', prio); } catch (e) { if (!e.limited) failed((x.do === 'typed' ? 't:' : 's:') + k); throw e; }
+    try { j = await req(url + encodeURIComponent(q[a]), 'json', prio, ['search', s]); } catch (e) { if (!e.limited) failed((x.do === 'typed' ? 't:' : 's:') + k); throw e; }
     const L = codal._parseLetters(j, s), E = rec(s) || { letters: [], eps: null, why: null, tried: {}, pv: PV }; delete R.fail['s:' + k]; delete R.fail['t:' + k];
     if (x.do === 'typed') { E.typedAt = now(); E.letters = (E.letters || []).concat(stm(L)); return settle(s, E); }
     // Codal knows some symbols under another spelling (a space, a half-space, Arabic letters): try them before saying it has nothing
@@ -232,7 +234,8 @@ function create(o) {
   async function cycle(st, force) {
     let n = null, done = 0, bad = 0, err = null, x, feedErr = null;
     st.lastTry = now();
-    try { n = await feedPass(force ? 0 : 1); }
+    // the feed is one request every 10 minutes and keeps everything current: it goes ahead of all other work
+    try { n = await feedPass(0); }
     catch (e) {
       if (R.feed.at >= st.lastTry) { st.reach = 'ok'; st.why = null; st.lastOk = now(); }     // the newest page came; only the catching up stopped
       else if (!e.budget) { st.reach = 'no'; st.why = watch.failWhy(e); }
@@ -244,7 +247,7 @@ function create(o) {
     }
     st.reach = 'ok'; st.why = feedErr ? 'فهرست کل بازار باز نشد (' + feedErr + ')؛ نمادها یکی‌یکی خوانده می‌شوند.' : null; st.lastOk = now();
     for (let i = 0; i < cfg.steps && !wait(1) && (x = plan()[0]); i++) {
-      try { await run(x, 1); done++; bad = 0; } catch (e) { err = e; if (e.limited) break; if (++bad >= cfg.failStop) { st.reach = 'no'; st.why = 'کدال وسط کار جواب نداد: ' + (e.message || e); break; } }
+      try { await run(x, 1); done++; bad = 0; if (o.onStep) o.onStep(); } catch (e) { err = e; if (e.limited) break; if (++bad >= cfg.failStop) { st.reach = 'no'; st.why = 'کدال وسط کار جواب نداد: ' + (e.message || e); break; } }
     }
     prune(); st.read = (st.read || 0) + done; st.log.push({ at: now(), feed: n, done, left: plan().length, err: err ? String(err.message || err).slice(0, 80) : undefined });
     return st;
@@ -259,7 +262,7 @@ function create(o) {
   // what the page and the published file get: «seen» = complete up to this moment
   function view() { const D = {}, F = R.feed; Object.keys(S.data).forEach((s) => { const E = S.data[s]; D[s] = Object.assign({}, E, { seen: current(E) && !F.gap ? Math.max(E.at || 0, F.at || 0) : E.at || 0 }); }); return Object.assign({}, S, { data: D }); }
 
-  return { cycle, sym, coverage, view, adopt, setUniverse, plan, store: () => S, uniAt: () => R.uni.at, differs: (P) => { const D = (P && P.data) || {}, by = {}; Object.keys(D).forEach((k) => { by[norm(k)] = D[k]; });
+  return { busy: () => !R.feed.at || plan().length > 0, cycle, sym, coverage, view, adopt, setUniverse, plan, store: () => S, uniAt: () => R.uni.at, differs: (P) => { const D = (P && P.data) || {}, by = {}; Object.keys(D).forEach((k) => { by[norm(k)] = D[k]; });
     return Object.keys(S.data).filter((s) => { const b = by[norm(s)]; return !b || sig(mergeRec(b, S.data[s], stm)) !== sig(b); }).length; }, _R: R, _run: run, _feed: feedPass };
 }
 
