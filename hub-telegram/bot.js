@@ -169,6 +169,8 @@ async function cycle(cfg, st, hooks) {
   try { const H = await (hooks && hooks.refresh ? hooks.refresh(cfg) : feed.refresh(cfg)); S = feed.snapshot(H); S.assets = H.unified.all().map(feed.plain); }
   catch (e) { if (!A || !A.F) throw e; hubOk = false; S = { opps: [], near: [], assets: [], alerts: [], at: Date.now(), hubOk: false, hubErr: e.message }; st.last.hubErr = String(e.message).slice(0, 120); }
   S.altis = A; const ev = [];
+  // the Action desk lists (/trades, /desk) carry the same deadline as /signals when both show the same desk
+  if (S.desk && A && A.F && A.F.src && A.F.src.desk && A.F.src.desk.asOf === S.desk.asOf) S.desk.F = A.F;
   if (hubOk) { S.live = await overlayLive(cfg, S); st.fcLines = SG.fcLines(S, 10); ev.push(...detect(S, st, cfg)); }
   if (A && A.F) { try { ev.push(...AL.detect(A, st, Date.now())); } catch (e) { st.last.altisErr = String(e.message).slice(0, 120); } st.last.altis = (A.F.src && A.F.src.desk && A.F.src.desk.dataThrough) || null; }
   const cf = hooks && hooks.codal ? hooks.codal : hooks && hooks.refresh ? null : fetchCodalStatus;

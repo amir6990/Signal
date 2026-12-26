@@ -15,6 +15,7 @@
 //                              that is still unmet, never as orders.
 //   hub/data/model-monitor.json the hub's own health check of its ranking model (AUC and calibration against their usual range)
 //   hub/data/symta.json        descriptive technical levels per symbol (Fibonacci, Ichimoku, floor / ceiling, money flow); context only
+//   market/data/engine/entry-window.json  how late a buy could still be entered (scripts/market/engine/desk/entrywin.py, docs/ENTRY_WINDOW.md); copied as it is
 //   market/data/engine/index-risk.json  probability of an index fall of x % within h sessions (engine only, fc/corrisk.mjs); only cells
 //                              that passed its walk-forward gate (ok) are copied
 // Every number written is copied from those files or is the same arithmetic their own pages do (price from quantile × σ√h,
@@ -54,7 +55,7 @@ const NAMES = { 'g:silver_999': 'نقرهٔ ۹۹۹' };
 const MAXAGE = 7 * 864e5; // a forecast made on data older than a week is not shown as today's
 const HUBAGE = 3 * 864e5; // a central verdict snapshot older than three days is not treated as today's
 
-export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk }) {
+export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk, win }) {
   const out = { v: 1, builtAt: new Date(now).toISOString(), src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [] };
   const ins = {}; if (all && Array.isArray(all.r)) { const k = all.k; all.r.forEach((r) => { const o = {}; k.forEach((x, i) => { o[x] = r[i]; }); ins[o.s] = { ins: o.ins, ind: o.ind, n: o.n, mk: o.mk }; }); }
   const link = (sym) => (ins[sym] ? { ins: ins[sym].ins, ind: ins[sym].ind, n: ins[sym].n } : {});
@@ -85,7 +86,11 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
     const buys = (D.log || []).filter((r) => r.kind === 'buy');
     const ds = [...new Set(buys.map((r) => r.date))].slice(-12);
     out.opens = buys.filter((r) => ds.includes(r.date)).map((r) => Object.assign({ date: r.date, sym: r.sym, horizon: r.horizon, exp: r.exp }, link(r.sym)));
+    // a name that was also on the list before this one: the same signal came again and has a new deadline
+    const prev = ds.filter((x) => x !== m.dataThrough).pop(), was = new Set(buys.filter((r) => r.date === prev).map((r) => r.sym));
+    out.orders.forEach((o) => { if (o.kind === 'buy' && was.has(o.sym)) o.again = prev; });
   }
+  if (win && win.window === 1 && Array.isArray(win.rows)) out.win = { asOf: win.asOf, window: win.window, tests: win.tests, alpha: win.alpha, rows: win.rows };
   if (deskStatus) out.src.deskStatus = { ok: !!deskStatus.ok, at: deskStatus.at || null, deskAsOf: deskStatus.deskAsOf || null, fa: deskStatus.ok ? (deskStatus.code === 'no-new-session' || deskStatus.code === 'session-open' ? deskStatus.fa || null : null) : deskStatus.fa || deskStatus.why || null };
 
   /* ---------- 2 · AMMIM: approved outputs only ---------- */
@@ -218,7 +223,7 @@ function main() {
   const body = build({
     desk: eng('actiondesk.json', 'actiondesk.json', 'desk'), deskStatus: eng('desk-status.json', 'desk-status.json', 'deskStatus'), am: eng('ammim.json', 'ammim.json', 'ammim'),
     fc: eng('fc-latest.json', 'fc-latest.json', 'fc'), bt: eng('fc-backtest.json', 'fcledger/backtest.json', 'bt'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW,
-    central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta'), risk: eng('index-risk.json', null, 'risk')
+    central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta'), risk: eng('index-risk.json', null, 'risk'), win: rd('market/data/engine/entry-window.json')
   });
   body.src.from = from;
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { /* first build */ }

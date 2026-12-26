@@ -275,3 +275,7 @@ details.fcwhy summary { cursor: pointer; color: var(--dim); }
 /* the line under the menu: what is shown and when it was read (market/live.js) */
 .livebar { max-width: 1280px; margin: 0 auto; padding: 8px 18px 0; font-size: 12.5px; line-height: 1.9; color: var(--muted); }
 .livebar.bad { color: var(--crit); }
+.mob { display: none; }
+@media (max-width: 700px) { .mob { display: inline; } .wide { display: none; } }
+/* the panel opened under a table row wraps to the screen on a phone, instead of to the width of the scrolling table */
+@media (max-width: 700px) { tr.fcx td > p, tr.fcx td > ul { max-width: calc(100vw - 72px); white-space: normal; } }
