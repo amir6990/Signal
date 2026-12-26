@@ -36,6 +36,15 @@ jobs:
         run: |
           node "$ENG/desk/brs-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz"; cat "$W/brs-report.json"; echo
           node "$ENG/desk/brs-in.mjs" --options "$W/opt"; node "$ENG/desk/brs-in.mjs" --page "$W/page.json.gz"; BRSAPI_KEY=$BRSAPI_KEY node scripts/market/brsclose.mjs --once
+      - name: the medium-term store takes its individual / institutional read
+        run: |
+          pip install -q -r "$ENG/desk/requirements-medium.txt"; gh release download market-state -p medium-flows.npz -D "$W" || echo "no flow store in market-state yet"
+          node -e "
+          const fs=require('fs'),z=require('zlib'),b=JSON.parse(z.gunzipSync(fs.readFileSync(process.env.W+'/brsapi.json.gz'))),c=b.live.ct.clientTypeAllDto,k=['buy_I_Volume','buy_N_Volume','sell_I_Volume','sell_N_Volume','buy_CountI','sell_CountI'];
+          const m=new Map(b.live.mw.marketwatch.map(x=>[x.insCode,x.qtj]));let same=0,n=0;for(const r of c){const v=m.get(r.insCode);if(!(v>0)||!(r.buy_I_Volume+r.buy_N_Volume>0))continue;n++;if(Math.abs((r.buy_I_Volume+r.buy_N_Volume)/v-1)<0.01)same++}
+          console.log('client types',c.length,'every field a number',c.filter(r=>k.every(x=>Number.isFinite(r[x]))).length,'buyers add up to the volume',same,'of',n)"
+      - name: the public files can be read by another site
+        run: for f in dash.json all.json bonds.json engine/ref.json engine/desk-status.json optfeat.json optledger.json forecast.json; do curl -sI "https://amir6990.github.io/Signal/market/data/$f" | tr -d '\r' | awk -v f=$f 'NR==1{c=$2} tolower($1)=="access-control-allow-origin:"{a=$2} END{print f, c, a}'; done
       - name: home page from it
         run: |
           node scripts/market/live.mjs --relay "$W/page.json.gz" --out "$W/l.json" && node scripts/market/build.mjs --live "$W/l.json" --hist "$W/hist.json.gz" && node scripts/market/bonds.mjs --live "$W/l.json" || true
@@ -50,16 +59,3 @@ jobs:
           node -e "
           const fs=require('fs'),rd=(f)=>JSON.parse(fs.readFileSync(f)),W=process.env.W,a=rd('market/data/optledger.json'),b=rd(W+'/pub/optledger.json');
           console.log('optledger asOf',a.asOf,b.asOf);for(const k of Object.keys(b)){const n=(x)=>Array.isArray(x)?x.length:x&&typeof x==='object'?Object.keys(x).length:x;if(JSON.stringify(a[k])!==JSON.stringify(b[k]))console.log('differs:',k,JSON.stringify(n(a[k])).slice(0,80),JSON.stringify(n(b[k])).slice(0,80))}"
-      - name: the desk from it
-        run: |
-          node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz" "$W/brs-report.json"
-          python3 -I "$ENG/desk/run/extend.py" "$W/p1.npz" "$W/rec/px" "$W/new.npz"; python3 -I "$ENG/desk/check.py" data "$W/p1.npz" "$W/new.npz" "$W/rec/fetch-report.json"
-          R=$PWD; cd "$W"; export SCORES_LOCK="$R/$ENG/desk/lock.json" CALIB_LOCK="$R/$ENG/desk/lock.json"
-          python3 -I "$R/$ENG/desk/run/scores.py" new.npz scores.npz > scores.log; python3 -I "$R/$ENG/desk/run/calib.py" new.npz scores.npz calib.npz calib.json > calib.log
-          python3 -I "$R/$ENG/desk/check.py" model scores.log "$R/$ENG/desk/lock.json" calib.json
-          cp "$R/$OUTD/desk-forecast-log.csv" out/forecast_log.csv
-          BOTH=1 MKREF="$R/$OUTD/ref.json" MKMON="$R/$OUTD/model-monitor.json" python3 -I "$R/$ENG/desk/run/deskbuild.py" new.npz out > desk.log
-          node -e "
-          const fs=require('fs'),D=(f)=>JSON.parse(fs.readFileSync(f)).stores['hub.actiondesk.v1'],a=D('out/actiondesk.json'),b=D('pub/actiondesk.json');
-          console.log('desk',a.meta.asOf,b.meta.asOf);const kinds=[...new Set([...a.items,...b.items].map(x=>x.kind))];
-          for(const k of kinds){const f=(d)=>d.items.filter(x=>x.kind===k).map(x=>x.sym),x=f(a),y=f(b);console.log(k,'BrsApi',x.length,'published',y.length,'only BrsApi:',x.filter(s=>!y.includes(s)).join(' ')||'-','| only published:',y.filter(s=>!x.includes(s)).join(' ')||'-')}"

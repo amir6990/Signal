@@ -166,10 +166,12 @@
     return h + '<p class="note">سفارش‌ها: ردیف‌هایی از دفتر سفارش که TSETMC همراه دیده‌بان منتشر می‌کند (تا سه ردیف هر نماد)، قیمت ضرب در حجم. صف: بهترین سفارش در سقف یا کف مجاز بدون طرف مقابل.</p></section>';
   }
   function indexDay(d) {
-    var t = (d.idx || [])[0], e = (d.idx || [])[1], h = '<section class="card span6 chart"><div class="hd"><h2>شاخص کل در طول روز</h2><span class="sub">هر پنج دقیقه، رقم منتشرشدهٔ TSETMC</span></div>';
-    if (!t || !t.day || t.day.length < 2) return h + '<div class="empty">خط امروز شاخص هنوز منتشر نشده است.</div></section>';
-    return h + dayChart([{ pts: t.day, col: 'var(--accent)' }], function (v) { return num(v, 0); }) + legend([['var(--accent)', esc(t.name)]]) +
-      (e && e.day && e.day.length > 1 ? '<div style="margin-top:10px">' + dayChart([{ pts: e.day, col: 'var(--good)' }], function (v) { return num(v, 0); }) + legend([['var(--good)', esc(e.name)]]) + '</div>' : '') + '</section>';
+    var t = (d.idx || [])[0], e = (d.idx || [])[1], R = dayRows(), ln = function (o, i) { return o && o.day && o.day.length > 1 ? o.day : R.length > 1 ? col(i).filter(function (x) { return x[1] != null; }) : []; }, T = ln(t, 1), E = ln(e, 2),
+        h = '<section class="card span6 chart"><div class="hd"><h2>شاخص کل در طول روز</h2><span class="sub">هر پنج دقیقه، رقم منتشرشدهٔ TSETMC</span></div>';
+    // BrsApi gives no line of the day; then the points this platform kept itself every five minutes are drawn (day.json)
+    if (!t || T.length < 2) return h + '<div class="empty">خط امروز شاخص هنوز منتشر نشده است.</div></section>';
+    return h + dayChart([{ pts: T, col: 'var(--accent)' }], function (v) { return num(v, 0); }) + legend([['var(--accent)', esc(t.name)]]) +
+      (e && E.length > 1 ? '<div style="margin-top:10px">' + dayChart([{ pts: E, col: 'var(--good)' }], function (v) { return num(v, 0); }) + legend([['var(--good)', esc(e.name)]]) + '</div>' : '') + '</section>';
   }
   function industries(d) {
     var L = d.sectors || [], mo = d.money, cols = [
