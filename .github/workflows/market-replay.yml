@@ -1,0 +1,52 @@
+# The whole way from a session's prices to the list on the page, done again every night on the last real session (scripts/market/replay.mjs, since
+# 2026-12-26): the engine's panel without its last session + that session as a phone sends it → checks → models → desk; the rebuilt list must equal
+# the published one, a file after a missing session must be refused, and the page must say the right stage at every hour, also after holidays.
+# It publishes nothing but its own result, market/data/chain-replay.json; market-chain.yml passes it on and the bot reports a failure.
+name: market-replay
+run-name: "market-replay${{ inputs.via == 'pacer' && ' · paced' || '' }}"
+on:
+  schedule:
+    # 00:20 Tehran, after the evening slots of the engine
+    - cron: '50 20 * * *'
+  pull_request:
+    paths: ['scripts/market/replay.mjs', 'scripts/market/engine/desk/**', 'scripts/market/forecast.mjs', 'market/chain.js', 'market/jcal.js', 'market/phonecore.js', '.github/workflows/market-replay.yml']
+  workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+permissions:
+  contents: write
+concurrency:
+  group: market-replay-${{ github.event_name == 'pull_request' && github.ref || 'nightly' }}
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: /tmp/replay
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: pip install -r scripts/market/engine/desk/requirements.txt
+      - name: the engine's panel and the files sent from Iran
+        run: |
+          mkdir -p "$W"; gh release download market-state -p panel.npz -D "$W"
+          gh release download altis-relay -p 'relay-*.json.gz' -D "$W" || echo "no file from the Windows app"
+          node scripts/market/engine/desk/relay-branch.mjs get "$W" relayw || true
+          node scripts/market/engine/desk/relay-branch.mjs get "$W" || true
+          ls -la "$W"
+      - name: replay the last session
+        run: node scripts/market/replay.mjs "$W"
+      - name: record the result (never from a pull request)
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          [ -f "$W/chain-replay.json" ] || echo "{\"v\":1,\"ok\":false,\"at\":\"$(date -u +%FT%TZ)\",\"why\":\"آزمون روزانه پیش از شروع متوقف شد\"}" > "$W/chain-replay.json"
+          cp "$W/chain-replay.json" market/data/chain-replay.json
+          git config user.name "market-replay"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market/data/chain-replay.json; git commit -q -m "data: nightly replay $(node -p "JSON.parse(require('fs').readFileSync('market/data/chain-replay.json')).ok ? 'passed' : 'FAILED'") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done

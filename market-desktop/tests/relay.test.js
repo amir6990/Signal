@@ -59,7 +59,7 @@ async function fakeFetch(url, o) {
 let expired = false;
 const safe = { available: () => true, encrypt: (s) => Buffer.from('enc:' + Buffer.from(s).toString('base64')), decrypt: (b) => Buffer.from(String(b).slice(4), 'base64').toString() };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-'));
-const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now: () => NOW, gap: 0 });
+const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now: () => NOW, gap: 0, quick: false });   // the quick read has its own test (quick.test.js)
 
 (async () => {
   // 1. parsing, in the engine's order

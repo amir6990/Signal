@@ -11,6 +11,10 @@
  * release "altis-relay" of amir6990/Signal. The cloud engine uses that file only when its own TSETMC read fails, and every check
  * of the cloud job (coverage, session date, unchanged history) still applies to it.
  *
+ * Since 2026-12-26 the session's prices are sent first by a quick read (quick(), a minute after 13:00) and the engine starts on them; the
+ * full read of every name's daily list, which took 40 minutes and held the list back on 1405/10/05, follows as the cross-check and brings
+ * what the quick one lacks. The engine takes a quick file only when it continues its last session, and all its checks apply.
+ *
  * It does nothing until the user saves a GitHub token from the menu. The token is kept encrypted by the operating system
  * (Electron safeStorage); without that encryption it is not kept at all. It is sent only to api.github.com and uploads.github.com,
  * never written to a log, a file in plain text or the page. */
@@ -19,6 +23,10 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const OptHist = require('./opthist.js');
+// the quick read (about a dozen requests, under a minute), the same code the phone uses; vendor/ holds exact copies of market/*.js (tests/relay.test.js)
+const Phone = require('./vendor/phonecore.js');
+const J = require('./vendor/jcal.js');
+const Chain = require('./vendor/chain.js');
 
 const REPO = 'amir6990/Signal';
 const TAG = 'altis-relay';
@@ -99,7 +107,7 @@ function create(opt) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const TFILE = path.join(dir, 'token.bin'), SFILE = path.join(dir, 'status.json'), PFILE = path.join(dir, 'part.json');
   let S = {}; try { S = JSON.parse(fs.readFileSync(SFILE, 'utf8')) || {}; } catch (e) { S = {}; }
-  let busy = null, timer = null;
+  let busy = null, timer = null, qbusy = null, qtimer = null;
   // what is being read right now, for the progress window and the taskbar: { market: {...}, back: {...} } (in memory only)
   const P = {};
   function prog(job, x) {
@@ -170,6 +178,47 @@ function create(opt) {
     const cache = path.join(dir, 'codes.json');
     if (out.size) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache, JSON.stringify([...out])); } catch (e) { /* */ } return { codes: [...out], from: from.join('+'), last }; }
     try { return { codes: JSON.parse(fs.readFileSync(cache, 'utf8')), from: 'cache', last: null }; } catch (e) { throw new Error('فهرست نمادها دریافت نشد'); }
+  }
+
+  // ---- the quick read of a closed session, sent before the full one ----
+  // the gold and currency series the desk's basket uses go with it (ref.mjs reads them); at most 25 seconds, and the file goes without them if TGJU is slow
+  async function series(B) {
+    const end = now() + 25e3, Q = TGJU_KEYS.slice();
+    const work = async () => { while (Q.length && now() < end) { const k = Q.shift(); try { const rows = parseTgju(await get(TGJU[0] + encodeURIComponent(k) + '?lang=fa&order_dir=desc&start=0&length=60', HDR_TGJU, 12e3, 1)); if (rows.length) B.tgju[k] = rows; } catch (e) { /* the full read asks again */ } } };
+    await Promise.all([work(), work(), work(), work()]);
+  }
+  const tseFetch = (url, o) => {
+    const h = new URL(url).hostname; if (!READ_HOSTS.has(h) && !TOKEN_HOSTS.has(h)) return Promise.reject(new Error('نشانی مجاز نیست: ' + h));
+    return fetchFn(url, h === 'cdn.tsetmc.com' ? Object.assign({}, o, { headers: Object.assign({}, HDR_TSE, (o && o.headers) || {}) }) : o);
+  };
+  // the session whose list should exist by now and that this computer has not sent; null when nothing is owed (then nothing is asked)
+  const haveSent = () => Math.max((S.quick && S.quick.session) || 0, (S.sent && S.sent.session) || 0);
+  function owed() { const y = J.toG(Chain.due({ now: now(), closed: S.closed || [] })); return haveSent() >= y ? null : y; }
+  const markClosed = (y) => { S.closed = [...new Set((S.closed || []).concat([y]))].sort().slice(-20); };
+  function quick() {
+    if (qbusy) return qbusy; if (opt.quick === false || !hasToken() || !owed()) return Promise.resolve(null);
+    const t = tehran(now());
+    qbusy = (async () => {
+      prog('quick', { step: 'quick', startedAt: now(), why: null });
+      const r = await Phone.session({ fetch: tseFetch, token: token(), now, app: opt.version || 'altis', last: haveSent() || null, told: (S.closed || []).includes(t.ymd) ? t.ymd : null, extra: series, ms: 30e3,
+        gzip: async (x) => new Uint8Array(zlib.gzipSync(x)) });
+      const at = new Date(now()).toISOString(); if (r.holiday) markClosed(r.holiday);
+      if (r.code === 'sent') { S.quick = { session: r.session, at, file: r.name, engineStarted: r.engineStarted, engineLast: r.engineLast }; S.quickErr = null; S.authErr = null; S.quickFails = 0; }
+      else if (r.code === 'dup' || r.code === 'open') { S.quickErr = null; S.quickFails = 0; }
+      else if (r.code === 'notrade') { S.quickErr = null; if (r.closedDay) markClosed(r.closedDay); }
+      else { S.quickErr = { at, code: r.code, why: r.text }; S.quickFails = (S.quickFails || 0) + 1; if (r.code === 'github' && /۴۰۱|HTTP 401/.test(r.text)) authFail(401); }
+      prog('quick', { step: r.code === 'sent' ? 'sent' : 'idle', code: r.code, finishedAt: now() }); save();
+      if (opt.onQuick) { try { opt.onQuick({ code: r.code, session: r.session || null, why: r.text, fails: S.quickFails || 0 }); } catch (e) { /* the notice is best effort */ } }
+      return r;
+    })().catch((e) => { S.quickErr = { at: new Date(now()).toISOString(), code: 'error', why: String(e && e.message || e).slice(0, 200) }; save(); return null; }).finally(() => { qbusy = null; });
+    return qbusy;
+  }
+  /* when to look next: one minute after the close; every 3 minutes until the session is sent, every 10 after 15:00; otherwise every half hour */
+  function nextQuick() {
+    const t = tehran(now()), y = owed(), today = J.trading(J.gd(t.ymd)) && !(S.closed || []).includes(t.ymd);
+    if (y === t.ymd) return (t.min < 15 * 60 ? 3 : 10) * 60e3;
+    if (today && t.min <= CLOSED) return Math.min(30 * 60e3, (CLOSED + 1 - t.min) * 60e3);
+    return 30 * 60e3;
   }
 
   // ---- one full read on this computer ----
@@ -313,6 +362,7 @@ function create(opt) {
     busy = (async () => {
       const out = {};
       if (!hasToken()) { S.why = 'توکن ثبت نشده است'; save(); return out; }
+      const q = await quick(); if (q && q.code === 'sent') out.quick = S.quick;
       try { Object.assign(out, await readMarket()); S.readErr = null; }
       catch (e) { S.readErr = { at: new Date(now()).toISOString(), why: String(e && e.message || e).slice(0, 200) }; out.readErr = S.readErr.why; prog('market', { step: 'error', why: S.readErr.why, finishedAt: now() }); }
       try { if (S.pending) Object.assign(out, await send()); }
@@ -327,8 +377,21 @@ function create(opt) {
     })().finally(() => { busy = null; });
     return busy;
   }
-  function start() { stop(); timer = setTimeout(function tick() { cycle().catch(() => {}); timer = setTimeout(tick, 30 * 60e3); }, opt.firstDelay == null ? 90e3 : opt.firstDelay); }
-  function stop() { clearTimeout(timer); timer = null; }
+  // the quick read has a clock of its own, so a long full read or the option history never holds it back
+  function start() {
+    stop(); const first = opt.firstDelay == null ? 15e3 : opt.firstDelay;
+    qtimer = setTimeout(function look() { quick().catch(() => {}).then(() => { if (qtimer) qtimer = setTimeout(look, nextQuick()); }); }, first);
+    timer = setTimeout(function tick() { cycle().catch(() => {}); timer = setTimeout(tick, 30 * 60e3); }, opt.firstDelay == null ? 90e3 : opt.firstDelay);
+  }
+  function stop() { clearTimeout(timer); timer = null; clearTimeout(qtimer); qtimer = null; }
+  // the computer woke up: a timer that was due during the sleep may fire late, so the quick read looks now
+  function wake() { if (qtimer) { clearTimeout(qtimer); qtimer = setTimeout(function look() { quick().catch(() => {}).then(() => { if (qtimer) qtimer = setTimeout(look, nextQuick()); }); }, 20e3); } }
+  // the few facts the page shows about this computer (market/chain.js view); no token, no path
+  function brief() {
+    const m = P.market || {}, q = P.quick || {}, live = !!busy && ['names', 'index', 'ref', 'options', 'watch', 'send'].includes(m.step), e = S.quickErr;
+    return { v: 1, token: hasToken(), authErr: !!S.authErr, quick: S.quick ? { session: S.quick.session, at: S.quick.at } : null, sent: S.sent ? { session: S.sent.session, at: S.sent.at } : null, closed: S.closed || [],
+      step: qbusy ? 'quick' : live ? (m.step === 'names' ? 'names' : 'send') : null, done: live ? m.done || 0 : 0, of: live ? m.of || 0 : 0, session: live ? m.session : null, err: !qbusy && e ? e.why : null, app: opt.version || null, code: q.code || null };
+  }
   function status() { return Object.assign({ token: hasToken(), busy: !!busy }, JSON.parse(JSON.stringify(S)), { progress: JSON.parse(JSON.stringify(P)) }); }
   // the menu's «history now»: one part of the past-price read, then the send when it is complete
   function backNow() {
@@ -360,7 +423,7 @@ function create(opt) {
     }
     throw new Error('انتشار ' + repoPath + ' پس از سه تلاش انجام نشد');
   }
-  return { start, stop, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, putFile, _codes: codes };
+  return { start, stop, wake, quick, nextQuick, brief, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, putFile, _codes: codes };
 }
 
 module.exports = { create, PUT_PATHS, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO, BRANCH, depthFor, daysBetween };

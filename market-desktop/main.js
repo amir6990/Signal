@@ -5,13 +5,14 @@
  * Separate from Finance Hub: its own appId, install folder, settings and release (tag market-desktop-latest). */
 'use strict';
 
-const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker, safeStorage, Notification } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker, powerMonitor, safeStorage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const R = require('./rules.js');
 const Codal = require('./codal.js');
 const History = require('./history.js');
 const Relay = require('./relay.js');
+const ListWatch = require('./listwatch.js');
 const FundWatch = require('./fundwatch.js');
 
 // The app was called «Market Watch» until 2026-12-16 (same appId). Its data folder (the Codal store and history, the window size)
@@ -32,6 +33,7 @@ let codal = null;
 let history = null;
 let awake = null;
 let relay = null;
+let listWatch = null;
 let funds = null;
 let tokenWin = null;
 let progWin = null;
@@ -100,6 +102,7 @@ function smoke(wc) {
 }
 
 // ---- menu: hidden bar (Alt shows it), keys work without it ----
+function autoOn() { try { return !!app.getLoginItemSettings().openAtLogin; } catch (e) { return false; } }
 function buildMenu() {
   const wc = () => (win && !win.isDestroyed() ? win.webContents : null);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -126,7 +129,10 @@ function buildMenu() {
         { label: 'خواندن تاریخچهٔ اختیار معامله و فرستادن', click: () => relayBack() },
         { label: 'پیشرفت خواندن', click: () => relayProgress() },
         { label: 'وضعیت', click: () => relayInfo() },
-        { label: 'پاک کردن توکن', click: () => relayClear() }
+        { label: 'پاک کردن توکن', click: () => relayClear() },
+        { type: 'separator' },
+        // off until the user ticks it: with it nobody has to open Altis for the list of each session to be built
+        { label: 'با روشن شدن ویندوز، Altis خودش باز شود', type: 'checkbox', checked: autoOn(), click: (m) => { app.setLoginItemSettings({ openAtLogin: m.checked }); } }
       ] },
       { label: 'پیگیری اهرم و موج', submenu: [
         { label: 'نمایش صفحه', click: () => fundsPage() },
@@ -330,8 +336,13 @@ function setupRelay() {
     version: app.getVersion(),
     safe: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) },
     onProgress: relayShown,
-    onAuthFail: tokenNotice
+    onAuthFail: tokenNotice,
+    onQuick: (q) => { if (listWatch) listWatch.onQuick(q); }
   });
+  // the page shows the real stage of the next list with this (market/chain.js); no token and no file path in it
+  ipcMain.handle('relay:brief', (e) => (fromPlatform(e) ? relay.brief() : null));
+  listWatch = ListWatch.create({ fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)), brief: () => relay.brief(), file: path.join(app.getPath('userData'), 'relay', 'notices.json'), notify: listNotice });
+  if (!process.env.MKT_SMOKE) { listWatch.start(); powerMonitor.on('resume', () => relay.wake()); }
   ipcMain.handle('relay:progress', (e) => {
     if (!progWin || progWin.isDestroyed() || e.sender !== progWin.webContents) return null;
     return relay.status();
@@ -347,6 +358,12 @@ function setupRelay() {
 // GitHub refused the saved token: one Windows notice (at most every 6 hours); a click opens «ثبت توکن GitHub…».
 // Until a new token is saved nothing reaches the page, the iPhone app or the bot: market data, Codal and the fund watch.
 let tokenNoticeAt = 0;
+function listNotice(x) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: x.title, body: x.body });
+  n.on('click', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  n.show();
+}
 function tokenNotice(why) {
   if (Date.now() - tokenNoticeAt < 6 * 36e5 || !Notification.isSupported()) return;
   tokenNoticeAt = Date.now();
@@ -391,6 +408,8 @@ function relayText(s) {
     (s.read.depth ? ' · فقط ' + s.read.depth + ' جلسهٔ آخر هر نماد' + (s.read.panelLast ? ' (Altis تا ' + s.read.panelLast + ' را دارد)' : '') : '') + (s.read.kept ? ' · ' + s.read.kept + ' نماد از خواندن قبلی نگه داشته شد' : ''));
   const pm = s.progress && s.progress.market;
   if (s.busy && pm && pm.step === 'names' && pm.of) L.push('خواندن همین حالا: ' + pm.done + ' از ' + pm.of + ' نماد (' + Math.floor(pm.done / pm.of * 100) + '٪)');
+  if (s.quick) L.push('آخرین خواندن سریع: جلسهٔ ' + s.quick.session + ' فرستاده شد · ' + s.quick.at + (s.quick.engineStarted ? ' · موتور ابری شروع شد' : ''));
+  if (s.quickErr) L.push('خطای خواندن سریع (' + s.quickErr.at + '): ' + s.quickErr.why);
   if (s.readErr) L.push('خطای خواندن (' + s.readErr.at + '): ' + s.readErr.why);
   if (s.pending) L.push('در انتظار فرستادن: ' + s.pending);
   if (s.sent) L.push('آخرین فرستادن: جلسهٔ ' + s.sent.session + ' · ' + s.sent.at + (s.sent.engineStarted ? ' · موتور ابری شروع شد' : ''));
@@ -409,7 +428,7 @@ function relayText(s) {
   if (s.backPending) L.push('تاریخچه در انتظار فرستادن: ' + s.backPending);
   if (s.backSent) L.push('آخرین فرستادن تاریخچه: ' + s.backSent.at + (s.backSent.testStarted ? ' · آزمون ابری شروع شد' : ''));
   if (s.backSendErr) L.push('خطای فرستادن تاریخچه (' + s.backSendErr.at + '): ' + s.backSendErr.why);
-  L.push('هر ۳۰ دقیقه بررسی می‌کند؛ جلسهٔ هر روز بعد از ساعت ۱۳ خوانده می‌شود. برای خواندن بورس فیلترشکن باید خاموش باشد.');
+  L.push('یک دقیقه بعد از ساعت ۱۳ قیمت‌های جلسه را سریع می‌خواند و می‌فرستد و بعد خواندن کامل را انجام می‌دهد؛ اگر نشد هر چند دقیقه دوباره تلاش می‌کند. برای خواندن بورس فیلترشکن باید خاموش باشد.');
   return L.join('\n');
 }
 function relayInfo() {
@@ -490,5 +509,5 @@ app.whenReady().then(() => {
   if (!process.env.MKT_SMOKE) updater = setupUpdates();
 });
 
-app.on('before-quit', () => { quitting = true; if (history) history._save(); if (codal) codal.stop(); if (relay) relay.stop(); if (funds) funds.stop(); });
+app.on('before-quit', () => { quitting = true; if (history) history._save(); if (codal) codal.stop(); if (relay) relay.stop(); if (listWatch) listWatch.stop(); if (funds) funds.stop(); });
 app.on('window-all-closed', () => app.quit());
