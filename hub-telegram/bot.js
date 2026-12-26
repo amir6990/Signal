@@ -29,7 +29,7 @@ function api(cfg, method, params) {
   });
 }
 const ackMarkup = n => ({ inline_keyboard: [[{ text: '✓ دریافت شد', callback_data: 'a:' + n }]] });
-const MENU = { keyboard: [[{ text: '/signals' }], [{ text: '/fc' }, { text: '/queue' }], [{ text: '/options' }, { text: '/bonds' }, { text: '/funds' }], [{ text: '/index' }, { text: '/status' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: '/signals' }, { text: '/medium' }], [{ text: '/fc' }, { text: '/queue' }], [{ text: '/options' }, { text: '/bonds' }, { text: '/funds' }], [{ text: '/index' }, { text: '/status' }, { text: '/help' }]], resize_keyboard: true, is_persistent: true };
 async function send(cfg, chat, text, markup) {
   const t = text.length > 4000 ? text.slice(0, Math.max(text.lastIndexOf('\n', 3990), 3000)) + '\n…' : text;   // cut at a line end so no HTML tag is left open
   for (let i = 0; i < 3; i++) { try { return await api(cfg, 'sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: markup || MENU }); } catch (e) { if (e.code === 429 && e.retry) await new Promise(r => setTimeout(r, e.retry * 1000 + 100)); else if (i === 2 || (e.code >= 400 && e.code < 500)) throw e; else await new Promise(r => setTimeout(r, 800)); } }
@@ -94,7 +94,7 @@ async function deliver(cfg, st, events, now) {
   const cut = now - 120 * DAY; Object.keys(st.sent).forEach(k => { if (st.sent[k] < cut) delete st.sent[k]; }); return sent;
 }
 /* ---------- commands ---------- */
-const HELP = ['Altis — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود). داده همان پلتفرم Altis است.', '/signals [صفحه] — سیگنال‌های خرید، فروش و اختیار معامله برای جلسهٔ پیش رو', '/signals نماد — جزئیات، دلیل، تأیید/ابطال و ریسک یک سیگنال', '/fc [نماد] — پیش‌بینی جلسه‌های بعد (هر سهم، صندوق، طلا، ارز، جهانی)', '/queue [sq] — هشدار صف خرید / صف فروش', '/index — پیش‌بینی و احتمال اصلاح شاخص', '/options — استراتژی‌های اختیار و دستورهای آن', '/bonds — بازده اخزا', '/funds [اهرم|موج] — سهام صندوق‌های اهرم و موج و سبد PRX، و آخرین خریدهای آن‌ها', '', 'Finance Hub (اختیاری):', '/hub [buy|sell] [فیلتر] [صفحه] — سیگنال‌های Hub', '/market — وضعیت بازار', '/opportunities [نماد] [صفحه] — میز اقدام: فهرست سخت‌گیرانه (همان فهرست اپ، به ترتیب رتبه)', '/trades [نماد] [صفحه] — میز اقدام: معامله‌های صف خرید', '/desk نماد — جزئیات، دلیل، تأیید/ابطال و ریسک‌های یک مورد میز اقدام', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
+const HELP = ['Altis — ربات اطلاع‌رسانی (فقط اطلاعات؛ هیچ معامله‌ای انجام نمی‌شود). داده همان پلتفرم Altis است.', '/signals [صفحه] — سیگنال‌های خرید، فروش و اختیار معامله برای جلسهٔ پیش رو', '/signals نماد — جزئیات، دلیل، تأیید/ابطال و ریسک یک سیگنال', '/medium [صفحه] — خرید میان‌مدت: بازهٔ خرید ۷ جلسه، نگه‌داری حدود یک ماه', '/fc [نماد] — پیش‌بینی جلسه‌های بعد (هر سهم، صندوق، طلا، ارز، جهانی)', '/queue [sq] — هشدار صف خرید / صف فروش', '/index — پیش‌بینی و احتمال اصلاح شاخص', '/options — استراتژی‌های اختیار و دستورهای آن', '/bonds — بازده اخزا', '/funds [اهرم|موج] — سهام صندوق‌های اهرم و موج و سبد PRX، و آخرین خریدهای آن‌ها', '', 'Finance Hub (اختیاری):', '/hub [buy|sell] [فیلتر] [صفحه] — سیگنال‌های Hub', '/market — وضعیت بازار', '/opportunities [نماد] [صفحه] — میز اقدام: فهرست سخت‌گیرانه (همان فهرست اپ، به ترتیب رتبه)', '/trades [نماد] [صفحه] — میز اقدام: معامله‌های صف خرید', '/desk نماد — جزئیات، دلیل، تأیید/ابطال و ریسک‌های یک مورد میز اقدام', '/find متن — جستجوی نماد/نام در همهٔ دارایی‌ها', '/menu — نمایش دکمه‌های منو', '/issued — سیگنال‌های صادرشده و وضعیت آن‌ها', '/asset نماد — جزئیات یک دارایی', '/near [فیلتر] [صفحه] — نزدیک به فرصت (تأییدنشده)', '/status — وضعیت داده/مدل/ربات', '/settings — تنظیم نوع اعلان‌ها', '/notify نوع on|off  (' + Object.keys(TYPES).join(' ، ') + ')', '/watch نماد · /unwatch نماد · /watchlist'].join('\n');
 async function onMessage(cfg, st, S, msg) {
   const id = msg.chat.id, text = (msg.text || '').trim(); if (!text.startsWith('/')) return null;
   const [cmd0, ...args] = text.split(/\s+/), cmd = cmd0.split('@')[0].toLowerCase();
@@ -110,6 +110,7 @@ async function onMessage(cfg, st, S, msg) {
     case '/find': return M.find(S, args);
     case '/menu': return HELP;
     case '/signals': return AL.signals(S.altis || {}, args, Date.now());
+    case '/medium': return require('./medium').full((S.altis || {}).F, args, Date.now());
     case '/fc': case '/forecast': return AL.fc(S.altis || {}, args);
     case '/queue': return AL.queue(S.altis || {}, args);
     case '/index': return AL.index(S.altis || {});

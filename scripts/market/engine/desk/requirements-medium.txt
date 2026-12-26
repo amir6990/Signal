@@ -1,0 +1,2 @@
+# the weekly medium-term list only (medlist.py); pinned so the model it fits is the one that was tested (docs/MEDIUM_TERM.md)
+scikit-learn==1.10.0

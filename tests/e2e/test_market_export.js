@@ -86,7 +86,7 @@ async function read(file) { const wb = new ExcelJS.Workbook(); await wb.xlsx.loa
       ws.eachRow((r, i) => r.eachCell((c) => {
         const v = c.value, t = v && typeof v === 'object' ? v.text : v;
         if (typeof t === 'string' && (/undefined|NaN|\[object|<\/?[a-z]/.test(t))) bad = bad || ws.name + ' ' + c.address + ' ' + t.slice(0, 60);
-        if (i > 1 && typeof t === 'number' && /%/.test(c.numFmt || '') && /افق|قیمت|تعداد|ریال|روز مانده|حجم$/.test(String(ws.getRow(1).getCell(c.col).value))) bad = bad || ws.name + ' ' + c.address + ' shown as a percent';
+        if (i > 1 && typeof t === 'number' && /%/.test(c.numFmt || '') && /افق|قیمت|تعداد|ریال|روز مانده|حجم$/.test(String(ws.getRow(1).getCell(c.col).value)) && !/÷/.test(String(ws.getRow(1).getCell(c.col).value))) bad = bad || ws.name + ' ' + c.address + ' shown as a percent';
         if (i > 1 && typeof t === 'string' && /^[−+-]?[\d۰-۹][\d۰-۹٬,٫.]*٪?$/.test(t.trim()) && t.trim().length > 1 && !/ثبت|تاریخ|سررسید|هدف/.test(String(ws.getRow(1).getCell(c.col).value)) && !/ثبت/.test(String(r.getCell(1).value))) bad = bad || ws.name + ' ' + c.address + ' number as text ' + t;
       }));
     });
