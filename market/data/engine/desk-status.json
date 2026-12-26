@@ -1,19 +1,19 @@
 {
  "version": 1,
- "at": "2026-12-25T13:05:40.739Z",
- "ok": false,
+ "at": "2026-12-25T20:09:18.209Z",
+ "ok": true,
  "deskAsOf": "2026-12-21",
- "run": "https://github.com/amir6990/Signal/actions/runs/51788791067",
+ "run": "https://github.com/amir6990/Signal/actions/runs/51840538419",
  "checks": [
   {
    "ok": false,
-   "code": "missing-session",
-   "why": "TSETMC reports session 20261222 but no rows after 20261221 arrived"
+   "code": "no-new-session",
+   "why": "TSETMC lists 20261222 as its session but nothing traded that day (market closed); the desk from 20261221 stays current"
   }
  ],
  "source": "altis-relay",
  "relayReadAt": "2026-12-25T12:10:35.543Z",
- "code": "missing-session",
- "why": "TSETMC reports session 20261222 but no rows after 20261221 arrived",
- "fa": "میز اقدام امروز منتشر نشد: جلسهٔ تازه اعلام شد ولی قیمت‌هایش نرسید. میز قبلی (2026-12-21) سر جایش است. دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند."
+ "code": "no-new-session",
+ "why": "TSETMC lists 20261222 as its session but nothing traded that day (market closed); the desk from 20261221 stays current",
+ "fa": "جلسهٔ تازه‌ای نبود: TSETMC روز ۱۴۰۵/۱۰/۰۱ را بدون معامله (بازار بسته) نشان می‌دهد. میز ۱۴۰۵/۰۹/۳۰ همچنان جدیدترین است."
 }

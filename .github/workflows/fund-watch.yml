@@ -1,0 +1,34 @@
+# Fund watch with the PC off: started by the phone after it sent the shareholder lists (market/phonecore.js); scripts/market/fundwatch-in.mjs
+# compares them with the published holdings and writes hub/data/fundwatch.json, which Altis shows and the Telegram bot announces.
+name: fund-watch
+on:
+  workflow_dispatch:
+    inputs:
+      via: { description: 'who started it', required: false, default: 'manual', type: string }
+permissions:
+  contents: write
+concurrency:
+  group: fund-watch
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: compare the phone's shareholder lists with the published holdings and publish (hub/data/fundwatch.json only)
+        run: |
+          BR=claude/iran-stock-signals-excel-guqwon
+          F=$(node scripts/market/engine/desk/relay-branch.mjs get /tmp/funds funds); [ -n "$F" ] || { echo "no file from the phone"; exit 0; }
+          set +e; node scripts/market/fundwatch-in.mjs "$F"; rc=$?; set -e
+          if [ "$rc" = 3 ]; then exit 0; fi; [ "$rc" = 0 ] || exit "$rc"
+          git add hub/data/fundwatch.json; if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git config user.name "fund-watch"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: fund watch (phone) [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q origin HEAD:"$BR" && exit 0 || sleep 5; done
+          echo "::warning::the fund watch was not published"

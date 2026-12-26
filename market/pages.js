@@ -22,9 +22,9 @@
   function lsSet(k, v) { try { localStorage.setItem('mk.' + k, JSON.stringify(v)); } catch (e) {} }
 
   /* ---------- data ---------- */
-  function all() {
-    if (A) return Promise.resolve(A);
-    if (!Aload) Aload = M.get('all.json').then(function (j) {
+  function all(again) {
+    if (A && !again) return Promise.resolve(A);
+    if (!Aload || again) Aload = M.get('all.json').then(function (j) {
       var k = j.k; j.rows = j.r.map(function (x) { var o = {}; for (var i = 0; i < k.length; i++) o[k[i]] = x[i]; return o; });
       j.by = {}; j.bySym = {}; j.rows.forEach(function (r) { j.by[r.ins] = r; j.bySym[r.s] = r; });
       j.inds = Array.from(new Set(j.rows.map(function (r) { return r.ind; }))).sort(function (a, c) { return a.localeCompare(c, 'fa'); });
@@ -32,7 +32,8 @@
     }).catch(function (e) { Aload = null; throw e; });
     return Aload;
   }
-  function reloadAll() { Aload = null; var old = A; return all().catch(function () { A = old; return old; }); }
+  // reads the file again; the rows on screen stay until the new ones are here (until 2026-12-25 this returned the old rows unread)
+  function reloadAll() { return all(true).catch(function () { return A; }); }
   function tse(p, ms) {
     var ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(function () { ctl.abort(); }, ms || 20000);
     return fetch(TSE + p, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
@@ -548,5 +549,5 @@
   }
 
   var TAAPI = { tse: tse, rows: function () { return A.rows; }, by: function (i) { return A.by[i]; }, bySym: function (x) { return A.bySym[x]; }, asOf: function () { return A && A.asOf; }, datalist: datalist };
-  window.MarketPages = { render: render, xl: xl };
+  window.MarketPages = { render: render, xl: xl, fresh: function () { return A ? reloadAll() : Promise.resolve(); } };
 })();

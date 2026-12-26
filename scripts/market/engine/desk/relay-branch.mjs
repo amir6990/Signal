@@ -4,12 +4,14 @@
 // file is ever on it and its commits start nothing.
 // Usage (GH_TOKEN and GITHUB_REPOSITORY from the job):
 //   node relay-branch.mjs setup <codes.json>   create the branch if missing; write codes.json there when it changed
-//   node relay-branch.mjs get <dir>            download the newest relay/relay-*.json.gz into <dir>; print its path ('' if none)
+//   node relay-branch.mjs get <dir> [kind]     download the newest relay/<kind>-*.json.gz (default kind: relay) into <dir>; print its path ('' if none)
 // Never fails the job: every problem is printed and the exit code is 0.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 
 export const BRANCH = 'altis-relay-data';
-const NAME = /^relay-\d{8}-\d{8}T\d{6}\.json\.gz$/;
+const NAME = (kind) => new RegExp('^' + kind + '-\\d{8}-\\d{8}T\\d{6}\\.json\\.gz$');
+// relay = a full read, relayw = the quick read a phone sends (market/phonecore.js), funds = shareholder lists for the fund watch
+export const KINDS = ['relay', 'relayw', 'funds'];
 
 export function api(fetchFn, repo, token) {
   const base = 'https://api.github.com/repos/' + repo + '/';
@@ -50,11 +52,11 @@ export async function setup(gh, codesText) {
 }
 
 // → path of the downloaded file, or ''
-export async function getNewest(gh, dir) {
+export async function getNewest(gh, dir, kind = 'relay') {
   const r = await gh('GET', 'contents/relay?ref=' + BRANCH);
   if (r.status === 404) return '';
   if (!r.ok) throw new Error('relay/ HTTP ' + r.status);
-  const files = (await r.json()).filter((f) => f && f.type === 'file' && NAME.test(f.name)).sort((a, b) => (a.name < b.name ? 1 : -1));
+  const files = (await r.json()).filter((f) => f && f.type === 'file' && NAME(kind).test(f.name)).sort((a, b) => (a.name < b.name ? 1 : -1));
   if (!files.length) return '';
   const f = files[0];
   const raw = await gh('GET', 'contents/relay/' + f.name + '?ref=' + BRANCH, null, 'application/vnd.github.raw+json');
@@ -66,11 +68,11 @@ export async function getNewest(gh, dir) {
 }
 
 async function main() {
-  const [, , mode, arg] = process.argv;
+  const [, , mode, arg, kind] = process.argv;
   const gh = api(fetch, process.env.GITHUB_REPOSITORY || 'amir6990/Signal', process.env.GH_TOKEN || '');
   try {
     if (mode === 'setup') console.error('altis-relay-data: ' + await setup(gh, fs.readFileSync(arg, 'utf8')));
-    else if (mode === 'get') { const f = await getNewest(gh, arg); console.error(f ? 'from the Altis page: ' + path.basename(f) : 'no file from the Altis page'); process.stdout.write(f); }
+    else if (mode === 'get') { const f = await getNewest(gh, arg, KINDS.includes(kind) ? kind : 'relay'); console.error(f ? 'from the Altis page: ' + path.basename(f) : 'no file from the Altis page'); process.stdout.write(f); }
     else console.error('usage: relay-branch.mjs setup <codes.json> | get <dir>');
   } catch (e) { console.error('altis-relay-data: ' + (e && e.message || e)); }
 }

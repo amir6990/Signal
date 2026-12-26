@@ -37,9 +37,13 @@ jobs:
             mkdir -p /tmp/relay
             gh release download altis-relay -p 'relay-*.json.gz' -D /tmp/relay 2>/dev/null || true
             node scripts/market/engine/desk/relay-branch.mjs get /tmp/relay > /dev/null || true
-            R=$(ls /tmp/relay/relay-*.json.gz 2>/dev/null | sort | tail -1)
+            # a phone's quick read (relayw-) carries the option watch too; its underlyings' past closes come from the engine's panel (hist.json.gz)
+            node scripts/market/engine/desk/relay-branch.mjs get /tmp/relay relayw > /dev/null || true
+            gh release download market-state -p hist.json.gz -D /tmp/relay 2>/dev/null || true
+            # the newest session first; for the same session the full read before the quick one
+            R=$(ls /tmp/relay/relay-*.json.gz /tmp/relay/relayw-*.json.gz 2>/dev/null | sed -E 's#^(.*/)(relayw?)-([0-9]{8})-(.*)$#\3 \2 \4 &#' | sort -k1,1 -k2,2r -k3,3 | tail -1 | awk '{print $NF}')
             if [ -z "$R" ]; then echo "::notice::no Altis relay file yet; nothing recorded"; exit 0; fi
-            node scripts/market/optfeat.mjs --bundle "$R" || { echo "::notice::the relay file carries no option read; nothing recorded"; exit 0; }
+            node scripts/market/optfeat.mjs --bundle "$R" --hist /tmp/relay/hist.json.gz || { echo "::notice::the relay file carries no option read; nothing recorded"; exit 0; }
           fi
           git add market/data/optfeat.json market/data/optledger.json
           if git diff --cached --quiet; then echo "unchanged"; exit 0; fi

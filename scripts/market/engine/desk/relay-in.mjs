@@ -3,7 +3,8 @@
 // desktop app (market-desktop/relay.js) reads the same TSETMC lists as fetch-recent.mjs there and uploads them as
 // relay-<session>-<time>.json.gz to the release "altis-relay".
 // Since 2026-12-17 the same goes for a session read from BrsApi by brs-in.mjs (by: 'brsapi'), which is tried after the relay.
-// Usage: node relay-in.mjs <state.json> <rec dir with fetch-recent's output> [relay.json.gz] [brsapi.json.gz]
+// Since 2026-12-25 a phone also sends a quick read (relayw-<session>-<time>.json.gz, kind 'watch': the market watch without daily lists).
+// Usage: node relay-in.mjs <state.json> <rec dir with fetch-recent's output> [relay.json.gz] [relayw.json.gz] [brsapi.json.gz]
 // The first file that is usable is used.
 // The direct read always wins. The relay file is used only when the direct read failed (no market overview, a stop other than
 // "no session after the panel", or more than 5% of the names failed) AND the relay holds a closed session after the panel's last
@@ -46,7 +47,12 @@ export function relayUsable(b, panelLast, nowMs) {
  * check.py then applies every check (coverage, session date, unchanged history) exactly as to a direct read. */
 const TEHRAN_MIN = 210, CLOSED = 13 * 60, AGREE = 0.9;
 const tehran = (ms) => { const d = new Date(ms + TEHRAN_MIN * 60e3); return { ymd: d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
-export function watchRows(bundle, codes) {
+/* The quick read a phone sends (kind: 'watch', market/phonecore.js, 2026-12-25) has no daily lists. Its rows are the market watch, plus one
+ * row for each followed name the watch leaves out (px; those that had not traded are listed in idle),
+ * and the test that it continues the stored history is made against the panel itself (`close`, the panel's closes of its last session,
+ * from state.py): yesterday's close in the watch must equal the panel's last close for at least 90% of the names that can be compared.
+ * A session missing in between fails that test (most prices moved on the missing day), so the panel is never extended across a hole. */
+export function watchRows(bundle, codes, close) {
   const L = bundle && bundle.live, s = Number(bundle && bundle.session);
   if (!L || !L.mw) return { rows: {}, why: 'no market watch in the relay file' };
   const ovd = Number(L.o1 && L.o1.marketOverview && L.o1.marketOverview.marketActivityDEven);
@@ -55,18 +61,18 @@ export function watchRows(bundle, codes) {
   if (!(t.ymd > s || (t.ymd === s && t.min >= CLOSED))) return { rows: {}, why: 'the market watch was read before the session closed' };
   const ix = Object.fromEntries(MWK.map((k, i) => [k, i])), mw = new Map();
   for (const r of watch(L.mw)) mw.set(String(r[ix.ins]), r);
-  let cmp = 0, agree = 0; const rows = {};
+  let cmp = 0, agree = 0; const rows = {}, quick = bundle.kind === 'watch';
   for (const code of codes) {
     const m = mw.get(String(code)); if (!m) continue;
     const old = ((bundle.px || {})[code] || []).filter((r) => Array.isArray(r) && r[0] < s).sort((a, b) => a[0] - b[0]);
-    const prev = old[old.length - 1];
-    if (prev && prev[4] > 0 && m[ix.yclose] > 0) { cmp++; if (Math.abs(m[ix.yclose] / prev[4] - 1) <= 0.001) agree++; }
+    const prev = quick ? (close && close[code] > 0 ? [0, 0, 0, 0, close[code]] : null) : old[old.length - 1];
+    if (prev && prev[4] > 0 && m[ix.yclose] > 0) { cmp++; if (Math.abs(m[ix.yclose] / prev[4] - 1) <= (quick ? 0.005 : 0.001)) agree++; }
     const has = ((bundle.px || {})[code] || []).some((r) => r[0] === s);
     if (has || !(m[ix.trades] > 0 && m[ix.close] > 0 && m[ix.high] > 0 && m[ix.yclose] > 0)) continue;
     rows[code] = [s, m[ix.open], m[ix.high], m[ix.low], m[ix.close], m[ix.last], m[ix.yclose], m[ix.vol], m[ix.val], m[ix.trades]];
   }
-  if (cmp < Math.min(50, Math.ceil(codes.length / 2)) || agree < AGREE * cmp) return { rows: {}, why: 'the market watch does not continue the daily lists (' + agree + ' of ' + cmp + ' yesterday closes agree)', cmp, agree };
-  return { rows, why: null, cmp, agree };
+  if (cmp < Math.min(50, Math.ceil(codes.length / 2)) || agree < AGREE * cmp) return { rows: {}, why: 'the market watch does not continue the daily lists (' + agree + ' of ' + cmp + ' yesterday closes agree)' + (quick ? '; a session is missing in between' : ''), cmp, agree };
+  return { rows, why: null, cmp, agree, listed: mw };
 }
 
 const goodRow = (r, s) => Array.isArray(r) && r.length === 10 && r.every((x) => typeof x === 'number' && Number.isFinite(x)) && r[0] > 19000000 && r[0] <= s && r[4] > 0 && r[2] > 0;
@@ -78,12 +84,17 @@ export function ingest(st, recDir, bundle, asset, nowMs = Date.now()) {
   if (!bundle) return { used: false, why: 'no Altis relay file' };
   const bad = relayUsable(bundle, st.last, nowMs);
   if (bad) return { used: false, why: bad };
-  const s = Number(bundle.session), px = path.join(recDir, 'px');
+  const s = Number(bundle.session), px = path.join(recDir, 'px'), quick = bundle.kind === 'watch';
+  const W = watchRows(bundle, st.codes, st.close);
+  // a quick read is all or nothing: without usable watch rows there is nothing in it (the next file, or a full read, brings the session)
+  if (quick && (W.why || !Object.keys(W.rows).length)) return { used: false, why: 'quick read not used: ' + (W.why || 'no name traded') };
   fs.rmSync(px, { recursive: true, force: true }); fs.mkdirSync(px, { recursive: true });
-  const fail = {}, latest = {}, keep = {}; let ok = 0;
-  const W = watchRows(bundle, st.codes);
+  const fail = {}, latest = {}, keep = {}, idle = new Set((bundle.idle || []).map(String)); let ok = 0;
   for (const code of st.codes) {
     const rows = ((bundle.px || {})[code] || []).concat(W.rows[code] ? [W.rows[code]] : []).filter((r) => goodRow(r, s)).sort((a, b) => a[0] - b[0]);
+    // in a quick read a name that is in the watch without a trade, or that was asked for on its own and had not traded (idle), was read:
+    // it has no row because it did not trade that day
+    if (!rows.length && quick && (W.listed.has(String(code)) || idle.has(String(code)))) { ok++; continue; }
     if (!rows.length) { fail[code] = (bundle.fail && bundle.fail[code]) ? 'relay: ' + String(bundle.fail[code]).slice(0, 100) : 'not in the Altis relay'; continue; }
     keep[code] = rows;
     const d = rows[rows.length - 1][0]; latest[d] = (latest[d] || 0) + 1; ok++;
@@ -118,7 +129,9 @@ export function ingest(st, recDir, bundle, asset, nowMs = Date.now()) {
 async function main() {
   const [, , STATE, REC, ...FILES] = process.argv;
   const st = JSON.parse(fs.readFileSync(STATE, 'utf8'));
-  const files = FILES.filter((f) => f && fs.existsSync(f)); let r = null;
+  // the file with the newest session first; for the same session a full read (daily lists) before a quick one; a BrsApi file stays last
+  const key = (f) => { const m = /^(relayw?)-(\d{8})-(\S+)\.json\.gz$/.exec(path.basename(f)); return m ? m[2] + (m[1] === 'relay' ? '1' : '0') + m[3] : ''; };
+  const files = FILES.filter((f) => f && fs.existsSync(f)).sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0)); let r = null;
   if (!files.length) files.push('');
   for (const FILE of files) {
     let b = null; if (FILE) { try { b = JSON.parse(zlib.gunzipSync(fs.readFileSync(FILE))); } catch (e) { console.log(path.basename(FILE), 'unreadable:', e.message); } }
