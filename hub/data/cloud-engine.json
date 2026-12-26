@@ -1,8 +1,8 @@
 {
- "at": "2026-12-26T12:37:31.016Z",
+ "at": "2026-12-26T16:37:42.010Z",
  "update": {
   "why": "done",
-  "ms": 884974
+  "ms": 869678
  },
  "engine": {
   "ok": true,
@@ -10,7 +10,7 @@
  },
  "ammim": {
   "ok": true,
-  "at": 1798288619329,
+  "at": 1798303030999,
   "n": 738,
   "r": "done"
  },
@@ -18,16 +18,16 @@
   "hub.sigoptions.v1",
   "hub.sigtemporal.v1",
   "hub.longview.v1",
+  "hub.news.v1",
   "hub.sig-gold.v1",
   "hub.sig-fx.v1",
   "hub.sigglobal.v1",
-  "hub.news.v1",
+  "hub.modellab.v1",
   "hub.central.v1",
   "hub.learn.v1",
   "hub.missed.v1",
   "hub.scorecard.v1",
   "hub.tradedesk.v1",
-  "hub.modellab.v1",
   "hub.actiondesk.v1",
   "hub.research.v1",
   "hub.codal.v1",
