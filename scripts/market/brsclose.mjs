@@ -59,7 +59,8 @@ async function main() {
         if (s.desk < tehran(now).ymd) try { const tx = await C.get('Index.php', { type: 1 }), j = parseIndexRaw(tx), st = String(j.state || ''); s.ix = { date: parseIndex(tx).date, open: /باز/.test(st) && !/بسته/.test(st) }; } catch (e) { s.fault = e.fault || 'shape'; say((FAULT[s.fault] || '') + ' - ' + C.hide(e)); }
       }
       d = decide(s); say(d.do + ': ' + d.why);
-      if (!once && (d.do === 'engine' || d.do === 'options')) { const w = d.do === 'engine' ? 'market-engine.yml' : 'opt-features.yml'; await api('POST', 'actions/workflows/' + w + '/dispatches', { ref: BR }); say('started ' + w); }
+      // via market-chain: the session's option board is there, so opt-features.yml does not wait for TSETMC
+      if (!once && (d.do === 'engine' || d.do === 'options')) { const w = d.do === 'engine' ? 'market-engine.yml' : 'opt-features.yml'; await api('POST', 'actions/workflows/' + w + '/dispatches', Object.assign({ ref: BR }, d.do === 'options' ? { inputs: { via: 'market-chain' } } : {})); say('started ' + w); }
     } catch (e) { say('look failed: ' + C.hide(e)); if (tehran(Date.now()).min >= END + 60) return; }
     if (once || d.do === 'end') return; await new Promise((r) => setTimeout(r, d.ask));
   }
