@@ -526,5 +526,5 @@ window.CI = (function () {
     ['سرمایهٔ مجاز', 'حکمی در قانون فعلی پیدا نشد. اگر طرح یا لایحه‌ای در این باره در جریان باشد، بررسی نشد.']
   ];
 
-  return { ABBR, TYPES, BS, STEPS, R, FAM, RULES, GLOSS, SOURCES, UNV, updated: '۱۴۰۵/۰۹/۳۰' };
+  return { ABBR, TYPES, BS, STEPS, R, FAM, RULES, GLOSS, SOURCES, UNV, updated: '۱۴۰۵/۰۹/۳۰', updatedG: '2026-12-21' };
 })();

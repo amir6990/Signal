@@ -1,6 +1,7 @@
 /* نقشهٔ افزایش سرمایه — رابط کاربری */
 {
-  const C = window.CI, K = window.CALC, L = window.LOGIC, F = window.FX;
+  const C = window.CI, K = window.CALC, L = window.LOGIC, F = window.FX, LV = window.CILIVE;
+  window.CI_VERSION = 'ci-v4';
   const $ = s => document.querySelector(s);
   const app = $('#app');
   const RBY = Object.fromEntries(C.R.map(r => [r.id, r]));
@@ -64,6 +65,65 @@
       `<a href="#more" ${moreOn ? 'aria-current="page"' : ''}>${ico('more')}<span>بیشتر</span></a>`;
     $('#types').innerHTML = C.TYPES.map(t => `<button type="button" data-type="${t.id}" aria-pressed="${S.type === t.id}" title="${esc(t.name + '؛ ' + t.hint)}">${esc(t.short)}</button>`).join('');
     $('#foot').innerHTML = `اختصارها: ${C.ABBR.map(a => `<b>${a[0]}</b> ${esc(a[1])}`).join(' · ')}`;
+  }
+
+  /* ---------- دادهٔ روز ---------- */
+  const LIVE = { busy: false, res: null, q: '', tried: false, names: [] };
+  const old = '<span class="unv">قدیمی</span>';
+  function liveOut() {
+    const r = LIVE.res;
+    if (LIVE.busy) return '<p class="mut" style="margin:8px 0 0">در حال خواندن…</p>';
+    if (!r) return '';
+    if (r.error && !r.saved) return `<p style="margin:8px 0 0;color:var(--neg)">${esc(r.error)}</p>` + diagBox(r);
+    const kv = (n, x, fmt) => x ? `<div class="kv"><span>${n}${x.old ? old : ''}</span><b>${fmt(x.v)}</b></div><p class="src" style="margin:0 0 6px">${esc(x.src)}</p>` : '';
+    let h = '';
+    if (r.price) {
+      h += `<p style="margin:10px 0 4px"><b>${esc(r.sym)}</b> <span class="mut small">${esc(r.name || '')}</span></p>`;
+      h += kv('قیمت پایانی', r.price, v => rial(v));
+      h += kv('تعداد سهام', r.shares, v => fa(v) + ' سهم') ;
+      h += r.avg ? kv('میانگین قیمت سه‌ماهه', r.avg, v => rial(Math.round(v))) : '<p class="src" style="margin:0 0 6px">میانگین سه‌ماهه فقط وقتی TSETMC مستقیم جواب بدهد خوانده می‌شود.</p>';
+      if (r.price.old) h += '<p class="small" style="margin:4px 0">TSETMC مستقیم جواب نداد؛ این عددها از آخرین فایل منتشرشده است و ممکن است قیمت امروز نباشد.</p>';
+      h += `<div class="chips" style="margin-top:8px"><button type="button" class="btn pri" data-live="use">استفاده در ماشین‌حساب</button></div>`;
+    } else if (r.saved) {
+      const v = r.saved;
+      h += `<p class="small" style="margin:10px 0 4px">هیچ منبعی جواب نداد. آخرین دادهٔ ذخیره‌شده روی این دستگاه، خوانده‌شده در ${esc(v.at)}:</p>`;
+      h += kv('قیمت پایانی', Object.assign({}, v.price, { old: true }), x => rial(x));
+      h += kv('تعداد سهام', v.shares && Object.assign({}, v.shares, { old: true }), x => fa(x) + ' سهم');
+    }
+    const L = r.letters || (r.saved && r.saved.letters) || [];
+    h += `<h4 style="margin:12px 0 4px">اطلاعیه‌های افزایش سرمایه در کدال</h4>` + (L.length
+      ? `<ul class="letters">${L.map(x => `<li><span class="src">${esc(x.t)}</span> ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)} <span class="src">(${esc(x.src || '')})</span></li>`).join('')}</ul>`
+      : '<p class="src" style="margin:0">در اطلاعیه‌هایی که خوانده شد، اطلاعیهٔ افزایش سرمایه‌ای نبود.</p>');
+    return h + diagBox(r);
+  }
+  const diagBox = r => `<div class="diag"><p class="src" style="margin:0">اگر داده نیامد، این خط را کپی کنید و بفرستید:</p><code id="ldiag">${esc(r.diagLine || '')}</code><button type="button" class="btn" data-live="copy">کپی نتیجهٔ آزمون</button></div>`;
+  function liveCard() {
+    const q = LIVE.q || (LV && LV.store.get().sym) || '';
+    return `<div class="card live" id="live"><h3>دادهٔ روز یک نماد</h3>
+      <p class="small mut" style="margin:0 0 8px">قیمت، تعداد سهام، میانگین سه‌ماهه و اطلاعیه‌های افزایش سرمایه را می‌خواند. اول از TSETMC مستقیم، که معمولاً فقط از اینترنت داخل ایران باز است؛ اگر نشد، از فایلی که آلتیس روی همین سایت منتشر می‌کند، با تاریخ همان فایل.</p>
+      <div class="lrow"><input id="lsym" list="lsyms" type="search" placeholder="نماد، مثلاً فولاد" autocomplete="off" value="${esc(q)}" aria-label="نماد"><button type="button" class="btn" data-live="go">خواندن</button></div>
+      <datalist id="lsyms">${LIVE.names.map(n => `<option value="${esc(n.s)}">${esc(n.n || '')}</option>`).join('')}</datalist>
+      <div id="lout">${liveOut()}</div></div>`;
+  }
+  function liveDraw() { const o = $('#lout'); if (o) o.innerHTML = liveOut(); }
+  function liveGo(sym) {
+    if (!LV || !sym || LIVE.busy) return;
+    LIVE.q = sym; LIVE.busy = true; LIVE.tried = true; liveDraw();
+    LV.symbol(sym).then(r => { LIVE.res = r; }, () => { LIVE.res = { sym, error: 'خواندن داده ممکن نشد.', diag: {}, diagLine: '' }; })
+      .finally(() => { LIVE.busy = false; liveDraw(); });
+  }
+  function liveNames() {
+    if (!LV) return;
+    LV.index().then(i => i.rows, () => LV.savedNames()).then(rows => {
+      LIVE.names = rows; const d = $('#lsyms'); if (d) d.innerHTML = rows.map(n => `<option value="${esc(n.s)}">${esc(n.n || '')}</option>`).join('');
+    });
+  }
+  function liveUse() {
+    const r = LIVE.res; if (!r || !r.price) return;
+    const c = S.c; c.P = r.price.v;
+    if (r.shares) { c.N = Math.round(r.shares.v / 1e4) / 100; c.wE = Math.round(r.shares.v * r.price.v / 1e9); }
+    if (r.avg) c.avg = Math.round(r.avg.v);
+    commit(true);
   }
 
   /* ---------- خروجی اکسل ---------- */
@@ -438,6 +498,7 @@
       : 'فرمول: قیمت تئوریک = (قیمت پیش از افزایش + نسبت نقدی × قیمت پذیره‌نویسی) ÷ (۱ + نسبت نقدی + نسبت جایزه). این محاسبهٔ ریاضی است و جایگزین قاعدهٔ رسمی تعدیل قیمت در بورس نیست.';
     return `<h1>ماشین‌حساب اثر افزایش سرمایه</h1>
       <p class="lead">ببینید قیمت سهم پس از افزایش سرمایه به کجا می‌رسد، ارزش دارایی و درصد مالکیت شما چه می‌شود و WACC شرکت چه تغییری می‌کند.</p>
+      ${liveCard()}
       <div class="chips" role="group" aria-label="نوع محاسبه" style="margin-bottom:14px">${modes.map(([k, n]) => `<button type="button" class="chip" data-cmode="${k}" aria-pressed="${S.cmode === k}">${n}</button>`).join('')}</div>
       <div class="calc">
         <form class="card" id="cform" novalidate>${FIELDS[S.cmode].map(([k, n, h]) => `<div class="fld"><label for="c_${k}">${n}</label><input id="c_${k}" name="${k}" inputmode="decimal" value="${esc(S.c[k])}">${h ? `<small>${h}</small>` : ''}</div>`).join('')}
@@ -458,11 +519,18 @@
   function src() {
     return `<h1>منابع و موارد تأییدنشده</h1>
       <p class="lead">همهٔ قواعد این اپ از متن قانون و مقررات رسمی گرفته شده است. هر جا متن رسمی دیده نشد، در فهرست «موارد تأییدنشده» آمده است.</p>
+      ${regNote()}
       <section class="sec"><h2>اختصارها</h2><div class="card"><ul>${C.ABBR.map(a => `<li><b>${a[0]}</b> ${esc(a[1])}</li>`).join('')}</ul></div></section>
       <section class="sec"><h2>صفحه‌هایی که خوانده شد</h2><div class="grid g2">${C.SOURCES.map(s => `<div class="card"><a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.n)}</b></a><p class="small mut" style="margin:4px 0 0">${esc(s.s)}</p></div>`).join('')}</div></section>
       <section class="sec"><h2>موارد تأییدنشده</h2><p class="mut">پیش از استفاده در پرونده، این موارد را با متن رسمی در پایگاه قوانین و مقررات سازمان بورس تطبیق دهید.</p>
       <div class="grid g2">${C.UNV.map(u => `<div class="card"><h3>${esc(u[0])}</h3><p class="small mut" style="margin:0">${esc(u[1])}</p></div>`).join('')}</div></section>
       <p class="src sec">این راهنما آموزشی است و جای مشاورهٔ حقوقی، نظر بازرس و متن رسمی مقررات را نمی‌گیرد. به‌روزشده تا ${C.updated}.</p>`;
+  }
+
+  /* متن مقررات خودکار عوض نمی‌شود؛ فقط اگر از آخرین بررسی زمان زیادی گذشته باشد، هشدار می‌دهد */
+  function regNote() {
+    const days = C.updatedG ? Math.floor((Date.now() - new Date(C.updatedG + 'T00:00:00Z').getTime()) / 864e5) : 0;
+    return `<div class="card"><p style="margin:0">قوانین و مقررات این اپ تا ${C.updated} بررسی شده است و متن آن‌ها خودکار عوض نمی‌شود.${days > 90 ? ` <b>از آن تاریخ ${fa(days)} روز گذشته و ممکن است مقرراتی تغییر کرده باشد؛ پیش از تصمیم، متن رسمی را ببینید.</b>` : ''}</p></div>`;
   }
 
   function more() {
@@ -480,6 +548,7 @@
     const p = PAGES.find(x => x.h === h); const r = h.startsWith('r-') && RBY[h.slice(2)];
     document.title = (r ? r.name : p ? p.n : 'خلاصه') + ' · نقشهٔ افزایش سرمایه';
     if (!keepScroll) window.scrollTo(0, 0);
+    if (h === 'calc' && LV) { liveNames(); const q = LIVE.q || LV.store.get().sym; if (q && !LIVE.tried) liveGo(q); }
     if (app.querySelector('[data-xl]') && window.CIXL) { const go = () => window.CIXL.lib().catch(() => { }); window.requestIdleCallback ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 800); }
   }
 
@@ -489,6 +558,12 @@
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
     if (d.xl) { if (!t.disabled && window.CIXL) window.CIXL.run(t, { C, F, K, S }); return; }
+    if (d.live) {
+      if (d.live === 'go') liveGo(($('#lsym') || {}).value || '');
+      else if (d.live === 'use') liveUse();
+      else if (d.live === 'copy') { const x = ($('#ldiag') || {}).textContent || ''; (navigator.clipboard ? navigator.clipboard.writeText(x) : Promise.reject()).then(() => { t.textContent = 'کپی شد'; }, () => { t.textContent = 'کپی نشد؛ خط را با دست انتخاب کنید'; }); }
+      return;
+    }
     if (d.type) { S.type = d.type; if (S.type !== 'private') delete S.ans.noncash; commit(true); }
     else if (d.bs) { S.bsr = d.bs; save(); snap(); $('#bsw').outerHTML = bsWidget(S.bsr); }
     else if (d.q) { if (d.v === 'u') delete S.ans[d.q]; else S.ans[d.q] = d.v; commit(true); }
@@ -499,6 +574,7 @@
   });
   document.addEventListener('input', e => {
     const t = e.target;
+    if (t.id === 'lsym') { LIVE.q = t.value; return; }
     if (t.id === 'gq') { S.q = t.value; save(); snap(); const q = t.value.trim(); $('#gl').innerHTML = C.GLOSS.filter(g => !q || g[0].includes(q) || g[1].includes(q)).map(g => `<div><dt>${esc(g[0])}</dt><dd>${esc(g[1])}</dd></div>`).join('') || '<p class="mut">چیزی پیدا نشد.</p>'; }
     else if (t.closest('#cform')) {
       const raw = t.value.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g, '').replace('٫', '.');
@@ -507,6 +583,7 @@
     }
   });
   document.addEventListener('submit', e => e.preventDefault());
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'lsym') { e.preventDefault(); liveGo(e.target.value); } });
   window.addEventListener('hashchange', () => render(false));
 
   function commit(keep) { save(); snap(); render(keep); }
