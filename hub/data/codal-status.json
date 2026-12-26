@@ -1,20 +1,20 @@
 {
  "version": 1,
  "by": "app",
- "at": "2026-12-26T08:34:26.922Z",
- "app": "1.0.52",
+ "at": "2026-12-26T09:57:57.187Z",
+ "app": "1.0.55",
  "reach": "no",
- "why": "کدال جواب نداد (اینترنت قطع است یا IP ایران نیست، مثلاً فیلترشکن روشن است): This operation was aborted",
+ "why": "کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429). مشکل از اینترنت یا فیلترشکن نیست؛ برنامه صبر می‌کند و بعد خودش دوباره می‌خواند.",
  "lastOk": "2026-12-26T08:23:33.456Z",
- "lastTry": "2026-12-26T08:34:01.865Z",
+ "lastTry": "2026-12-26T09:57:57.166Z",
  "codalAt": "2026-12-26T08:23:33.454Z",
- "codalPublishedAt": "2026-12-26T07:50:48.141Z",
+ "codalPublishedAt": "2026-12-26T09:57:15.630Z",
  "symbols": 193,
  "letters": 2311,
  "withEps": 181,
  "newestLetter": "1405/10/05 11:23:16",
  "readTotal": 298,
- "next": "2026-12-26T08:49:26.922Z",
+ "next": "2026-12-26T10:27:17.674Z",
  "publishWhy": null,
  "coverage": {
   "universe": 799,
@@ -28,10 +28,12 @@
  },
  "pace": {
   "perHour": 45,
-  "lastHour": 24,
-  "blocks24h": 0,
-  "lastBlock": null,
-  "kind": null,
+  "lastHour": 3,
+  "blocks24h": 1,
+  "lastBlock": "2026-12-26T09:57:17.674Z",
+  "kind": "HTTP 429",
   "retryAfterSec": null
- }
+ },
+ "journal": [],
+ "holdUntil": "2026-12-26T10:27:17.674Z"
 }
