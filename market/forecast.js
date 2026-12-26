@@ -35,6 +35,37 @@
     Fload = Promise.all([M.get('forecast.json'), M.get('engine/assetsig.json').catch(function () { return null; })]).then(function (a) { var j = a[0], A = a[1]; if (A && A.cls && A.assets) { Object.keys(A.cls).forEach(function (k) { var c = A.cls[k], v = c.v || {}; c.rec = v.rec; c.rows = v.rows; c.series = v.series; }); j.assets = { at: A.builtAt, gate: A.gate || {}, until: (A.plan || {}).last, rules: A.rules || {}, cls: A.cls, list: A.assets }; } F = j; Ft = Date.now(); Fload = null; return j; }, function (e) { Fload = null; throw e; });
     return Fload;
   }
+  /* where the next list stands (market/chain.js): chain.json, written by market-chain.yml at every step, and what the Windows app itself is doing.
+   * While a list is due the page asks every 90 seconds (the copy on GitHub first, since the published copy lags a few minutes) and the app every 5,
+   * and puts a new list on the page by itself: no reload is needed. */
+  var KH = window.AltisChain || null, CH = null, AP = null, CHt = 0, SK = null, RAWA = 'https://api.github.com/repos/amir6990/Signal/contents/market/data/', REF = '?ref=claude/iran-stock-signals-excel-guqwon';
+  function rawJ(f) { return fetch(RAWA + f + REF, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function stage() {
+    if (!KH || !F || !F.src || !F.src.desk || !F.src.desk.asOf) return null; var V = window.AltisLive;
+    return KH.view({ now: nowMs(), cal: F.cal, chain: CH, desk: F.src.desk.asOf, app: AP, quiet: V && V.quiet ? V.quiet() : [] });
+  }
+  function stageHtml(v) {
+    if (!v) return '';
+    var due = v.eta ? ' آماده شدن: حدود ساعت ' + KH.hm(v.eta) + '.' : '';
+    return '<div class="stage ' + (v.bad ? 'bad' : v.ready ? 'ok' : 'run') + '" role="status"><p>' + (v.ready ? '' : '<b>فهرست تازه:</b> ') + esc(v.t) + due + (v.act ? '<br><span class="dim">' + esc(v.act) + '</span>' : '') + '</p>' +
+      (v.pct != null ? '<div class="stbar"><i style="width:' + Math.round(100 * v.pct) + '%"></i></div>' : '') + '</div>';
+  }
+  function stageDraw() { var e = el && el.querySelector('#fcstage'); if (e) { var v = stage(), h = stageHtml(v), a = document.activeElement; if (SK !== null && v && SK !== v.code + v.eta && !(a && a.closest && a.closest('input,select'))) return draw(); if (e._h !== h) { e._h = h; e.innerHTML = h; } } }
+  function ymdOf(x) { return KH ? KH.ymd(x) : 0; }
+  // the list on the page is older than the one the cloud says it published: read it from GitHub itself, without waiting for the page's copy
+  function freshen() {
+    if (!CH || !F) return null; var a = ymdOf(F.src.desk.asOf), jobs = [];
+    if (CH.desk > a) jobs.push(load(true).catch(function () {}).then(function () { return ymdOf(F.src.desk.asOf) >= CH.desk ? null : rawJ('forecast.json').then(function (j) { if (ymdOf(j.src && j.src.desk && j.src.desk.asOf) >= CH.desk) { j.assets = F.assets; F = j; Ft = Date.now(); } }); }));
+    if (LG && CH.opt > (LG.asOf || 0)) jobs.push(rawJ('optledger.json').then(function (j) { if (j && j.asOf >= CH.opt) { LG = j; LGt = Date.now(); } }));
+    return jobs.length ? Promise.all(jobs.map(function (p) { return p.catch(function () {}); })).then(function () { if (here() && (!document.activeElement || !document.activeElement.closest('input,select'))) draw(); }) : null;
+  }
+  function follow(force) {
+    if (!KH || !F) return Promise.resolve(); var v = stage(), app = window.mktApp && typeof window.mktApp.relay === 'function' ? window.mktApp : null, jobs = [];
+    var idle = v && v.ready && CH && CH.desk <= ymdOf(F.src.desk.asOf) && !(LG && CH.opt > (LG.asOf || 0));
+    if (force || Date.now() - CHt > (idle ? 600e3 : 90e3)) { CHt = Date.now(); jobs.push((idle ? M.get('chain.json') : rawJ('chain.json').catch(function () { return M.get('chain.json'); })).then(function (j) { if (j && j.v === 1 && (!CH || j.at >= CH.at)) CH = j; }, function () {}).then(freshen)); }
+    if (app && (force || !idle)) jobs.push(Promise.resolve().then(function () { return app.relay(); }).then(function (x) { AP = x && x.v === 1 ? x : null; }, function () { AP = null; }));
+    return Promise.all(jobs).then(stageDraw);
+  }
   // Codal: what the desktop app in Iran read (published copy, and the app's own reader when the page runs inside it)
   var APP = window.mktApp && typeof window.mktApp.codal === 'function' ? window.mktApp : null;
   var C = null, Cload = null, Ct = 0;
@@ -526,8 +557,10 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var O = liveOrders(), B = O.filter(function (o) { return o.kind === 'buy' && !isAst(o); }), AB = O.filter(isAst), AS = astSig('sell'), AL = O.filter(function (o) { return o.kind === 'alloc'; }), X = exitsDue(), OP = optOrders();
     var nb = B.length, nx = X.length, no = optGroups(OP).length, na = AB.length + AS.length, d = F.src && F.src.desk;
     // each count is a button: it leaves only its own list, right under the counts; a second tap brings all of them back
-    var one = S.sig, cnt = function (k, t, n, c) { return '<button type="button" data-fcs="' + k + '" aria-pressed="' + (one === k) + '"' + (one === k ? ' class="on"' : '') + '><span class="dim">' + t + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + fa(n) + '</b></button>'; };
-    var top = '<div class="sigsum">' + cnt('buy', 'خرید', nb, 'good') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit') + cnt('opt', 'اختیار معامله', no, '') + cnt('ast', 'طلا، ارز و رمزارز', na, '') + '</div>';
+    // a list that is not built yet is never shown as 0: the tile says it is on its way, and a true 0 says what it means
+    var V0 = stage(); SK = V0 ? V0.code + V0.eta : null; var wait = !!(V0 && d && !deskLive()), oWait = !!(V0 && LG && optPassed().length && !(optEntry() && optEntry().ok));
+    var one = S.sig, cnt = function (k, t, n, c, w, z) { return '<button type="button" data-fcs="' + k + '" aria-pressed="' + (one === k) + '"' + (one === k ? ' class="on"' : '') + '><span class="dim">' + t + '</span>' + (w ? '<b class="wait">' + (V0.bad ? 'نرسیده' : 'در راه') + '</b><span class="cap">' + (V0.eta ? 'حدود ' + KH.hm(V0.eta) : 'فهرست تازه هنوز ساخته نشده') + '</span>' : '<b' + (c ? ' class="' + c + '"' : '') + '>' + fa(n) + '</b>' + (n ? '' : '<span class="cap">' + z + '</span>')) + '</button>'; };
+    var top = '<div id="fcstage">' + stageHtml(V0) + '</div><div class="sigsum">' + cnt('buy', 'خرید', nb, 'good', wait && !nb, 'بررسی شد؛ نمادی شرط را نداشت') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit', false, 'موعد فروشی نمانده') + cnt('opt', 'اختیار معامله', no, '', oWait && !no, 'بررسی شد؛ موقعیتی نبود') + cnt('ast', 'طلا، ارز و رمزارز', na, '', false, 'بررسی شد؛ قاعده‌ای قبول نیست') + '</div>';
     var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
     var bc = [
       { h: 'نماد', f: function (o) { return offTse(o) ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
@@ -551,10 +584,10 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
         '<p class="dim">تعطیلی‌های گذشته حساب شده‌اند، ولی تعطیلی‌های رسمی پیش رو در تقویم صفحه نیست؛ اگر تا آن روز تعطیلی باشد، جلسهٔ ' + fa(x.h) + 'م یک یا چند روز دیرتر است. بازده خالص مورد انتظار هنگام خرید: ' + (x.exp != null ? pct(x.exp, 1) : '—') + '.</p></td></tr>';
     };
     var buy = '', sell = '', opt = '';
-    if (!B.length && !AL.length && d && !deskLive()) buy = '<h3 class="fch">خرید · ۰</h3><p class="note">' + deskGone() + '</p>';
-    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + (B.some(isDesk) ? dlNote() : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
+    if (!B.length && !AL.length && d && !deskLive()) buy = '<h3 class="fch">خرید · ' + (wait ? 'فهرست تازه در راه' : '۰') + '</h3><p class="note">' + deskGone() + '</p>';
+    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + (wait && !nb ? 'فهرست تازه در راه' : fa(nb)) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + (B.some(isDesk) ? dlNote() : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
     if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
-    if (!OP.length && LG && optPassed().length && optEntry() && !optEntry().ok) opt = '<h3 class="fch">اختیار معامله · ۰</h3><p class="note">' + gone(optEntry(), jdt(LG.asOf), 'دستورهای اختیار') + '</p>';
+    if (!OP.length && LG && optPassed().length && optEntry() && !optEntry().ok) opt = '<h3 class="fch">اختیار معامله · فهرست تازه در راه</h3><p class="note">' + gone(optEntry(), jdt(LG.asOf), 'دستورهای اختیار') + '</p>';
     if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
     var ast = '';
     if (F.assets || AB.length) ast = '<h3 class="fch">طلا، ارز و رمزارز' + (na ? ' · ' + fa(na) : '') + '</h3>' + (AB.length ? tbl(bc, AB, ordExtra('b'), function (o, i) { return 'b' + i; }) : '') +
@@ -832,6 +865,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     if (R[1] && TABS.some(function (x) { return x[0] === R[1]; })) S.tab = R[1];
     if (!F) el.innerHTML = boot('در حال خواندن پیش‌بینی‌ها…'); else draw();
     load(false).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) draw(); }, function () { if (!F) el.innerHTML = '<section class="card span12"><div class="empty">فایل پیش‌بینی خوانده نشد. اتصال را بررسی کنید. <button class="btn sm" data-fc="reload">دوباره بخوان</button></div></section>'; });
+    load(false).then(function () { return follow(!CH); }).then(function () { if (here() && CH && !document.activeElement.closest('input,select')) draw(); }, function () {});
     loadC().then(function () { if (F && location.hash.indexOf('#/fc') === 0 && (!document.activeElement || !document.activeElement.closest('input,select'))) draw(); });
   }
   function here() { return el && location.hash.indexOf('#/fc') === 0; }
@@ -855,7 +889,9 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     S.q = e.target.value.trim(); S.lim = 80; var pos = e.target.selectionStart; draw(); var i = document.getElementById('fcq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
   });
   if (APP && typeof APP.onCodal === 'function') APP.onCodal(function () { Ct = 0; loadC().then(function () { if (here() && F) draw(); }); });
+  setInterval(function () { if (here() && !document.hidden) follow(false); }, 5000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && here()) follow(true); });
   // the file is rebuilt every five minutes during the session
   setInterval(function () { if (here() && !document.hidden) load(true).then(function () { if (!document.activeElement || !document.activeElement.closest('input,select')) draw(); }, function () {}); }, 300000);
-  window.MarketForecast = { render: render, _s: S, _sheets: function () { return sheets(); }, _live: deskLive };
+  window.MarketForecast = { render: render, _s: S, _stage: stage, _follow: follow, _sheets: function () { return sheets(); }, _live: deskLive };
 })();

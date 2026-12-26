@@ -64,7 +64,8 @@
     return Promise.all(Array.from({ length: 8 }, work)).then(() => B);
   }
 
-  /* o = {fetch, token, now, gzip, app, last: session already sent, quick, read: a read already made ({raw, opt})}
+  /* o = {fetch, token, now, gzip, app, last: session already sent, quick, read: a read already made ({raw, opt}), extra: adds to the file before
+   *      it is sent (the Windows app: gold and currency series), told: the closed day already reported}
    * → {code, text, session?, name?, engineStarted?, R?}. codes: sent, dup, open (session still trading), notrade, unreachable, github, notoken */
   function session(o) {
     const now = o.now || (() => Date.now()), tk = String(o.token || '').trim();
@@ -75,17 +76,26 @@
         const r = Object.assign(base, { code: 'notrade', text: 'TSETMC جواب داد؛ برای ' + jd(st.session) + ' معامله‌ای ثبت نشده است (بازار بسته یا پیش از شروع جلسه).' }), t = L.tehran(now());
         // a trading weekday, after the close, and the whole market shows no trade: a holiday; the cloud is told so it stops reminding today
         if (!(C.validToken(tk) && J.trading(J.gd(t.ymd)) && t.min >= L.CLOSED && st.session <= t.ymd && !(X.ov[1].trades > 0 && st.today))) return r;
-        return C.create({ fetch: o.fetch, now, token: tk }).closedDay(t.ymd).then(() => r, () => r);
+        r.closedDay = t.ymd; return C.create({ fetch: o.fetch, now, token: tk }).closedDay(t.ymd).then(() => r, () => r);
       }
+      // half an hour after the close TSETMC still names an earlier session: today had none (a holiday, also one announced late)
+      const T = L.tehran(now());
+      if (C.validToken(tk) && st.session < T.ymd && T.min >= L.CLOSED + 30 && J.trading(J.gd(T.ymd)) && !(o.told === T.ymd)) {
+        base.holiday = T.ymd; return C.create({ fetch: o.fetch, now, token: tk }).closedDay(T.ymd).then(() => null, () => { base.holiday = null; }).then(() => sendIt(R, st, base));
+      }
+      return sendIt(R, st, base);
+    }, (e) => ({ code: 'unreachable', text: 'TSETMC جواب نداد. اگر VPN روشن است خاموشش کنید.', why: String(e && e.message || e).slice(0, 140) }))
+      .catch((e) => ({ code: 'unreachable', text: 'پاسخ TSETMC ناقص بود.', why: String(e && e.message || e).slice(0, 140) }));
+
+    function sendIt(R, st, base) {
       if (!st.closed) return Object.assign(base, { code: 'open', text: 'جلسهٔ امروز هنوز تمام نشده است؛ بعد از ساعت ۱۳ فرستاده می‌شود.' });
       if (o.last === st.session) return Object.assign(base, { code: 'dup', text: 'جلسهٔ ' + jd(st.session) + ' قبلاً فرستاده شده است.' });
       if (!C.validToken(tk)) return Object.assign(base, { code: 'notoken', text: 'توکن روی این دستگاه ثبت نشده است.' });
       const at = now(), B = bundle(R.raw, R.opt, o.app, at), name = C.fileName(st.session, at).replace(/^relay-/, 'relayw-'), G = C.create({ fetch: o.fetch, now, token: tk, allCodes: [] });
-      return G.codes().then((c) => { B.codesFrom = c.from; base.engineLast = c.last || null; return rest(o, B, c.codes); }).then(() => (o.gzip || gzip)(JSON.stringify(B))).then((gz) => G.send(name, gz, { quick: !!o.quick }))
+      return G.codes().then((c) => { B.codesFrom = c.from; base.engineLast = c.last || null; return rest(o, B, c.codes); }).then(() => (o.extra ? Promise.resolve(o.extra(B)).catch(() => null) : null)).then(() => (o.gzip || gzip)(JSON.stringify(B))).then((gz) => G.send(name, gz, { quick: !!o.quick }))
         .then((s) => Object.assign(base, { code: 'sent', name, engineStarted: s.engineStarted, text: 'دادهٔ جلسهٔ ' + jd(st.session) + ' فرستاده شد.' }),
           (e) => Object.assign(base, { code: 'github', text: 'دادهٔ ' + jd(st.session) + ' خوانده شد ولی به GitHub نرسید: ' + String(e && e.message || e).slice(0, 140) }));
-    }, (e) => ({ code: 'unreachable', text: 'TSETMC جواب نداد. اگر VPN روشن است خاموشش کنید.', why: String(e && e.message || e).slice(0, 140) }))
-      .catch((e) => ({ code: 'unreachable', text: 'پاسخ TSETMC ناقص بود.', why: String(e && e.message || e).slice(0, 140) }));
+    }
   }
 
   /* the session(s) the cloud lacks before this one: true when at least one trading weekday lies between the engine's last session and

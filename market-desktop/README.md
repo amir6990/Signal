@@ -59,6 +59,12 @@ add new sessions. They do answer a computer in Iran. With a GitHub token saved f
   `altis-relay` whenever GitHub can be reached (a file that could not be sent waits and goes next time);
 - asks `market-engine.yml` to run (only if the token also has the Actions permission; otherwise the next scheduled run uses it).
 
+Since 2026-12-26 the app first sends a quick read (`quick()`: the phone's own code, copies in `vendor/`, about 11 requests): from 13:01,
+every 3 minutes until it is sent, also right after the computer wakes. The engine needs only this file when it continues its last session, so
+the list no longer waits for the 40-minute read of every name. The page shows the stage (`mktApp.relay()`); `listwatch.js` shows a Windows
+notification when a list is late (18:00, 07:30) or three quick reads failed. «با روشن شدن ویندوز، Altis خودش باز شود» in the menu is off
+until it is chosen. After changing one of the `market/*.js` files copied to `vendor/`, copy it again (`tests/quick.test.js` checks).
+
 The cloud uses that file only when its own read fails (`scripts/market/engine/desk/relay-in.mjs`, `ref.mjs` with `MK_RELAY`),
 and every check of the desk job (coverage, session date, unchanged history) applies to it as to a direct read.
 

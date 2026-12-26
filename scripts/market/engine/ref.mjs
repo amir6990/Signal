@@ -18,10 +18,16 @@ const TSE = 'https://cdn.tsetmc.com/api/';
 const TGJU = ['https://api.tgju.org/v1/market/indicator/summary-table-data/', 'https://api.accessban.com/v1/market/indicator/summary-table-data/'];
 const H = { 'user-agent': 'Mozilla/5.0', accept: 'application/json', referer: 'https://www.tgju.org/' };
 
+// a host that did not answer twice is not asked again in this run: fourteen series on two silent hosts held the engine for five
+// minutes (run 51784849747), and the rows come from the relay file or the store either way
+const dead = {};
 async function getJson(url, ms = 40000) {
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
-  try { const r = await fetch(url, { headers: H, signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
-  finally { clearTimeout(t); }
+  const h = new URL(url).hostname; if (dead[h] >= 2) throw new Error(h + ' did not answer twice in this run');
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); let r;
+  try {
+    try { r = await fetch(url, { headers: H, signal: ac.signal }); dead[h] = 0; } catch (e) { dead[h] = (dead[h] || 0) + 1; throw e; }
+    if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json();
+  } finally { clearTimeout(t); }
 }
 const strip = (v) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').trim();
 const num = (s) => { const x = parseFloat(String(s).replace(/,/g, '')); return Number.isFinite(x) ? x : null; };
@@ -64,7 +70,9 @@ export function relayRows(b, key, nowMs = Date.now(), old = null) {
   if (!b || b.v !== 1 || (b.by !== 'altis' && b.by !== 'brsapi')) return [];
   // a phone's quick read (kind 'watch', MK_RELAY3) also carries one value of the total index: the same rule
   if (b.by === 'brsapi' || b.kind === 'watch') {
-    if (key !== 'tedpix' || !old || !old.length) return [];
+    // the Windows app's quick read also brings the TGJU series themselves; they are read like a full file's
+    if (key !== 'tedpix') return b.kind === 'watch' ? relayRows(Object.assign({}, b, { kind: null }), key, nowMs) : [];
+    if (!old || !old.length) return [];
     const p = old[old.length - 1][1];
     const rr = relayRows(Object.assign({}, b, { by: 'altis', kind: null }), key, nowMs);
     return rr.filter((r) => r[0] > old[old.length - 1][0] && Math.abs(r[1] / p - 1) <= 0.15);

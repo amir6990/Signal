@@ -204,7 +204,7 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
  *   s  the last sessions of the price history the models read (a day on which at least a third of its shares have a row)
  *   q  [from, to]: TSETMC was read at a time through `to` and had no session after `from` (the engine's «no new session» answer).
  *      Kept from the previous file, since a later failed run overwrites the engine's status. */
-export function calendar({ hist, desk, status, prev }) {
+export function calendar({ hist, desk, status, prev, closed }) {
   const cnt = {}; let n = 0; for (const k of Object.keys((hist && hist.s) || {})) { const d = hist.s[k] && hist.s[k].d; if (!k.startsWith('s:') || !Array.isArray(d) || !d.length) continue; n++; for (const x of d.slice(-45)) cnt[x] = (cnt[x] || 0) + 1; }
   const s = n >= 100 ? Object.keys(cnt).filter((x) => cnt[x] >= n / 3).map(Number).sort((a, b) => a - b).slice(-40) : (prev && prev.s) || [];
   const D = desk && Number(String(desk.asOf || '').replace(/-/g, '')), q = ((prev && prev.q) || []).slice();
@@ -213,6 +213,8 @@ export function calendar({ hist, desk, status, prev }) {
     if (isFinite(at)) { const t = new Date(at + 210 * 6e4), day = J.gd(t.getUTCFullYear() * 1e4 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate()), to = J.toG(t.getUTCHours() >= 13 ? day : day - 1), i = q.findIndex((p) => p[0] === D);
       if (to > D) { if (i < 0) q.push([D, to]); else q[i] = [D, Math.max(q[i][1], to)]; } }
   }
+  // days a device in Iran found closed after 13:30 (market/data/chain.json, scripts/market/chain.mjs), a holiday announced late among them
+  for (const d of closed || []) { const k = J.gd(d); if (k != null && k > J.gd(s[s.length - 1] || 20200101)) { const p = [J.toG(k - 1), d]; if (!q.some((x) => x[0] <= p[0] && x[1] >= p[1])) q.push(p); } }
   return { s, q: q.filter((p) => !s.some((x) => x > p[0] && x <= p[1])).slice(-12) };        // the price history wins over an earlier «no session»
 }
 
@@ -227,7 +229,7 @@ function main() {
   });
   body.src.from = from;
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { /* first build */ }
-  body.cal = calendar({ hist: rd('market/data/fchist.json'), desk: body.src.desk, status: eng('desk-status.json', null, 'deskStatus'), prev: prev && prev.cal });
+  body.cal = calendar({ hist: rd('market/data/fchist.json'), desk: body.src.desk, status: eng('desk-status.json', null, 'deskStatus'), prev: prev && prev.cal, closed: (rd('market/data/chain.json') || {}).closed });
   // a file whose only change is its build time is left as it is
   if (prev) { const a = Object.assign({}, prev, { builtAt: 0 }), b = Object.assign({}, body, { builtAt: 0 }); if (JSON.stringify(a) === JSON.stringify(b)) { console.log('forecast.json unchanged'); return; } }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
