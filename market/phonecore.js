@@ -89,10 +89,10 @@
   }
 
   /* the session(s) the cloud lacks before this one: true when at least one trading weekday lies between the engine's last session and
-   * `session` (official holidays are not known here, so a holiday can only cause one needless full read) */
-  function gapBefore(engineLast, session) {
+   * `session`. quiet = days known to have had no session (jcal.sessions); a holiday it lacks can only cause one needless full read */
+  function gapBefore(engineLast, session, quiet) {
     const a = J.gd(engineLast), b = J.gd(session); if (a == null || b == null || b <= a) return false;
-    return J.nextTrading(a) < b;
+    return J.sessions(null, quiet).next(a) < b;
   }
 
   /* o = {fetch, token, now, gzip, names: [{ins, s, n}], session, workers} → {code, ok, asked} */

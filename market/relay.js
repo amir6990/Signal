@@ -90,8 +90,8 @@
     }).catch(function () { /* the status page keeps the last outcome */ }).then(function () { stepping = false; redraw(); });
   }
   function missingBefore(session, last) {
-    if (!session) return Promise.resolve(false); if (last) return Promise.resolve(P.gapBefore(last, session));
-    return C.create({ fetch: function (u, o) { return fetch(u, o); }, token: token() }).codes().then(function (c) { return c.last ? P.gapBefore(c.last, session) : false; }, function () { return false; });
+    if (!session) return Promise.resolve(false); if (last) return Promise.resolve(P.gapBefore(last, session, V.quiet()));
+    return C.create({ fetch: function (u, o) { return fetch(u, o); }, token: token() }).codes().then(function (c) { return c.last ? P.gapBefore(c.last, session, V.quiet()) : false; }, function () { return false; });
   }
   function funds(tk, session) {
     var t = C.tehran(Date.now()); if (!session || t.min < 510 || t.min > 1410) return null;

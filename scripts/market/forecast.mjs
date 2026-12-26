@@ -19,12 +19,14 @@
 //                              that passed its walk-forward gate (ok) are copied
 // Every number written is copied from those files or is the same arithmetic their own pages do (price from quantile × σ√h,
 // expected value of the standard trade); nothing else is computed. Usage: node scripts/market/forecast.mjs [--root <dir>] [--out <file>]
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const J = createRequire(import.meta.url)('../../market/jcal.js');
 const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const ROOT = path.resolve(arg('--root', path.join(HERE, '..', '..')));
 const OUT = path.resolve(arg('--out', path.join(ROOT, 'market', 'data', 'forecast.json')));
@@ -192,6 +194,23 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
   return out;
 }
 
+/* the sessions that really took place, for the validity of the buy list (market/jcal.js, sessions): the page's calendar has no official
+ * holidays, so on 1405/10/05 it took 10/01 (a holiday) for the session after 09/30 and hid that day's list.
+ *   s  the last sessions of the price history the models read (a day on which at least a third of its shares have a row)
+ *   q  [from, to]: TSETMC was read at a time through `to` and had no session after `from` (the engine's «no new session» answer).
+ *      Kept from the previous file, since a later failed run overwrites the engine's status. */
+export function calendar({ hist, desk, status, prev }) {
+  const cnt = {}; let n = 0; for (const k of Object.keys((hist && hist.s) || {})) { const d = hist.s[k] && hist.s[k].d; if (!k.startsWith('s:') || !Array.isArray(d) || !d.length) continue; n++; for (const x of d.slice(-45)) cnt[x] = (cnt[x] || 0) + 1; }
+  const s = n >= 100 ? Object.keys(cnt).filter((x) => cnt[x] >= n / 3).map(Number).sort((a, b) => a - b).slice(-40) : (prev && prev.s) || [];
+  const D = desk && Number(String(desk.asOf || '').replace(/-/g, '')), q = ((prev && prev.q) || []).slice();
+  if (status && status.code === 'no-new-session' && D && Number(String(status.deskAsOf || '').replace(/-/g, '')) === D) {
+    const at = Date.parse(status.source === 'altis-relay' ? status.relayReadAt : status.at);
+    if (isFinite(at)) { const t = new Date(at + 210 * 6e4), day = J.gd(t.getUTCFullYear() * 1e4 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate()), to = J.toG(t.getUTCHours() >= 13 ? day : day - 1), i = q.findIndex((p) => p[0] === D);
+      if (to > D) { if (i < 0) q.push([D, to]); else q[i] = [D, Math.max(q[i][1], to)]; } }
+  }
+  return { s, q: q.filter((p) => !s.some((x) => x > p[0] && x <= p[1])).slice(-12) };        // the price history wins over an earlier «no session»
+}
+
 function main() {
   // Altis engine files first (market/data/engine/, built by market-engine.yml from the engine's own data); a Finance Hub file is read
   // only for a part the engine has not published yet (before its first run, or a model family still being moved), and src.from says which.
@@ -202,8 +221,9 @@ function main() {
     central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta'), risk: eng('index-risk.json', null, 'risk')
   });
   body.src.from = from;
-  // a file whose only change is its build time is left as it is
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { /* first build */ }
+  body.cal = calendar({ hist: rd('market/data/fchist.json'), desk: body.src.desk, status: eng('desk-status.json', null, 'deskStatus'), prev: prev && prev.cal });
+  // a file whose only change is its build time is left as it is
   if (prev) { const a = Object.assign({}, prev, { builtAt: 0 }), b = Object.assign({}, body, { builtAt: 0 }); if (JSON.stringify(a) === JSON.stringify(b)) { console.log('forecast.json unchanged'); return; } }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(body));

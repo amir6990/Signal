@@ -61,18 +61,16 @@
     if (J && now != null) L.forEach(function (l) { var d = J.jd(String(l.t || '').slice(0, 10)); if (d != null && now - d <= 7 && /صورت|اطلاعات و صورت/.test(l.title || '')) st7 = true; });
     return { ttm: ttm, pe: ttm > 0 && price > 0 ? price / ttm : null, last: last, st7: st7, url: E.eps && codalUrl(E.eps.url) };
   }
-  function today() { var d = new Date(Date.now() + 3.5 * 36e5); return d.getUTCFullYear() * 1e4 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); }
+  function today() { var d = new Date(nowMs() + 3.5 * 36e5); return d.getUTCFullYear() * 1e4 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); }
   function row(sym) { try { return api && api.bySym(sym); } catch (e) { return null; } }
   function asOf() { try { return api && api.asOf && api.asOf(); } catch (e) { return null; } }
-  // the desk's orders are for the session after its data date: valid on the data day itself, and during that next session
-  function deskLive() {
-    var d = F && F.src && F.src.desk; if (!d || !J) return false;
-    var D = J.jd(d.dataThrough), a = asOf(); if (D == null) return false;
-    if (!a || !a.jdate) return true;
-    var A = J.jd(a.jdate); if (A == null) return true;
-    if (A <= D) return true;
-    return A === J.nextTrading(D) && !!a.open;
-  }
+  // the sessions known so far: the published list (F.cal) and what this device has just read from TSETMC (live.js)
+  function ses() { var V = window.AltisLive; return J.sessions(F && F.cal, V && V.quiet ? V.quiet() : []); }
+  function nowMs() { return S.now || Date.now(); }
+  // a list made on session D may be used until the close of the first session that really took place after D (jcal.entry)
+  function entryOf(D) { var a = asOf(); return J.entry({ D: D, C: ses(), A: a && a.jdate ? J.jd(a.jdate) : null, open: !!(a && a.open), now: nowMs() }); }
+  function deskEntry() { var d = F && F.src && F.src.desk, D = d && J ? J.jd(d.dataThrough) : null; return D == null ? null : entryOf(D); }
+  function deskLive() { var e = deskEntry(); return !!(e && e.ok); }
 
   /* ---------- small pieces ---------- */
   function boot(t) { return '<div class="boot"><div class="spin"></div><p>' + (t || 'در حال خواندن…') + '</p></div>'; }
@@ -253,20 +251,12 @@
   function optOrders() {
     if (!LG) { loadL().then(function () { if (here()) draw(); }); return []; }
     var ok = optPassed();
-    if (!ok.length || !optLive()) return [];
-    var nx = J && J.gd(LG.asOf) != null ? J.nextTrading(J.gd(LG.asOf)) : null;
-    return (LG.open || []).filter(function (e) { return e.d === LG.asOf && ok.indexOf(e.k) >= 0 && e.o && (nx == null || J.gd(+e.end) > nx); });
+    var en = optEntry(); if (!ok.length || !en || !en.ok) return [];
+    return (LG.open || []).filter(function (e) { return e.d === LG.asOf && ok.indexOf(e.k) >= 0 && e.o && J.gd(+e.end) > en.e; });   // a contract that expires by the entry session is not an order
   }
   // the session's option orders are for the first session after it only (the same rule as the desk's buy list): once that
   // session has passed, or a later one has started, they are not shown as orders
-  function optLive() {
-    if (!J || !LG || !LG.asOf) return false;
-    var D = J.gd(LG.asOf), a = asOf(); if (D == null) return false;
-    if (!a || !a.jdate) return true;
-    var A = J.jd(a.jdate); if (A == null) return true;
-    if (A <= D) return true;
-    return A === J.nextTrading(D) && !!a.open;
-  }
+  function optEntry() { var D = J && LG && LG.asOf ? J.gd(LG.asOf) : null; return D == null ? null : entryOf(D); }
   // one card per underlying and expiry: rows of the same strategy that differ only in strike are the same trade for the reader,
   // so the first (the scanner's best) is the order and the others are listed under it
   function optGroups(OP) {
@@ -485,17 +475,17 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
    * forecasts are ranges and probabilities, and queue warnings are warnings. */
   function sessFa(k) { return J ? fa(J.toJ(k)) : '—'; }
   // positions the desk's earlier buy lists opened that the rule still holds: entered at the close of the session after the
-  // list's date, sold at the close of the horizon-th session after that. The page's calendar counts official holidays as
-  // trading days, so an exit date can fall a session or two later in fact.
+  // list's date, sold at the close of the horizon-th session after that. Holidays that have passed are not counted (ses());
+  // one that is still ahead is not known, so an exit date can fall a session or two later in fact.
   function exitsDue() {
     if (!J || !F || !F.opens) return [];
-    var t = J.gd(today()), R = [];
+    var t = J.gd(today()), R = [], C = ses();
     F.opens.forEach(function (r) {
       var D = J.jd(r.date); if (D == null || t == null) return;
-      var h = r.horizon || 10, e = J.nextTrading(D), x = e, k, n = 0;
-      for (k = 0; k < h; k++) x = J.nextTrading(x);
+      var h = r.horizon || 10, e = C.next(D), x = e, k, n = 0;
+      for (k = 0; k < h; k++) x = C.next(x);
       if (!(e < t && x >= t)) return;
-      for (k = e; k < t; k = J.nextTrading(k)) n++;
+      for (k = e; k < t; k = C.next(k)) n++;
       R.push({ sym: r.sym, date: r.date, entry: e, exit: x, h: h, held: Math.min(n, h), due: x === t, exp: r.exp, ins: r.ins, n: r.n });
     });
     return R.sort(function (a, c) { return a.exit - c.exit || (a.sym < c.sym ? -1 : a.sym > c.sym ? 1 : 0); });
@@ -505,15 +495,20 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var m = o.model && modelOf(o.model), e = m && (m.eras || []).filter(function (x) { return x.era === 'm12'; })[0];
     return e ? b(pct(e.hit, 0, false)) + ' موفق · ' + b(pct(e.avg, 1), tone(e.avg)) + '<br><span class="dim">' + fa(e.n) + ' معاملهٔ ۱۲ ماه اخیر</span>' : o.src === 'hub' || o.src === 'ast' ? '<span class="dim">' + esc(o.validation || '').slice(0, 80) + '</span>' : NA;
   }
+  // why the desk's list is not valid now, with the session it was for
+  function gone(e, thru, what) {
+    return what + ' بر پایهٔ دادهٔ ' + b(esc(thru || '—')) + ' و فقط برای جلسهٔ ' + b(sessFa(e.e)) + ' بود' + (e.closed ? ' و معاملات آن جلسه تمام شد.' : ' و آن جلسه گذشته است.' + (e.sure ? '' : ' این تاریخ از روی تقویم است؛ اگر آن روز تعطیل رسمی بوده، فهرست برای اولین جلسهٔ پس از آن است.')) + ' فهرست تازه پس از رسیدن دادهٔ جلسهٔ بعدی و اجرای موتور اینجا می‌آید.';
+  }
+  function deskGone() { var e = deskEntry(); return e ? gone(e, F.src.desk.dataThrough, 'فهرست خرید میز اقدام') : ''; }
   function sigWhy(B, X, OP) {
     var d = F.src && F.src.desk, st = F.src && F.src.deskStatus, H = F.hub, a = [];
     if (!B) {
-      if (d && !deskLive()) a.push('<b>خرید:</b> فهرست خرید میز اقدام برای ' + esc(d.forDay || ('جلسهٔ پس از ' + (d.dataThrough || ''))) + ' بود و آن جلسه گذشته است. دادهٔ تازه‌تری از ' + b(esc(d.dataThrough || '—')) + ' در سامانه نیست' + (st && !st.ok && st.fa ? ' (' + esc(st.fa) + ')' : '') + '؛ با رسیدن داده، فهرست تازه اینجا می‌آید.');
+      if (d && !deskLive()) a.push('<b>خرید:</b> ' + deskGone() + (st && !st.ok && st.fa ? ' (' + esc(st.fa) + ')' : ''));
       else a.push('<b>خرید:</b> قاعدهٔ آزموده‌شدهٔ «خرید پیش از صف خرید» برای جلسهٔ پیش رو روی هیچ نمادی فعال نشد.');
       if (H && H.cnt) a.push('<b>حکم مرکزی:</b> هیچ دارایی‌ای امروز وضعیت «تأییدشده» ندارد؛ ' + Object.keys(H.cnt).map(function (k) { var c = H.cnt[k]; return esc(CLS[k] || k) + ' ' + fa(Object.keys(c).reduce(function (s, x) { return s + c[x]; }, 0)); }).join('، ') + ' بررسی شدند.');
     }
     if (!X) a.push('<b>فروش:</b> از فهرست‌های خرید ۱۰ جلسهٔ اخیر موقعیتی نمانده که موعد فروشش نرسیده باشد.');
-    if (!OP) a.push('<b>اختیار معامله:</b> ' + (!LG ? 'در حال خواندن…' : !LG.stats ? 'ثبت قیمت اختیارها هنوز شروع نشده است؛ دستور اختیار فقط از استراتژی‌ای ساخته می‌شود که آزمون رو‌به‌جلو یا آزمون تاریخی روی قیمت‌های گذشته را قبول کرده باشد.' : optPassed().length ? 'استراتژی‌های قبول‌شده امروز موقعیت تازه‌ای ندارند.' : 'هنوز هیچ استراتژی اختیاری آزمون را قبول نکرده است.'));
+    if (!OP) a.push('<b>اختیار معامله:</b> ' + (!LG ? 'در حال خواندن…' : !LG.stats ? 'ثبت قیمت اختیارها هنوز شروع نشده است؛ دستور اختیار فقط از استراتژی‌ای ساخته می‌شود که آزمون رو‌به‌جلو یا آزمون تاریخی روی قیمت‌های گذشته را قبول کرده باشد.' : optPassed().length ? (optEntry() && !optEntry().ok ? gone(optEntry(), jdt(LG.asOf), 'دستورهای اختیار') : 'استراتژی‌های قبول‌شده امروز موقعیت تازه‌ای ندارند.') : 'هنوز هیچ استراتژی اختیاری آزمون را قبول نکرده است.'));
     a.push('پیش‌بینی‌های بازه و احتمال (تب «پیش‌بینی دارایی‌ها») و هشدارهای صف (تب «صف خرید و فروش») سیگنال معامله نیستند و اینجا نمی‌آیند.');
     return '<details class="fcwhy"><summary>چرا بعضی بخش‌ها امروز خالی‌اند</summary><ul class="fcl">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></details>';
   }
@@ -523,7 +518,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     // each count is a button: it leaves only its own list, right under the counts; a second tap brings all of them back
     var one = S.sig, cnt = function (k, t, n, c) { return '<button type="button" data-fcs="' + k + '" aria-pressed="' + (one === k) + '"' + (one === k ? ' class="on"' : '') + '><span class="dim">' + t + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + fa(n) + '</b></button>'; };
     var top = '<div class="sigsum">' + cnt('buy', 'خرید', nb, 'good') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit') + cnt('opt', 'اختیار معامله', no, '') + cnt('ast', 'طلا، ارز و رمزارز', na, '') + '</div>';
-    var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
+    var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
     var bc = [
       { h: 'نماد', f: function (o) { return offTse(o) ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
       { h: 'سیگنال', f: function (o) { return (o.kind === 'alloc' ? '<b class="accent">سبد</b>' : '<b class="good">خرید</b>') + '<br><span class="dim">' + (o.src === 'hub' ? 'حکم مرکزی' : o.src === 'ast' ? 'قاعدهٔ روند' : o.kind === 'alloc' ? 'بازتنظیم دوره‌ای' : 'میز اقدام') + '</span>'; } },
@@ -544,11 +539,13 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       var r = row(x.sym);
       return '<tr class="fcx"><td colspan="' + n + '">' + panel('s:' + x.sym, x.ins || (r && r.ins), taOv({ base: null, px: 0, h: 0, fan: [], lines: [] }, x.sym), null) +
         '<p>قاعدهٔ آزموده‌شده بعد از ' + fa(x.h) + ' جلسه، در قیمت پایانی، می‌فروشد؛ حد ضرر یا هدف قیمتی در آزمون نبود و این فروش زمانی است. اگر هنگام فروش صف فروش بود، فروش ممکن است چند جلسه طول بکشد.</p>' +
-        '<p class="dim">تاریخ فروش با تقویم صفحه شمرده شده که تعطیلات رسمی را نمی‌شناسد؛ اگر در این بازه تعطیلی بود، جلسهٔ ' + fa(x.h) + 'م یک یا چند روز دیرتر است. بازده خالص مورد انتظار هنگام خرید: ' + (x.exp != null ? pct(x.exp, 1) : '—') + '.</p></td></tr>';
+        '<p class="dim">تعطیلی‌های گذشته حساب شده‌اند، ولی تعطیلی‌های رسمی پیش رو در تقویم صفحه نیست؛ اگر تا آن روز تعطیلی باشد، جلسهٔ ' + fa(x.h) + 'م یک یا چند روز دیرتر است. بازده خالص مورد انتظار هنگام خرید: ' + (x.exp != null ? pct(x.exp, 1) : '—') + '.</p></td></tr>';
     };
     var buy = '', sell = '', opt = '';
-    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
+    if (!B.length && !AL.length && d && !deskLive()) buy = '<h3 class="fch">خرید · ۰</h3><p class="note">' + deskGone() + '</p>';
+    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
     if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
+    if (!OP.length && LG && optPassed().length && optEntry() && !optEntry().ok) opt = '<h3 class="fch">اختیار معامله · ۰</h3><p class="note">' + gone(optEntry(), jdt(LG.asOf), 'دستورهای اختیار') + '</p>';
     if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
     var ast = '';
     if (F.assets || AB.length) ast = '<h3 class="fch">طلا، ارز و رمزارز' + (na ? ' · ' + fa(na) : '') + '</h3>' + (AB.length ? tbl(bc, AB, ordExtra('b'), function (o, i) { return 'b' + i; }) : '') +
@@ -600,7 +597,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var d = F.src && F.src.desk, H = F.hub;
     var sub = [d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', HUB && H && H.at ? 'حکم مرکزی · ' + b(esc(new Date(H.at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }))) : ''].filter(Boolean).join(' · ');
     var st = F.src && F.src.deskStatus, why = '';
-    if (!live && d) why = 'دستورهای خرید میز اقدام برای ' + esc(d.forDay || ('جلسهٔ پس از ' + (d.dataThrough || ''))) + ' بودند و آن جلسه گذشته است، پس اینجا نیستند. دادهٔ بازار در سامانه فقط تا ' + b(esc(d.dataThrough || '—')) + ' رسیده است؛ با رسیدن دادهٔ تازه، دستورهای جلسهٔ بعد خودکار اینجا می‌آیند.' + (st && st.ok === false && st.fa ? ' ' + esc(st.fa) : '');
+    if (!live && d) why = deskGone() + (st && st.ok === false && st.fa ? ' ' + esc(st.fa) : '');
     var OP = optOrders(), oc = OP.length ? '<h3 class="fch">اختیار معامله · ' + fa(optGroups(OP).length) + ' دستور</h3>' + optWords() + optCards(OP) : '';
     return card('span12', 'دستورهای اجرایی', sub, (O.length ? tbl(cols, O, extra, function (o, i) { return 'o' + i; }) : '') + oc + (why ? '<p class="note">' + why + '</p>' : ''));
   }
