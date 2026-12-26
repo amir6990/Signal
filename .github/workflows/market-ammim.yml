@@ -51,13 +51,16 @@ jobs:
       - name: the engine's share panel (or built once from the universe-history release)
         run: |
           mkdir -p "$W"
-          if gh release download market-state -p panel.npz -D "$W" 2>/dev/null; then echo "panel from market-state"; else
+          rc=0; bash scripts/market/store.sh get "$W" panel.npz || rc=$?
+          if [ "$rc" = 0 ]; then echo "panel from the store"; elif [ "$rc" != 4 ]; then exit 1; else
             TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.tag_name | startswith("universe-history-"))][0].tag_name')
             echo "building the panel from $TAG"
             gh release download "$TAG" -p prices-history.jsonl.gz -p universe.json.gz -D "$W/uh"
             python3 -I "$ENG/desk/panel.py" "$W/uh/prices-history.jsonl.gz" "$W/uh/universe.json.gz" "$W/panel.npz"
           fi
           python3 -I "$ENG/ammim/shares.py" "$W/panel.npz" "$W/shares.json.gz"
+          # to the other jobs through the private store and not as an artifact, which anyone could download
+          bash scripts/market/store.sh put "$W/shares.json.gz"
       - name: the engine's price-history store, updated from the public sources
         run: |
           if [ "${{ inputs.reseed }}" = "true" ]; then
@@ -83,7 +86,6 @@ jobs:
           name: ammim-data
           path: |
             /tmp/ammim/ammim-hist.json.gz
-            /tmp/ammim/shares.json.gz
             /tmp/ammim/update-report.json
           retention-days: 3
           if-no-files-found: warn
@@ -106,6 +108,7 @@ jobs:
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
         with: { name: ammim-data, path: /tmp/ammim }
+      - run: bash scripts/market/store.sh get /tmp/ammim shares.json.gz
       - name: walk-forward test (${{ matrix.fam }})
         run: node --max-old-space-size=6144 "$ENG/ammim/am.cjs" ${{ matrix.fam }} "$W/ammim-hist.json.gz" "$W/shares.json.gz" "$W/am" 2>&1 | tee "$W/am-${{ matrix.fam }}.out"
       - uses: actions/upload-artifact@v4
@@ -124,6 +127,7 @@ jobs:
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
         with: { name: ammim-data, path: /tmp/ammim }
+      - run: bash scripts/market/store.sh get /tmp/ammim shares.json.gz
       - uses: actions/download-artifact@v4
         if: ${{ needs.data.outputs.refit == 'true' }}
         with: { path: /tmp/ammim/am, pattern: am-*, merge-multiple: true }

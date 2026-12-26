@@ -621,7 +621,9 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
   }
   function leftFa(n) { return n <= 0 ? 'امروز آخرین روز است' : n === 1 ? 'فردا آخرین روز است' : fa(n) + ' روز مانده'; }
   function maxPx(o) { return !o.entry ? NA : isDesk(o) ? b(num(o.entry.hi)) + '<br><span class="dim">بازه از ' + num(o.entry.lo) + '</span>' : b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)); }
-  function nowPx(o) { var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالاتر از سقف؛ نخرید</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; }
+  // the prices of the page can be older than the list (the list is built in the cloud, a page opened outside Iran keeps an earlier read): an older price is not «now»
+  function oldPx() { var a = M.dash && M.dash() && M.dash().asOf, d = F.src && F.src.desk; try { return !!(a && a.date && d && J.gd(a.date) < J.jd(d.dataThrough)); } catch (e) { return false; } }
+  function nowPx(o) { if (!offTse(o) && oldPx()) return NA; var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالاتر از سقف؛ نخرید</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; }
   function sellAt(o) { var D = isDesk(o) && dl(o); return (D ? 'پایانی ' + b(dayFa(D.x)) + '<br><span class="dim">' : '<span>') + 'جلسهٔ ' + fa(o.horizon) + ' پس از ورود</span>'; }
   function dlNote() {
     var E = deskEntry(); if (!E) return '';

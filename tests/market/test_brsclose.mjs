@@ -24,10 +24,11 @@ ok(decide(S('14:28', { desk: D, optRuns: [run('13:25'), run('13:50')] })).do ===
 // the reminder to the phone: held back while the cloud builds the list itself, sent when that did not work
 const page = (hm, o) => ({ asOf: Object.assign({ date: D, open: false, read: new Date(at(hm)).toISOString(), src: 'BrsApi' }, o) });
 ok(NU.final(page('13:05')) === 0 && NU.final(page('13:05', { src: 'TSETMC' })) === D && NU.final(page('12:20', { src: 'TSETMC' })) === 0, 'a BrsApi page alone does not mean that the list has its data; a page read before the close never did');
-ok(NU.building(page('12:30'), at('13:10')) && !NU.building(page('12:30'), at('14:10')) && !NU.building(page('12:30', { src: 'TSETMC' }), at('13:10')) && !NU.building(page('12:30', { date: P }), at('13:10')), '13:10 is held back when BrsApi answered today, 14:10 is not');
+const brs = { ok: true, session: D };
+ok(NU.building(brs, at('13:10')) && !NU.building(brs, at('14:10')) && !NU.building({ ok: false, session: D }, at('13:10')) && !NU.building({ ok: true, session: P }, at('13:10')) && !NU.building(null, at('13:10')), '13:10 is held back when BrsApi brought the session, 14:10 is not');
 { const res = (status, j) => ({ ok: status < 300, status, json: async () => j, text: async () => '' }); let sent = 0;
   const subs = { sha: 's', content: Buffer.from(JSON.stringify({ subs: [{ endpoint: 'https://web.push.apple.com/Q' }] })).toString('base64') };
-  const go = (hm, desk) => NU.run({ gh: async (m, p) => (/subs/.test(p) ? res(200, subs) : res(404, {})), fetchFn: async () => { sent++; return res(201, {}); }, nowMs: at(hm), secret: '123456789:' + 'k'.repeat(35), names: [], desk: { deskAsOf: desk }, dash: page('12:30'), prev: null });
+  const go = (hm, desk) => NU.run({ gh: async (m, p) => (/subs/.test(p) ? res(200, subs) : res(404, {})), fetchFn: async () => { sent++; return res(201, {}); }, nowMs: at(hm), secret: '123456789:' + 'k'.repeat(35), names: [], desk: { deskAsOf: desk }, dash: page('12:30'), brs, prev: null });
   let o = await go('13:10', '2026-12-26'); ok(sent === 0 && o.day.why === 'brsapi', 'no needless push at 13:10');
   o = await go('14:10', '2026-12-26'); ok(sent === 1 && o.day.why === 'missing', 'the list is still not there at 14:10: the phone is woken, as before');
   o = await go('14:10', '2026-12-27'); ok(sent === 1 && o.day.why === 'arrived', 'the list is there: no push'); }

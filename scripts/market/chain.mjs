@@ -49,9 +49,9 @@ export function decide(s, now) {
     return { j, act };
   }
   if (!F) {
-    // no file from Iran is needed when the engine reads the session from BrsApi itself (desk/brs-in.mjs, started by brsclose.mjs): the closing prices are on
-    // the home page already and its run is going, so the page says «being built» and does not ask for a device
-    const P = s.page || {}, d = Date.parse(P.read), here = P.src === 'BrsApi' && P.date === due && !P.open && d >= Date.UTC(Math.floor(due / 1e4), Math.floor(due / 100) % 100 - 1, due % 100) + (C.CLOSED - 210) * MIN;
+    // no file from Iran is needed when the engine reads the session from BrsApi itself (desk/brs-in.mjs, started by brsclose.mjs): market/data/brs.json
+    // names the closed session it accepted, and its run is going, so the page says «being built» and does not ask for a device
+    const here = !!(s.brs && s.brs.ok && s.brs.session === due);
     const r = here && (s.runs || []).find((x) => x.status !== 'completed'); if (r) { j.stage = 'build'; j.run = { id: r.id, at: new Date(r.at).toISOString(), n: 1 }; }
     return { j, act };
   }
@@ -93,7 +93,7 @@ async function main() {
     const F = rd('market/data/forecast.json'), L = rd('market/data/optledger.json'), desk = rd('market/data/engine/actiondesk.json'), A = desk && desk.stores && desk.stores['hub.actiondesk.v1'];
     const cd = await text('phone/closed.json'), closed = cd ? (cd.days || [cd.day]).filter(Boolean) : [];
     const day = C.ymd(A && A.meta && A.meta.asOf), opt = C.ymd(L && L.asOf);
-    const S = { files, desk: day, status: rd('market/data/engine/desk-status.json'), cal: F && F.cal, opt, runs: await runsOf('market-engine.yml'), optRuns: await runsOf('opt-features.yml'), closed, prev, problems: null, page: (rd('market/data/dash.json') || {}).asOf || null, replay: rd('market/data/chain-replay.json') };
+    const S = { files, desk: day, status: rd('market/data/engine/desk-status.json'), cal: F && F.cal, opt, runs: await runsOf('market-engine.yml'), optRuns: await runsOf('opt-features.yml'), closed, prev, problems: null, brs: rd('market/data/brs.json'), replay: rd('market/data/chain-replay.json') };
     let D = decide(S, now);
     if (D.act.includes('verify')) {
       const P = C.check({ F, L, desk }, day), key = day + '|' + (F && F.builtAt) + '|' + opt;

@@ -19,11 +19,14 @@
 // The result is written in the layout of a phone's quick read (kind 'watch', by 'brsapi'), so relay-in.mjs, live.mjs, optfeat.mjs, medlist.py,
 // extend.py and check.py read it like any other and every check still applies.
 //
-// BrsApi's rules forbid passing its service on as an API, and this repository is public: its answers stay in the job's temporary directory.
+// BrsApi's rules forbid sites and systems that themselves offer an API to others, and this repository is public: its answers stay in the job's temporary
+// directory, the price panel they extend is kept in a draft release (scripts/market/store.sh), and the home page files are built from them only when
+// the repository variable BRSAPI_PAGE is 1.
 // They are never committed, uploaded as a release or artifact, or printed; neither is the key.
 //
 // Usage: BRSAPI_KEY=... node brs-in.mjs <state.json> <rec dir with fetch-recent's output> <out.json.gz>
 //        BRSAPI_KEY=... node brs-in.mjs --page <out.json.gz>       the market now, also while it is open (market-live.yml)
+//        node brs-in.mjs --state <brs-report.json> <market/data/brs.json>   what may be said of the last read in public
 //        BRSAPI_KEY=... node brs-in.mjs --options <dir>            the closed session with the option board (opt-features.yml)
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 import { directOk } from './relay-in.mjs';
@@ -242,8 +245,14 @@ async function options(key, [DIR]) {
   try { const m = await readMarket(C, { options: true }), r = optionsFile(m, Date.now()); console.log((r.ok ? 'BrsApi option board: ' : 'no option board from BrsApi - ') + r.why); if (r.ok) gz(path.join(DIR, r.name), r.b); }
   catch (e) { console.log('::warning::' + (FAULT[e.fault] || FAULT.down) + ' - ' + C.hide(e)); }
 }
+/* what the page, the reminder and the bot may know of the read (market/data/brs.json): the session, whether it was accepted and the error in words; no price */
+export function publicState(rep, prev) {
+  const j = { v: 1, session: rep.session || null, ok: !!rep.ok, code: rep.ok ? 'ok' : rep.code || 'refused', fa: rep.ok ? null : rep.fa || null, readAt: rep.readAt || rep.at || null };
+  return prev && prev.session === j.session && prev.ok === j.ok && prev.code === j.code ? prev : j;       // the same answer again is not a new commit
+}
+function state([REP, OUT]) { let p = null; try { p = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch { /* first one */ } fs.writeFileSync(OUT, JSON.stringify(publicState(JSON.parse(fs.readFileSync(REP, 'utf8')), p)) + '\n'); }
 const KEY = process.env.BRSAPI_KEY || process.env.MARKET_API_KEY || '';
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const a = process.argv.slice(2), run = a[0] === '--page' ? page(KEY, a.slice(1)) : a[0] === '--options' ? options(KEY, a.slice(1)) : engine(KEY, a);
+  const a = process.argv.slice(2), run = a[0] === '--state' ? Promise.resolve().then(() => state(a.slice(1))) : a[0] === '--page' ? page(KEY, a.slice(1)) : a[0] === '--options' ? options(KEY, a.slice(1)) : engine(KEY, a);
   run.catch((e) => { console.error(client(KEY).hide(e)); process.exit(0); });   // never stops the desk: the next source is tried
 }

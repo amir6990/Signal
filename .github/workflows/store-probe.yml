@@ -1,0 +1,22 @@
+# On this branch only: the private store (draft release) works with a job's own token. Uses a throwaway draft and removes it. Removed before the merge.
+name: store-probe
+on: { push: { branches: [claude/brsapi-close], paths: ['.github/workflows/store-probe.yml'] } }
+permissions: { contents: write }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sed 's/^T=engine-private$/T=engine-private-test/' scripts/market/store.sh > /tmp/s.sh
+          bash /tmp/s.sh get /tmp/a panel.npz hist.json.gz; ls -la /tmp/a
+          rc=0; bash /tmp/s.sh get /tmp/a nothing.bin || rc=$?; echo "missing file: exit $rc (4 expected)"
+          echo one > /tmp/t.txt; bash /tmp/s.sh put /tmp/t.txt; echo two > /tmp/t.txt; bash /tmp/s.sh put /tmp/t.txt; sleep 5
+          bash /tmp/s.sh get /tmp/b t.txt; echo "read back: $(cat /tmp/b/t.txt)"
+          gh release view engine-private-test --json isDraft,tagName,assets --jq '[.isDraft,.tagName,(.assets|length)]'
+          echo "without a token: $(curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/engine-private-test) / file $(curl -sL -o /dev/null -w '%{http_code}' https://github.com/$GITHUB_REPOSITORY/releases/download/engine-private-test/t.txt)"
+          echo "public list shows it: $(curl -s "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" | grep -c engine-private-test || true)"
+      - if: always()
+        run: gh release delete engine-private-test --yes || true

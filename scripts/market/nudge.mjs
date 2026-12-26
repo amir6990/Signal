@@ -66,15 +66,15 @@ export async function push(fetchFn, v, sub, nowMs) {
 }
 const rd = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
-// Since 2026-12-26 the page is read from BrsApi during and after the session (market-live.yml, market-engine.yml), so its date alone no longer says that a
-// file for the desk has come. final(): the session of a page read after the close from another source. building(): BrsApi answered today, so the desk is being
-// built without the phone; the reminder of 13:10 waits, and the one of 14:10 goes out if the desk is still not of today.
+// Since 2026-12-26 the page can be read from BrsApi during and after the session (market-live.yml, market-engine.yml), so its date alone no longer says that a
+// file for the desk has come. final(): the session of a page read after the close from another source. building(): BrsApi brought today's session (market/data/brs.json), so the desk
+// is being built without the phone; the reminder of 13:10 waits, and the one of 14:10 goes out if the desk is still not of today.
 export function final(dash) {
   const a = dash && dash.asOf; if (!a || a.open || a.src === 'BrsApi') return 0; const t = a.read ? tehran(Date.parse(a.read)) : null;
   return !t || t.ymd > a.date || (t.ymd === a.date && t.min >= 13 * 60) ? a.date : 0;
 }
 
-export function building(dash, nowMs) { const a = dash && dash.asOf, t = tehran(nowMs); return !!(a && a.src === 'BrsApi' && a.date === t.ymd && t.min < 13 * 60 + 45); }
+export function building(brs, nowMs) { const t = tehran(nowMs); return !!(brs && brs.ok && brs.session === t.ymd && t.min < 13 * 60 + 45); }
 
 export async function run(o) {
   const { gh, fetchFn, nowMs, secret, names, test, prev, desk, dash } = o, v = vapid(secret);
@@ -86,7 +86,7 @@ export async function run(o) {
   if (f.ok) { const j = await f.json(); sha = j.sha; try { subs = JSON.parse(Buffer.from(j.content || '', 'base64').toString()).subs || []; } catch { subs = []; } }
   else if (f.status !== 404) throw new Error('phone/subs.json HTTP ' + f.status);
   let closed = null; const c = await gh('GET', 'contents/phone/closed.json?ref=' + BRANCH); if (c.ok) { try { closed = JSON.parse(Buffer.from((await c.json()).content || '', 'base64').toString()).day; } catch { closed = null; } }
-  let d = decide(nowMs, have, test, closed); let ok = 0; if (d.why === 'missing' && building(dash, nowMs)) d = { send: false, why: 'brsapi' };
+  let d = decide(nowMs, have, test, closed); let ok = 0; if (d.why === 'missing' && building(o.brs, nowMs)) d = { send: false, why: 'brsapi' };
   const gone = [], errs = [];
   if (d.send) for (const s of subs.slice(0, 6)) { const r = await push(fetchFn, v, s, nowMs); if (r.status >= 200 && r.status < 300) ok++; else errs.push(r.status + ' ' + (r.why || '')); if (r.gone) gone.push(s.endpoint); }
   if (gone.length && sha) {
@@ -106,7 +106,7 @@ async function main() {
   const gh = api(fetch, process.env.GITHUB_REPOSITORY, process.env.GH_TOKEN), names = [];
   const a = await gh('GET', 'contents/relay?ref=' + BRANCH); if (a.ok) for (const f of await a.json()) names.push(f.name);
   const b = await gh('GET', 'releases/tags/altis-relay'); if (b.ok) for (const f of (await b.json()).assets || []) names.push(f.name);
-  const out = await run({ gh, fetchFn: fetch, nowMs: Date.now(), secret, names, test, keyOnly, prev: rd(OUT), desk: rd('market/data/engine/desk-status.json'), dash: rd('market/data/dash.json') });
+  const out = await run({ gh, fetchFn: fetch, nowMs: Date.now(), secret, names, test, keyOnly, prev: rd(OUT), desk: rd('market/data/engine/desk-status.json'), dash: rd('market/data/dash.json'), brs: rd('market/data/brs.json') });
   fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
   console.log('phone reminder: ' + JSON.stringify({ day: out.day, last: out.last, devices: out.devices, have: out.have }));
 }

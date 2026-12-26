@@ -5,7 +5,7 @@
 # market/data/forecast.json (forecast.mjs), and publishes the files every ten minutes. After the close it makes one last
 # build. Several start times are listed because a scheduled start can be late or skipped; runs never overlap: a later one
 # waits, and when it starts after the close it only makes the final build.
-# Since 2026-12-26 each read is BrsApi's (scripts/market/engine/desk/brs-in.mjs --page, five requests), because TSETMC has not answered the runners since
+# When the repository variable BRSAPI_PAGE is 1 each read is BrsApi's (scripts/market/engine/desk/brs-in.mjs --page, five requests), because TSETMC has not answered the runners since
 # 2026-12-16; TSETMC is asked only when BrsApi did not give the read. The last step starts the day's list after the close (scripts/market/brsclose.mjs).
 # It writes market/data/ only. It does not touch the Finance Hub app, its data, models or settings.
 name: market-live
@@ -31,6 +31,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+      BRSAPI_PAGE: ${{ vars.BRSAPI_PAGE }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: claude/iran-stock-signals-excel-guqwon }
@@ -51,12 +52,12 @@ jobs:
             echo "::warning::market data not pushed this round"
           }
           # past closes of the engine's panel, for the month change and the averages (as in market-engine.yml)
-          gh release download market-state -p hist.json.gz -D /tmp || echo "no hist.json.gz"; H=""; if [ -f /tmp/hist.json.gz ]; then H=/tmp/hist.json.gz; fi
+          bash scripts/market/store.sh get /tmp hist.json.gz || echo "no hist.json.gz"; H=""; if [ -f /tmp/hist.json.gz ]; then H=/tmp/hist.json.gz; fi
           i=0
           while true; do
             now=$((10#$(date -u +%H%M)))
             rm -f /tmp/marketlive.json /tmp/brs-page.json.gz
-            node scripts/market/engine/desk/brs-in.mjs --page /tmp/brs-page.json.gz || true
+            if [ "$BRSAPI_PAGE" = "1" ]; then node scripts/market/engine/desk/brs-in.mjs --page /tmp/brs-page.json.gz || true; fi
             if [ -f /tmp/brs-page.json.gz ]; then node scripts/market/live.mjs --relay /tmp/brs-page.json.gz --out /tmp/marketlive.json || true; fi
             if [ ! -f /tmp/marketlive.json ]; then node scripts/market/live.mjs --out /tmp/marketlive.json || true; fi
             if [ -f /tmp/marketlive.json ]; then node scripts/market/build.mjs --live /tmp/marketlive.json --hist "$H" && node scripts/market/record.mjs || true; fi

@@ -19,9 +19,9 @@ const S = (o) => Object.assign({ files: [], desk: D0, status: {}, cal, opt: D0, 
 /* ---- the job ---- */
 { const f = file(D1, D1, 13, 3); ok('a sent file is known by its name', f && f.session === D1 && f.kind === 'relayw' && f.at === T(D1, 13, 3) && parseName('codes.json') === null, f); }
 { const { j, act } = decide(S({}), T(D1, 12, 45)); ok('before the close the last list is the one that is due', j.stage === 'ready' && j.due === D0 && !act.length, j); }
-{ const run = { id: 7, status: 'in_progress', at: T(D1, 13, 4) }, page = { src: 'BrsApi', date: D1, open: false, read: new Date(T(D1, 13, 6)).toISOString() }, st = (o) => decide(S(o), T(D1, 13, 10));
-  ok('BrsApi brought the session and the engine is on it: being built, with no file from Iran', st({ runs: [run], page }).j.stage === 'build' && !st({ runs: [run], page }).act.length, st({ runs: [run], page }).j);
-  ok('without the closing prices from BrsApi, or with no run going, it still waits', ['wait'].includes(st({ runs: [run] }).j.stage) && st({ runs: [run], page: Object.assign({}, page, { read: new Date(T(D1, 12, 30)).toISOString() }) }).j.stage === 'wait' && st({ runs: [], page }).j.stage === 'wait' && st({ runs: [run], page: Object.assign({}, page, { date: D0 }) }).j.stage === 'wait'); }
+{ const run = { id: 7, status: 'in_progress', at: T(D1, 13, 4) }, brs = { v: 1, ok: true, session: D1 }, st = (o) => decide(S(o), T(D1, 13, 10));
+  ok('BrsApi brought the session and the engine is on it: being built, with no file from Iran', st({ runs: [run], brs }).j.stage === 'build' && !st({ runs: [run], brs }).act.length, st({ runs: [run], brs }).j);
+  ok('when BrsApi refused, names another session, or no run is going, it still waits', [{ runs: [run] }, { runs: [run], brs: { ok: false, session: D1 } }, { runs: [run], brs: { ok: true, session: D0 } }, { runs: [], brs }].every((o) => st(o).j.stage === 'wait')); }
 { const { j, act } = decide(S({}), T(D1, 13, 30)); ok('after the close the new session is due: waiting for its prices, nothing to start', j.stage === 'wait' && j.due === D1 && !act.length, j); }
 { const s = S({ files: [file(D1, D1, 13, 3)] });
   ok('a file that just arrived leaves its sender a minute to start the engine', !decide(s, T(D1, 13, 3) + 30e3).act.length);

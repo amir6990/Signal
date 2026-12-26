@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { j2g, parseJalali, parseAllSymbols, parseIndex, parseIndexRaw, toRow, build, tehran, pageLive, optionBoard, optionsFile, OPT_K, client, readMarket, faultOf, FAULT } from '../../scripts/market/engine/desk/brs-in.mjs';
+import { publicState } from '../../scripts/market/engine/desk/brs-in.mjs';
 import { fromRaw } from '../../scripts/market/live.mjs';
 import { ingest, relayUsable, quietReport } from '../../scripts/market/engine/desk/relay-in.mjs';
 import { relayRows } from '../../scripts/market/engine/ref.mjs';
@@ -173,6 +174,10 @@ const OPTX = (i, type, tno) => ({ id: String(50000000 + i * 2 + (type === 'Call'
   const g = await readMarket(C([res(200, '{"date":"1405-09-24","index":1}')]), { gate: () => ({ code: 'no-new' }), say() {} });
   ok(g.stop.code === 'no-new' && calls.length === 1, 'no new session: one small request and nothing more');
   e = await readMarket(C([res(200, '<html>')]), { say() {} }).catch((x) => x); ok(e.fault === 'shape', 'an answer that is no data is said to be unreadable'); }
+
+// 15b. what is said of the read in public: no price, and the same answer twice is one file
+{ const a = publicState({ ok: true, code: 'ok', session: 20261216, readAt: AT, why: 'x' }, null), q = publicState({ ok: false, code: 'quota', fa: FAULT.quota, at: AT, why: 'HTTP 429' }, a);
+  ok(a.ok && a.session === 20261216 && Object.keys(a).join() === 'v,session,ok,code,fa,readAt' && q.fa === FAULT.quota && !q.ok && publicState({ ok: true, code: 'no-new', session: 20261216, at: 'later' }, a) === a, 'brs.json: session, accepted or not, the error in words'); }
 
 // 16. an evening with no new session ends quietly; a failure stays a failure
 { const R = (x) => Object.assign({ at: AT, ok: true, code: 'no-new', session: 20261215 }, x); d = rec(DOWN);

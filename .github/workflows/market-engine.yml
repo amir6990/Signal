@@ -65,7 +65,7 @@ jobs:
           Q=$(node "$ENG/desk/relay-branch.mjs" get "$W/relay" relayw || true)
           if [ -n "$Q" ]; then echo "RELAYW=$Q" >> "$GITHUB_ENV"; echo "quick read from the phone: $(basename "$Q")"; else echo "no quick read from a phone"; fi
           # past closes of the engine's panel (run/hist.py): the page's month change and averages need the sessions the snapshots lack
-          if gh release download market-state -p hist.json.gz -D "$W" 2>/dev/null; then echo "HIST=$W/hist.json.gz" >> "$GITHUB_ENV"; else echo "no hist.json.gz yet"; fi
+          if bash scripts/market/store.sh get "$W" hist.json.gz; then echo "HIST=$W/hist.json.gz" >> "$GITHUB_ENV"; else echo "no hist.json.gz yet"; fi
       # The Altis home page (market/data/dash.json, all.json, day.json, bonds.json) is built by market-live.yml from the runner's
       # own TSETMC read, which has failed since 2026-12-16; the page then stayed at 1405/09/25. The Altis app in Iran now sends
       # the same read (bundle.live: overview, indices, market watch, client types), and the page is built from it here, only when
@@ -94,7 +94,8 @@ jobs:
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       - name: load the engine's panel (or build it once from the universe-history release)
         run: |
-          if gh release download market-state -p panel.npz -D "$W" 2>/dev/null; then echo "panel from market-state"; else
+          rc=0; bash scripts/market/store.sh get "$W" panel.npz || rc=$?
+          if [ "$rc" = 0 ]; then echo "panel from the store"; elif [ "$rc" != 4 ]; then exit 1; else
             TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.tag_name | startswith("universe-history-"))][0].tag_name')
             echo "building the panel from $TAG"
             gh release download "$TAG" -p prices-history.jsonl.gz -p universe.json.gz -D "$W/uh"
@@ -103,7 +104,7 @@ jobs:
           gh release download market-state -p flows.json -D "$W" 2>/dev/null || echo '{}' > "$W/flows.json"
           python3 -I "$ENG/desk/run/state.py" "$W/panel.npz" > "$W/state.json"
           python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('panel through', s['last'], s['sessions'], 'sessions;', len(s['codes']), 'names to fetch')" "$W/state.json"
-          if [ -z "${HIST:-}" ]; then python3 -I "$ENG/desk/run/hist.py" "$W/panel.npz" "$W/hist.json.gz" && gh release upload market-state "$W/hist.json.gz" --clobber || echo "hist.json.gz not uploaded"; fi
+          if [ -z "${HIST:-}" ]; then python3 -I "$ENG/desk/run/hist.py" "$W/panel.npz" "$W/hist.json.gz" && bash scripts/market/store.sh put "$W/hist.json.gz" || echo "hist.json.gz not uploaded"; fi
           # the names the Altis app reads in Iran (market-desktop/relay.js reads codes.json), and the release it sends them to
           python3 -c "import json,sys; s=json.load(open(sys.argv[1])); json.dump({'last': s['last'], 'codes': s['codes']}, open(sys.argv[2], 'w'))" "$W/state.json" "$W/codes.json"
           gh release upload market-state "$W/codes.json" --clobber || echo "codes.json not uploaded"
@@ -123,11 +124,26 @@ jobs:
         run: |
           node "$ENG/desk/brs-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz"
           if [ -f "$W/brsapi.json.gz" ]; then echo "BRS=$W/brsapi.json.gz" >> "$GITHUB_ENV"; fi
-      # The home page the same way (brs-in.mjs pageLive → live.mjs fromRaw). Only when newer than the published page, or when that one was read
+      # What BrsApi answered, for the phone reminder, the stage on the page and the bot: the session, whether it was accepted, the error in words. No price
+      - name: say that the session has come, or why BrsApi did not bring it
+        continue-on-error: true
+        run: |
+          [ -f "$W/brs-report.json" ] || exit 0
+          node "$ENG/desk/brs-in.mjs" --state "$W/brs-report.json" market/data/brs.json
+          git add market/data/brs.json; if git diff --cached --quiet; then exit 0; fi
+          git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: BrsApi $(node -p "const j=JSON.parse(require('fs').readFileSync('market/data/brs.json'));(j.ok?'session ':'refused ')+(j.session||j.code)") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+      # The home page the same way (brs-in.mjs pageLive → live.mjs fromRaw), OFF unless the repository variable BRSAPI_PAGE is 1: its files carry the price,
+      # volume and order figures of every share, and BrsApi has not said whether they may be public as files. Without it the page keeps the last read
+      # of a device in Iran, and a page opened in Iran reads TSETMC itself. Only when newer than the published page, or when that one was read
       # before the prices were final; a page already built after the close from a file of the Altis app has the index line of the day and stays.
       - name: the Altis home page from BrsApi (only when it is newer than the published page)
         continue-on-error: true
+        env:
+          BRSAPI_PAGE: ${{ vars.BRSAPI_PAGE }}
         run: |
+          [ "$BRSAPI_PAGE" = "1" ] || { echo "not published: the repository variable BRSAPI_PAGE is not 1"; exit 0; }
           [ -f "$W/brsapi-live.json.gz" ] || { echo "no BrsApi page read"; exit 0; }
           node scripts/market/live.mjs --relay "$W/brsapi-live.json.gz" --out "$W/brslive.json"
           NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0,t=new Date((Date.parse(D.read)||0)+210*6e4),y=t.getUTCFullYear()*1e4+(t.getUTCMonth()+1)*100+t.getUTCDate(),fin=!D.open&&(y>o||t.getUTCHours()>=13);console.log(n>o||(n===o&&!fin)?'yes':'no '+o)" "$W/brslive.json")
@@ -227,7 +243,8 @@ jobs:
           gh release view market-state >/dev/null 2>&1 || gh release create market-state --title "market-state" --notes "Price panel and flows used by the Altis market engine. Data only; not an app release." --latest=false
           mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz" && cp "$W/flows.json" "$W/upload/flows.json"
           python3 -I "$ENG/desk/run/hist.py" "$W/new.npz" "$W/upload/hist.json.gz"
-          gh release upload market-state "$W/upload/panel.npz" "$W/upload/flows.json" "$W/upload/hist.json.gz" --clobber
+          bash scripts/market/store.sh put "$W/upload/panel.npz" "$W/upload/hist.json.gz"   # rows of prices: never in the public release
+          gh release upload market-state "$W/upload/flows.json" --clobber
       # The weekly medium-term list (docs/MEDIUM_TERM.md, desk/medlist.py): bought within 7 sessions, held about a month. After the desk is
       # published, so it never delays or blocks it. Every session: the individual / institutional read is added to its flow store and the lists
       # that have ended are measured. On the first session of a week: the model is fitted and a new list made (about 3 minutes, 6 GB).
@@ -236,13 +253,14 @@ jobs:
         continue-on-error: true
         run: |
           pip install -q -r "$ENG/desk/requirements-medium.txt"
-          if ! gh release download market-state -p medium-flows.npz -D "$W" 2>/dev/null; then
+          rc=0; bash scripts/market/store.sh get "$W" medium-flows.npz || rc=$?; [ "$rc" = 0 ] || [ "$rc" = 4 ] || exit 1
+          if [ "$rc" = 4 ]; then
             echo "building the flow store from the two history releases (once)"
             gh release download flows-history-20261208 -p flows-history.jsonl.gz -D "$W/fh"
             gh release download universe-history-20261209 -p flows-extra.jsonl.gz -D "$W/fh"
           fi
           python3 -I "$ENG/desk/medlist.py" "$W/new.npz" "$W/scores.npz" "$OUTD/medium.json" --flows "$W/medium-flows.npz" --hist "$W/fh" --relay "${BRS:-},${RELAY:-},${RELAYW:-}" --archive archive/flows
-          gh release upload market-state "$W/medium-flows.npz" --clobber
+          bash scripts/market/store.sh put "$W/medium-flows.npz"
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
           node tests/market/test_medium.mjs
