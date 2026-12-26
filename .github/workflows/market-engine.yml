@@ -224,6 +224,28 @@ jobs:
           mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz" && cp "$W/flows.json" "$W/upload/flows.json"
           python3 -I "$ENG/desk/run/hist.py" "$W/new.npz" "$W/upload/hist.json.gz"
           gh release upload market-state "$W/upload/panel.npz" "$W/upload/flows.json" "$W/upload/hist.json.gz" --clobber
+      # The weekly medium-term list (docs/MEDIUM_TERM.md, desk/medlist.py): bought within 7 sessions, held about a month. After the desk is
+      # published, so it never delays or blocks it. Every session: the individual / institutional read is added to its flow store and the lists
+      # that have ended are measured. On the first session of a week: the model is fitted and a new list made (about 3 minutes, 6 GB).
+      - name: the weekly medium-term list (never blocks the desk)
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          pip install -q -r "$ENG/desk/requirements-medium.txt"
+          if ! gh release download market-state -p medium-flows.npz -D "$W" 2>/dev/null; then
+            echo "building the flow store from the two history releases (once)"
+            gh release download flows-history-20261208 -p flows-history.jsonl.gz -D "$W/fh"
+            gh release download universe-history-20261209 -p flows-extra.jsonl.gz -D "$W/fh"
+          fi
+          python3 -I "$ENG/desk/medlist.py" "$W/new.npz" "$W/scores.npz" "$OUTD/medium.json" --flows "$W/medium-flows.npz" --hist "$W/fh" --relay "${RELAY:-},${RELAYW:-}" --archive archive/flows
+          gh release upload market-state "$W/medium-flows.npz" --clobber
+          node scripts/market/forecast.mjs
+          node tests/market/test_market_forecast.mjs
+          node tests/market/test_medium.mjs
+          git add "$OUTD/medium.json" market/data/forecast.json
+          node "$ENG/desk/status.mjs" guard
+          git commit -q -m "data: Altis medium-term list $(date -u +%F) [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       - name: start a model retest when the monitor asks for one (market-learn.yml)
         if: steps.data.outputs.skip != '1' && steps.monitor.outputs.start == '1'
         continue-on-error: true

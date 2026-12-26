@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process'; import { createRequire } from 'node:module';
 const [, , mode, W] = process.argv;
 const E = 'market/data/engine/';
-const ALLOWED = new Set(['market/data/forecast.json', E + 'actiondesk.json', E + 'desk-forecast-log.csv', E + 'desk-status.json', E + 'model-monitor.json', E + 'ref.json', E + 'symta.json', E + 'index-risk.json']);
+const ALLOWED = new Set(['market/data/forecast.json', E + 'actiondesk.json', E + 'desk-forecast-log.csv', E + 'desk-status.json', E + 'model-monitor.json', E + 'ref.json', E + 'symta.json', E + 'index-risk.json', E + 'medium.json']);
 // market-learn.yml may commit only the market champion record, its change log and its own result (scripts/market/engine/desk/learn.py)
 const LEARN = new Set(['scripts/market/engine/desk/lock.json', 'scripts/market/engine/desk/model-changes.jsonl', E + 'model-learn.json']);
 // market-ranges.yml may commit only the reference series, the range-forecast ledger and back-test, the index correction risk, the gold, currency and crypto signals, and the forecast page data

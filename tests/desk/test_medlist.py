@@ -1,0 +1,28 @@
+"""The weekly medium-term list (scripts/market/engine/desk/medlist.py): the flow store, the list day, the week's list once, the outcome and the stop. Small made-up data."""
+import importlib.util as u, os, sys, numpy as np
+R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'scripts', 'market', 'engine', 'desk')
+s = u.spec_from_file_location('medlist', os.path.join(R, 'medlist.py')); L = u.module_from_spec(s); s.loader.exec_module(L); M = L.lib(); n = 0
+def ok(c, m):
+    global n; assert c, m; n += 1; print('PASS', m)
+rng = np.random.default_rng(1); N = 150; dates = np.array([20261213, 20261214, 20261215, 20261216, 20261219, 20261220, 20261221, 20261224, 20261226]); T = len(dates); codes = np.array([str(1000 + j) for j in range(N)])
+close = rng.uniform(1e3, 1e4, (T, N)); vol = rng.integers(1e5, 1e7, (T, N)).astype(float); val = close * vol
+def rows(i): return [dict(insCode=codes[j], buy_I_Volume=.7 * vol[i, j], buy_N_Volume=.3 * vol[i, j], sell_I_Volume=.5 * vol[i, j], sell_N_Volume=.5 * vol[i, j], buy_CountI=10, sell_CountI=20) for j in range(N)]
+E = lambda: {k: np.full((T, N), np.nan, np.float32) for k in L.KEYS}
+A = E(); got = L.fill(A, dates, codes, close, val, [(None, rows(6))])
+ok(got == {20261221: N}, 'a read without a date lands on the session whose traded value it matches')
+ok(np.allclose(A['buy_I_Value'][6], .7 * val[6], rtol=1e-4) and np.isnan(A['buy_I_Value'][5]).all() and A['sell_CountI'][6, 0] == 20, 'values are volume times the closing price; other sessions stay empty')
+bad = rows(6)
+for r in bad: r['buy_I_Volume'] *= 1.3
+ok(L.fill(E(), dates, codes, close, val, [(20261221, bad)]) == {} and L.fill(E(), dates, codes, close, val, [(20261220, rows(6))]) == {}, 'a read that does not match the session is refused, also when it names the date')
+ok(L.fill(A, dates, codes, close, val, [(None, rows(6))]) == {}, 'a session already filled is left as it is')
+B = L.align(dict(dates=dates[:7], codes=codes[::-1], **{k: v[:7, ::-1] for k, v in A.items()}), dates, codes)
+ok(all(np.array_equal(B[k], A[k], equal_nan=True) for k in L.KEYS), 'the store follows the panel when names change places and sessions are added')
+tr = np.ones((T, N), bool); tr[7, 5:] = False
+ok(dates[L.list_day(dates, tr)] == 20261226 and dates[L.list_day(dates[:7], tr[:7])] == 20261219, 'the list day is the first session of the week, Saturday to Friday')
+tr2 = tr.copy(); tr2[8, 5:] = False; ok(dates[L.list_day(dates, tr2)] == 20261219, 'a day on which only a few funds traded is not a session')
+mk = lambda a, k: [dict(d=i, end=[[1, 0.0, a], [7, 0.0, a]]) for i in range(k)]
+ok(L.stopped(mk(-.011, 12)) is None and L.stopped(mk(-.011, 13))['n'] == 13 and L.stopped(mk(-.006, 25)) is None and L.stopped(mk(-.006, 26))['n'] == 26 and L.stopped(mk(.001, 40)) is None, 'the stop: 13 lists at -1 point or 26 at -0.5, not before')
+T2 = 40; tr3 = np.ones((T2, N), bool); TR = np.ones((T2, N)); TR[22:, :30] = 1.1; F0 = np.zeros((T2, N), bool); S = dict(liq=np.ones((T2, N), bool), UQ=F0, DQ=F0); ds = np.arange(20260101, 20260101 + T2)
+P = [dict(d=int(ds[5]), items=[dict(c=c) for c in codes[:30]]), dict(d=int(ds[30]), items=[dict(c=c) for c in codes[:30]])]; L.close_out(M, P, ds, codes, tr3, TR, S)
+ok(P[0]['end'][0] == [1, round(.1 - M.COST, 4), .1] and 'end' not in P[1], 'the outcome of an ended list is net of the cost and beside the other shares; an open list has none')
+print(n, 'checks passed')

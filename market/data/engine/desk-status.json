@@ -1,19 +1,18 @@
 {
  "version": 1,
- "at": "2026-12-25T20:09:18.209Z",
- "ok": true,
- "deskAsOf": "2026-12-21",
- "run": "https://github.com/amir6990/Signal/actions/runs/51840538419",
+ "at": "2026-12-26T18:52:28.319Z",
+ "ok": false,
+ "deskAsOf": "2026-12-26",
+ "run": "https://github.com/amir6990/Signal/actions/runs/51992042670",
  "checks": [
   {
    "ok": false,
-   "code": "no-new-session",
-   "why": "TSETMC lists 20261222 as its session but nothing traded that day (market closed); the desk from 20261221 stays current"
+   "code": "no-overview",
+   "why": "TSETMC did not report its latest session date: fetch failed"
   }
  ],
- "source": "altis-relay",
- "relayReadAt": "2026-12-25T12:10:35.543Z",
- "code": "no-new-session",
- "why": "TSETMC lists 20261222 as its session but nothing traded that day (market closed); the desk from 20261221 stays current",
- "fa": "جلسهٔ تازه‌ای نبود: TSETMC روز ۱۴۰۵/۱۰/۰۱ را بدون معامله (بازار بسته) نشان می‌دهد. میز ۱۴۰۵/۰۹/۳۰ همچنان جدیدترین است."
+ "source": "tsetmc",
+ "code": "no-overview",
+ "why": "TSETMC did not report its latest session date: fetch failed",
+ "fa": "میز اقدام امروز منتشر نشد: تی‌اس‌ای‌تی‌ام‌سی تاریخ آخرین جلسه را اعلام نکرد. میز قبلی (2026-12-26) سر جایش است."
 }

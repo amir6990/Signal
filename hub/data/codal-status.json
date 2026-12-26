@@ -1,12 +1,12 @@
 {
  "version": 1,
  "by": "app",
- "at": "2026-12-26T09:57:57.187Z",
+ "at": "2026-12-26T11:29:03.021Z",
  "app": "1.0.55",
  "reach": "no",
  "why": "کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429). مشکل از اینترنت یا فیلترشکن نیست؛ برنامه صبر می‌کند و بعد خودش دوباره می‌خواند.",
  "lastOk": "2026-12-26T08:23:33.456Z",
- "lastTry": "2026-12-26T09:57:57.166Z",
+ "lastTry": "2026-12-26T11:29:02.538Z",
  "codalAt": "2026-12-26T08:23:33.454Z",
  "codalPublishedAt": "2026-12-26T09:57:15.630Z",
  "symbols": 193,
@@ -14,7 +14,7 @@
  "withEps": 181,
  "newestLetter": "1405/10/05 11:23:16",
  "readTotal": 298,
- "next": "2026-12-26T10:27:17.674Z",
+ "next": "2026-12-26T11:44:02.558Z",
  "publishWhy": null,
  "coverage": {
   "universe": 799,
@@ -28,12 +28,37 @@
  },
  "pace": {
   "perHour": 45,
-  "lastHour": 3,
-  "blocks24h": 1,
-  "lastBlock": "2026-12-26T09:57:17.674Z",
+  "lastHour": 1,
+  "blocks24h": 2,
+  "lastBlock": "2026-12-26T10:32:15.613Z",
   "kind": "HTTP 429",
   "retryAfterSec": null
  },
- "journal": [],
- "holdUntil": "2026-12-26T10:27:17.674Z"
+ "journal": [
+  {
+   "t": 1798281134542,
+   "k": "feed",
+   "code": "HTTP 429",
+   "ms": 1071
+  },
+  {
+   "t": 1798281054524,
+   "k": "feed",
+   "code": "net::ERR_CONNECTION_TIMED_OUT",
+   "ms": 21035
+  },
+  {
+   "t": 1798280933371,
+   "k": "feed",
+   "code": "net::ERR_CONNECTION_TIMED_OUT",
+   "ms": 21060
+  },
+  {
+   "t": 1798280837772,
+   "k": "feed",
+   "code": "net::ERR_TIMED_OUT",
+   "ms": 30013
+  }
+ ],
+ "holdUntil": "2026-12-26T11:32:15.613Z"
 }
