@@ -272,3 +272,6 @@ details.fcwhy summary { cursor: pointer; color: var(--dim); }
 .hasxl { flex-wrap: wrap; } .hd.hasxl .sub { margin-inline-start: auto; } .btn.xl { align-self: center; }
 .pagehd .btn.xl, .xlbar .btn.xl { margin-inline-start: auto; }
 .xlbar { display: flex; }
+/* the line under the menu: what is shown and when it was read (market/live.js) */
+.livebar { max-width: 1280px; margin: 0 auto; padding: 8px 18px 0; font-size: 12.5px; line-height: 1.9; color: var(--muted); }
+.livebar.bad { color: var(--crit); }

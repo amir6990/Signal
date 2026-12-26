@@ -72,18 +72,30 @@ export function merge(file, rec) {
 /** a session read in Iran by the Altis relay (market-desktop/relay.js, market/relaycore.js): the option rows it carries, the
  *  closes of every underlying (from its price read, or the extra read it made for the option record) and their volatility.
  *  Used when TSETMC does not answer the runner. null when the file carries no usable option read. */
-export function fromBundle(b, nowMs = Date.now()) {
+export function fromBundle(b, nowMs = Date.now(), hist = null) {
   const o = b && b.opt;
   if (!b || b.v !== 1 || !o || !Array.isArray(o.k) || !Array.isArray(o.rows) || !(b.session > 20000000)) return null;
   if (nowMs - Date.parse(b.at) > 5 * 86400e3) return null;                                  // older than five days: not used
   const rows = o.rows.map((r) => Object.fromEntries(o.k.map((f, i) => [f, r[i]])));
   const L = parseRows(rows);
   if (L.length < 50) return null;
+  // a phone's quick read (kind 'watch') has no daily lists: past closes from the engine's panel (run/hist.py), the session's own close from the watch
+  if (b.kind === 'watch') {
+    const P = (hist && hist.v === 1 && hist.px) || {}, hc = P && hist ? hist.k.indexOf('close') : -1, W = new Map(((b.live && b.live.mw && b.live.mw.marketwatch) || []).filter((m) => m.ztt > 0 && m.pcl > 0).map((m) => [String(m.insCode), m.pcl]));
+    const cl = {}, hv = {}, last = (c) => (W.has(c) ? W.get(c) : b.px && b.px[c] && b.px[c][0] ? b.px[c][0][4] : null);
+    for (const ua of new Set(L.map((c) => c.ua).concat(Object.keys(P)))) {
+      const s = (P[ua] || []).filter((r) => r[0] < b.session).map((r) => [r[0], r[hc]]), c = last(ua); if (c > 0) s.push([b.session, c]); if (!s.length) continue;
+      cl[ua] = s; const v = hvOf(s.slice(-40).map((x) => x[1])); if (v != null) hv[ua] = v;
+    }
+    return { date: b.session, L, closes: cl, hv };
+  }
   const ci = (b.k || []).indexOf('close'), di = (b.k || []).indexOf('date'), closes = {}, hv = {};
   for (const ua of new Set(L.map((c) => c.ua))) {
     const s = b.px && b.px[ua] && ci >= 0 ? b.px[ua].map((r) => [r[di], r[ci]]) : (o.ua && o.ua[ua]) || null;
     if (!s || !s.length) continue;
     closes[ua] = s.slice().sort((x, y) => x[0] - y[0]);
+    // the Altis app now reads only the last ten or so daily rows of each name, too few for a 20-day volatility: earlier closes come from the engine's panel
+    if (hist && hist.v === 1 && hist.px && hist.px[ua]) { const hc = hist.k.indexOf('close'), d0 = closes[ua][0][0]; closes[ua] = hist.px[ua].filter((r) => r[0] < d0).map((r) => [r[0], r[hc]]).concat(closes[ua]); }
     const v = hvOf(closes[ua].slice(-40).map((x) => x[1])); if (v != null) hv[ua] = v;
   }
   for (const ua of Object.keys(b.px || {})) if (!closes[ua] && ci >= 0) closes[ua] = b.px[ua].map((r) => [r[di], r[ci]]);   // ledger positions on underlyings with no open series
@@ -145,7 +157,8 @@ async function main() {
   const out = path.resolve(ROOT, argOf('--out', 'market/data/optfeat.json')), ledPath = path.resolve(ROOT, argOf('--ledger', 'market/data/optledger.json'));
   const bf = argOf('--bundle', null);
   if (bf) {
-    const b = readBundle(bf), s = fromBundle(b);
+    const hf = argOf('--hist', null); let hist = null; if (hf) { try { hist = readBundle(hf); } catch { console.log('no engine history file: volatility only where the relay file has daily lists'); } }
+    const b = readBundle(bf), s = fromBundle(b, Date.now(), hist);
     if (!s) throw new Error('the relay file carries no usable option read (or is older than five days)');
     save(out, ledPath, s.date, s.L, s.closes, s.hv, 'Altis relay ' + b.at + ', HV for ' + Object.keys(s.hv).length);
     return;

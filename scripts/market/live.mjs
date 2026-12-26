@@ -22,14 +22,13 @@
  * ===================================================================== */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-const BC = createRequire(import.meta.url)('../../market/bondcore.js');
+const BC = createRequire(import.meta.url)('../../market/bondcore.js'), LC = createRequire(import.meta.url)('../../market/livecore.js');
 
 const API = 'https://cdn.tsetmc.com/api/';
 const MW = 'ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&paperTypes[1]=2&paperTypes[2]=3&paperTypes[3]=4&paperTypes[4]=5&paperTypes[5]=6&paperTypes[6]=7&paperTypes[7]=8&paperTypes[8]=9&showTraded=false&withBestLimits=true&hEven=0&RefID=0';
 const args = process.argv.slice(2);
 const OUT = (() => { const i = args.indexOf('--out'); return i >= 0 ? args[i + 1] : '/tmp/marketlive.json'; })();
 
-const n = (v) => { const x = Number(v); return isFinite(x) ? x : null; };
 async function get(p, ms = 40000) {
   const r = await fetch(API + p, { signal: AbortSignal.timeout(ms), headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json' } });
   if (!r.ok) throw new Error(`${p.split('?')[0]}: HTTP ${r.status}`);
@@ -38,60 +37,13 @@ async function get(p, ms = 40000) {
 // a failed request is tried again twice, 3 and 10 seconds later; no more, so a busy server is not pressed
 async function retry(fn) { let e; for (const wait of [0, 3000, 10000]) { if (wait) await new Promise((ok) => setTimeout(ok, wait)); try { return await fn(); } catch (x) { e = x; } } throw e; }
 
-export function overview(j) {
-  const o = (j && j.marketOverview) || {};
-  return { date: n(o.marketActivityDEven), hEven: n(o.marketActivityHEven), state: String(o.marketState || ''), stateFa: String(o.marketStateTitle || ''),
-    idx: n(o.indexLastValue), idxChg: n(o.indexChange), ew: n(o.indexEqualWeightedLastValue), ewChg: n(o.indexEqualWeightedChange),
-    val: n(o.marketActivityQTotCap), vol: n(o.marketActivityQTotTran), trades: n(o.marketActivityZTotTran), mcap: n(o.marketValue) };
-}
-export function indices(j, flow) {
-  return ((j && j.indexB1) || []).filter((r) => r && r.insCode && n(r.xDrNivJIdx004) > 0).map((r) => ({
-    id: String(r.insCode), name: String(r.lVal30 || '').trim(), flow, val: n(r.xDrNivJIdx004), chg: n(r.indexChange), chgP: n(r.xVarIdxJRfV),
-    hi: n(r.xPhNivJIdx004), lo: n(r.xPbNivJIdx004), hEven: n(r.hEven) }));
-}
-// bv / av: value of the bids / asks in the order book rows TSETMC publishes with the market watch (up to three), price × volume
-export const MWK = ['ins', 'sym', 'cs', 'last', 'close', 'yclose', 'open', 'high', 'low', 'vol', 'val', 'trades', 'upper', 'lower', 'shares', 'bp', 'bq', 'ap', 'aq', 'hEven', 'bv', 'av'];
-export function watch(j) {
-  return ((j && j.marketwatch) || []).filter((m) => m && m.insCode).map((m) => {
-    const L = Array.isArray(m.blDs) ? m.blDs : [], b = L[0] || {};
-    let bv = 0, av = 0;
-    for (const r of L) { if (!r) continue; if (n(r.pmd) > 0 && n(r.qmd) > 0) bv += r.pmd * r.qmd; if (n(r.pmo) > 0 && n(r.qmo) > 0) av += r.pmo * r.qmo; }
-    return [String(m.insCode), String(m.lva || '').trim(), String(m.csv == null ? '' : m.csv).trim(), n(m.pdv), n(m.pcl), n(m.py), n(m.pf), n(m.pmx), n(m.pmn),
-      n(m.qtj), n(m.qtc), n(m.ztt), n(m.pMax), n(m.pMin), n(m.ztd), n(b.pmd), n(b.qmd), n(b.pmo), n(b.qmo), n(m.hEven), bv, av];
-  });
-}
+// reading TSETMC's answers: market/livecore.js, the one copy the page, its service worker and this job share. fromRaw's raw is either
+// read here or read in Iran by the Altis app or the Altis page (bundle.live) and sent through the altis-relay release or branch,
+// since TSETMC stopped answering GitHub's runners (2026-12-16 19:44 UTC).
+export const { overview, indices, MWK, watch, DAYIDX, dayLine, CTK, clientTypes, fromRaw } = LC;
 // fixed-income rows (treasury bills اخزا, murabaha, ijara, sukuk, participation papers): market/bondcore.js, shared with the page
 export const FIRE = BC.FIRE, FIK = BC.FIK;
 export const fixedIncome = BC.fixedIncome;
-// the five headline indices whose line of the day is read (Index/GetIndexB1LastDay)
-export const DAYIDX = ['32097828799138957', '67130298613737946', '43685683301327984', '46342955726788357', '10523825119011581'];
-// [hhmm, value] points of today's index line
-// (only the newest session in the answer, so a read before the open never shows the previous day's line as today's)
-export function dayLine(j) {
-  const R = ((j && j.indexB1) || []).filter((r) => r && n(r.xDrNivJIdx004) > 0 && n(r.hEven) != null);
-  const d = Math.max(0, ...R.map((r) => n(r.dEven) || 0));
-  return { d, p: R.filter((r) => (n(r.dEven) || 0) === d).map((r) => [Math.floor(r.hEven / 100), r.xDrNivJIdx004]).sort((a, b) => a[0] - b[0]) };
-}
-export const CTK = ['ins', 'buyIc', 'sellIc', 'buyIv', 'sellIv', 'buyNc', 'sellNc', 'buyNv', 'sellNv'];
-export function clientTypes(j) {
-  return ((j && j.clientTypeAllDto) || []).filter((c) => c && c.insCode != null).map((c) => [String(c.insCode), n(c.buy_CountI), n(c.sell_CountI), n(c.buy_I_Volume), n(c.sell_I_Volume),
-    n(c.buy_CountN), n(c.sell_CountN), n(c.buy_N_Volume), n(c.sell_N_Volume)]);
-}
-
-/* the read file from TSETMC's raw answers. raw = {at, o1, o2, i1, i2, mw, ct, day: {insCode: answer}}: the same requests,
- * either made here or made in Iran by the Altis app (market-desktop/relay.js, market/relaycore.js: bundle.live) and sent
- * through the altis-relay release or branch, since TSETMC stopped answering GitHub's runners (2026-12-16 19:44 UTC).
- * Throws when a required feed is missing or looks broken, so a partial read is never built. */
-export function fromRaw(raw, src) {
-  const ov1 = overview(raw.o1), ov2 = overview(raw.o2), w = watch(raw.mw), c = raw.ct ? clientTypes(raw.ct) : [];
-  if (!(ov1.date > 20000000)) throw new Error('session date missing in the market overview');
-  if (w.length < 1000) throw new Error(`only ${w.length} instruments in the market watch`);
-  const out = { at: raw.at || new Date().toISOString(), src: src || API, ov: { 1: ov1, 2: ov2 }, idx: [...indices(raw.i1, 1), ...indices(raw.i2, 2)],
-    mw: { __p: 1, k: MWK, r: w }, fi: { __p: 1, k: FIK, r: fixedIncome(raw.mw) }, ct: c.length >= 300 ? { __p: 1, k: CTK, r: c } : null, day: {} };
-  // the index lines are optional: a failed one is left out and the tile shows its longer line instead
-  for (const id of DAYIDX) { try { const L = dayLine((raw.day || {})[id]); if (L.d === ov1.date && L.p.length >= 2) out.day[id] = L.p; } catch {} }
-  return out;
-}
 
 // A read made when the market is closed finds TSETMC's market watch with 0 trades for every instrument: on a holiday the
 // overview even names the closed day (for example 1405/10/01, a national shutdown) as its session, with no trades. The home
@@ -136,6 +88,10 @@ if (process.argv[1] && process.argv[1].endsWith('live.mjs')) {
       const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(RELAY)));
       if (!b || !b.live || !b.live.mw) throw new Error('the relay file has no market read (bundle.live)');
       out = fromRaw(b.live, (b.by === 'brsapi' ? 'brsapi ' : 'altis-relay ') + (b.at || ''));
+      // the quick read a phone sends (kind: 'watch') has no daily rows to fall back on: without trades there is no session to show
+      // and the names the market watch left out, which the phone asked for one by one (b.px, one row each), join the watch
+      if (b.kind === 'watch') { const have = new Set(out.mw.r.map((r) => r[0])); for (const [c, R] of Object.entries(b.px || {})) if (!have.has(c) && R && R[0]) { const [, op, hi, lo, cl, la, yc, vol, val, tr] = R[0]; out.mw.r.push([c, '', '', la, cl, yc, op, hi, lo, vol, val, tr, null, null, null, null, null, null, null, null, 0, 0]); } }
+      if (b.kind === 'watch' && LC.tradedIn(out) < 100) throw new Error('the quick read has no trades (the market was closed)');
       const f = fillFromDaily(out, b); if (f) console.log('the market watch in the relay file had no trades: ' + f + ' names filled from the daily rows of session ' + out.ov[1].date);
     } else {
       const [o1, o2, i1, i2, mw, ct] = await Promise.all([
