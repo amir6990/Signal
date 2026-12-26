@@ -47,6 +47,26 @@
   // the exchange trades Saturday to Wednesday; public holidays are not known here, so a holiday counts as a trading day
   function trading(jdn) { var w = dow(jdn); return w !== 5 && w !== 6; }
   function nextTrading(jdn) { var k = jdn + 1; while (!trading(k)) k++; return k; }
-  var J = { jd: jd, gd: gd, toG: toG, toJ: toJ, d2j: d2j, j2d: j2d, dow: dow, trading: trading, nextTrading: nextTrading, digits: digits };
+  /* the sessions that really took place, as far as the data shows, so an official holiday between two sessions is not counted as one.
+   * The published files carry cal = {s: [yyyymmdd of each session, ascending], q: [[from, to], …]}: s is complete from its first to its
+   * last date, and a pair of q says that no session took place after `from` up to and including `to` (TSETMC was read at that time and had
+   * none). live = more such pairs from the page's own read. Days that neither covers are counted by the calendar above. */
+  function sessions(cal, live) {
+    var s = (cal && cal.s || []).map(gd).filter(function (x) { return x != null; }), has = {}, a = s[0], z = s[s.length - 1];
+    s.forEach(function (x) { has[x] = 1; });
+    var q = (cal && cal.q || []).concat(live || []).map(function (p) { return [gd(p[0]), gd(p[1])]; }).filter(function (p) { return p[0] != null && p[1] != null && p[1] > p[0]; });
+    function is(k) { return trading(k) && !(s.length && k >= a && k <= z && !has[k]) && !q.some(function (p) { return k > p[0] && k <= p[1]; }); }
+    return { is: is, known: function (k) { return !!has[k]; }, next: function (k) { var n = nextTrading(k), i = 0; while (!is(n) && i++ < 400) n = nextTrading(n); return n; } };
+  }
+  /* a list made on session D is for the close of the first session after it, and for nothing later. o = {D, C: sessions(…), A: the latest
+   * session the page shows (day number or null), open: that session is running, now: ms}. ok: may still be used. e: the session it is for;
+   * sure: that session is on record (not only counted by the calendar, which would miss a holiday).
+   * A later session on the page decides by itself; without one the clock decides (the exchange closes at 12:30 Tehran). */
+  function entry(o) {
+    var e = o.C.next(o.D), d = new Date((o.now == null ? Date.now() : o.now) + 210 * 6e4), t = gd(d.getUTCFullYear() * 1e4 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate());
+    if (o.A != null && o.A > o.D) return { ok: o.A < e || (o.A === e && !!o.open), e: e, closed: o.A === e, sure: o.A === e || o.C.known(e) };
+    return { ok: t < e || (t === e && d.getUTCHours() * 60 + d.getUTCMinutes() < 750), e: e, closed: t === e, sure: o.C.known(e) };
+  }
+  var J = { sessions: sessions, entry: entry, jd: jd, gd: gd, toG: toG, toJ: toJ, d2j: d2j, j2d: j2d, dow: dow, trading: trading, nextTrading: nextTrading, digits: digits };
   if (typeof module === 'object' && module.exports) module.exports = J; else root.MKJ = J;
 })(typeof window !== 'undefined' ? window : this);

@@ -1,6 +1,6 @@
 /* Altis · service worker: the page itself works offline; the market data is always read from the network first,
    and the last copy is shown only when the network fails. */
-const C = 'market-39', SHELL = ['./', 'index.html', 'app.css?v=16', 'jcal.js?v=1', 'bondcore.js?v=1', 'xlsx.js?v=3', 'livecore.js?v=1', 'app.js?v=15', 'live.js?v=1', 'pages.js?v=14', 'ta.js?v=4', 'optstrat.js?v=2', 'options.js?v=5', 'funds.js?v=6', 'fundwatch.js?v=5', 'commodity.js?v=5', 'fundamental.js?v=8', 'forecast.js?v=13', 'bonds.js?v=4', 'export.js?v=1', 'relaycore.js?v=3', 'phonecore.js?v=1', 'relay.js?v=2', 'vendor/lightweight-charts-4.2.3.js', 'manifest.webmanifest', 'icons/icon-192.png',
+const C = 'market-40', SHELL = ['./', 'index.html', 'app.css?v=16', 'jcal.js?v=2', 'bondcore.js?v=1', 'xlsx.js?v=3', 'livecore.js?v=2', 'app.js?v=15', 'live.js?v=2', 'pages.js?v=14', 'ta.js?v=4', 'optstrat.js?v=2', 'options.js?v=5', 'funds.js?v=6', 'fundwatch.js?v=5', 'commodity.js?v=5', 'fundamental.js?v=8', 'forecast.js?v=14', 'bonds.js?v=4', 'export.js?v=1', 'relaycore.js?v=3', 'phonecore.js?v=2', 'relay.js?v=3', 'vendor/lightweight-charts-4.2.3.js', 'manifest.webmanifest', 'icons/icon-192.png',
   'fonts/plex-arabic-400-arabic.woff2', 'fonts/plex-arabic-400-latin.woff2', 'fonts/plex-arabic-500-arabic.woff2', 'fonts/plex-arabic-500-latin.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
  * can be off. A notification is required for every push (WebKit ends the subscription of an app that stays silent), so it says what
  * happened; a tap opens Altis, which does the same read again. WebKit gives a push about 30 seconds, so the notification is
  * shown after 22 at the latest, and the shareholder lists for the fund watch are read only when time is left. */
-importScripts('jcal.js?v=1', 'bondcore.js?v=1', 'livecore.js?v=1', 'relaycore.js?v=3', 'phonecore.js?v=1');
+importScripts('jcal.js?v=2', 'bondcore.js?v=1', 'livecore.js?v=2', 'relaycore.js?v=3', 'phonecore.js?v=2');
 const PUSH_MS = 22e3;
 async function onPush() {
   const P = self.AltisPhone, t0 = Date.now(), f = (u, o) => fetch(u, o); let R = null, late = false;

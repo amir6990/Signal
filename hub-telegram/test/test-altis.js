@@ -12,10 +12,10 @@ const gOf = jdn => J.toG(jdn);
 (async () => {
   const A = await AL.load({ altisDir: DATA });
   ok('loads forecast.json from the Altis data folder', A.F && Array.isArray(A.F.orders) && A.F.src && A.F.src.desk, A.err);
-  const F = A.F, D = J.jd(F.src.desk.dataThrough), NX = J.nextTrading(D), buys = F.orders.filter(o => o.kind === 'buy');
+  const F = A.F, D = J.jd(F.src.desk.dataThrough), C = J.sessions(F.cal), NX = C.next(D), buys = F.orders.filter(o => o.kind === 'buy');
 
   // 1) the buy list is an order only for the session after its data date, until the close
-  const inSess = teh(gOf(NX), 10, 0), afterClose = teh(gOf(NX), 13, 0), dayAfter = teh(gOf(J.nextTrading(NX)), 10, 0);
+  const inSess = teh(gOf(NX), 10, 0), afterClose = teh(gOf(NX), 13, 0), dayAfter = teh(gOf(C.next(NX)), 10, 0);
   ok('desk live on its data day', AL.deskLive(F, teh(gOf(D), 20, 0)));
   ok('desk live in the next session before the close', AL.deskLive(F, inSess));
   ok('desk not live after that session closes', !AL.deskLive(F, afterClose));
@@ -32,8 +32,8 @@ const gOf = jdn => J.toG(jdn);
   // 2) sells: only on their day; positions held before that are a summary, not an order
   const op = (F.opens || [])[0];
   if (op) {
-    let e = J.nextTrading(J.jd(op.date)), x = e; for (let k = 0; k < (op.horizon || 10); k++) x = J.nextTrading(x);
-    const exitDay = teh(gOf(x), 9, 30), mid = teh(gOf(J.nextTrading(e)), 9, 30);
+    let e = C.next(J.jd(op.date)), x = e; for (let k = 0; k < (op.horizon || 10); k++) x = C.next(x);
+    const exitDay = teh(gOf(x), 9, 30), mid = teh(gOf(C.next(e)), 9, 30);
     ok('a sell is due on the horizon-th session after entry', AL.exitsDue(F, exitDay).some(r => r.sym === op.sym && r.due));
     ok('no sell due while held', AL.exitsDue(F, mid).every(r => !r.due) && AL.exitsDue(F, mid).length > 0);
     ok('/signals shows held positions as a summary, not as sell orders', /در حال نگه‌داری/.test(AL.signals(A, [], mid)) && !/🔴 <b>فروش /.test(AL.signals(A, [], mid)));
@@ -41,17 +41,17 @@ const gOf = jdn => J.toG(jdn);
     const st = {}, ev1 = AL.detect(A, st, exitDay), ev2 = AL.detect(A, st, exitDay + 6e5);
     ok('sell-day event sent once', ev1.some(v => /^altis:exits:/.test(v.id) && v.type === 'sell') && !ev2.some(v => /^altis:exits:/.test(v.id)), ev1.map(v => v.id));
     ok('no sell event after the close', !AL.detect(A, {}, teh(gOf(x), 13, 0)).some(v => /^altis:exits:/.test(v.id)));
-    ok('nothing after the horizon', AL.exitsDue(F, teh(gOf(J.nextTrading(x)), 9, 30)).every(r => r.sym !== op.sym || r.date !== op.date));
+    ok('nothing after the horizon', AL.exitsDue(F, teh(gOf(C.next(x)), 9, 30)).every(r => r.sym !== op.sym || r.date !== op.date));
   }
 
   // 3) events: a new buy list once, stale data once per data date
   const st = {}, e1 = AL.detect(A, st, inSess), e2 = AL.detect(A, st, inSess + 6e5);
   ok('new buy list sent once while live', buys.length === 0 || (e1.some(v => v.id === 'altis:list:' + F.src.desk.dataThrough && v.type === 'buy') && !e2.some(v => /^altis:list:/.test(v.id))));
   ok('no buy-list event once the session passed', !AL.detect(A, {}, dayAfter).some(v => /^altis:list:/.test(v.id)));
-  let k = NX; for (let i = 0; i < 2; i++) k = J.nextTrading(k); while (!J.trading(k)) k++;
+  let k = NX; for (let i = 0; i < 2; i++) k = C.next(k); while (!J.trading(k)) k++;
   const late = teh(gOf(k), 10, 0), s3 = {}, x1 = AL.detect(A, s3, late), x2 = AL.detect(A, s3, late + 36e5);
   ok('stale data warned once when two finished sessions are missing', x1.some(v => /^altis:stale:/.test(v.id) && v.type === 'data') && !x2.some(v => /^altis:stale:/.test(v.id)), x1.map(v => v.id));
-  ok('no stale warning one session after the data date', !AL.detect(A, {}, teh(gOf(J.nextTrading(NX)), 10, 0)).some(v => /^altis:stale:/.test(v.id)));
+  ok('no stale warning one session after the data date', !AL.detect(A, {}, teh(gOf(C.next(NX)), 10, 0)).some(v => /^altis:stale:/.test(v.id)));
 
   // 4) options: orders only from a passed strategy, for the latest recorded session, until the next close
   const L0 = A.L || { stats: {} }, pk = Object.keys(L0.stats || {}).find(q => L0.stats[q].status === 'passed') || 'CoveredCall';
