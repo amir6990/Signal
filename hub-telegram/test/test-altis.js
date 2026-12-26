@@ -24,7 +24,7 @@ const gOf = jdn => J.toG(jdn);
   ok('only the allocation rule once the session passed', AL.liveOrders(F, dayAfter).every(o => o.kind === 'alloc'));
 
   const s1 = AL.signals(A, [], inSess);
-  ok('/signals lists buy orders with entry range and sell rule', buys.length === 0 || (s1.includes('خرید ' + buys.sort((a, b) => a.rank - b.rank)[0].sym) && s1.includes('بازهٔ ورود') && s1.includes('پایانی جلسهٔ')), s1.slice(0, 300));
+  ok('/signals lists buy orders with entry range and sell rule', buys.length === 0 || (s1.includes('خرید ' + buys.sort((a, b) => a.rank - b.rank)[0].sym) && s1.includes('مهلت خرید: <b>تا ۱۲:۳۰ ' + AL.dayFa(NX)) && s1.includes('حداکثر <b>') && /فروش: پایانی \S+ ۱۴\d\d|فروش: پایانی \S+ [۰-۹]{4}/.test(s1)), s1.slice(0, 300));
   ok('/signals never promises profit', /تضمین نمی‌کند/.test(s1) && !/سود تضمینی (است|دارد)/.test(s1));
   const s2 = AL.signals(A, [], dayAfter);
   ok('stale buy list is not shown as orders', /گذشته است/.test(s2) && !/🟢 <b>خرید /.test(s2), s2.slice(0, 300));

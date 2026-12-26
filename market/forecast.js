@@ -71,6 +71,17 @@
   function entryOf(D) { var a = asOf(); return J.entry({ D: D, C: ses(), A: a && a.jdate ? J.jd(a.jdate) : null, open: !!(a && a.open), now: nowMs() }); }
   function deskEntry() { var d = F && F.src && F.src.desk, D = d && J ? J.jd(d.dataThrough) : null; return D == null ? null : entryOf(D); }
   function deskLive() { var e = deskEntry(); return !!(e && e.ok); }
+  /* the deadline of a desk buy: the close of the one session it is for, and the session it is sold in. One session only, because a later
+   * entry was tested and did not pass (F.win: scripts/market/engine/desk/entrywin.py, docs/ENTRY_WINDOW.md). */
+  function isDesk(o) { return o.kind === 'buy' && !o.src; }
+  function dl(o) { var E = deskEntry(); return E && { e: E.e, x: J.exit(ses(), E.e, o.horizon), sure: E.sure, left: E.e - J.gd(today()) }; }
+  function dayFa(k) { return J.day(k) + ' ' + sessFa(k); }
+  function winRows(d) { return ((F && F.win && F.win.rows) || []).filter(function (r) { return r.d === d; }); }
+  function winWhy() {
+    var a = winRows(1), z = winRows(2), rng = function (R) { var v = R.map(function (r) { return r.exc; }).sort(function (x, y) { return x - y; }); return num(v[0] * 100, 1) + ' تا ' + pct(v[v.length - 1], 1, false); };
+    if (!a.length || !z.length || z.some(function (r) { return r.ok; })) return 'قاعده فقط با خرید در همین یک جلسه آزموده و قبول شده است.';
+    return 'خرید دیرتر آزموده شد و قبول نشد. از ۱۴۰۰، خرید در همین جلسه به‌طور میانگین ' + rng(a) + ' بهتر از سهم‌های بدون سیگنالِ همان روز بود؛ با یک جلسه تأخیر این برتری به ' + rng(z) + ' رسید که از شانس جدا نمی‌شود.';
+  }
 
   /* ---------- small pieces ---------- */
   function boot(t) { return '<div class="boot"><div class="spin"></div><p>' + (t || 'در حال خواندن…') + '</p></div>'; }
@@ -329,7 +340,7 @@
     var gain = e.mx != null ? b(num(Math.round(e.mx * shares))) + ' ریال (' + pct(e.mp, 1) + ')' : 'بدون سقف';
     var be = e.lb != null ? b(num(e.lb)) + ' و ' + b(num(e.hb)) : e.bep != null ? b(num(e.bep)) : '—';
     return '<div class="fcpanel optord"><h3 class="fch">' + esc(m.fa) + ' · ' + esc(e.uaS) + '</h3>' +
-      '<p><b>کی:</b> در اولین جلسهٔ معاملاتی بعد از ' + jdt(e.d) + '، از شروع معاملات. اگر قیمت هر پا بدتر از عدد همان پا بود، وارد نشوید؛ آزمون با همین قیمت‌ها انجام شده است. این دستور فقط برای همان یک جلسه است.</p>' +
+      '<p><b>کی:</b> در اولین جلسهٔ معاملاتی بعد از ' + jdt(e.d) + '، از شروع معاملات. اگر قیمت هر پا بدتر از عدد همان پا بود، وارد نشوید؛ آزمون با همین قیمت‌ها انجام شده است. مهلت: ' + (optEntry() ? 'تا ساعت ۱۲:۳۰ ' + dayFa(optEntry().e) : 'فقط همان یک جلسه') + '.</p>' +
       optPlain(e) +
       '<p><b>سفارش‌ها (برای هر واحد):</b></p>' + optTable(e) +
       '<p><b>چه کار کنید (به همین ترتیب، برای هر یک قرارداد):</b></p>' + optSteps(e) +
@@ -482,8 +493,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var t = J.gd(today()), R = [], C = ses();
     F.opens.forEach(function (r) {
       var D = J.jd(r.date); if (D == null || t == null) return;
-      var h = r.horizon || 10, e = C.next(D), x = e, k, n = 0;
-      for (k = 0; k < h; k++) x = C.next(x);
+      var h = r.horizon || 10, e = C.next(D), x = J.exit(C, e, h), k, n = 0;
       if (!(e < t && x >= t)) return;
       for (k = e; k < t; k = C.next(k)) n++;
       R.push({ sym: r.sym, date: r.date, entry: e, exit: x, h: h, held: Math.min(n, h), due: x === t, exp: r.exp, ins: r.ins, n: r.n });
@@ -496,10 +506,10 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     return e ? b(pct(e.hit, 0, false)) + ' موفق · ' + b(pct(e.avg, 1), tone(e.avg)) + '<br><span class="dim">' + fa(e.n) + ' معاملهٔ ۱۲ ماه اخیر</span>' : o.src === 'hub' || o.src === 'ast' ? '<span class="dim">' + esc(o.validation || '').slice(0, 80) + '</span>' : NA;
   }
   // why the desk's list is not valid now, with the session it was for
-  function gone(e, thru, what) {
-    return what + ' بر پایهٔ دادهٔ ' + b(esc(thru || '—')) + ' و فقط برای جلسهٔ ' + b(sessFa(e.e)) + ' بود' + (e.closed ? ' و معاملات آن جلسه تمام شد.' : ' و آن جلسه گذشته است.' + (e.sure ? '' : ' این تاریخ از روی تقویم است؛ اگر آن روز تعطیل رسمی بوده، فهرست برای اولین جلسهٔ پس از آن است.')) + ' فهرست تازه پس از رسیدن دادهٔ جلسهٔ بعدی و اجرای موتور اینجا می‌آید.';
+  function gone(e, thru, what, more) {
+    return what + ' بر پایهٔ دادهٔ ' + b(esc(thru || '—')) + ' و فقط برای جلسهٔ ' + b(sessFa(e.e)) + ' بود' + (e.closed ? ' و معاملات آن جلسه تمام شد.' : ' و آن جلسه گذشته است.' + (e.sure ? '' : ' این تاریخ از روی تقویم است؛ اگر آن روز تعطیل رسمی بوده، فهرست برای اولین جلسهٔ پس از آن است.')) + ' فهرست تازه پس از رسیدن دادهٔ جلسهٔ بعدی و اجرای موتور اینجا می‌آید.' + (more || '');
   }
-  function deskGone() { var e = deskEntry(); return e ? gone(e, F.src.desk.dataThrough, 'فهرست خرید میز اقدام') : ''; }
+  function deskGone() { var e = deskEntry(); return e ? gone(e, F.src.desk.dataThrough, 'فهرست خرید میز اقدام', ' <b>چرا تمدید نشد:</b> ' + winWhy() + ' نمادی که هنوز شرط قاعده را داشته باشد، در فهرست تازه با مهلت تازه می‌آید.') : ''; }
   function sigWhy(B, X, OP) {
     var d = F.src && F.src.desk, st = F.src && F.src.deskStatus, H = F.hub, a = [];
     if (!B) {
@@ -521,11 +531,10 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
     var bc = [
       { h: 'نماد', f: function (o) { return offTse(o) ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
-      { h: 'سیگنال', f: function (o) { return (o.kind === 'alloc' ? '<b class="accent">سبد</b>' : '<b class="good">خرید</b>') + '<br><span class="dim">' + (o.src === 'hub' ? 'حکم مرکزی' : o.src === 'ast' ? 'قاعدهٔ روند' : o.kind === 'alloc' ? 'بازتنظیم دوره‌ای' : 'میز اقدام') + '</span>'; } },
-      { h: 'کی و چطور', f: function (o) { return esc((o.entry && o.entry.when) || o.when || o.act || ''); } },
-      { h: 'بازهٔ ورود', l: 1, f: function (o) { return o.entry ? b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)) : NA; } },
-      { h: 'قیمت اکنون', l: 1, f: function (o) { var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالای بازه</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; } },
-      { h: 'فروش', f: function (o) { return o.kind === 'alloc' ? NA : o.src === 'hub' || o.src === 'ast' ? esc(o.hz || '') + (o.stop ? '<br><span class="dim">حد ضرر ' + num(o.stop) + '</span>' : '') : 'پایانی جلسهٔ ' + b(fa(o.horizon)) + ' پس از ورود'; } },
+      { h: 'سیگنال و مهلت', f: sigCell },
+      { h: 'حداکثر قیمت خرید', l: 1, f: maxPx },
+      { h: 'قیمت اکنون', l: 1, f: nowPx },
+      { h: 'فروش', f: function (o) { return o.kind === 'alloc' ? NA : o.src === 'hub' || o.src === 'ast' ? esc(o.hz || '') + (o.stop ? '<br><span class="dim">حد ضرر ' + num(o.stop) + '</span>' : '') : sellAt(o); } },
       { h: 'بازده خالص مورد انتظار', l: 1, f: function (o) { return o.exp ? b(pct(o.exp.m, 1), tone(o.exp.m)) + ' <span class="dim">(' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')</span>' : NA; } },
       { h: 'سابقهٔ قاعده', l: 1, f: ruleRec }];
     var xc = [
@@ -543,7 +552,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     };
     var buy = '', sell = '', opt = '';
     if (!B.length && !AL.length && d && !deskLive()) buy = '<h3 class="fch">خرید · ۰</h3><p class="note">' + deskGone() + '</p>';
-    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
+    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + fa(nb) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + (B.some(isDesk) ? dlNote() : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
     if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
     if (!OP.length && LG && optPassed().length && optEntry() && !optEntry().ok) opt = '<h3 class="fch">اختیار معامله · ۰</h3><p class="note">' + gone(optEntry(), jdt(LG.asOf), 'دستورهای اختیار') + '</p>';
     if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
@@ -555,6 +564,31 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var out = top + (one ? '<button type="button" class="more" data-fcs="">نمایش همهٔ فهرست‌ها</button>' + (L[one] || '<p class="note">الان ' + none[one] + ' معتبری نیست؛ دلیلش پایین همین صفحه آمده است.</p>') + note
       : note + buy + sell + opt + ast) + sigWhy(nb, nx, no);
     return card('span12', 'سیگنال‌ها', 'خرید، فروش، اختیار معامله، طلا، ارز و رمزارز؛ فقط معتبرها', out);
+  }
+
+  /* ---------- the deadline, price limit, price check and sale of one order (both order tables) ---------- */
+  // on a phone the price limit and the sale date stand in the same cell, since their columns are out of the screen
+  function sigCell(o) {
+    var D = isDesk(o) && dl(o), src = o.src === 'hub' ? 'حکم مرکزی' : o.src === 'ast' ? 'قاعدهٔ روند' : o.kind === 'alloc' ? 'بازتنظیم دوره‌ای' : 'میز اقدام';
+    if (!D) return (o.kind === 'alloc' ? '<b class="accent">سبد</b>' : '<b class="good">خرید</b>') + ' ' + esc((o.entry && o.entry.when) || o.when || o.act || '') + '<br><span class="dim">' + src + (o.until ? ' · اعتبار تا ' + jdt(o.until) : '') + '</span>';
+    return '<b class="good">خرید</b> <b>تا ۱۲:۳۰ ' + dayFa(D.e) + '</b><br><span class="dim"><span class="wide">' + src + ' · ' + leftFa(D.left) + '</span><span class="mob">' + (o.entry ? 'حداکثر ' + num(o.entry.hi) + ' ریال<br>' : '') + 'فروش ' + dayFa(D.x) + '</span>' + (o.again ? '<span class="wide"><br>در فهرست ' + esc(o.again) + ' هم بود</span>' : '') + '</span>';
+  }
+  function leftFa(n) { return n <= 0 ? 'امروز آخرین روز است' : n === 1 ? 'فردا آخرین روز است' : fa(n) + ' روز مانده'; }
+  function maxPx(o) { return !o.entry ? NA : isDesk(o) ? b(num(o.entry.hi)) + '<br><span class="dim">بازه از ' + num(o.entry.lo) + '</span>' : b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)); }
+  function nowPx(o) { var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالاتر از سقف؛ نخرید</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; }
+  function sellAt(o) { var D = isDesk(o) && dl(o); return (D ? 'پایانی ' + b(dayFa(D.x)) + '<br><span class="dim">' : '<span>') + 'جلسهٔ ' + fa(o.horizon) + ' پس از ورود</span>'; }
+  function dlNote() {
+    var E = deskEntry(); if (!E) return '';
+    return '<p class="note"><b>مهلت این خریدها تا ساعت ۱۲:۳۰ ' + dayFa(E.e) + ' است؛ ' + leftFa(E.e - J.gd(today())) + (E.sure ? '' : ' (از روی تقویم؛ اگر آن روز تعطیل رسمی باشد، اولین جلسهٔ پس از آن)') + '.</b> در قیمت پایانی بخرید و فقط اگر صف خرید نشد. نمادی که بعد از آن هنوز شرط قاعده را داشته باشد، در فهرست بعدی با مهلت تازه می‌آید. هر تعطیلی رسمیِ پیش رو تاریخ فروش را عقب می‌برد.</p>' +
+      '<details class="fcwhy"><summary>چرا دیرتر نخریم</summary><p>' + winWhy() + ' جدول کامل: تب «بیشتر»، «اعتبار مدل‌ها».</p></details>';
+  }
+  function winTable() {
+    var W = F.win; if (!W || !W.rows) return '';
+    return '<h3 class="fch">مهلت خرید: اگر دیرتر بخریم چه می‌شود</h3><p>خرید در پایانی جلسهٔ دوم تا دهم پس از سیگنال، پس از هزینه و بدون روزهای صف خرید آزموده شد (دادهٔ تا ' + jdt(W.asOf) + '، ' + fa(W.tests) + ' آزمون با دو نوع خروج و چهار سقف قیمت). شرط قبول: میانگین خالص مثبت در هر سه دوره، و از ۱۴۰۰ برتری بر سهم‌های بدون سیگنالِ همان روز با احتمال شانس حداکثر ' + pct(W.alpha, 0, false) + ' (از جلسهٔ دوم به بعد، اصلاح‌شده برای تعداد آزمون‌ها). ردیف‌های زیر مساعدترین حالت‌اند: نگه‌داری کامل ۱۰ جلسه از روز خرید و بدون سقف قیمت، برای نمادهایی که دوباره در فهرست نیامدند.</p>' +
+      tbl([{ h: 'احتمال صف خرید', f: function (r) { return r.band === 'hi' ? '۳۰٪ یا بیشتر' : '۲۰ تا ۳۰٪'; } }, { h: 'خرید در', f: function (r) { return r.d === 1 ? 'جلسهٔ اول (قاعدهٔ فعلی)' : 'جلسهٔ ' + fa(r.d); } }, { h: 'معامله از ۱۴۰۰', l: 1, f: function (r) { return b(num(r.n)); } },
+        { h: 'میانگین خالص', l: 1, f: function (r) { return b(pct(r.net, 1), tone(r.net)); } }, { h: 'برتری بر سهم‌های بدون سیگنال', l: 1, f: function (r) { return b(pct(r.exc, 1), tone(r.exc)); } }, { h: 'همین برتری در ۱۲ ماه اخیر', l: 1, f: function (r) { return b(pct(r.exc12, 1), tone(r.exc12)); } },
+        { h: 'احتمال شانس', l: 1, f: function (r) { return b(pct(r.p, r.p < 0.01 ? 2 : 0, false)); } }, { h: 'نتیجه', f: function (r) { return r.ok ? '<span class="good">قبول</span>' : '<span class="crit">رد</span>'; } }], W.rows.slice().sort(function (x, y) { return (x.band > y.band ? 1 : x.band < y.band ? -1 : 0) || x.d - y.d; })) +
+      (winRows(1).every(function (r) { return r.exc12 < 0.01; }) ? '<p class="dim">در ۱۲ ماه اخیر برتری خودِ قاعده هم کمتر از ۱٪ بوده است؛ یعنی بیشتر بازده این مدت از رشد کل بازار بوده، نه از انتخاب نماد.</p>' : '');
   }
 
   /* ---------- tab: orders ---------- */
@@ -573,6 +607,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       var ch = ck ? panel(ck, o.ins || (r && r.ins), taOv(ordOv(o), o.sym), null) : '';
       return '<tr class="fcx"><td colspan="' + n + '">' + ch + w +
         (o.why && o.why.length ? '<p><b>چرا:</b></p>' + list(o.why) : '') +
+        (isDesk(o) && dl(o) ? '<p><b>مهلت:</b> تا ساعت ۱۲:۳۰ ' + dayFa(dl(o).e) + '، حداکثر با قیمت ' + (o.entry ? num(o.entry.hi) : '—') + '؛ فروش در پایانی ' + dayFa(dl(o).x) + '. ' + winWhy() + (o.again ? ' این نماد در فهرست ' + esc(o.again) + ' هم بود؛ اگر با آن خریده‌اید، تاریخ فروش همان خرید عوض نمی‌شود.' : '') + '</p>' : '') +
         (o.confirm ? '<p><b>تأیید:</b> ' + esc(o.confirm) + '</p>' : '') + (o.invalid ? '<p><b>ابطال:</b> ' + esc(o.invalid) + '</p>' : '') +
         (o.risks && o.risks.length ? '<p><b>ریسک‌ها:</b></p>' + list(o.risks) : '') + cc + (o.kind === 'alloc' ? '' : taLine(o.sym)) +
         '<p class="dim">اعتبارسنجی: ' + esc(o.validation || '—') + (o.prob != null ? ' · احتمال صف خرید ۵ جلسه ' + pct(o.prob, 0, false) : '') + (o.liq ? ' · نقدشوندگی روزانه ' + toman(o.liq) : '') + '</p></td></tr>';
@@ -582,10 +617,10 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var live = deskLive(), O = liveOrders();
     var cols = [
       { h: 'نماد', f: function (o) { return offTse(o) ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
-      { h: 'دستور', f: function (o) { return esc(o.act || '') + '<br><span class="dim">' + (o.src === 'hub' ? 'حکم مرکزی' : o.src === 'ast' ? 'قاعدهٔ روند' : 'میز اقدام') + '</span>'; } },
-      { h: 'بازهٔ ورود', l: 1, f: function (o) { return o.entry ? b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)) : NA; } },
-      { h: 'قیمت اکنون', l: 1, f: function (o) { var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالای بازه</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; } },
-      { h: 'خروج', f: function (o) { return o.kind === 'alloc' ? esc(o.when || '') : o.src === 'hub' || o.src === 'ast' ? esc(o.hz || '') + (o.until ? '<br><span class="dim">اعتبار تا ' + jdt(o.until) + '</span>' : '') : 'پس از ' + b(fa(o.horizon)) + ' جلسه'; } },
+      { h: 'دستور و مهلت', f: sigCell },
+      { h: 'حداکثر قیمت خرید', l: 1, f: maxPx },
+      { h: 'قیمت اکنون', l: 1, f: nowPx },
+      { h: 'خروج', f: function (o) { return o.kind === 'alloc' ? esc(o.when || '') : o.src === 'hub' || o.src === 'ast' ? esc(o.hz || '') + (o.until ? '<br><span class="dim">اعتبار تا ' + jdt(o.until) + '</span>' : '') : sellAt(o); } },
       { h: 'حد ضرر', l: 1, f: function (o) { return o.kind === 'alloc' ? NA : o.stop ? pr(o.stop) : '<span class="muted">زمانی</span>'; } },
       { h: 'هدف', l: 1, f: function (o) { return o.tgt && o.tgt.length ? o.tgt.map(function (t) { return b(num(t)); }).join('، ') : NA; } },
       { h: 'بازده خالص مورد انتظار', l: 1, f: function (o) { return o.exp ? b(pct(o.exp.m, 1), tone(o.exp.m)) + ' <span class="dim">(' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')</span>' : NA; } },
@@ -678,7 +713,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       body = '<h3 class="fch">قاعده‌های میز اقدام (آزمون رو‌به‌جلو، پس از هزینه)</h3>' + tbl([{ h: 'قاعده', f: function (m) { return esc(m.name); } }, { h: 'دوره', f: function (m) { return (m.eras || []).map(function (e) { return esc(era[e.era] || e.era); }).join('<br>'); } },
         { h: 'تعداد', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(num(e.n)); }).join('<br>'); } }, { h: 'موفق', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(pct(e.hit, 0, false)); }).join('<br>'); } },
         { h: 'میانگین خالص', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(pct(e.avg, 1), tone(e.avg)); }).join('<br>'); } }, { h: 'بیشترین افت', l: 1, f: function (m) { return (m.eras || []).map(function (e) { return b(pct(e.dd, 0)); }).join('<br>'); } },
-        { h: 'توقف', f: function (m) { return '<span class="dim fcw">' + esc(m.stop || '') + '</span>'; } }], F.models || []) +
+        { h: 'توقف', f: function (m) { return '<span class="dim fcw">' + esc(m.stop || '') + '</span>'; } }], F.models || []) + winTable() +
         '<h3 class="fch">خانه‌های مدل AMMIM (آزمون بیرون از نمونه)</h3>' + tbl([{ h: 'گروه', f: function (c) { return esc(c.famFa); } }, { h: 'افق', l: 1, f: function (c) { return b(fa(c.h)); } }, { h: 'هدف', f: function (c) { return esc(c.tFa); } },
         { h: 'وضعیت', f: function (c) { return c.st === 'approved' ? '<span class="good">تأیید</span>' : c.st === 'trial' ? '<span class="muted">آزمایشی</span>' : c.st === 'rejected' ? '<span class="crit">رد</span>' : '<span class="dim">بدون مدل</span>'; } },
         { h: 'مهارت بیرون از نمونه', l: 1, f: function (c) { return c.skill != null ? b(num(c.skill, 3), tone(c.skill)) : NA; } }, { h: 'p', l: 1, f: function (c) { return c.p != null ? b(num(c.p, 3)) : NA; } },
@@ -745,9 +780,11 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var O = liveOrders();
     var c = function (sym) { var x = row(sym); return cx(sym, x && x.p) || {}; };
     return [
-      ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'ورود تا', 'زمان ورود', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
-        O.map(function (o) { var x = offTse(o) ? (o.px ? { p: o.px } : null) : row(o.sym), k = o.kind === 'alloc' || offTse(o) ? {} : c(o.sym); return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی)' : o.src === 'ast' ? ' (قاعدهٔ روند)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), x ? r(x.p) : null, o.src === 'hub' || o.src === 'ast' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),
-          o.exp ? r(o.exp.m) : null, o.exp ? r(o.exp.lo) : null, o.exp ? r(o.exp.hi) : null, r(o.rr), r(o.fill), (o.why || []).join(' | '), o.confirm || '', o.invalid || '', (o.risks || []).join(' | '), o.validation || '', r(k.ttm), r(k.pe)]; }), [11, 12, 13, 15]],
+      ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'حداکثر قیمت خرید', 'زمان ورود', 'مهلت خرید تا', 'فروش در پایانی', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'چرا همین مهلت', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
+        O.map(function (o) { var x = offTse(o) ? (o.px ? { p: o.px } : null) : row(o.sym), k = o.kind === 'alloc' || offTse(o) ? {} : c(o.sym), D = isDesk(o) ? dl(o) : null; return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی)' : o.src === 'ast' ? ' (قاعدهٔ روند)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), D ? sessFa(D.e) + ' ۱۲:۳۰' : o.until ? jdt(o.until) : '', D ? sessFa(D.x) : '', x ? r(x.p) : null, o.src === 'hub' || o.src === 'ast' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),
+          o.exp ? r(o.exp.m) : null, o.exp ? r(o.exp.lo) : null, o.exp ? r(o.exp.hi) : null, r(o.rr), r(o.fill), (o.why || []).join(' | '), o.confirm || '', o.invalid || '', D ? winWhy() : '', (o.risks || []).join(' | '), o.validation || '', r(k.ttm), r(k.pe)]; }), [13, 14, 15, 17]],
+      F.win ? ['آزمون مهلت خرید', ['احتمال صف خرید', 'خرید در جلسهٔ', 'معامله از ۱۴۰۰', 'میانگین خالص', 'برتری بر سهم‌های بدون سیگنال', 'همین برتری در ۱۲ ماه اخیر', 'احتمال شانس', 'نتیجه'],
+        F.win.rows.map(function (x) { return [x.band === 'hi' ? '۳۰٪ یا بیشتر' : '۲۰ تا ۳۰٪', x.d, r(x.n), r(x.net), r(x.exc), r(x.exc12), r(x.p), x.ok ? 'قبول' : 'رد']; }), [4, 5, 6, 7]] : null,
       ['فروش (موعد خروج)', ['نماد', 'نام', 'سیگنال', 'فروش در پایانی (تقریبی)', 'از فهرست خرید', 'ورود در پایانی', 'جلسه‌های گذشته', 'افق (جلسه)', 'بازده خالص مورد انتظار هنگام خرید'],
         exitsDue().map(function (x) { return [x.sym, x.n || '', x.due ? 'فروش امروز' : 'فروش', sessFa(x.exit), x.date, sessFa(x.entry), x.held, x.h, r(x.exp)]; }), [9]],
       ['اختیار معامله', ['دارایی پایه', 'استراتژی', 'پاها (خرید یا فروش، قرارداد، قیمت حدی)', 'ورود', 'سررسید', 'بیشترین زیان هر قرارداد (ریال)', 'بیشترین سود هر قرارداد (ریال)'],
@@ -777,7 +814,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     window.MKX.exportBtn(btn, function () {
       var d = F.src && F.src.desk;
       return { sheets: sheets(), name: 'forecast-' + (J ? J.toJ(J.gd(today())).replace(/\//g, '') : today()) + '.xlsx',
-        info: [['ساخت فایل پیش‌بینی', F.builtAt || ''], ['دادهٔ میز اقدام تا', (d && d.dataThrough) || ''], ['دستورهای میز اقدام معتبرند؟', deskLive() ? 'بله' : 'نه؛ جلسهٔ هدفشان گذشته است'],
+        info: [['ساخت فایل پیش‌بینی', F.builtAt || ''], ['دادهٔ میز اقدام تا', (d && d.dataThrough) || ''], ['دستورهای میز اقدام معتبرند؟', deskLive() ? 'بله؛ تا ۱۲:۳۰ ' + dayFa(deskEntry().e) : 'نه؛ جلسهٔ هدفشان گذشته است'],
           ['کدال', 'EPS و P/E فقط زمینه‌اند و در مدل آزموده نشده‌اند'], ['حکم مرکزی', F.hub ? (F.hub.upd || '') + (hubLive() ? '' : ' (قدیمی؛ دستوری از آن ساخته نشد)') : 'در فایل نیست'], ['ارزش مورد انتظار مدل', 'عدد خود مدل AMMIM است و با معامله آزموده نشده؛ دستور نیست']] };
     });
   }

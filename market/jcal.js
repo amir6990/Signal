@@ -67,6 +67,9 @@
     if (o.A != null && o.A > o.D) return { ok: o.A < e || (o.A === e && !!o.open), e: e, closed: o.A === e, sure: o.A === e || o.C.known(e) };
     return { ok: t < e || (t === e && d.getUTCHours() * 60 + d.getUTCMinutes() < 750), e: e, closed: t === e, sure: o.C.known(e) };
   }
-  var J = { sessions: sessions, entry: entry, jd: jd, gd: gd, toG: toG, toJ: toJ, d2j: d2j, j2d: j2d, dow: dow, trading: trading, nextTrading: nextTrading, digits: digits };
+  // the session a position bought at the close of session e is sold in: the h-th one after it (official holidays still ahead are not known)
+  function exit(C, e, h) { for (var x = e, k = 0; k < (h || 10); k++) x = C.next(x); return x; }
+  function day(jdn) { return ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'][dow(jdn)]; }
+  var J = { sessions: sessions, entry: entry, exit: exit, day: day, jd: jd, gd: gd, toG: toG, toJ: toJ, d2j: d2j, j2d: j2d, dow: dow, trading: trading, nextTrading: nextTrading, digits: digits };
   if (typeof module === 'object' && module.exports) module.exports = J; else root.MKJ = J;
 })(typeof window !== 'undefined' ? window : this);

@@ -1,6 +1,7 @@
 """entrywin.py: for how many sessions after the signal can a BQ10 buy still be entered? The plan (docs/ENTRY_WINDOW.md) was fixed before
 the first result. Reads the panel, scores and calibrated odds the desk itself uses; changes nothing in them.
-Usage: python3 -I entrywin.py panel.npz scores.npz calib.npz out.json"""
+Result of 2026-12-26 (panel through 2026-12-21): no window beyond the present one session passes; market/data/engine/entry-window.json.
+Usage: python3 -I entrywin.py panel.npz scores.npz calib.npz out-full.json [out-summary.json]"""
 import sys, json, numpy as np
 H, COST, ENTRY, HI, DMAX, BLOCK, REPS, ALPHA = 10, 0.0125, 0.2, 0.3, 10, 20, 4000, 0.05
 ERAS = (('pre', 20100101, 20210321), ('y1400', 20210321, 99999999), ('m12', None, 99999999))
@@ -85,5 +86,16 @@ def run(panel, scores, calib, delays=tuple(range(1, DMAX + 1))):
     return dict(v=1, asOf=last, H=H, cost=COST, alpha=ALPHA, block=BLOCK, reps=REPS, tests=int(fam.sum()), window=win, rows=rows)
 
 
+def summary(o, dmax=6):
+    """What the page and the bot show: names not listed again, no price limit, a full ten sessions from the late entry (the kindest of the tested exits)."""
+    r4 = lambda v: None if v is None else round(float(v), 4); w = min(o['window'].values()); R = []
+    for r in o['rows']:
+        if r['set'] == 'dropped' and r['limit'] == 'none' and r['exit'] == 'B' and r['d'] <= dmax:
+            y, m = r['y1400'], r['m12']
+            R.append(dict(band=r['band'], d=r['d'], n=y['n'], net=r4(y['day']), exc=r4(y['exc']), hit=r4(y['hit']), exc12=r4(m['exc']), p=r4(r['pExc'] if r['d'] == 1 else r['pExcFam']), ok=bool(r['ok'])))
+    return dict(v=1, asOf=o['asOf'], window=w, tests=o['tests'], cost=o['cost'], alpha=o['alpha'], rows=R)
+
+
 if __name__ == '__main__':
-    o = run(*sys.argv[1:4]); json.dump(o, open(sys.argv[4], 'w'), indent=1); print(json.dumps(o['window'])); print(o['asOf'], o['tests'])
+    o = run(*sys.argv[1:4]); json.dump(o, open(sys.argv[4], 'w'), default=lambda v: v.item()); print(json.dumps(o['window'])); print(o['asOf'], o['tests'])
+    if len(sys.argv) > 5: json.dump(summary(o), open(sys.argv[5], 'w'), separators=(',', ':'))

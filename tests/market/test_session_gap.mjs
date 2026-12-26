@@ -47,7 +47,7 @@ async function page({ cal, live, asOf, now }) {
     document: { addEventListener() {}, getElementById: () => null, activeElement: null, hidden: false }, fetch: () => Promise.resolve({ ok: false, status: 404, json: async () => null }), Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent };
   w.window = w; vm.createContext(w); for (const x of ['optstrat.js', 'forecast.js']) vm.runInContext(fs.readFileSync('market/' + x, 'utf8'), w);
   const M = w.MarketForecast, api = { asOf: () => asOf, bySym: () => null }; M._s.now = now; for (let i = 0; i < 3; i++) { M.render(['fc', 'sig'], el, api); await tick(); }
-  const cnt = {}; for (const m of el.innerHTML.matchAll(/data-fcs="(\w+)"[^>]*>.*?<b[^>]*>(\d+)<\/b>/g)) cnt[m[1]] = +m[2]; return { h: el.innerHTML, cnt };
+  const cnt = {}; for (const m of el.innerHTML.matchAll(/data-fcs="(\w+)"[^>]*>.*?<b[^>]*>(\d+)<\/b>/g)) cnt[m[1]] = +m[2]; return { h: el.innerHTML, cnt, M };
 }
 const ses = (d, open) => ({ jdate: J.toJ(J.gd(d)), open });
 for (const [name, o] of [['with the page\'s own read', { live: [[S30, 20261225]] }], ['with the published sessions', { cal: CAL }]]) {
@@ -68,4 +68,32 @@ const B = Object.assign({}, F, { cal: CAL }), LB = Object.assign({}, LED, { cal:
 ok(at(T5, 11, 54) === '1,1' && at(T5, 12, 31) === '0,0' && at(H1, 14) === '1,1' && at(T6, 10) === '0,0', 'the bot shows the same lists on the same days');
 const ev = (f, d, h) => AL.detect({ F: f, L: null, err: [] }, {}, teh(d, h)).map((x) => x.id).join();
 ok(!/stale/.test(ev(B, T5, 11)) && /stale/.test(ev(F, T5, 11)) && AL.exitsDue(B, teh(T5, 11)).length === 1, 'two holidays are not reported as two missing sessions');
+// ---- 6. the deadline, the price limit and the sale date of a buy, the same on the page, in the file and in the bot (Amir, 2026-12-26)
+const WIN = { v: 1, asOf: S30, window: 1, tests: 576, alpha: 0.05, rows: [['hi', 1, 0.031, true], ['lo', 1, 0.018, true], ['hi', 2, 0.01, false], ['lo', 2, 0.008, false]].map(([band, d, exc, ok]) => ({ band, d, n: 100, net: 0.03, exc, hit: 0.6, exc12: 0.001, p: ok ? 0.0002 : 0.8, ok })) };
+F.win = WIN; const E5 = J.gd(T5), X5 = J.exit(J.sessions(CAL), E5, 10), D5 = J.day(E5) + ' ' + J.toJ(E5), DX = J.day(X5) + ' ' + J.toJ(X5);
+ok(J.toJ(X5) === '1405/10/19' && J.day(E5) === 'شنبه' && J.day(X5) === 'شنبه', 'bought at the close of Saturday 10/05, sold at the close of the tenth session after it, Saturday 10/19');
+g = await page({ cal: CAL, asOf: ses(T5, true), now: teh(T5, 11, 54) });
+ok(g.h.includes('تا ۱۲:۳۰ ' + D5) && g.h.includes('امروز آخرین روز است') && g.h.includes('پایانی <b>' + DX) && /<b>110<\/b><br><span class="dim">بازه از 90/.test(g.h), 'open session: the row says until when, up to what price and when to sell');
+ok(/چرا دیرتر نخریم/.test(g.h) && /آزموده شد و قبول نشد/.test(g.h), 'and why the deadline is not longer, with the tested figures');
+g = await page({ cal: CAL, asOf: ses(S30, false), now: teh(H1, 14) }); ok(g.h.includes('تا ۱۲:۳۰ ' + D5) && g.h.includes('4 روز مانده'), 'on the holiday the deadline is still the next real session');
+g = await page({ cal: CAL, asOf: ses(T5, false), now: teh(T5, 13) }); ok(!g.h.includes('تا ۱۲:۳۰ ' + D5) && /چرا تمدید نشد/.test(g.h), 'after the close the buy leaves the list and the page says why it was not extended');
+g = await page({ cal: CAL, asOf: ses(T6, true), now: teh(T6, 10) }); ok(g.h.includes('پایانی <b>1405/10/19'), 'a position bought then is due on the date the buy row gave');
+g = await page({ asOf: ses(S30, false), now: teh(S30, 15) }); ok(/از روی تقویم؛ اگر آن روز تعطیل رسمی باشد/.test(g.h), 'a deadline known only from the calendar says so');
+const sh = async (o) => { const p = await page(o); return p.M._sheets().filter(Boolean); }, col = (s, h) => s[2][0][s[1].indexOf(h)];
+let xs = await sh({ cal: CAL, asOf: ses(T5, true), now: teh(T5, 11, 54) }), od = xs.find((s) => s[0] === 'دستورها');
+ok(col(od, 'مهلت خرید تا') === '1405/10/05 ۱۲:۳۰' && col(od, 'فروش در پایانی') === '1405/10/19' && col(od, 'حداکثر قیمت خرید') === 110 && xs.every((s) => s[2].every((r) => r.length === s[1].length)) && od[3].map((i) => od[1][i - 1]).join().includes('بازده خالص مورد انتظار') && xs.some((s) => s[0] === 'آزمون مهلت خرید' && s[2].length === 4), 'the Excel file carries the same deadline, price limit and sale date');
+const faD = (s) => s.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[c]), A5 = { F: Object.assign({}, B, { win: WIN }), L: LB, err: [] };
+let t = AL.signals(A5, [], teh(T5, 11));
+ok(t.includes('مهلت خرید: <b>تا ۱۲:۳۰ ' + faD(D5)) && t.includes('حداکثر <b>۱۱۰</b> ریال') && t.includes('فروش: پایانی ' + faD(DX)), 'the bot gives the same three');
+t = AL.detect(A5, {}, teh(H1, 14)).find((x) => /^altis:list/.test(x.id)).text; ok(t.includes('مهلت: <b>تا ۱۲:۳۰ ' + faD(D5)), 'and the new-list message too');
+ok(/قبول نشد/.test(AL.signals(A5, ['خریدنما'], teh(T5, 13))) && !/مهلت خرید: <b>/.test(AL.signals(A5, [], teh(T5, 13))), 'after the close the bot gives the reason instead of the order');
+const BM = rq('../../hub-telegram/messages.js'), DK = { dataThrough: '۱۴۰۵/۰۹/۳۰', asOf: '2026-12-21', buy: [{ rank: 1, kind: 'buy', list: 'buy', sym: 'خریدنما', horizon: 10, entry: { lo: 90, hi: 110 } }], strict: [], kinds: {}, F: B };
+t = BM.deskList({ desk: DK, now: teh(T5, 11) }, [], 'buy'); ok(t.includes('مهلت خرید: تا ۱۲:۳۰ ' + faD(D5) + ' · حداکثر قیمت ۱۱۰') && t.includes(faD(DX)), '/trades shows the deadline');
+t = BM.deskList({ desk: DK, now: teh(T5, 13) }, [], 'buy'); ok(/تمام شده است/.test(t) && !/🟢/.test(t) && /⛔️/.test(BM.deskItem({ desk: DK, now: teh(T5, 13) }, ['خریدنما'])), '/trades and /desk stop calling it an order once the deadline has passed');
+const { build } = await import('../../scripts/market/forecast.mjs');
+const lg = (date, sym) => ({ date, sym, kind: 'buy', horizon: 10, exp: 0.04 }), it = (sym, rank) => ({ kind: 'buy', sym, rank, score: 1, horizon: 10 });
+const bd = build({ desk: { meta: { asOf: '2026-12-21', dataThrough: '۱۴۰۵/۰۹/۳۰' }, items: [it('الف', 1), it('ب', 2)], log: [lg('۱۴۰۵/۰۹/۲۸', 'ب'), lg('۱۴۰۵/۰۹/۲۹', 'الف'), lg('۱۴۰۵/۰۹/۳۰', 'الف'), lg('۱۴۰۵/۰۹/۳۰', 'ب')] }, now: teh(S30, 20), win: WIN });
+ok(bd.orders.find((o) => o.sym === 'الف').again === '۱۴۰۵/۰۹/۲۹' && !bd.orders.find((o) => o.sym === 'ب').again && bd.win.rows.length === 4, 'a name that was on the previous list too is marked as renewed');
+ok(!build({ desk: null, now: 0, win: Object.assign({}, WIN, { window: 2 }) }).win, 'a test result with another window is not shown over a one-session list');
+
 console.log('\nsession gap: ' + n + ' checks passed');
