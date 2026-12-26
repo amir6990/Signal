@@ -1,40 +1,18 @@
 {
  "version": 1,
- "at": "2026-12-26T10:57:12.693Z",
- "ok": true,
+ "at": "2026-12-26T17:22:42.507Z",
+ "ok": false,
  "deskAsOf": "2026-12-26",
- "run": "https://github.com/amir6990/Signal/actions/runs/51935717014",
+ "run": "https://github.com/amir6990/Signal/actions/runs/51981150528",
  "checks": [
   {
-   "ok": true,
-   "code": "ok",
-   "why": "appended sessions [20261226]",
-   "new": [
-    20261226
-   ],
-   "names": [
-    787
-   ],
-   "usual": 783,
-   "behind": null
-  },
-  {
-   "ok": true,
-   "code": "ok",
-   "why": "live champion c1-20261214: 37 refits, 18 probability maps"
-  },
-  {
-   "ok": true,
-   "code": "ok",
-   "why": "desk 2026-12-26: 471 items, 470 log rows added",
-   "kinds": {
-    "buy": 177,
-    "alloc": 1,
-    "sq": 29,
-    "bq": 264
-   }
+   "ok": false,
+   "code": "no-overview",
+   "why": "TSETMC did not report its latest session date: fetch failed"
   }
  ],
- "source": "altis-relay",
- "relayReadAt": "2026-12-26T10:37:25.196Z"
+ "source": "tsetmc",
+ "code": "no-overview",
+ "why": "TSETMC did not report its latest session date: fetch failed",
+ "fa": "میز اقدام امروز منتشر نشد: تی‌اس‌ای‌تی‌ام‌سی تاریخ آخرین جلسه را اعلام نکرد. میز قبلی (2026-12-26) سر جایش است."
 }
