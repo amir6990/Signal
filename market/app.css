@@ -257,6 +257,14 @@ svg.fcchart text.tg { fill: var(--good); } svg.fcchart text.sl, svg.fcchart text
 .sigsum > button:hover { border-color: var(--line2); }
 .sigsum > button.on { border-color: var(--accent); background: rgba(140,184,255,.08); }
 .sigsum > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sigsum b.wait { font-size: 17px; line-height: 1.75; color: var(--accent); font-weight: 600; }
+.sigsum .cap { font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+.stage { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel2); padding: 8px 12px; margin: 2px 0 10px; font-size: 13.5px; line-height: 2; }
+.stage p { margin: 0; }
+.stage.run { border-color: var(--accent); }
+.stage.bad { border-color: var(--crit); }
+.stbar { height: 4px; border-radius: 2px; background: var(--line2); overflow: hidden; margin: 6px 0 2px; }
+.stbar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .6s; }
 .sigsum b { font-size: 22px; font-variant-numeric: tabular-nums; }
 @media (max-width: 620px) { .sigsum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* gold, currencies, crypto: one block per class, its reason once over its assets */

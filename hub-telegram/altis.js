@@ -4,17 +4,18 @@
  *   market/data/forecast.json  signals (buy lists of the action desk, the allocation rule), queue warnings, forecasts, index risk
  *   market/data/optledger.json option strategies and their walk-forward / historical-test verdicts, option orders
  *   market/data/phone.json     the reminder that wakes the phone after each session, and whether the day's session has arrived (scripts/market/nudge.mjs)
+ *   market/data/chain.json     the stage of the next list, from the close of a session to the published list (scripts/market/chain.mjs)
  *   market/data/bonds.json     treasury-bill yields (only when a session's fixed-income rows reached the cloud)
  * They are read from raw.githubusercontent.com (the base branch) every cycle, so the bot needs neither Finance Hub nor the user's PC.
  * Nothing here computes a signal: it shows what the engine published and only while it is valid (the desk's buy list is for the
  * session after its data date; after that session it is not shown as an order). Pure helpers take `now` for tests. */
 const fs = require('fs'), path = require('path');
-const J = require('../market/jcal.js'), OS = require('../market/optstrat.js');
+const J = require('../market/jcal.js'), OS = require('../market/optstrat.js'), CH = require('../market/chain.js');
 const M = require('./messages');
 const MED = require('./medium');   // the weekly medium-term list
 const { esc, fa, num } = M;
 const RAW = 'https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/market/data/';
-const FILES = { F: 'forecast.json', L: 'optledger.json', B: 'bonds.json', P: 'phone.json' };
+const FILES = { F: 'forecast.json', L: 'optledger.json', B: 'bonds.json', P: 'phone.json', K: 'chain.json' };   // K: where the next list stands (scripts/market/chain.mjs)
 const TEH = 210 * 6e4, CLOSE = 12 * 60 + 30;   // the exchange closes at 12:30 Tehran
 const pct = (v, d, sign) => typeof v !== 'number' || !isFinite(v) ? '—' : (sign !== false && v > 0 ? '+' : '') + fa((v * 100).toFixed(d == null ? 0 : d)) + '٪';
 
@@ -72,6 +73,11 @@ function optPassed(L) { return !L || !L.stats ? [] : Object.keys(OS.META).filter
 function optEntry(L, now) { const D = L && J.gd(L.asOf); return D == null ? null : entryOf(D, L.cal, now); }
 function optOrders(L, now) { const ok = optPassed(L), en = optEntry(L, now); if (!ok.length || !en || !en.ok) return []; return (L.open || []).filter(e => e.d === L.asOf && ok.indexOf(e.k) >= 0 && e.o && J.gd(+e.end) > en.e); }   // a contract that expires by the entry session is not an order
 
+// where the next list stands, in the page's own words (market/chain.js)
+const stageArg = (A, now) => { const d = A && A.F && A.F.src && A.F.src.desk; return d && d.asOf ? { now, cal: A.F.cal, chain: A.K || null, desk: d.asOf } : null; };
+function stage(A, now) { const a = stageArg(A, now); return a && CH.view(a); }
+function stageLine(A, now) { const v = stage(A, now); return v ? esc(v.t) + (v.eta ? ' آماده شدن: حدود ساعت ' + CH.hm(v.eta) + '.' : '') + (v.act ? ' ' + esc(v.act) : '') : null; }
+
 /* ---------- messages ---------- */
 const WHY = { 'positive in fewer than 60% of expiry dates': 'در کمتر از ۶۰٪ سررسیدها سودده بود', 'mean return after fees not positive': 'میانگین بازده پس از کارمزد مثبت نبود', 'not positive with the spread doubled': 'با دو برابر اختلاف خرید و فروش مثبت نماند', 'not positive in both halves of the period': 'در هر دو نیمهٔ دوره مثبت نبود' };
 const NOGUAR = '⚠️ هیچ‌کدام سود را تضمین نمی‌کند؛ تصمیم و حجم با شماست.';
@@ -111,7 +117,7 @@ function signals(A, args, now) {
   const PG = 8, n = Math.max(1, Math.ceil(B.length / PG)), p = Math.min(page, n), L = ['📊 <b>سیگنال‌های Altis</b> — ' + head(A), ...(p === 1 && MED.view(F, now) ? ['', ...MED.short(F, now), '⚡️ <b>کوتاه‌مدت</b> (خرید در یک جلسه، نگه‌داری ۱۰ جلسه)'] : []),
     '🟢 خرید: ' + fa(B.length) + ' · 🔴 فروش امروز: ' + fa(X.length) + ' · 🟣 اختیار معامله: ' + fa(OP.length), ''];
   if (B.length) { L.push('<b>خرید</b> (به ترتیب امتیاز' + (n > 1 ? '، صفحهٔ ' + fa(p) + ' از ' + fa(n) : '') + '):'); L.push(BUYHOW + (DL.sure ? '' : ' تاریخ‌ها از روی تقویم‌اند؛ تعطیل رسمی آن‌ها را عقب می‌برد.')); B.slice((p - 1) * PG, p * PG).forEach((o, i) => L.push(orderLine(o, (p - 1) * PG + i, DL))); if (p < n) L.push('صفحهٔ بعد: /signals ' + (p + 1)); L.push(''); }
-  else { const d = F.src && F.src.desk, s = F.src && F.src.deskStatus; L.push('<b>خرید:</b> ' + (d && !deskLive(F, now) ? 'فهرست خرید ' + gone(deskEntry(F, now)) + '؛ تا دادهٔ جلسهٔ تازه نرسد، دستور خرید سهم نیست. ' + WINWHY + (s && s.ok === false && s.fa ? '\n' + esc(s.fa) : '') : 'قاعدهٔ آزموده‌شده برای جلسهٔ پیش رو روی هیچ نمادی فعال نشد.'), ''); }
+  else { const d = F.src && F.src.desk, s = F.src && F.src.deskStatus; L.push('<b>خرید:</b> ' + (d && !deskLive(F, now) ? 'فهرست خرید ' + gone(deskEntry(F, now)) + '؛ تا فهرست تازه نرسد، دستور خرید سهم نیست. ' + WINWHY + '\n<b>فهرست تازه:</b> ' + (stageLine(A, now) || (s && s.fa ? esc(s.fa) : 'هنوز نرسیده است.')) : 'قاعدهٔ آزموده‌شده برای جلسهٔ پیش رو روی هیچ نمادی فعال نشد.'), ''); }
   if (p === 1) {
     if (AL.length) { L.push('<b>سبد</b>:'); AL.forEach(o => L.push(orderLine(o, -1))); L.push(''); }
     if (X.length) { L.push('<b>فروش امروز</b> (در قیمت پایانی):'); X.slice(0, 15).forEach(x => L.push(exitLine(x))); if (X.length > 15) L.push('… و ' + fa(X.length - 15) + ' مورد دیگر'); L.push(''); }
@@ -227,6 +233,7 @@ function statusLines(A, now) {
   if (!A) return ['Altis: هنوز خوانده نشده'];
   const F = A.F, d = F && F.src && F.src.desk, s = F && F.src && F.src.deskStatus;
   return ['Altis: دادهٔ بازار تا ' + esc(d && d.dataThrough || '—') + ' · ساخت ' + (F ? M.when(Date.parse(F.builtAt)) : '—') + ' · منبع ' + ({ raw: 'GitHub', checkout: 'نسخهٔ همراه ربات', dir: 'پوشهٔ محلی' }[A.from] || '—')]
+    .concat(stage(A, now || Date.now()) ? ['فهرست: ' + stageLine(A, now || Date.now())] : [])
     .concat(s && s.fa ? ['آخرین اجرای موتور: ' + esc(s.fa)] : []).concat(phoneLine(A.P, now || Date.now()) || []).concat(A.err.length ? ['خطای خواندن: ' + esc(A.err.join(' · '))] : []);
 }
 
@@ -249,6 +256,13 @@ function detect(A, st, now) {
   // option orders of a passed strategy, once per recorded session
   const OP = optOrders(A.L, now);
   if (OP.length && S.opt !== A.L.asOf) { ev.push({ id: 'altis:opt:' + A.L.asOf, type: 'buy', text: ['🟣 <b>دستور اختیار معامله</b> — جلسهٔ پس از ' + gfa(A.L.asOf)].concat(OP.slice(0, 4).map(e => optLine(e, A.L)), ['همه: /options', NOGUAR]).join('\n') }); S.opt = A.L.asOf; }
+  // the list of the session is late: once at 18:00 and once from 07:30 before the next open, with the reason and the one step that helps
+  const la = stageArg(A, now), lt = la && CH.late(la);
+  if (lt && S.late !== lt.id) { ev.push({ id: 'altis:late:' + lt.id, type: 'data', text: '🗄 <b>فهرست سیگنال‌های ' + (lt.slot === 'eve' ? 'امروز' : 'جلسهٔ قبل') + ' هنوز آماده نیست</b>\n' + esc(lt.t) + (lt.act ? '\n' + esc(lt.act) : '') }); S.late = lt.id; }
+  // the published list did not pass its own check (chain.json, problems): once per list
+  if (A.K && A.K.stage === 'bad' && now - Date.parse(A.K.at) < 20 * 36e5 && S.bad !== A.K.desk) { ev.push({ id: 'altis:bad:' + A.K.desk, type: 'data', text: '⚠️ <b>فهرست سیگنال‌های ' + gfa(A.K.desk) + ' از وارسی خودکار رد شد</b>\n' + esc(A.K.why || '') + '\nتا اصلاح نشده بر پایهٔ آن معامله نکنید.' }); S.bad = A.K.desk; }
+  // the daily test of the whole chain on real past sessions failed (market-replay.yml): once per day of failure
+  if (A.K && A.K.replay && A.K.replay.ok === false && S.replay !== A.K.replay.at) { ev.push({ id: 'altis:replay:' + A.K.replay.at, type: 'data', text: '⚠️ <b>آزمون روزانهٔ ساخت فهرست رد شد</b>\n' + esc(A.K.replay.why || '') + '\nفهرست بعدی ممکن است دیر برسد. این پیام را برای Claude بفرستید.' }); S.replay = A.K.replay.at; }
   // the phone was reminded three times and today's session is still not here: said once that day, while it can still be fixed
   if (phoneMissed(A, now) && S.miss !== T.jdn) { ev.push({ id: 'altis:miss:' + T.jdn, type: 'data', text: '🗄 <b>دادهٔ جلسهٔ امروز هنوز نرسیده است</b>\nگوشی نتوانست آن را خودکار بفرستد؛ معمولاً چون VPN روشن بوده است. VPN را خاموش کنید و Altis را از آیکون روی گوشی باز کنید؛ خودش می‌خواند و می‌فرستد.' }); S.miss = T.jdn; }
   // stale data on a working day: once per data date
@@ -257,4 +271,4 @@ function detect(A, st, now) {
     if (n >= 2 && S.stale !== d.dataThrough) { const s = F.src.deskStatus; ev.push({ id: 'altis:stale:' + d.dataThrough, type: 'data', text: '🗄 <b>دادهٔ Altis کهنه است</b>\nآخرین جلسه‌ای که در سامانه است: ' + esc(d.dataThrough) + ' (' + fa(n) + ' جلسه پیش).' + (s && s.ok === false && s.fa ? '\n' + esc(s.fa) : '') + '\nTSETMC از سرور ابری جواب نمی‌دهد؛ دادهٔ هر جلسه را Altis از گوشی یا رایانه با اینترنت ایران می‌فرستد؛ کافی است با VPN خاموش بازش کنید. تا نرسد، دستور خرید تازه نیست.' }); S.stale = d.dataThrough; } }
   return ev;
 }
-module.exports = { deadline, dayFa, phoneLine, phoneMissed, load, detect, signals, signalOne, fc, index, queue, bonds, options, statusLines, deskLive, deskEntry, liveOrders, exitsDue, optOrders, optPassed, tnow, RAW };
+module.exports = { stage, stageLine, deadline, dayFa, phoneLine, phoneMissed, load, detect, signals, signalOne, fc, index, queue, bonds, options, statusLines, deskLive, deskEntry, liveOrders, exitsDue, optOrders, optPassed, tnow, RAW };

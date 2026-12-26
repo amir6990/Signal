@@ -13,6 +13,8 @@ on:
     - cron: '35 9,17 * * 0-3,6'
     - cron: '5 3 * * 0-4,6'
   workflow_dispatch:
+    inputs:
+      via: { description: 'market-chain = right after the desk of a session, from the file Altis sent', required: false, default: 'manual', type: string }
 permissions:
   contents: write
 concurrency:
@@ -24,6 +26,7 @@ jobs:
     timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
+      VIA: ${{ inputs.via }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: claude/iran-stock-signals-excel-guqwon }
@@ -32,7 +35,8 @@ jobs:
       - name: record and publish
         run: |
           BR=claude/iran-stock-signals-excel-guqwon
-          if ! node scripts/market/optfeat.mjs; then
+          # started by market-chain.yml: the session's file is there, so TSETMC (which has not answered the runners since 2026-12-16) is not waited for
+          if [ "$VIA" = "market-chain" ] || ! node scripts/market/optfeat.mjs; then
             echo "TSETMC did not answer: using the newest Altis relay file that carries the option market watch"
             mkdir -p /tmp/relay
             gh release download altis-relay -p 'relay-*.json.gz' -D /tmp/relay 2>/dev/null || true
