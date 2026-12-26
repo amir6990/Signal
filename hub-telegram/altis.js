@@ -3,6 +3,7 @@
  * The bot reads the same files the Altis app (market/) reads, so the phone, the Windows app and Telegram show one thing:
  *   market/data/forecast.json  signals (buy lists of the action desk, the allocation rule), queue warnings, forecasts, index risk
  *   market/data/optledger.json option strategies and their walk-forward / historical-test verdicts, option orders
+ *   market/data/phone.json     the reminder that wakes the phone after each session, and whether the day's session has arrived (scripts/market/nudge.mjs)
  *   market/data/bonds.json     treasury-bill yields (only when a session's fixed-income rows reached the cloud)
  * They are read from raw.githubusercontent.com (the base branch) every cycle, so the bot needs neither Finance Hub nor the user's PC.
  * Nothing here computes a signal: it shows what the engine published and only while it is valid (the desk's buy list is for the
@@ -12,7 +13,7 @@ const J = require('../market/jcal.js'), OS = require('../market/optstrat.js');
 const M = require('./messages');
 const { esc, fa, num } = M;
 const RAW = 'https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/market/data/';
-const FILES = { F: 'forecast.json', L: 'optledger.json', B: 'bonds.json' };
+const FILES = { F: 'forecast.json', L: 'optledger.json', B: 'bonds.json', P: 'phone.json' };
 const TEH = 210 * 6e4, CLOSE = 12 * 60 + 30;   // the exchange closes at 12:30 Tehran
 const pct = (v, d, sign) => typeof v !== 'number' || !isFinite(v) ? '—' : (sign !== false && v > 0 ? '+' : '') + fa((v * 100).toFixed(d == null ? 0 : d)) + '٪';
 
@@ -195,11 +196,29 @@ function options(A, now) {
   else L.push(optPassed(Lg).length ? 'برای جلسهٔ پیش رو دستور اختیار نیست: استراتژی قبول‌شده روی دیدهٔ بازار اختیار آخرین جلسه موقعیتی ثبت نکرده، یا دیدهٔ بازار اختیار این جلسه هنوز از Altis (ویندوز یا گوشی) نرسیده است.' : 'هنوز هیچ استراتژی‌ای قبول نشده است؛ دستوری نیست.');
   return L.join('\n');
 }
-function statusLines(A) {
+// the phone's part in getting a session here with the PC off (market/data/phone.json, scripts/market/nudge.mjs)
+function phoneLine(P, now) {
+  if (!P || !P.key) return null;
+  if (!P.devices) return 'یادآوری گوشی: هنوز روی هیچ دستگاهی روشن نیست (Altis ← فرستادن داده ← روشن کردن یادآوری)';
+  const d = P.day, l = P.last, today = tnow(now).jdn, L = 'یادآوری گوشی: روشن روی ' + fa(P.devices) + ' دستگاه';
+  if (d && J.gd(d.date) === today) {
+    if (d.arrived) return L + ' · دادهٔ امروز رسیده است';
+    if (d.why === 'holiday') return L + ' · امروز معامله‌ای ثبت نشده است (تعطیل)';
+    if (d.why === 'missing') return L + ' · ⚠️ دادهٔ امروز تا ' + M.when(Date.parse(d.at)) + ' نرسیده بود' + (l && l.failed && !l.sent ? ' و اعلان هم به گوشی نرسید' : '');
+  }
+  return L + (l && l.at ? ' · آخرین اعلان ' + M.when(Date.parse(l.at)) : '');
+}
+// today's session still missing after three reminders (the 16:10 slot or a later one) and the desk is older than today
+function phoneMissed(A, now) {
+  const P = A && A.P, d = P && P.day; if (!d || d.why !== 'missing' || d.arrived || !P.devices) return false;
+  const T = tnow(now), at = Date.parse(d.at), D = deskDay(A.F); if (J.gd(d.date) !== T.jdn || !(D == null || D < T.jdn)) return false;
+  return tnow(at).min >= 16 * 60 && now - at >= 25 * 6e4;
+}
+function statusLines(A, now) {
   if (!A) return ['Altis: هنوز خوانده نشده'];
   const F = A.F, d = F && F.src && F.src.desk, s = F && F.src && F.src.deskStatus;
   return ['Altis: دادهٔ بازار تا ' + esc(d && d.dataThrough || '—') + ' · ساخت ' + (F ? M.when(Date.parse(F.builtAt)) : '—') + ' · منبع ' + ({ raw: 'GitHub', checkout: 'نسخهٔ همراه ربات', dir: 'پوشهٔ محلی' }[A.from] || '—')]
-    .concat(s && s.fa ? ['آخرین اجرای موتور: ' + esc(s.fa)] : []).concat(A.err.length ? ['خطای خواندن: ' + esc(A.err.join(' · '))] : []);
+    .concat(s && s.fa ? ['آخرین اجرای موتور: ' + esc(s.fa)] : []).concat(phoneLine(A.P, now || Date.now()) || []).concat(A.err.length ? ['خطای خواندن: ' + esc(A.err.join(' · '))] : []);
 }
 
 /* ---------- events (one per id; the bot dedupes per chat) ---------- */
@@ -220,10 +239,12 @@ function detect(A, st, now) {
   // option orders of a passed strategy, once per recorded session
   const OP = optOrders(A.L, now);
   if (OP.length && S.opt !== A.L.asOf) { ev.push({ id: 'altis:opt:' + A.L.asOf, type: 'buy', text: ['🟣 <b>دستور اختیار معامله</b> — جلسهٔ پس از ' + gfa(A.L.asOf)].concat(OP.slice(0, 4).map(e => optLine(e, A.L)), ['همه: /options', NOGUAR]).join('\n') }); S.opt = A.L.asOf; }
+  // the phone was reminded three times and today's session is still not here: said once that day, while it can still be fixed
+  if (phoneMissed(A, now) && S.miss !== T.jdn) { ev.push({ id: 'altis:miss:' + T.jdn, type: 'data', text: '🗄 <b>دادهٔ جلسهٔ امروز هنوز نرسیده است</b>\nگوشی نتوانست آن را خودکار بفرستد؛ معمولاً چون VPN روشن بوده است. VPN را خاموش کنید و Altis را از آیکون روی گوشی باز کنید؛ خودش می‌خواند و می‌فرستد.' }); S.miss = T.jdn; }
   // stale data on a working day: once per data date
   const D = deskDay(F);
   if (D != null && trading && T.h >= 9 && T.h < 22) { let k = J.nextTrading(D), n = 0; while (k < T.jdn && n < 30) { n++; k = J.nextTrading(k); }
-    if (n >= 2 && S.stale !== d.dataThrough) { const s = F.src.deskStatus; ev.push({ id: 'altis:stale:' + d.dataThrough, type: 'data', text: '🗄 <b>دادهٔ Altis کهنه است</b>\nآخرین جلسه‌ای که در سامانه است: ' + esc(d.dataThrough) + ' (' + fa(n) + ' جلسه پیش).' + (s && s.ok === false && s.fa ? '\n' + esc(s.fa) : '') + '\nTSETMC از سرور ابری جواب نمی‌دهد؛ دادهٔ هر جلسه را برنامهٔ ویندوز Altis یا صفحهٔ «فرستادن داده» در گوشی (اینترنت ایران) می‌فرستد. تا نرسد، دستور خرید تازه نیست.' }); S.stale = d.dataThrough; } }
+    if (n >= 2 && S.stale !== d.dataThrough) { const s = F.src.deskStatus; ev.push({ id: 'altis:stale:' + d.dataThrough, type: 'data', text: '🗄 <b>دادهٔ Altis کهنه است</b>\nآخرین جلسه‌ای که در سامانه است: ' + esc(d.dataThrough) + ' (' + fa(n) + ' جلسه پیش).' + (s && s.ok === false && s.fa ? '\n' + esc(s.fa) : '') + '\nTSETMC از سرور ابری جواب نمی‌دهد؛ دادهٔ هر جلسه را Altis از گوشی یا رایانه با اینترنت ایران می‌فرستد؛ کافی است با VPN خاموش بازش کنید. تا نرسد، دستور خرید تازه نیست.' }); S.stale = d.dataThrough; } }
   return ev;
 }
-module.exports = { load, detect, signals, signalOne, fc, index, queue, bonds, options, statusLines, deskLive, liveOrders, exitsDue, optOrders, optPassed, tnow, RAW };
+module.exports = { phoneLine, phoneMissed, load, detect, signals, signalOne, fc, index, queue, bonds, options, statusLines, deskLive, liveOrders, exitsDue, optOrders, optPassed, tnow, RAW };

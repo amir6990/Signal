@@ -132,12 +132,12 @@ function nav(v){$('#tabs').innerHTML=TABS.map(function(t){return '<a href="#'+t[
 var th=ls('gov.theme');if(th)document.documentElement.dataset.theme=th;
 $('#theme').onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;ls('gov.theme',t)};
 function render(){var r=route();nav(r.v);var f={home:vHome,topics:vTopics,qa:vQA,check:vCheck,doc:vDoc,charters:vCharters,tpl:vTpl,nums:vNums,src:vSrc,search:vSearch}[r.v]||vHome;
- $('#view').innerHTML=f(r);bindRefs($('#view'));if(f.after)f.after(r);
+ $('#view').innerHTML=f(r);xBar(r);bindRefs($('#view'));if(f.after)f.after(r);
  if(r.v==='doc'&&r.b){var el=document.getElementById('a-'+r.a+r.b);if(el){el.classList.add('hl');setTimeout(function(){el.scrollIntoView({block:'start'});window.scrollBy(0,-110)},20)}}else window.scrollTo(0,0)}
 window.addEventListener('hashchange',render);
 /* ---------- home ---------- */
 function vHome(){var m=D.meta;
- var tiles=[['topics','الزامات به تفکیک موضوع','هیئت‌مدیره، کمیته‌ها، معاملات وابسته، مجامع، افشا'],['qa','پرسش و پاسخ با پاسخ نمونه',fa(D.qa.length)+' پرسش، هر پاسخ با ماده مرجع'],['check','چک‌لیست حاکمیت شرکتی','۲۷ بند چک‌لیست پذیرش فرابورس؛ ذخیره روی همین دستگاه'],['doc','متن کامل مقررات','دستورالعمل ۴۴ ماده‌ای، منشور نمونه حسابرسی، قانون تجارت'],['charters','منشورها و بازبینی','نمونه‌های شما با نکات مغایرت'],['tpl','قالب‌ها','صورتجلسه کمیته‌ها، تعهدنامه، گزارش مشاور پذیرش']];
+ var tiles=[['topics','الزامات به تفکیک موضوع','هیئت‌مدیره، کمیته‌ها، معاملات وابسته، مجامع، افشا'],['qa','پرسش و پاسخ با پاسخ نمونه',fa(D.qa.length)+' پرسش، هر پاسخ با ماده مرجع'],['check','چک‌لیست حاکمیت شرکتی','۲۷ بند چک‌لیست پذیرش فرابورس؛ ذخیره روی همین دستگاه و خروجی اکسل'],['doc','متن کامل مقررات','دستورالعمل ۴۴ ماده‌ای، منشور نمونه حسابرسی، قانون تجارت'],['charters','منشورها و بازبینی','نمونه‌های شما با نکات مغایرت'],['tpl','قالب‌ها','صورتجلسه کمیته‌ها، تعهدنامه، گزارش مشاور پذیرش']];
  return '<h1>حاکمیت شرکتی و منشورها</h1><p class="sub">مرجع آفلاین برای مشاوره، پذیرش و استقرار حاکمیت شرکتی ناشران ثبت‌شده نزد سازمان بورس. نسخه داده: '+T(m.built)+'</p>'+
  '<div class="note c"><b>اولین پرسش درباره هر شرکت:</b> آیا مشمول کل دستورالعمل است؟ شرکت‌های تابلوی قرمز و نارنجی بازار پایه و ثبت‌شده‌های پذیرفته‌نشده فقط مواد ۲۷، ۲۸، ۳۰ و تبصره ماده ۳۶ را رعایت می‌کنند. '+refs([['G',43,'']])+'</div>'+
  '<div class="grid g3">'+tiles.map(function(t){return '<a class="tile" href="#'+t[0]+'"><div class="l">'+t[1]+'</div><div class="s">'+t[2]+'</div></a>'}).join('')+'</div>'+
@@ -240,6 +240,84 @@ function vSearch(){if(!IDX)buildIdx();var q=nq(SQ);if(!q)return '<p class="muted
  window._SR=R;return '<h1>نتایج جست‌وجو</h1><p class="sub">'+fa(R.length)+' نتیجه برای «'+T(SQ)+'»</p><div class="panel">'+(R.length?R.map(function(r,i){var t=fa(r.x.t),j=nq(r.x.t).indexOf(ws[0]),s=Math.max(0,j-60);var snip=(s>0?'…':'')+t.slice(s,s+220)+'…';return '<div class="sres" data-i="'+i+'"><div class="k">'+T(r.x.k)+'</div><div>'+mk(snip,ws[0])+'</div></div>'}).join(''):'<p class="muted">نتیجه‌ای پیدا نشد. واژه کوتاه‌تر یا مترادف را امتحان کنید.</p>')+'</div>'}
 vSearch.after=function(){$$('.sres').forEach(function(el){el.onclick=function(){window._SR[+el.dataset.i].x.go()}})};
 var st;$('#q').oninput=function(){clearTimeout(st);var v=this.value;st=setTimeout(function(){SQ=v;if(v.trim()){if(location.hash!=='#search')location.hash='search';else render()}else if(location.hash==='#search')location.hash='home'},220)};
+/* ---------- Excel export (offline .xlsx writer, no library) ---------- */
+var XL=(function(){
+ var CRC=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+ function crc32(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+ function u8(s){return new TextEncoder().encode(s)}
+ function zip(files){var parts=[],cen=[],off=0,now=new Date(),dt=((now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1))&0xFFFF,dd=(((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate())&0xFFFF;
+  files.forEach(function(f){var nm=u8(f.n),d=u8(f.d),c=crc32(d),h=new DataView(new ArrayBuffer(30));
+   h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+   parts.push(new Uint8Array(h.buffer),nm,d);
+   var e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x0800,true);e.setUint16(10,0,true);e.setUint16(12,dt,true);e.setUint16(14,dd,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,nm.length,true);e.setUint32(42,off,true);
+   cen.push(new Uint8Array(e.buffer),nm);off+=30+nm.length+d.length});
+  var cs=cen.reduce(function(s,x){return s+x.length},0),end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+  var all=parts.concat(cen,[new Uint8Array(end.buffer)]),len=all.reduce(function(s,x){return s+x.length},0),out=new Uint8Array(len),p=0;all.forEach(function(x){out.set(x,p);p+=x.length});return out}
+ function x(s){return String(s==null?'':s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+ function col(i){var s='';i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+ function sheetXML(sh){var rows=[sh.cols.map(function(c){return c.h})].concat(sh.rows),last=col(sh.cols.length-1)+rows.length;
+  var r=rows.map(function(row,ri){return '<row r="'+(ri+1)+'">'+row.map(function(v,ci){var ref=col(ci)+(ri+1),s=ri===0?1:2;
+   if(typeof v==='number'&&isFinite(v))return '<c r="'+ref+'" s="'+(ri===0?1:3)+'"><v>'+v+'</v></c>';
+   return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>'}).join('')+'</row>'}).join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:'+last+'"/>'+
+   '<sheetViews><sheetView rightToLeft="1" workbookViewId="0"'+(sh.rows.length?'':' tabSelected="0"')+'><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>'+
+   '<cols>'+sh.cols.map(function(c,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+(c.w||18)+'" customWidth="1"/>'}).join('')+'</cols><sheetData>'+r+'</sheetData>'+
+   (sh.rows.length?'<autoFilter ref="A1:'+last+'"/>':'')+'<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/></worksheet>'}
+ var STY='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Tahoma"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Tahoma"/><family val="2"/></font></fonts>'+
+  '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B1A33"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+  '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFC6CFDC"/></bottom><diagonal/></border></borders>'+
+  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>'+
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top" wrapText="1" readingOrder="2"/></xf>'+
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ function book(sheets){var used={};sheets.forEach(function(s){var n=String(s.name).replace(/[\[\]:*?\/\\]/g,' ').slice(0,31),b=n,i=2;while(used[n])n=b.slice(0,28)+' '+(i++);used[n]=1;s.nm=n});
+  var f=[{n:'[Content_Types].xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'+sheets.map(function(s,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join('')+'</Types>'},
+   {n:'_rels/.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'},
+   {n:'docProps/core.xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+x('حاکمیت شرکتی و منشورها')+'</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">'+new Date().toISOString().slice(0,19)+'Z</dcterms:created></cp:coreProperties>'},
+   {n:'xl/workbook.xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="20000" windowHeight="12000" activeTab="0"/></bookViews><sheets>'+sheets.map(function(s,i){return '<sheet name="'+x(s.nm)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join('')+'</sheets></workbook>'},
+   {n:'xl/_rels/workbook.xml.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map(function(s,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+   {n:'xl/styles.xml',d:STY}];
+  sheets.forEach(function(s,i){f.push({n:'xl/worksheets/sheet'+(i+1)+'.xml',d:sheetXML(s)})});return zip(f)}
+ return {book:book}
+})();
+function rl(R){return (R||[]).map(refLabel).join('، ')}
+function pv(s){return fa(String(s==null?'':s))}
+var XSH={
+ info:function(){var d=new Date();return {name:'اطلاعات',cols:[{h:'مورد',w:28},{h:'مقدار',w:90}],rows:[['اپ','حاکمیت شرکتی و منشورها'],['نسخه داده',pv(D.meta.built)],['تاریخ خروجی',pv(d.toLocaleDateString('fa-IR'))],['شرکت (چک‌لیست)',CK.co||'—'],['تاریخ بررسی (چک‌لیست)',pv(CK.d)||'—']].concat(Object.keys(D.docs).map(function(k){return ['منبع: '+D.docs[k].s,pv(D.docs[k].t+' — '+D.docs[k].d)]})).concat([['یادداشت','پاسخ‌های چک‌لیست از همین دستگاه خوانده شده است. موارد باز و منابع تأییدنشده در برگه «موارد باز» آمده است.']])}},
+ topics:function(){var R=[];D.topics.forEach(function(t){t.i.forEach(function(i){R.push([pv(t.t),pv(i[0]),rl(i[1])])})});return {name:'الزامات',cols:[{h:'موضوع',w:28},{h:'الزام',w:90},{h:'مرجع',w:40}],rows:R}},
+ qa:function(){var st={derived:'استنباطی',open:'باز'};return {name:'پرسش و پاسخ',cols:[{h:'دسته',w:14},{h:'پرسش',w:45},{h:'پاسخ نمونه',w:100},{h:'وضعیت',w:11},{h:'مرجع',w:40}],rows:D.qa.map(function(q){return [pv(q[0]),pv(q[1]),pv(q[2]),st[q[4]]||'قطعی',rl(q[3])]})}},
+ check:function(){return {name:'چک‌لیست',cols:[{h:'ردیف',w:7},{h:'مرجع',w:24},{h:'پرسش',w:60},{h:'پاسخ مطلوب',w:12},{h:'پاسخ شرکت',w:12},{h:'وضعیت',w:14},{h:'یادداشت',w:45},{h:'پاسخ نمونه برای گزارش',w:60}],
+  rows:D.check.map(function(c){var v=CK.a[c[0]]||'',s=!v?'بی‌پاسخ':(v===c[3]||v==='na'?'مطابق':'نیازمند اقدام');return [c[0],refLabel(c[1]),pv(c[2]),c[3],v==='na'?'مورد ندارد':v,s,CK.n[c[0]]||'',pv(c[4])]})}},
+ nums:function(){return {name:'اعداد کلیدی',cols:[{h:'موضوع',w:55},{h:'حکم',w:55},{h:'مرجع',w:40}],rows:D.numbers.map(function(n){return [pv(n[0]),pv(n[1]),rl(n[2])]})}},
+ G:function(){var R=[];D.gov.arts.forEach(function(a){a.p.forEach(function(p){R.push([a.n,pv(a.ch),pv(pL(p)),pv(pX(p))])})});return {name:'دستورالعمل',cols:[{h:'ماده',w:7},{h:'فصل',w:24},{h:'جزء',w:12},{h:'متن',w:110}],rows:R}},
+ A:function(){var R=[];D.audit.arts.forEach(function(a){a.p.forEach(function(p){R.push([a.n,pv(a.ch),pv(pL(p)),pv(pX(p))])})});return {name:'منشور نمونه حسابرسی',cols:[{h:'ماده',w:7},{h:'بخش',w:30},{h:'جزء',w:12},{h:'متن',w:110}],rows:R}},
+ T:function(){var R=[];D.law.forEach(function(a){a.p.forEach(function(p){R.push([a.n,pv(pL(p)),pv(pX(p))])})});return {name:'قانون تجارت',cols:[{h:'ماده',w:7},{h:'جزء',w:12},{h:'متن',w:120}],rows:R}},
+ review:function(){var k={crit:'مغایر',warn:'بازبینی',ok:'مطابق',info:'توضیح'},R=[];[['منشور هیئت‌مدیره (نمونه)',D.reviewBoard],['منشور کمیته انتصابات (نمونه)',D.reviewNom]].forEach(function(g){g[1].forEach(function(x){R.push([g[0],k[x[0]]||x[0],pv(x[1]),rl(x[2])])})});
+  D.riskSkel.forEach(function(x){R.push(['منشور کمیته ریسک (اجزای الزامی)',x[0],pv(x[1]),rl(x[2])])});return {name:'بازبینی منشورها',cols:[{h:'منشور',w:30},{h:'نتیجه',w:12},{h:'توضیح',w:100},{h:'مرجع',w:40}],rows:R}},
+ risk:function(){return {name:'جدول ریسک',cols:[{h:'ردیف',w:7},{h:'عامل ریسک',w:28},{h:'ماهیت',w:70},{h:'اثر (بسیار کم تا بسیار زیاد)',w:22},{h:'اقدامات مدیریت ریسک',w:50}],rows:D.risks.map(function(r,i){return [i+1,pv(r[0]),pv(r[1]),'','']})}},
+ adv:function(){return {name:'گزارش مشاور پذیرش',cols:[{h:'بخش',w:30},{h:'ردیف',w:7},{h:'شرح',w:100},{h:'پاسخ',w:50}],rows:D.advSec.map(function(s,i){return ['ساختار بخش ۲',i+1,pv(s),'']}).concat(D.advQ.map(function(s,i){return ['پرسش‌های ترکیب هیئت‌مدیره',i+1,pv(s),'']}))}},
+ tplText:function(){return {name:'متن قالب‌ها',cols:[{h:'قالب',w:30},{h:'متن',w:120}],rows:[['صورتجلسه انتخاب اعضای کمیته‌ها',D.tpl.minutes],['تعهدنامه متقاضی پذیرش',D.tpl.undertaking]].concat(D.minutesNotes.map(function(n){return ['نکته پیش از امضای صورتجلسه',pv(n[0])+(n[1].length?' ('+rl(n[1])+')':'')]}))}},
+ open:function(){return {name:'موارد باز',cols:[{h:'موضوع',w:45},{h:'توضیح',w:110}],rows:D.open.map(function(o){return [pv(o[0]),pv(o[1])]})}}
+};
+var XSET={topics:['topics'],qa:['qa'],check:['check'],nums:['nums'],G:['G'],A:['A'],T:['T'],review:['review'],tpl:['tplText','risk','adv'],
+ all:['topics','qa','check','nums','review','risk','adv','tplText','G','A','T','open']};
+var XNAME={topics:'requirements',qa:'qa',check:'checklist',nums:'key-numbers',G:'guideline',A:'audit-charter',T:'commercial-code',review:'charter-review',tpl:'templates',all:'governance-all'};
+function xBuild(key){var L=XSET[key]||XSET.all;var sheets=L.map(function(k){return XSH[k]()});if(key==='all'||key==='check')sheets.push(XSH.info());if(key!=='all'&&key!=='check')sheets.push(XSH.open());return XL.book(sheets)}
+function xFile(key){var d=new Date(),p=function(n){return (n<10?'0':'')+n};return 'gov-'+XNAME[key]+'-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.xlsx'}
+var XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function xExport(key){var bytes,name=xFile(key);try{bytes=xBuild(key)}catch(e){toast('ساخت فایل اکسل ناموفق بود');return}
+ var blob=new Blob([bytes],{type:XMIME});
+ if(isIOS()&&navigator.canShare&&typeof File==='function'){try{var f=new File([blob],name,{type:XMIME});if(navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).then(function(){toast('فایل اکسل آماده شد')},function(e){if(!e||e.name!=='AbortError')dl()});return}}catch(e){}}
+ dl();
+ function dl(){try{var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000);
+  toast(window.top!==window?'اگر فایل ذخیره نشد، این نما اجازه دانلود نمی‌دهد؛ از نسخه نصبی یا فایل دسکتاپ استفاده کنید':name+' ذخیره شد')}catch(e){toast('ذخیره فایل در این مرورگر ممکن نشد')}}}
+window.GOVX={build:xBuild,file:xFile,sets:XSET};
+function xBar(r){var m={home:'all',src:'all',topics:'topics',qa:'qa',check:'check',nums:'nums',tpl:'tpl',charters:'review',doc:(r.a||'G')}[r.v];if(!m)return;
+ var lab={all:'همه بخش‌ها',topics:'الزامات',qa:'پرسش و پاسخ',check:'چک‌لیست',nums:'اعداد کلیدی',tpl:'قالب‌ها',review:'بازبینی منشورها',G:'دستورالعمل',A:'منشور نمونه حسابرسی',T:'قانون تجارت'}[m];
+ var h=$('#view h1');if(!h)return;h.insertAdjacentHTML('afterend','<div class="row noprint xbar" style="margin:4px 0 10px"><button class="btn" data-x="'+m+'">خروجی اکسل: '+lab+'</button>'+(m!=='all'?'<button class="btn s" data-x="all">خروجی اکسل کامل</button>':'')+'</div>');
+ $$('.xbar [data-x]').forEach(function(b){b.onclick=function(){xExport(b.dataset.x)}})}
+
 render();
 })();
 </script>

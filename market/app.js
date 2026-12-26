@@ -227,9 +227,11 @@
   window.addEventListener('hashchange', function () { window.scrollTo(0, 0); render(); });
 
   /* ---------- data ---------- */
-  function get(f) { return fetch('data/' + f + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function get(f) { return fetch('data/' + f + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    // the page's own read of TSETMC, when there is one, goes over the published market files (market/live.js)
+    .then(function (j) { return window.AltisLive ? window.AltisLive.patch(f, j) : j; }); }
   function load() {
-    return Promise.all([get('dash.json'), get('day.json').catch(function () { return null; })]).then(function (x) { D = x[0]; DAY = x[1]; render(); })
+    return Promise.all([get('dash.json'), get('day.json').catch(function () { return null; })]).then(function (x) { D = x[0]; DAY = x[1]; if (document.activeElement && document.activeElement.closest && document.activeElement.closest('input,select,textarea') && document.activeElement.closest('main')) return; render(); if (window.AltisLive) window.AltisLive.bar(); })
       .catch(function () { if (!D) document.getElementById('view').innerHTML = '<div class="boot"><p>دادهٔ بازار خوانده نشد. اتصال را بررسی کنید و صفحه را دوباره باز کنید.</p></div>'; });
   }
   document.addEventListener('click', function (e) {
@@ -265,5 +267,5 @@
     return { name: 'home', sheets: S, info: [['جلسه', a.jdate || ''], ['ساعت داده', a.time || ''], ['منبع', 'TSETMC']] };
   }
   window.MarketPlatform = { xl: xl, render: render, set: function (d, day) { D = d; DAY = day; render(); } };
-  window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, openNow: openNow, dash: function () { return D; } };
+  window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, openNow: openNow, reload: function () { var P = window.MarketPages; return (P && P.fresh ? P.fresh() : Promise.resolve()).then(load, load); }, dash: function () { return D; } };
 })();

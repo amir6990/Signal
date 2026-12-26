@@ -98,6 +98,8 @@ jobs:
         run: node tests/market/test_engine_brs.mjs
       - name: Altis page relay (market/relaycore.js through relay-in.mjs, and the altis-relay-data branch)
         run: node tests/market/test_altis_web_relay.mjs
+      - name: Altis kept up to date from the phone, PC off (page read, quick file, push worker, reminder, fund lists, bot lines)
+        run: node tests/market/test_phone_read.mjs
       - name: "Altis data server in Iran (iran-server/altis-server.js, token kept 600, browser agent only for the Iranian sites)"
         run: node iran-server/test.js
 
@@ -121,6 +123,7 @@ jobs:
               tests/e2e/test_area_nav.js
               tests/e2e/test_market_layout.js
               tests/e2e/test_market_export.js
+              tests/e2e/test_market_live.js
               tests/e2e/test_ipo_desk.js
           - group: every-tool smoke
             tests: tests/e2e/test_smoke_all_tools.js

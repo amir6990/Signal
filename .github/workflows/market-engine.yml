@@ -9,6 +9,7 @@
 # When TSETMC or TGJU do not answer the runner (since 2026-12-16 19:44 UTC), the sessions the Altis desktop app read in Iran
 # (release "altis-relay", market-desktop/relay.js) or by the Altis page on a phone or any browser (branch "altis-relay-data",
 # market/relay.js) are used instead, through ref.mjs and desk/relay-in.mjs; every check still applies.
+# Since 2026-12-25 a phone also sends a quick read by itself after each session, woken by phone-nudge.yml (market/sw.js), so the PC can be off.
 # If those have no newer session either, the session is read from BrsApi (desk/brs-in.mjs, secret BRSAPI_KEY), with the same checks.
 # Every check of the Finance Hub desk job runs here too; nothing is published unless all pass. If a step fails, only
 # market/data/engine/desk-status.json is committed with the reason and the previous desk stays. Models, weights and thresholds never
@@ -58,6 +59,12 @@ jobs:
           if ls "$W/relay"/relay-*.json.gz >/dev/null 2>&1; then
             R=$(ls "$W/relay"/relay-*.json.gz | sort | tail -1); echo "RELAY=$R" >> "$GITHUB_ENV"; echo "Altis relay file: $(basename "$R")"
           else echo "no Altis relay file"; fi
+          # the quick read a phone in Iran sends by itself after each session (market/phonecore.js, market/sw.js): the market watch without
+          # daily lists, one small file; relay-in.mjs uses whichever file has the newer session
+          Q=$(node "$ENG/desk/relay-branch.mjs" get "$W/relay" relayw || true)
+          if [ -n "$Q" ]; then echo "RELAYW=$Q" >> "$GITHUB_ENV"; echo "quick read from the phone: $(basename "$Q")"; else echo "no quick read from a phone"; fi
+          # past closes of the engine's panel (run/hist.py): the page's month change and averages need the sessions the snapshots lack
+          if gh release download market-state -p hist.json.gz -D "$W" 2>/dev/null; then echo "HIST=$W/hist.json.gz" >> "$GITHUB_ENV"; else echo "no hist.json.gz yet"; fi
       # The Altis home page (market/data/dash.json, all.json, day.json, bonds.json) is built by market-live.yml from the runner's
       # own TSETMC read, which has failed since 2026-12-16; the page then stayed at 1405/09/25. The Altis app in Iran now sends
       # the same read (bundle.live: overview, indices, market watch, client types), and the page is built from it here, only when
@@ -65,18 +72,24 @@ jobs:
       - name: the Altis home page from the relay's market read (only when it is newer than the published page)
         continue-on-error: true
         run: |
-          [ -n "${RELAY:-}" ] || { echo "no Altis relay file"; exit 0; }
-          node scripts/market/live.mjs --relay "$RELAY" --out "$W/marketlive.json"
-          [ -f "$W/marketlive.json" ] || { echo "the relay file has no market read (an Altis app from before 2026-12-22)"; exit 0; }
-          NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0;console.log(n>o||(n===o&&(D.open||String(D.read||'')<String(L.at)))?'yes':'no '+o)" "$W/marketlive.json")
-          if [ "$NEWER" != "yes" ]; then echo "the published home page is as new ($NEWER)"; exit 0; fi
-          node scripts/market/build.mjs --live "$W/marketlive.json"
-          node scripts/market/record.mjs
-          node scripts/market/bonds.mjs --live "$W/marketlive.json" || true
+          [ -n "${RELAY:-}${RELAYW:-}" ] || { echo "no Altis relay file"; exit 0; }
+          DONE=""
+          for F in "${RELAY:-}" "${RELAYW:-}"; do
+            [ -n "$F" ] || continue
+            rm -f "$W/marketlive.json"; node scripts/market/live.mjs --relay "$F" --out "$W/marketlive.json"
+            [ -f "$W/marketlive.json" ] || { echo "$(basename "$F") has no market read to show"; continue; }
+            NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0;console.log(n>o||(n===o&&(D.open||String(D.read||'')<String(L.at)))?'yes':'no '+o)" "$W/marketlive.json")
+            if [ "$NEWER" != "yes" ]; then echo "the published home page is as new as $(basename "$F") ($NEWER)"; continue; fi
+            node scripts/market/build.mjs --live "$W/marketlive.json" --hist "${HIST:-}"
+            node scripts/market/record.mjs
+            node scripts/market/bonds.mjs --live "$W/marketlive.json" || true
+            DONE=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1])).ov[1].date)" "$W/marketlive.json")
+          done
+          [ -n "$DONE" ] || exit 0
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add market/data/dash.json market/data/all.json market/data/day.json market/data/bonds.json
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
-          git commit -q -m "data: Altis home page from the relay $(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1])).ov[1].date)" "$W/marketlive.json") [skip ci]"
+          git commit -q -m "data: Altis home page from the relay $DONE [skip ci]"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       - name: load the engine's panel (or build it once from the universe-history release)
         run: |
@@ -89,6 +102,7 @@ jobs:
           gh release download market-state -p flows.json -D "$W" 2>/dev/null || echo '{}' > "$W/flows.json"
           python3 -I "$ENG/desk/run/state.py" "$W/panel.npz" > "$W/state.json"
           python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('panel through', s['last'], s['sessions'], 'sessions;', len(s['codes']), 'names to fetch')" "$W/state.json"
+          if [ -z "${HIST:-}" ]; then python3 -I "$ENG/desk/run/hist.py" "$W/panel.npz" "$W/hist.json.gz" && gh release upload market-state "$W/hist.json.gz" --clobber || echo "hist.json.gz not uploaded"; fi
           # the names the Altis app reads in Iran (market-desktop/relay.js reads codes.json), and the release it sends them to
           python3 -c "import json,sys; s=json.load(open(sys.argv[1])); json.dump({'last': s['last'], 'codes': s['codes']}, open(sys.argv[2], 'w'))" "$W/state.json" "$W/codes.json"
           gh release upload market-state "$W/codes.json" --clobber || echo "codes.json not uploaded"
@@ -116,7 +130,7 @@ jobs:
           node scripts/market/live.mjs --relay "$W/brsapi-live.json.gz" --out "$W/brslive.json"
           NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0;console.log(n>o||(n===o&&(D.open||String(D.read||'')<String(L.at)))?'yes':'no '+o)" "$W/brslive.json")
           if [ "$NEWER" != "yes" ]; then echo "the published home page is as new ($NEWER)"; exit 0; fi
-          node scripts/market/build.mjs --live "$W/brslive.json"
+          node scripts/market/build.mjs --live "$W/brslive.json" --hist "${HIST:-}"
           node scripts/market/record.mjs
           node scripts/market/bonds.mjs --live "$W/brslive.json" || true
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -125,13 +139,13 @@ jobs:
           git commit -q -m "data: Altis home page from BrsApi $(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1])).ov[1].date)" "$W/brslive.json") [skip ci]"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       - name: if TSETMC did not answer, use the sessions the Altis app read in Iran, else BrsApi's (same checks follow)
-        run: node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "${RELAY:-}" "${BRS:-}"
+        run: node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "${RELAY:-}" "${RELAYW:-}" "${BRS:-}"
       # The reference series come after the panel step on purpose: that step publishes codes.json and creates
       # the altis-relay release, which the Altis app needs before it can send anything. Placed first, a day on which
       # neither TSETMC nor TGJU answers the runner would stop the run before the relay could ever be set up.
       # They come after the BrsApi step so that its total index can stand in for TSETMC's.
       - name: reference series (TEDPIX, 18k gold, dollar)
-        run: MK_RELAY="${RELAY:-}" MK_RELAY2="${BRS:-}" node "$ENG/ref.mjs" "$OUTD/ref.json"
+        run: MK_RELAY="${RELAY:-}" MK_RELAY3="${RELAYW:-}" MK_RELAY2="${BRS:-}" node "$ENG/ref.mjs" "$OUTD/ref.json"
       - name: append them and check the data
         id: data
         run: |
@@ -195,6 +209,7 @@ jobs:
           node tests/market/test_engine_relay.mjs
           node tests/market/test_engine_brs.mjs
           node tests/market/test_altis_web_relay.mjs
+          node tests/market/test_phone_read.mjs
           node tests/market/test_index_risk.mjs
       - name: publish (data only)
         if: steps.data.outputs.skip != '1'
@@ -207,7 +222,8 @@ jobs:
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
           gh release view market-state >/dev/null 2>&1 || gh release create market-state --title "market-state" --notes "Price panel and flows used by the Altis market engine. Data only; not an app release." --latest=false
           mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz" && cp "$W/flows.json" "$W/upload/flows.json"
-          gh release upload market-state "$W/upload/panel.npz" "$W/upload/flows.json" --clobber
+          python3 -I "$ENG/desk/run/hist.py" "$W/new.npz" "$W/upload/hist.json.gz"
+          gh release upload market-state "$W/upload/panel.npz" "$W/upload/flows.json" "$W/upload/hist.json.gz" --clobber
       - name: start a model retest when the monitor asks for one (market-learn.yml)
         if: steps.data.outputs.skip != '1' && steps.monitor.outputs.start == '1'
         continue-on-error: true

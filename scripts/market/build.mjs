@@ -37,14 +37,18 @@
  *                 While a session runs TSETMC publishes individual volumes and counts only, so the money section shows the
  *                 latest session whose values are settled for at least 90% of the shares that traded, and says which.
  *
- *   node scripts/market/build.mjs [--data hub/data] [--live /tmp/marketlive.json] [--flows archive/flows] [--out market/data/dash.json]
+ *   node scripts/market/build.mjs [--hist hist.json.gz] [--data hub/data] [--live /tmp/marketlive.json] [--flows archive/flows] [--out market/data/dash.json]
  * ===================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { createRequire } from 'node:module';
+// the counts, sums, sectors and ranked lists: market/livecore.js, the one copy the page uses too when it reads TSETMC itself
+const LC = createRequire(import.meta.url)('../../market/livecore.js');
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const DATA = opt('--data', 'hub/data'), OUT = opt('--out', 'market/data/dash.json'), LIVE = opt('--live', '/tmp/marketlive.json'), FLOWS = opt('--flows', 'archive/flows');
+const DATA = opt('--data', 'hub/data'), OUT = opt('--out', 'market/data/dash.json'), LIVE = opt('--live', '/tmp/marketlive.json'), FLOWS = opt('--flows', 'archive/flows'), HIST = opt('--hist', '');
 const STORE = 'hub.sigstocks.v1';
 
 const rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch { return null; } };
@@ -76,10 +80,24 @@ function merge(all, parts) {
   }
 }
 
+/* The sessions the snapshots lack. The snapshots (hub/data/stocks*.json) come from the cloud's own TSETMC reads, which stopped on
+ * 2026-12-16, so they end at 1405/09/24 or so; month change, 20 and 50 session averages, the 20-session range and the calendar were
+ * then computed across a hole. The engine's panel has every session that reached the cloud (from the Altis app, the phone or BrsApi);
+ * its last 70 sessions (run/hist.py, release market-state) fill the missing dates. The snapshot's own dates are kept,
+ * except its last one (`from`): it was read while that session was still trading, so its prices were not yet final. */
+export function addHist(all, watchList, h, from = Infinity) {
+  if (!h || h.v !== 1 || !h.px || !Array.isArray(h.k)) return { added: 0, dates: [] };
+  const at = (f) => h.k.indexOf(f), I = { d: at('date'), c: at('close'), y: at('yclose'), h: at('high'), l: at('low'), v: at('val') }, names = new Map(); let added = 0;
+  for (const w of watchList) {
+    const R = w && w.symbol && w.insCode && h.px[String(w.insCode)]; if (!R) continue;
+    const s = (all[w.symbol] ||= { px: new Map(), ct: new Map() });
+    for (const r of R) { const d = r[I.d]; if ((s.px.has(d) && d < from) || !(r[I.c] > 0)) continue; s.px.set(d, { date: d, close: r[I.c], yclose: r[I.y], high: r[I.h], low: r[I.l], val: r[I.v] }); names.set(d, (names.get(d) || 0) + 1); added++; }
+  }
+  return { added, dates: [...names].filter(([, c]) => c >= 100).map(([d]) => d) };                      // a date filled for at least 100 names was a session
+}
+
 // ---------- small helpers ----------
 const r4 = (x) => x == null || !isFinite(x) ? null : Math.round(x * 1e4) / 1e4;
-const r1 = (x) => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
-const median = (a) => { const b = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); if (!b.length) return null; const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const sum = (a) => a.reduce((s, x) => s + (x || 0), 0);
 
 // Gregorian yyyymmdd → Jalali [y, m, d] (standard arithmetic conversion)
@@ -153,19 +171,11 @@ function flowCounts(d) {
 }
 
 // today's row of one share from the live market watch (null when it did not trade today)
-function liveRow(m) {
-  if (!m || !(m.trades > 0)) return null;
-  const p = m.last > 0 ? m.last : m.close, yc = m.yclose;
-  if (!(p > 0) || !(yc > 0)) return null;
-  let q = 0;
-  if (m.upper > 0 && m.bp === m.upper && m.bq > 0 && !(m.aq > 0)) q = 1;
-  else if (m.lower > 0 && m.ap === m.lower && m.aq > 0 && !(m.bq > 0)) q = -1;
-  return { p, yc, chg: p / yc - 1, q, qv: q === 1 ? m.bp * m.bq : q === -1 ? m.ap * m.aq : 0, mcap: m.shares > 0 && m.close > 0 ? m.shares * m.close : null, bv: m.bv || 0, av: m.av || 0 };
-}
+const liveRow = LC.liveRow;
 // a past session's change of one share from the snapshot (closing figures of a finished session)
 function pastChg(s, d) { const r = s.px.get(d); if (!r || !(r.yclose > 0)) return null; const p = r.last > 0 ? r.last : r.close; return p > 0 ? p / r.yclose - 1 : null; }
 
-export function build(live) {
+export function build(live, hist, ref) {
   if (!live || !live.ov || !live.ov[1] || !live.mw) throw new Error('no live read of TSETMC');
   const base = shards('stocks-base'), tail = shards('stocks');
   if (!tail.head) throw new Error('hub/data/stocks.json missing');
@@ -173,6 +183,10 @@ export function build(live) {
   merge(all, base.parts); merge(all, tail.parts);
   const S = tail.head.stores[STORE], watchList = S.watch || [];
   const ext = all._ext; delete all._ext;
+  const snap = ext['32097828799138957'] ? Math.max(...ext['32097828799138957'].keys()) : Infinity;        // the snapshot's last date
+  const filled = addHist(all, watchList, hist, snap);
+  // the total index's own closes for the dates the snapshot lacks: the engine's reference series (market/data/engine/ref.json)
+  if (ref && ref.series && Array.isArray(ref.series.tedpix) && ext['32097828799138957']) { const m = ext['32097828799138957']; for (const [d, c] of ref.series.tedpix) if (d >= snap && c > 0) m.set(d, { date: d, close: c }); }
 
   const ov1 = live.ov[1], ov2 = live.ov[2] || {}, D = ov1.date;
   const hh = ov1.hEven || 0, time = hh ? String(Math.floor(hh / 10000)).padStart(2, '0') + ':' + String(Math.floor(hh / 100) % 100).padStart(2, '0') : null;
@@ -184,7 +198,7 @@ export function build(live) {
   // the calendar of finished sessions before today: the total index's dates
   const tot = ext['32097828799138957'];
   if (!tot || tot.size < 70) throw new Error('total index history too short');
-  const cal = [...tot.keys()].filter((d) => d < D).sort((a, b) => a - b);
+  const cal = [...new Set([...tot.keys(), ...filled.dates])].filter((d) => d < D).sort((a, b) => a - b);
   const back = (k) => cal[cal.length - k];                                  // k sessions before today (k ≥ 1)
   const prev19 = cal.slice(-19), prev20 = cal.slice(-20), prev50 = cal.slice(-50);
 
@@ -214,10 +228,12 @@ export function build(live) {
     const val = L ? L.val : (ds.length ? m.get(ds[ds.length - 1]).close : null), y1 = closeAt(1);
     const ys = ds.find((d) => g2j(d)[0] === jy), y0 = ys ? (ds.indexOf(ys) > 0 ? m.get(ds[ds.indexOf(ys) - 1]).close : null) : (ds.length ? m.get(ds[ds.length - 1]).close : null);
     const ch = (b) => b && val ? r4(val / b - 1) : null;
+    // an index whose stored line ends before the last finished session would count its weeks and months across a hole: left empty
+    const whole = ds.length && ds[ds.length - 1] === cal[cal.length - 1];
     if (m && m.fixed) fixedIdx.push(name + ' (' + m.fixed + ' روز)');
     idx.push({ id: code, name, val, date: L ? D : ds[ds.length - 1], live: L ? 1 : 0,
       chg: L ? L.chg : null, chgP: L && L.chgP != null ? r4(L.chgP / 100) : null,
-      w1: ch(closeAt(5)), m1: ch(closeAt(20)), m3: ch(closeAt(60)), ytd: ch(y0), hi: L ? L.hi : null, lo: L ? L.lo : null,
+      w1: whole ? ch(closeAt(5)) : null, m1: whole ? ch(closeAt(20)) : null, m3: whole ? ch(closeAt(60)) : null, ytd: ch(y0), hi: L ? L.hi : null, lo: L ? L.lo : null,
       spark: ds.slice(-59).map((d) => m.get(d).close).concat(L ? [L.val] : []), day: (live.day && live.day[code]) || null });
     void y1;
   }
@@ -244,23 +260,13 @@ export function build(live) {
 
   // ---------- breadth ----------
   const EPS = 0.0005;
-  const up = rows.filter((r) => r.c > EPS).length, down = rows.filter((r) => r.c < -EPS).length;
-  const with20 = rows.filter((r) => r.ma20 != null), with50 = rows.filter((r) => r.ma50 != null);
+  const G = LC.aggregate(rows, { ov1, ov2 }), up = G.breadth.up, down = G.breadth.down, top = G.top;
   const bhist = cal.slice(-19).map((d) => {
     let u = 0, dn = 0, n = 0;
     for (const x of shares) { const c = pastChg(x.s, d); if (c == null) continue; n++; if (c > EPS) u++; else if (c < -EPS) dn++; }
     return [d, u, dn, n];
   }).concat([[D, up, down, rows.length]]);
-  const bq = rows.filter((r) => r.q === 1), sq = rows.filter((r) => r.q === -1);
-  const breadth = { n: rows.length, up, down, flat: rows.length - up - down, bq: bq.length, sq: sq.length, bqv: sum(bq.map((r) => r.qv)), sqv: sum(sq.map((r) => r.qv)),
-    ma20: with20.length ? r4(with20.filter((r) => r.ma20).length / with20.length) : null, ma20n: with20.length,
-    ma50: with50.length ? r4(with50.filter((r) => r.ma50).length / with50.length) : null, ma50n: with50.length, hist: bhist };
-
-  // ---------- market totals (official) ----------
-  const agg = (R) => ({ val: sum(R.map((r) => r.v)), vol: sum(R.map((r) => r.vol)), tr: sum(R.map((r) => r.tr)), mcap: sum(R.map((r) => r.mcap || 0)), n: R.length });
-  const mk = (o) => o && o.date ? { val: o.val, vol: o.vol, tr: o.trades, mcap: o.mcap } : null;
-  const market = { bourse: mk(ov1), fara: mk(ov2), mcap: (ov1.mcap || 0) + (ov2.mcap || 0) || null,
-    shares: agg(rows), sharesB: agg(rows.filter((r) => r.mk === 'بورس')), sharesF: agg(rows.filter((r) => r.mk !== 'بورس')) };
+  const breadth = Object.assign(G.breadth, { hist: bhist }), market = G.market;                      // market: the official totals
 
   // ---------- individual money: last settled session ----------
   const sharesOn = (d, f) => { for (const x of shares) { if (!x.s.px.get(d)) continue; const c = x.s.ct.get(d); if (exact(c)) f(x, c); } };
@@ -283,40 +289,8 @@ export function build(live) {
     money = { date: Ds, jdate: jstr(Ds), today: Ds === D, shares: { nFlow: nF, val: v, bi: bI, si: sI, net: bI - sI, bic: AC ? bc : null, sic: AC ? sc : null, nCount: AC ? nC : 0,
       pcb: AC && bc ? Math.round(bIc / bc) : null, pcs: AC && sc ? Math.round(sIc / sc) : null, pw: AC && bc && sc && sIc ? r4((bIc / bc) / (sIc / sc)) : null }, funds: fundList, hist };
   }
-  // today's individual buyers and sellers in shares (counts only: TSETMC gives counts and volumes while the session runs)
-  const crowdRows = rows.filter((r) => r.bic0 != null);
-  const crowd = crowdRows.length ? { n: crowdRows.length, buyers: sum(crowdRows.map((r) => r.bic0)), sellers: sum(crowdRows.map((r) => r.sic0)),
-    biv: sum(crowdRows.map((r) => r.biv0)), siv: sum(crowdRows.map((r) => r.siv0)), vol: sum(crowdRows.map((r) => r.vol)) } : null;
-  if (crowd) crowd.pwv = crowd.buyers && crowd.sellers && crowd.siv ? r4((crowd.biv / crowd.buyers) / (crowd.siv / crowd.sellers)) : null;
-  // the order book rows TSETMC publishes with the market watch (up to three per share): value of all bids and of all asks
-  const book = { bv: sum(rows.map((r) => r.bv)), av: sum(rows.map((r) => r.av)) };
-
-  // ---------- sectors ----------
-  const secMap = new Map();
-  for (const r of rows) { const o = secMap.get(r.ind) || { name: r.ind, cs: r.cs, rows: [] }; o.rows.push(r); secMap.set(r.ind, o); }
-  const sectors = [...secMap.values()].filter((o) => o.rows.length >= 2).map((o) => {
-    const R = o.rows, best = (k) => R.filter((r) => r[k] != null).sort((a, b) => b[k] - a[k])[0];
-    const bd = best('c'), bm = best('m1'), fl = R.filter((r) => r.sv);
-    return { name: o.name, cs: o.cs, n: R.length, up: R.filter((r) => r.c > EPS).length, down: R.filter((r) => r.c < -EPS).length,
-      med: r4(median(R.map((r) => r.c))), m1: r4(median(R.map((r) => r.m1))), val: sum(R.map((r) => r.v)), mcap: sum(R.map((r) => r.mcap || 0)),
-      net: fl.length ? sum(fl.map((r) => r.net)) : null, bd: bd ? [bd.s, bd.c] : null, bm: bm ? [bm.s, bm.m1] : null };
-  }).sort((a, b) => b.val - a.val);
-
-  // ---------- ranked lists ----------
-  const pick = (r) => ({ s: r.s, n: r.n, ind: r.ind, p: r.p, c: r.c, m1: r.m1, v: r.v, vol: r.vol, tr: r.tr, net: r.net, pw: r.pw, qv: r.qv, mcap: r.mcap, ni: r.ni });
-  const top = (f, k, dir, n = 15) => rows.filter(f).sort((a, b) => dir * (b[k] - a[k])).slice(0, n).map(pick);
-  const liq = (r) => r.v >= 1e9;                                                       // at least 100 million toman traded: one tiny trade is not a move
-  const lists = {
-    up: top((r) => liq(r), 'c', 1), down: top((r) => liq(r), 'c', -1),
-    mUp: top((r) => r.m1 != null, 'm1', 1), mDown: top((r) => r.m1 != null, 'm1', -1),
-    val: top(() => true, 'v', 1), trades: top(() => true, 'tr', 1), mcap: top((r) => r.mcap != null, 'mcap', 1),
-    bq: top((r) => r.q === 1, 'qv', 1), sq: top((r) => r.q === -1, 'qv', 1),
-    // today's individual net volume as a share of the traded volume (exact: TSETMC publishes the individual volumes live)
-    niIn: top((r) => r.ni != null && r.v >= 1e10 && r.ni > 0, 'ni', 1, 10), niOut: top((r) => r.ni != null && r.v >= 1e10 && r.ni < 0, 'ni', -1, 10)
-  };
-  // the best share of each industry: by today's change and by the one-month change
-  const bestOf = (k, f) => { const by = new Map(); for (const r of rows) { if (r[k] == null || !f(r)) continue; const o = by.get(r.ind); if (!o || r[k] > o[k]) by.set(r.ind, r); } return [...by.values()].sort((a, b) => b[k] - a[k]).map(pick); };
-  lists.secDay = bestOf('c', liq); lists.secMonth = bestOf('m1', () => true);
+  // today's individual buyers and sellers in shares, the order book rows, the sectors and the ranked lists
+  const { crowd, book, sectors, lists } = G;
   if (money) {
     // the settled session's own list: every share with settled values on that session, whether or not it trades today
     const fl = [];
@@ -350,8 +324,12 @@ export function build(live) {
   //   average close, v20 average traded value over the last 20 finished sessions, hi20 / lo20 highest / lowest close of those 20,
   //   ni today's individual net volume ÷ volume, bic / sic today's individual buyer / seller counts, biv / siv their volumes,
   //   net / pw settled session's individual net money and buying power, q queue (1 buy, −1 sell), qv its value, up / lo price limits
-  const byRow = new Map(rows.map((r) => [r.s, r]));
-  const AK = ['ins', 's', 'n', 'ind', 'mk', 'p', 'c', 'v', 'vol', 'tr', 'mcap', 'm1', 'a20', 'a50', 'v20', 'hi20', 'lo20', 'ni', 'bic', 'sic', 'biv', 'siv', 'net', 'pw', 'q', 'qv', 'up', 'lo', 'td'];
+  //   cl closing price. The rest let the page put a read of its own over this file (market/livecore.js overlay): b19 the 19 finished
+  //   sessions before this one chained, av20 / av50 their average closes, and the same for the session after this one: n19, n20, n50,
+  //   nv20 (average value), nh20 / nl20 (highest / lowest close)
+  const byRow = new Map(rows.map((r) => [r.s, r])), r6 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 1e6) / 1e6), r0 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 10) / 10);
+  const next = [...cal.slice(-49), D], n19 = next.slice(-19), n20 = next.slice(-20);
+  const AK = ['ins', 's', 'n', 'ind', 'mk', 'p', 'c', 'v', 'vol', 'tr', 'mcap', 'm1', 'a20', 'a50', 'v20', 'hi20', 'lo20', 'ni', 'bic', 'sic', 'biv', 'siv', 'net', 'pw', 'q', 'qv', 'up', 'lo', 'td', 'cl', 'b19', 'av20', 'av50', 'n19', 'n20', 'n50', 'nv20', 'nh20', 'nl20'];
   const allRows = [];
   for (const x of shares) {
     const m = x.m || {}, r = byRow.get(x.sym), past = prev20.map((d) => x.s.px.get(d)).filter((q) => q && q.close > 0);
@@ -359,11 +337,18 @@ export function build(live) {
     const closes = past.map((q) => q.close);
     const p = r ? r.p : (m.close > 0 ? m.close : (past.length ? past[past.length - 1].close : null));
     if (!(p > 0)) continue;
+    const b19 = chain(x.s, prev19);
+    // this session's own row joins the past ones for the next session's figures
+    const s2 = { px: new Map(x.s.px) }; if (m.trades > 0 && m.close > 0 && m.yclose > 0) s2.px.set(D, { date: D, close: m.close, yclose: m.yclose, val: m.val || 0 });
+    const past2 = n20.map((d) => s2.px.get(d)).filter((q) => q && q.close > 0), c2 = past2.map((q) => q.close), f19 = chain(s2, n19);
     allRows.push([String(x.w.insCode), x.sym, x.w.name || '', x.w.csName || x.w.sector || 'سایر', x.w.market || '', p, r ? r.c : null,
       r ? r.v : 0, r ? r.vol : 0, r ? r.tr : 0, m.shares > 0 ? m.shares * p : null, r ? r.m1 : null, r ? r.ma20 : null, r ? r.ma50 : null,
       v20, closes.length ? Math.max(...closes) : null, closes.length ? Math.min(...closes) : null, r ? r.ni : null,
       r ? r.bic0 : null, r ? r.sic0 : null, r ? r.biv0 : null, r ? r.siv0 : null, r ? r.net : null, r ? r.pw : null, r ? r.q : 0, r ? r.qv : 0,
-      m.upper || null, m.lower || null, r ? 1 : 0]);
+      m.upper || null, m.lower || null, r ? 1 : 0,
+      m.close > 0 ? m.close : null, b19 == null ? null : r6(1 + b19), r0(avgClose(x.s, prev20)), r0(avgClose(x.s, prev50)),
+      f19 == null ? null : r6(1 + f19), r0(avgClose(s2, n20)), r0(avgClose(s2, next)), past2.length >= 10 ? Math.round(sum(past2.map((q) => q.val || 0)) / past2.length) : null,
+      c2.length ? Math.max(...c2) : null, c2.length ? Math.min(...c2) : null]);
   }
 
   return {
@@ -378,7 +363,9 @@ export function build(live) {
 if (process.argv[1] && process.argv[1].endsWith('build.mjs')) {
   let live = null, out;
   try { live = JSON.parse(fs.readFileSync(LIVE, 'utf8')); } catch { console.error('market platform file not built: no live read at ' + LIVE + ' (the previous file is kept)'); process.exit(0); }
-  try { out = build(live); } catch (e) { console.error('market platform file not built: ' + (e.message || e) + ' (the previous file is kept)'); process.exit(0); }
+  let hist = null; if (HIST) { try { hist = JSON.parse(zlib.gunzipSync(fs.readFileSync(HIST))); } catch (e) { console.log('no engine history (' + (e.message || e) + '): past closes come from the snapshot only'); } }
+  let ref = null; try { ref = JSON.parse(fs.readFileSync(path.join(path.dirname(OUT), 'engine/ref.json'), 'utf8')); } catch { /* the index keeps the snapshot's dates */ }
+  try { out = build(live, hist, ref); } catch (e) { console.error('market platform file not built: ' + (e.message || e) + ' (the previous file is kept)'); process.exit(0); }
   const allOut = out.all; delete out.all;
   const s = JSON.stringify(out);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
