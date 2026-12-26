@@ -1,26 +1,26 @@
 {
  "schema": 1,
  "channel": "telegram",
- "at": 1798264763619,
+ "at": 1798279430486,
  "configured": {
   "token": true,
   "owner": true,
   "ready": true
  },
  "content": "signals",
- "lastDigestDay": "2026-12-25",
- "lastCycleAt": 1798264763616,
- "lastSentAt": 1798264763616,
- "lastAckAt": 1798207756133,
+ "lastDigestDay": "2026-12-26",
+ "lastCycleAt": 1798279275489,
+ "lastSentAt": 1798279275488,
+ "lastAckAt": 1798279244329,
  "sent24h": 3,
  "acked24h": 2,
- "sent7d": 14,
- "acked7d": 9,
+ "sent7d": 15,
+ "acked7d": 10,
  "byKind": {
   "P1": 0,
   "P2": 26,
   "P3": 0,
-  "digest": 17,
+  "digest": 18,
   "info": 0
  },
  "missed": [
@@ -132,10 +132,16 @@
  ],
  "recent": [
   {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1798279275488,
+   "ackAt": null
+  },
+  {
    "type": "data",
    "kind": "P2",
    "sentAt": 1798264763616,
-   "ackAt": null
+   "ackAt": 1798279244329
   },
   {
    "type": "data",
@@ -303,12 +309,6 @@
    "type": "alerts",
    "kind": "digest",
    "sentAt": 1797156515245,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "P2",
-   "sentAt": 1797140195140,
    "ackAt": null
   }
  ]
