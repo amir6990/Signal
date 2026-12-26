@@ -70,7 +70,7 @@ function memStore() { const S = {}; return { get: (k, d) => (k in S ? S[k] : d),
   const st2 = memStore(), C2 = M.create({ fetch: fakeFetch(C2calls, { down: true }), store: st2, gap: 0 });
   await C2.now();
   const s2 = C2.status();
-  ok(s2.reach === 'no' && /جواب نداد/.test(s2.why) && !s2.lastOk && s2.symbols === 0, 'unreachable: reach no, the reason, no data');
+  ok(s2.reach === 'no' && /نه کدال وصل شد/.test(s2.why) && /فیلترشکن را خاموش/.test(s2.why) && !s2.lastOk && s2.symbols === 0, 'unreachable: reach no, the reason, no data');
   ok(s2.next && Date.parse(s2.next) - Date.now() <= 15 * 6e4 + 5e3, 'tries again within 15 minutes');
 
   // 5b. HTTP 429 = Codal limits this computer's requests: the reason says so (not "VPN / not Iran"), and the app sends
