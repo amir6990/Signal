@@ -12,14 +12,15 @@
 import { execFileSync } from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { client, parseIndex, parseIndexRaw, tehran, FAULT } from './engine/desk/brs-in.mjs';
 const MIN = 6e4, BR = 'claude/iran-stock-signals-excel-guqwon', ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const FROM = 13 * 60 + 2, HOLIDAY = 14 * 60, END = 15 * 60 + 10, TRIES = 3, GAP = 10 * MIN;
+export const FROM = 13 * 60 + 2, HOLIDAY = 14 * 60, END = 14 * 60 + 35, TRIES = 3, GAP = 10 * MIN;
 const ymd = (v) => Number(String(v == null ? '' : v).replace(/-/g, '')) || 0;
 
 /* one look → what to do. Pure. s = {now, ix: {date, open} | null (not asked or not answered), fault, desk, opt: yyyymmdd, runs, optRuns: [{status, at, end}]}
  * → {do: 'wait' | 'engine' | 'options' | 'end', why, ask: ms until the next look} */
 export function decide(s) {
   const t = tehran(s.now), R = (do_, why, ask = 3 * MIN) => ({ do: do_, why, ask }), today = (L) => (L || []).filter((r) => tehran(r.at).ymd === t.ymd && tehran(r.at).min >= FROM);
-  if (t.min < FROM) return R('wait', 'before ' + FROM, Math.max(MIN, (FROM - t.min) * MIN));
+  if (t.min < FROM - 120) return R('end', 'started long before the close: nothing to wait for');
+  if (t.min < FROM) return R('wait', 'before 13:02', Math.max(MIN, (FROM - t.min) * MIN));
   if (s.fault === 'key' || s.fault === 'plan' || s.fault === 'quota') return R('end', FAULT[s.fault]);
   if (s.desk >= t.ymd) {
     if (s.opt >= t.ymd) return R('end', 'the list and the option orders of today are there');
@@ -28,7 +29,7 @@ export function decide(s) {
     if (O[0] && s.now - (O[0].end || O[0].at) < GAP) return R('wait', 'between two tries', 2 * MIN);
     return R('options', 'the desk is there, the option orders are older', 2 * MIN);
   }
-  if (t.min >= END) return R('end', 'the list is not there by ' + END + '; the evening runs of the engine go on');
+  if (t.min >= END) return R('end', 'the list is not there by 14:35; the evening runs of the engine go on');
   const E = today(s.runs).sort((a, b) => b.at - a.at);
   if (E.some((r) => r.status !== 'completed')) return R('wait', 'the engine is running', 2 * MIN);
   if (!s.ix) return R('wait', 'BrsApi has not answered yet');

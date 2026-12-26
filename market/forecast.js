@@ -539,7 +539,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     // each count is a button: it leaves only its own list, right under the counts; a second tap brings all of them back
     var one = S.sig, cnt = function (k, t, n, c) { return '<button type="button" data-fcs="' + k + '" aria-pressed="' + (one === k) + '"' + (one === k ? ' class="on"' : '') + '><span class="dim">' + t + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + fa(n) + '</b></button>'; };
     var top = '<div class="sigsum">' + cnt('buy', 'خرید', nb, 'good') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit') + cnt('opt', 'اختیار معامله', no, '') + cnt('ast', 'طلا، ارز و رمزارز', na, '') + '</div>';
-    var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + (deskSrc() ? '. منبع قیمت‌ها: ' + deskSrc() : '') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
+    var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
     var bc = [
       { h: 'نماد', f: function (o) { return offTse(o) ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
       { h: 'سیگنال و مهلت', f: sigCell },
@@ -548,6 +548,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       { h: 'فروش', f: function (o) { return o.kind === 'alloc' ? NA : o.src === 'hub' || o.src === 'ast' ? esc(o.hz || '') + (o.stop ? '<br><span class="dim">حد ضرر ' + num(o.stop) + '</span>' : '') : sellAt(o); } },
       { h: 'بازده خالص مورد انتظار', l: 1, f: function (o) { return o.exp ? b(pct(o.exp.m, 1), tone(o.exp.m)) + ' <span class="dim">(' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')</span>' : NA; } },
       { h: 'سابقهٔ قاعده', l: 1, f: ruleRec }];
+    if (deskSrc()) note += '<p class="dim">منبع قیمت‌های میز: ' + deskSrc() + '</p>';
     var xc = [
       { h: 'نماد', f: function (x) { return symCell(x.sym, x.ins, x.n); } },
       { h: 'سیگنال', f: function (x) { return '<b class="crit">فروش</b>' + (x.due ? ' <b class="crit">امروز</b>' : '') + '<br><span class="dim">خروج زمانی قاعده</span>'; } },

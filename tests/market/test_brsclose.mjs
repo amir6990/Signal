@@ -7,7 +7,7 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m)
 const at = (hm, day = '2026-12-27') => Date.parse(day + 'T' + hm + ':00+03:30'), D = 20261227, P = 20261226;   // Sunday 1405/10/06, Tehran times
 const S = (hm, o) => Object.assign({ now: at(hm), ix: { date: D, open: false }, fault: null, desk: P, opt: P, runs: [], optRuns: [] }, o), run = (hm, status = 'completed', end = hm) => ({ status, at: at(hm), end: at(end) });
 
-ok(decide(S('12:40')).do === 'wait' && decide(S('12:40')).ask === 22 * 6e4, 'before 13:02 nothing is asked of BrsApi');
+ok(decide(S('02:00')).do === 'end' && decide(S('12:40')).do === 'wait' && decide(S('12:40')).ask === 22 * 6e4, 'before 13:02 nothing is asked of BrsApi');
 ok(decide(S('13:03')).do === 'engine', 'the session is closed and the desk is of yesterday: the engine is started');
 ok(decide(S('13:03', { ix: { date: D, open: true } })).do === 'wait' && decide(S('13:03', { ix: { date: P, open: false } })).do === 'wait' && decide(S('13:03', { ix: null })).do === 'wait', 'market still open, date not turned yet, or no answer: wait and look again');
 ok(decide(S('14:01', { ix: { date: P, open: false } })).do === 'end', 'a holiday: BrsApi still names the earlier session at 14:00, nothing is started');
@@ -19,7 +19,7 @@ for (const f of ['key', 'plan', 'quota']) assert.equal(decide(S('13:03', { ix: n
 ok(decide(S('13:06', { ix: null, fault: 'down' })).do === 'wait', 'BrsApi not reachable for a moment: asked again');
 ok(decide(S('13:25', { desk: D, ix: null })).do === 'options', 'the list is there: the option orders are started next');
 ok(decide(S('13:28', { desk: D, optRuns: [run('13:25', 'in_progress')] })).do === 'wait' && decide(S('13:28', { desk: D, opt: D })).do === 'end', 'option orders being built: wait; both there: done');
-ok(decide(S('14:28', { desk: D, optRuns: [run('13:25'), run('13:50')] })).do === 'end' && decide(S('15:12')).do === 'end', 'it never runs on: two tries for the options, and 15:10 is the end');
+ok(decide(S('14:28', { desk: D, optRuns: [run('13:25'), run('13:50')] })).do === 'end' && decide(S('14:36')).do === 'end', 'it never runs on: two tries for the options, and 14:35 is the end');
 
 // the reminder to the phone: held back while the cloud builds the list itself, sent when that did not work
 const page = (hm, o) => ({ asOf: Object.assign({ date: D, open: false, read: new Date(at(hm)).toISOString(), src: 'BrsApi' }, o) });

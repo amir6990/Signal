@@ -96,8 +96,10 @@ jobs:
         run: python tests/desk/test_medlist.py && node tests/market/test_medium.mjs
       - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)
         run: node tests/market/test_engine_relay.mjs
-      - name: BrsApi as the engine's third source (desk/brs-in.mjs, then relay-in.mjs, extend.py and check.py)
+      - name: BrsApi as the engine's first source (desk/brs-in.mjs, then relay-in.mjs, extend.py and check.py)
         run: node tests/market/test_engine_brs.mjs
+      - name: The day's list started with no device on (brsclose.mjs, the phone reminder, the line under the menu)
+        run: node tests/market/test_brsclose.mjs
       - name: Altis page relay (market/relaycore.js through relay-in.mjs, and the altis-relay-data branch)
         run: node tests/market/test_altis_web_relay.mjs
       - name: Altis kept up to date from the phone, PC off (page read, quick file, push worker, reminder, fund lists, bot lines)
