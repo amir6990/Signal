@@ -27,6 +27,11 @@ const checks = ['check-data.json', 'check-model.json', 'check-out.json'].map(rd)
 const out = { version: 1, at: new Date().toISOString(), ok: mode === 'ok' || mode === 'quiet', deskAsOf: lastDesk, run, checks };
 // where the day's prices came from: the runner's own TSETMC read, or the Altis app in Iran (desk/relay-in.mjs)
 try { const fr = JSON.parse(fs.readFileSync(path.join(W, 'rec', 'fetch-report.json'), 'utf8')); out.source = fr.source || 'tsetmc'; if (fr.relay) out.relayReadAt = fr.relay.readAt; } catch (e) { /* no fetch yet */ }
+// what BrsApi, the first source since 2026-12-26, answered in this run (desk/brs-in.mjs): a refused key, a used-up quota or a failed read is said in words
+try { const b = JSON.parse(fs.readFileSync(path.join(W, 'brs-report.json'), 'utf8')); out.brs = { ok: !!b.ok, code: b.code || null, at: b.at || null }; if (b.fa) out.brs.fa = b.fa; } catch (e) { /* not asked in this run */ }
+// the source and read time of the prices in the desk that is on show: this run's when it publishes one, else what the last committed status says
+if (mode === 'ok') { out.prices = { source: out.source || null, readAt: out.relayReadAt || out.at }; }
+else try { const p = JSON.parse(execSync('git show HEAD:' + E + 'desk-status.json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); if (p.deskAsOf === lastDesk && p.prices) out.prices = p.prices; } catch (e) { /* first run */ }
 // published through the session before TSETMC's latest one (relay-in.mjs `through`): said plainly, with both dates
 const cd = checks.find(c => c.code === 'ok' && c.behind);
 if (mode === 'ok' && cd) { out.behind = cd.behind; const j = d => { d = String(d); return d.slice(0, 4) + '/' + d.slice(4, 6) + '/' + d.slice(6); };
@@ -34,6 +39,7 @@ if (mode === 'ok' && cd) { out.behind = cd.behind; const j = d => { d = String(d
 if (mode === 'fail') { const f = checks.find(c => !c.ok); out.code = f ? f.code : 'step-failed'; out.why = f ? f.why : 'a step of the job failed before its checks ran';
   out.fa = 'میز اقدام امروز منتشر نشد: ' + (f && FA[f.code] || 'یکی از مرحله‌های ساخت خطا داد') + '. میز قبلی (' + (lastDesk || '—') + ') سر جایش است.';
   // short data is usually TSETMC still filling the day's lists after the close: the next slot (evening or morning) retries by itself
+  if (out.brs && out.brs.fa) out.fa += ' ' + out.brs.fa + '.';
   if (out.code === 'coverage' || out.code === 'missing-session') out.fa += ' دادهٔ جلسهٔ آخر هنوز کامل نیست؛ اجرای بعدی (عصر یا صبح پیش از ۸:۳۰) خودکار دوباره تلاش می‌کند و فقط با دادهٔ کامل منتشر می‌کند.'; }
 // nothing to publish (check.py exit 3): the market was closed, or no session after the desk yet. The published desk is still the latest,
 // so the status says so instead of keeping an earlier failure on show (2026-12-25: 1 Dey was closed, the 'prices did not arrive' note stayed)

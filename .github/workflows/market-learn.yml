@@ -34,7 +34,8 @@ jobs:
       - name: load the panel and the champion's scores from the morning run
         run: |
           mkdir -p "$W"
-          gh release download market-state -p panel.npz -p champion-scores.npz -p champion-calib.npz -D "$W"
+          bash scripts/market/store.sh get "$W" panel.npz
+          gh release download market-state -p champion-scores.npz -p champion-calib.npz -D "$W"
           # the champion files must come from this panel and this lock (the monitor run that asked for the retest)
           python3 - "$W/panel.npz" <<'PY'
           import json, sys, numpy as np

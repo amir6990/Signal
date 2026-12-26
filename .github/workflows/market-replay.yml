@@ -35,7 +35,7 @@ jobs:
       - run: pip install -r scripts/market/engine/desk/requirements.txt
       - name: the engine's panel and the files sent from Iran
         run: |
-          mkdir -p "$W"; gh release download market-state -p panel.npz -D "$W"
+          mkdir -p "$W"; bash scripts/market/store.sh get "$W" panel.npz
           gh release download altis-relay -p 'relay-*.json.gz' -D "$W" || echo "no file from the Windows app"
           node scripts/market/engine/desk/relay-branch.mjs get "$W" relayw || true
           node scripts/market/engine/desk/relay-branch.mjs get "$W" || true

@@ -2,10 +2,11 @@
 // Since 2026-12-16 19:44 UTC TSETMC and TGJU have not answered GitHub's runners; they do answer a computer in Iran. The Altis
 // desktop app (market-desktop/relay.js) reads the same TSETMC lists as fetch-recent.mjs there and uploads them as
 // relay-<session>-<time>.json.gz to the release "altis-relay".
-// Since 2026-12-17 the same goes for a session read from BrsApi by brs-in.mjs (by: 'brsapi'), which is tried after the relay.
+// A session read from BrsApi by brs-in.mjs (by: 'brsapi', since 2026-12-17) comes in the same layout as a phone's quick read; since 2026-12-26 it is
+// tried first and the files sent from Iran are the second source.
 // Since 2026-12-25 a phone also sends a quick read (relayw-<session>-<time>.json.gz, kind 'watch': the market watch without daily lists).
-// Usage: node relay-in.mjs <state.json> <rec dir with fetch-recent's output> [relay.json.gz] [relayw.json.gz] [brsapi.json.gz]
-// The first file that is usable is used.
+// Usage: node relay-in.mjs <state.json> <rec dir with fetch-recent's output> [brsapi.json.gz] [relay.json.gz] [relayw.json.gz] [brs-report.json]
+// The first file that is usable is used. brs-report.json: when no file has a new session and BrsApi says there is none, the run ends quietly.
 // The direct read always wins. The relay file is used only when the direct read failed (no market overview, a stop other than
 // "no session after the panel", or more than 5% of the names failed) AND the relay holds a closed session after the panel's last
 // one AND it was read in the last 5 days. Then rec/px is rewritten from the relay for the panel's own names, and
@@ -87,7 +88,9 @@ export function ingest(st, recDir, bundle, asset, nowMs = Date.now()) {
   const s = Number(bundle.session), px = path.join(recDir, 'px'), quick = bundle.kind === 'watch';
   const W = watchRows(bundle, st.codes, st.close);
   // a quick read is all or nothing: without usable watch rows there is nothing in it (the next file, or a full read, brings the session)
-  if (quick && (W.why || !Object.keys(W.rows).length)) return { used: false, why: 'quick read not used: ' + (W.why || 'no name traded') };
+  // (a BrsApi file carries the session's rows in px already, so none is taken from the watch; the watch still has to pass its test)
+  const carried = quick && Object.values(bundle.px || {}).some((L) => (L || []).some((r) => Array.isArray(r) && r[0] === s));
+  if (quick && (W.why || !(carried || Object.keys(W.rows).length))) return { used: false, why: 'quick read not used: ' + (W.why || 'no name traded') };
   fs.rmSync(px, { recursive: true, force: true }); fs.mkdirSync(px, { recursive: true });
   const fail = {}, latest = {}, keep = {}, idle = new Set((bundle.idle || []).map(String)); let ok = 0;
   for (const code of st.codes) {
@@ -126,20 +129,33 @@ export function ingest(st, recDir, bundle, asset, nowMs = Date.now()) {
   return { used: true, why: 'TSETMC did not answer the runner; using the ' + (src === 'brsapi' ? 'BrsApi read' : 'Altis relay read') + ' at ' + bundle.at, report };
 }
 
+/* Nothing newer can exist: BrsApi names the panel's own last session as the market's latest, or the panel already has today's session. TSETMC does not
+ * answer the runner, so without this every evening run after a finished desk was reported as a failure (1405/10/05: five times). */
+export function quietReport(st, rep, recDir, nowMs = Date.now()) {
+  const f = path.join(recDir, 'fetch-report.json'); let d = null; try { d = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
+  const named = !!rep && rep.ok === true && rep.code === 'no-new' && Number(rep.session) === Number(st.last), today = tehran(nowMs).ymd === Number(st.last);
+  if (directOk(d) || !(named || today)) return null;
+  const out = { at: new Date(nowMs).toISOString(), source: named ? 'brsapi' : 'panel', direct: d ? { session: d.session, overviewError: d.overviewError, stopped: d.stopped } : null, panelLast: st.last, session: Number(st.last), overviewError: null, stopped: 'no session after ' + st.last, asked: 0, ok: 0, failed: 0, failures: {}, latestRowDates: {} };
+  fs.writeFileSync(f, JSON.stringify(out, null, 1)); return out;
+}
+
 async function main() {
-  const [, , STATE, REC, ...FILES] = process.argv;
+  const [, , STATE, REC, ...FILES] = process.argv, NOW = process.env.RELAY_IN_NOW ? Date.parse(process.env.RELAY_IN_NOW) : Date.now();
   const st = JSON.parse(fs.readFileSync(STATE, 'utf8'));
-  // the file with the newest session first; for the same session a full read (daily lists) before a quick one; a BrsApi file stays last
+  // the file with the newest session first; for the same session a full read (daily lists) before a quick one
   const key = (f) => { const m = /^(relayw?)-(\d{8})-(\S+)\.json\.gz$/.exec(path.basename(f)); return m ? m[2] + (m[1] === 'relay' ? '1' : '0') + m[3] : ''; };
-  const files = FILES.filter((f) => f && fs.existsSync(f)).sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0)); let r = null;
+  // (since 2026-12-26 a BrsApi file is the first one, whatever the others hold: brs-in.mjs writes it only for the session right after the panel's last)
+  const brs = (f) => /^brsapi/.test(path.basename(f)), REPORT = FILES.find((f) => f && path.basename(f) === 'brs-report.json');
+  const files = FILES.filter((f) => f && f !== REPORT && fs.existsSync(f)).sort((a, b) => brs(b) - brs(a) || (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0)); let r = null;
   if (!files.length) files.push('');
   for (const FILE of files) {
     let b = null; if (FILE) { try { b = JSON.parse(zlib.gunzipSync(fs.readFileSync(FILE))); } catch (e) { console.log(path.basename(FILE), 'unreadable:', e.message); } }
     // RELAY_IN_NOW (ISO time) is for the tests only, so a fixed test file does not age past MAX_AGE_DAYS
-    r = ingest(st, REC, b, FILE ? path.basename(FILE) : null, process.env.RELAY_IN_NOW ? Date.parse(process.env.RELAY_IN_NOW) : Date.now());
+    r = ingest(st, REC, b, FILE ? path.basename(FILE) : null, NOW);
     console.log(FILE ? path.basename(FILE) + ':' : '', r.used ? 'USED' : 'not used', '-', r.why);
     if (r.used || r.why === 'direct TSETMC read is fine') break;
   }
+  if (!r.used) { let rep = null; try { rep = JSON.parse(fs.readFileSync(REPORT, 'utf8')); } catch { /* BrsApi was not asked */ } const q = quietReport(st, rep, REC, NOW); if (q) console.log('no new session after ' + q.session + ' (' + q.source + ')'); }
   if (r.used) console.log('session', r.report.session, 'asked', r.report.asked, 'ok', r.report.ok, 'failed', r.report.failed, 'latest rows', JSON.stringify(r.report.latestRowDates),
     'market watch rows', r.report.watch.used, r.report.watch.why || '', r.report.through ? 'through ' + r.report.through : '');
 }

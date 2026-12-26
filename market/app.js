@@ -166,10 +166,12 @@
     return h + '<p class="note">سفارش‌ها: ردیف‌هایی از دفتر سفارش که TSETMC همراه دیده‌بان منتشر می‌کند (تا سه ردیف هر نماد)، قیمت ضرب در حجم. صف: بهترین سفارش در سقف یا کف مجاز بدون طرف مقابل.</p></section>';
   }
   function indexDay(d) {
-    var t = (d.idx || [])[0], e = (d.idx || [])[1], h = '<section class="card span6 chart"><div class="hd"><h2>شاخص کل در طول روز</h2><span class="sub">هر پنج دقیقه، رقم منتشرشدهٔ TSETMC</span></div>';
-    if (!t || !t.day || t.day.length < 2) return h + '<div class="empty">خط امروز شاخص هنوز منتشر نشده است.</div></section>';
-    return h + dayChart([{ pts: t.day, col: 'var(--accent)' }], function (v) { return num(v, 0); }) + legend([['var(--accent)', esc(t.name)]]) +
-      (e && e.day && e.day.length > 1 ? '<div style="margin-top:10px">' + dayChart([{ pts: e.day, col: 'var(--good)' }], function (v) { return num(v, 0); }) + legend([['var(--good)', esc(e.name)]]) + '</div>' : '') + '</section>';
+    var t = (d.idx || [])[0], e = (d.idx || [])[1], R = dayRows(), ln = function (o, i) { return o && o.day && o.day.length > 1 ? o.day : R.length > 1 ? col(i).filter(function (x) { return x[1] != null; }) : []; }, T = ln(t, 1), E = ln(e, 2),
+        h = '<section class="card span6 chart"><div class="hd"><h2>شاخص کل در طول روز</h2><span class="sub">هر پنج دقیقه، رقم منتشرشدهٔ TSETMC</span></div>';
+    // BrsApi gives no line of the day; then the points this platform kept itself every five minutes are drawn (day.json)
+    if (!t || T.length < 2) return h + '<div class="empty">خط امروز شاخص هنوز منتشر نشده است.</div></section>';
+    return h + dayChart([{ pts: T, col: 'var(--accent)' }], function (v) { return num(v, 0); }) + legend([['var(--accent)', esc(t.name)]]) +
+      (e && E.length > 1 ? '<div style="margin-top:10px">' + dayChart([{ pts: E, col: 'var(--good)' }], function (v) { return num(v, 0); }) + legend([['var(--good)', esc(e.name)]]) + '</div>' : '') + '</section>';
   }
   function industries(d) {
     var L = d.sectors || [], mo = d.money, cols = [
@@ -196,18 +198,19 @@
     var today = z.getUTCFullYear() * 1e4 + (z.getUTCMonth() + 1) * 100 + z.getUTCDate();
     return +a.date === today && wd !== 4 && wd !== 5 && m >= 525 && m <= 755;
   }
+  function srcName(a) { return a && a.src === 'BrsApi' ? 'BrsApi' : 'TSETMC'; }
   function render() {
     var d = D, el = document.getElementById('view');
     if (!d) return;
     var a = d.asOf || {}, isOpen = openNow(a);
     document.getElementById('state').textContent = isOpen ? 'بازار باز' : 'بازار بسته';
     document.getElementById('state').className = 'pill' + (isOpen ? ' open' : '');
-    document.getElementById('asof').innerHTML = 'دادهٔ ' + b(fa(a.jdate || '')) + ' ساعت ' + b(fa(a.time || '—'));
+    document.getElementById('asof').innerHTML = 'دادهٔ ' + b(fa(a.jdate || '')) + ' ساعت ' + b(fa(a.time || '—')) + ' · ' + srcName(a);
     menu();
     var R = route();
     if (R[0] && window.MarketPages) { window.MarketPages.render(R, el); return; }
     el.innerHTML = indexBar(d) + mostTraded(d) + marketView(d) + returns(d) + industriesSmall(d) + moneyFlow(d) + sentiment() + orderFlow() + indexDay(d) + industries(d) + about(d);
-    document.getElementById('foot').innerHTML = 'همهٔ ارقام از TSETMC (cdn.tsetmc.com) یا جمع و نسبت سادهٔ همان ارقام است. توصیه به خرید یا فروش نیست. ساخت فایل: ' + b(fa(new Date(d.builtAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }))) + ' به وقت تهران.';
+    document.getElementById('foot').innerHTML = (a.src === 'BrsApi' ? 'همهٔ ارقام دادهٔ TSETMC است که از BrsApi (brsapi.ir) خوانده شده' + (a.read ? '، ' + b(fa(new Date(a.read).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }))) : '') + '، یا جمع و نسبت سادهٔ همان ارقام است.' : 'همهٔ ارقام از TSETMC (cdn.tsetmc.com) یا جمع و نسبت سادهٔ همان ارقام است.') + ' توصیه به خرید یا فروش نیست. ساخت فایل: ' + b(fa(new Date(d.builtAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }))) + ' به وقت تهران.';
   }
   /* a narrow column beside the returns table: shares in buy and sell queues (exact, from the order book) */
   function industriesSmall(d) {
@@ -264,7 +267,7 @@
     ];
     var H = ['ساعت', 'شاخص کل', 'شاخص هم‌وزن', 'ارزش معاملات (ریال)', 'مثبت', 'منفی', 'صف خرید', 'صف فروش', 'ارزش صف خرید (ریال)', 'ارزش صف فروش (ریال)', 'خریداران حقیقی', 'فروشندگان حقیقی', 'حجم خرید حقیقی', 'حجم فروش حقیقی', 'ارزش سفارش‌های خرید (ریال)', 'ارزش سفارش‌های فروش (ریال)'];
     if (dayRows().length) S.push(X.sheet('در طول جلسه', H.map(function (h, i) { return [h, function (r) { return i ? r[i] : String(Math.floor(r[0] / 100)).padStart(2, '0') + ':' + String(r[0] % 100).padStart(2, '0'); }]; }), dayRows()));
-    return { name: 'home', sheets: S, info: [['جلسه', a.jdate || ''], ['ساعت داده', a.time || ''], ['منبع', 'TSETMC']] };
+    return { name: 'home', sheets: S, info: [['جلسه', a.jdate || ''], ['ساعت داده', a.time || ''], ['منبع', srcName(a)]] };
   }
   window.MarketPlatform = { xl: xl, render: render, set: function (d, day) { D = d; DAY = day; render(); } };
   window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, openNow: openNow, reload: function () { var P = window.MarketPages; return (P && P.fresh ? P.fresh() : Promise.resolve()).then(load, load); }, dash: function () { return D; } };

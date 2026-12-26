@@ -11,7 +11,8 @@
 //   - the device in Iran reported a closed day                          → records it, so no list is awaited for that day
 // It writes what it sees to market/data/chain.json: the page, the Windows app and the bot show that stage instead of a bare 0, and warn when
 // the list is late (18:00, and from 07:30 before the next open). No check of the engine is loosened: a refused file stays refused.
-// It cannot make a session's prices appear: TSETMC answers only a device in Iran, so the Windows app or the phone has to be online once.
+// It cannot make a session's prices appear. Since 2026-12-26 the engine reads them from BrsApi by itself; when BrsApi fails, the Windows app or the phone
+// has to be online once, because TSETMC answers only a device in Iran.
 //
 //   node scripts/market/chain.mjs            follow the day (CHAIN_BUDGET_MIN, default 330)
 //   node scripts/market/chain.mjs --once     one look, print the decision, start nothing, write nothing
@@ -47,7 +48,13 @@ export function decide(s, now) {
     if (s.problems == null) act.push('verify'); else { j.problems = s.problems; if (s.problems.some((p) => p.code !== 'options' && p.code !== 'page')) { j.stage = 'bad'; j.why = s.problems.map((p) => p.why).join('؛ '); } }
     return { j, act };
   }
-  if (!F) return { j, act };
+  if (!F) {
+    // no file from Iran is needed when the engine reads the session from BrsApi itself (desk/brs-in.mjs, started by brsclose.mjs): market/data/brs.json
+    // names the closed session it accepted, and its run is going, so the page says «being built» and does not ask for a device
+    const here = !!(s.brs && s.brs.ok && s.brs.session === due);
+    const r = here && (s.runs || []).find((x) => x.status !== 'completed'); if (r) { j.stage = 'build'; j.run = { id: r.id, at: new Date(r.at).toISOString(), n: 1 }; }
+    return { j, act };
+  }
   const up = F.up || F.at, R = (s.runs || []).filter((r) => r.at >= up - 30e3).sort((a, b) => b.at - a.at), live = R.find((r) => r.status !== 'completed'), ended = R.filter((r) => r.status === 'completed');
   j.file = { name: F.name, session: F.session, at: new Date(F.at).toISOString() };
   const st = s.status || {}, told = Date.parse(st.at) > up && st.ok === false;
@@ -86,7 +93,7 @@ async function main() {
     const F = rd('market/data/forecast.json'), L = rd('market/data/optledger.json'), desk = rd('market/data/engine/actiondesk.json'), A = desk && desk.stores && desk.stores['hub.actiondesk.v1'];
     const cd = await text('phone/closed.json'), closed = cd ? (cd.days || [cd.day]).filter(Boolean) : [];
     const day = C.ymd(A && A.meta && A.meta.asOf), opt = C.ymd(L && L.asOf);
-    const S = { files, desk: day, status: rd('market/data/engine/desk-status.json'), cal: F && F.cal, opt, runs: await runsOf('market-engine.yml'), optRuns: await runsOf('opt-features.yml'), closed, prev, problems: null, replay: rd('market/data/chain-replay.json') };
+    const S = { files, desk: day, status: rd('market/data/engine/desk-status.json'), cal: F && F.cal, opt, runs: await runsOf('market-engine.yml'), optRuns: await runsOf('opt-features.yml'), closed, prev, problems: null, brs: rd('market/data/brs.json'), replay: rd('market/data/chain-replay.json') };
     let D = decide(S, now);
     if (D.act.includes('verify')) {
       const P = C.check({ F, L, desk }, day), key = day + '|' + (F && F.builtAt) + '|' + opt;

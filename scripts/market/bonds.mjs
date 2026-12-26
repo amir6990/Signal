@@ -27,7 +27,7 @@ const B = require('../../market/bondcore.js');
 
 export const FACE = B.FACE;
 export const isAkhza = B.isAkhza, maturity = B.maturity, ytm = B.ytm, simple = B.simple, kind = B.kind;
-export function build(live, now) { return B.build(live, now); }
+export function build(live, now) { return B.build(live, now, /^brsapi/.test(live.src || '') ? 'BrsApi · AllSymbols' : undefined); }
 
 if (process.argv[1] && process.argv[1].endsWith('bonds.mjs')) {
   const a = process.argv.slice(2), arg = (k, d) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : d; };

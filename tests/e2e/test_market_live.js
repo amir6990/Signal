@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const D0 = 20261214, D1 = 20261215, J0 = '1405/09/23', J1 = '۱۴۰۵/۰۹/۲۴', J0fa = '۱۴۰۵/۰۹/۲۳';
 const all = JSON.parse(fs.readFileSync(path.join(ROOT, 'market/data/all.json'), 'utf8')), dash = JSON.parse(fs.readFileSync(path.join(ROOT, 'market/data/dash.json'), 'utf8'));
-all.date = D0; all.asOf = Object.assign({}, all.asOf, { date: D0, jdate: J0 }); dash.asOf = Object.assign({}, dash.asOf, { date: D0, jdate: J0, open: false });
+all.date = D0; all.asOf = Object.assign({}, all.asOf, { date: D0, jdate: J0 }); dash.asOf = Object.assign({}, dash.asOf, { date: D0, jdate: J0, open: false, src: 'TSETMC' });
 const col = (k) => all.k.indexOf(k), shares = all.r.filter((r) => r[col('p')] > 0);
 { const ci = col('cl'); if (ci >= 0) shares.forEach((r) => { r[ci] = r[col('p')]; }); }
 const first = shares.slice().sort((a, b) => b[col('v')] - a[col('v')])[0], want = Math.round(first[col('p')] * 1.02);
@@ -95,6 +95,15 @@ function serve() {
     check('the published page is still there', (await page.evaluate(() => window.MK.dash().asOf.date)) === D0);
     down = false; await page.click('#livebar [data-live="again"]'); check('«دوباره» reads again and brings the new session', await has(page, 'به‌روز شد.*' + J1), await line(page));
     check('no script error after a failure', !errs.length, errs.join(' | ')); await ctx.close();
+  }
+  // 2b. TSETMC does not answer, but the cloud has just read the session from BrsApi: no failure, no VPN hint; the source and its time are on the page
+  {
+    down = true; const was = dash.asOf; dash.asOf = Object.assign({}, was, { src: 'BrsApi', read: new Date(Date.now() - 5 * 6e4).toISOString() });
+    const { ctx, page, errs } = await mk({ serviceWorkers: 'block' }); await page.goto(base, { waitUntil: 'load' });
+    check('a fresh BrsApi page is not called a failure', await has(page, J0fa + '.*خودکار از BrsApi') && !/VPN|انجام نشد/.test(await line(page)), await line(page)); await shot(page, 'live-brsapi.png');
+    const src = await page.evaluate(() => [document.getElementById('asof').textContent, document.getElementById('foot').textContent, document.documentElement.scrollWidth - document.documentElement.clientWidth]);
+    check('the source is named beside the date and in the footer, within the phone screen', /BrsApi/.test(src[0]) && /خوانده شده، [۰-۹:]+/.test(src[1]) && src[2] <= 1, JSON.stringify(src)); check('no script error with BrsApi', !errs.length, errs.join(' | '));
+    down = false; dash.asOf = was; await ctx.close();
   }
   // 3. a push with the page doing nothing: the service worker reads the session, sends it and starts the engine
   {

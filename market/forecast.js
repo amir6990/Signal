@@ -547,6 +547,11 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     return what + ' بر پایهٔ دادهٔ ' + b(esc(thru || '—')) + ' و فقط برای جلسهٔ ' + b(sessFa(e.e)) + ' بود' + (e.closed ? ' و معاملات آن جلسه تمام شد.' : ' و آن جلسه گذشته است.' + (e.sure ? '' : ' این تاریخ از روی تقویم است؛ اگر آن روز تعطیل رسمی بوده، فهرست برای اولین جلسهٔ پس از آن است.')) + ' فهرست تازه پس از رسیدن دادهٔ جلسهٔ بعدی و اجرای موتور اینجا می‌آید.' + (more || '');
   }
   function deskGone() { var e = deskEntry(); return e ? gone(e, F.src.desk.dataThrough, 'فهرست خرید میز اقدام', ' <b>چرا تمدید نشد:</b> ' + winWhy() + ' نمادی که هنوز شرط قاعده را داشته باشد، در فهرست تازه با مهلت تازه می‌آید.') : ''; }
+  // where the prices of the lists came from and when they were read; a refusal of BrsApi is said here too, also on a day when a file from Iran took its place
+  function deskSrc() {
+    var s = F.src && F.src.deskStatus; if (!s) return ''; var n = { brsapi: 'BrsApi', 'altis-relay': 'خواندن مستقیم TSETMC با Altis', tsetmc: 'TSETMC' }[s.source], t = s.readAt ? new Date(s.readAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }) : '';
+    return (n && t ? n + '، ' + esc(t) : '') + (s.brs ? (n && t ? ' · ' : '') + esc(s.brs) : '');
+  }
   function sigWhy(B, X, OP) {
     var d = F.src && F.src.desk, st = F.src && F.src.deskStatus, H = F.hub, a = [];
     if (!B) {
@@ -576,6 +581,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       { h: 'فروش', f: function (o) { return o.kind === 'alloc' ? NA : o.src === 'hub' || o.src === 'ast' ? esc(o.hz || '') + (o.stop ? '<br><span class="dim">حد ضرر ' + num(o.stop) + '</span>' : '') : sellAt(o); } },
       { h: 'بازده خالص مورد انتظار', l: 1, f: function (o) { return o.exp ? b(pct(o.exp.m, 1), tone(o.exp.m)) + ' <span class="dim">(' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')</span>' : NA; } },
       { h: 'سابقهٔ قاعده', l: 1, f: ruleRec }];
+    if (deskSrc()) note += '<p class="dim">منبع قیمت‌های میز: ' + deskSrc() + '</p>';
     var xc = [
       { h: 'نماد', f: function (x) { return symCell(x.sym, x.ins, x.n); } },
       { h: 'سیگنال', f: function (x) { return '<b class="crit">فروش</b>' + (x.due ? ' <b class="crit">امروز</b>' : '') + '<br><span class="dim">خروج زمانی قاعده</span>'; } },
@@ -615,7 +621,9 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
   }
   function leftFa(n) { return n <= 0 ? 'امروز آخرین روز است' : n === 1 ? 'فردا آخرین روز است' : fa(n) + ' روز مانده'; }
   function maxPx(o) { return !o.entry ? NA : isDesk(o) ? b(num(o.entry.hi)) + '<br><span class="dim">بازه از ' + num(o.entry.lo) + '</span>' : b(num(o.entry.lo) + ' تا ' + num(o.entry.hi)); }
-  function nowPx(o) { var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالاتر از سقف؛ نخرید</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; }
+  // the prices of the page can be older than the list (the list is built in the cloud, a page opened outside Iran keeps an earlier read): an older price is not «now»
+  function oldPx() { var a = M.dash && M.dash() && M.dash().asOf, d = F.src && F.src.desk; try { return !!(a && a.date && d && J.gd(a.date) < J.jd(d.dataThrough)); } catch (e) { return false; } }
+  function nowPx(o) { if (!offTse(o) && oldPx()) return NA; var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالاتر از سقف؛ نخرید</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; }
   function sellAt(o) { var D = isDesk(o) && dl(o); return (D ? 'پایانی ' + b(dayFa(D.x)) + '<br><span class="dim">' : '<span>') + 'جلسهٔ ' + fa(o.horizon) + ' پس از ورود</span>'; }
   function dlNote() {
     var E = deskEntry(); if (!E) return '';
@@ -774,6 +782,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       var d = F.src || {};
       body = '<p><b>میز اقدام:</b> ' + esc((d.desk && d.desk.method) || '—') + '</p>' + (d.desk && d.desk.methodBuy ? '<p>' + esc(d.desk.methodBuy) + '</p>' : '') +
         (d.deskStatus && d.deskStatus.ok === false ? '<p class="crit">' + esc(d.deskStatus.fa || '') + '</p>' : '') +
+        (deskSrc() ? '<p><b>منبع قیمت‌ها:</b> ' + deskSrc() + '</p>' : '') +
         '<p><b>AMMIM:</b> نسخهٔ ' + esc((d.ammim && d.ammim.ver) || '—') + '، دادهٔ تا ' + jdt(d.ammim && d.ammim.dataTo) + '. فقط خانه‌های تأییدشده و فقط پیش‌بینی‌های کمتر از یک هفته.</p>' +
         '<p><b>FHS:</b> به‌روزرسانی ' + jdt(d.fhs && d.fhs.updatedAt) + '؛ هر بازه تا تاریخ اعتبارش نشان داده می‌شود.</p>' +
         '<p><b>حکم مرکزی:</b> برای همهٔ دارایی‌ها (سهام، صندوق، طلا، کالا، رمزارز، ارز، اختیار معامله). فقط حکمی که از دروازهٔ اعتبار موتور مرکزی (همان مدل‌های Finance Hub که به Altis منتقل شده‌اند) گذشته (وضعیت «تأییدشده»)، روی دادهٔ تازه و پیش از تاریخ اعتبارش، دستور حساب می‌شود. حکم‌های مشروط با شرطی که هنوز برقرار نیست در «Finance Hub» آمده‌اند و دستور نیستند.</p>' +
