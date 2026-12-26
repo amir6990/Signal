@@ -11,6 +11,7 @@
 const fs = require('fs'), path = require('path');
 const J = require('../market/jcal.js'), OS = require('../market/optstrat.js');
 const M = require('./messages');
+const MED = require('./medium');   // the weekly medium-term list
 const { esc, fa, num } = M;
 const RAW = 'https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/market/data/';
 const FILES = { F: 'forecast.json', L: 'optledger.json', B: 'bonds.json', P: 'phone.json' };
@@ -107,7 +108,7 @@ function signals(A, args, now) {
   const q = (args || []).filter(x => !/^\d+$/.test(x)).join(' ').trim(), page = Math.max(1, +((args || []).find(x => /^\d+$/.test(x)) || 1));
   const O = liveOrders(F, now), B = O.filter(o => o.kind === 'buy').sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9)), AL = O.filter(o => o.kind === 'alloc'), XA = exitsDue(F, now), DL = deadline(F, now), X = XA.filter(x => x.due), XH = XA.filter(x => !x.due), OP = optOrders(A.L, now);
   if (q) return signalOne(A, q, now);
-  const PG = 8, n = Math.max(1, Math.ceil(B.length / PG)), p = Math.min(page, n), L = ['📊 <b>سیگنال‌های Altis</b> — ' + head(A),
+  const PG = 8, n = Math.max(1, Math.ceil(B.length / PG)), p = Math.min(page, n), L = ['📊 <b>سیگنال‌های Altis</b> — ' + head(A), ...(p === 1 && MED.view(F, now) ? ['', ...MED.short(F, now), '⚡️ <b>کوتاه‌مدت</b> (خرید در یک جلسه، نگه‌داری ۱۰ جلسه)'] : []),
     '🟢 خرید: ' + fa(B.length) + ' · 🔴 فروش امروز: ' + fa(X.length) + ' · 🟣 اختیار معامله: ' + fa(OP.length), ''];
   if (B.length) { L.push('<b>خرید</b> (به ترتیب امتیاز' + (n > 1 ? '، صفحهٔ ' + fa(p) + ' از ' + fa(n) : '') + '):'); L.push(BUYHOW + (DL.sure ? '' : ' تاریخ‌ها از روی تقویم‌اند؛ تعطیل رسمی آن‌ها را عقب می‌برد.')); B.slice((p - 1) * PG, p * PG).forEach((o, i) => L.push(orderLine(o, (p - 1) * PG + i, DL))); if (p < n) L.push('صفحهٔ بعد: /signals ' + (p + 1)); L.push(''); }
   else { const d = F.src && F.src.desk, s = F.src && F.src.deskStatus; L.push('<b>خرید:</b> ' + (d && !deskLive(F, now) ? 'فهرست خرید ' + gone(deskEntry(F, now)) + '؛ تا دادهٔ جلسهٔ تازه نرسد، دستور خرید سهم نیست. ' + WINWHY + (s && s.ok === false && s.fa ? '\n' + esc(s.fa) : '') : 'قاعدهٔ آزموده‌شده برای جلسهٔ پیش رو روی هیچ نمادی فعال نشد.'), ''); }
@@ -134,6 +135,7 @@ function signalOne(A, q, now) {
     L.push('<b>اعتبارسنجی:</b> ' + esc(o.validation || '—'));
   } else if (o) L.push('برای ' + esc(q) + ' فهرست خرید ' + esc((F.src.desk || {}).forDay || '') + ' دستور داشت، اما فقط ' + gone(deskEntry(F, now)) + ' و دیگر دستور نیست. ' + WINWHY);
   if (x) L.push('', exitLine(x));
+  const md = MED.one(F, q, now); if (md.length) L.push('', ...md);
   const f = fcRows(F, q); if (f.length) L.push('', fcText(f));
   if (!L.length) return 'برای ' + esc(q) + ' امروز سیگنال یا پیش‌بینی‌ای نیست. نام نماد را همان‌طور که در بورس است بنویسید (مثلاً فملی).';
   L.push('', NOGUAR); return L.join('\n');
@@ -238,6 +240,7 @@ function detect(A, st, now) {
     if (B.length) ev.push({ id: 'altis:list:' + d.dataThrough, type: 'buy', text: ['📋 <b>سیگنال‌های خرید Altis</b> — برای ' + esc(d.forDay || ''), 'دادهٔ بازار تا ' + esc(d.dataThrough) + ' · ' + fa(B.length) + ' خرید · مهلت: <b>تا ۱۲:۳۰ ' + dayFa(deskEntry(F, now).e) + '</b>', BUYHOW].concat(B.slice(0, 5).map((o, i) => orderLine(o, i, deadline(F, now))), [B.length > 5 ? '… همهٔ ' + fa(B.length) + ' مورد: /signals' : '', (q.sq || []).length ? '🔻 هشدار صف فروش: ' + fa(q.sq.length) + ' نماد (/queue sq)' : '', NOGUAR]).filter(Boolean).join('\n') });
     S.desk = d.dataThrough;
   }
+  ev.push(...MED.detect(F, S, now, T.min, T.jdn));
   // time exits due today (the tested rule sells at today's close), once per day, before the close
   const X = exitsDue(F, now).filter(x => x.due);
   if (X.length && trading && T.min < CLOSE && S.exits !== T.jdn) { const g = {}; X.forEach(x => { (g[x.date] = g[x.date] || []).push(x.sym); });

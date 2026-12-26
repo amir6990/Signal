@@ -92,6 +92,8 @@ jobs:
         run: python tests/desk/test_learn.py
       - name: Altis engine copy of the desk gates and the learning loop (scripts/market/engine/desk)
         run: DESK_DIR=scripts/market/engine/desk python tests/desk/test_checks.py && DESK_DIR=scripts/market/engine/desk python tests/desk/test_learn.py && python tests/desk/test_entrywin.py
+      - name: The weekly medium-term list (desk/medlist.py, market/medium.js, hub-telegram/medium.js)
+        run: python tests/desk/test_medlist.py && node tests/market/test_medium.mjs
       - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)
         run: node tests/market/test_engine_relay.mjs
       - name: BrsApi as the engine's third source (desk/brs-in.mjs, then relay-in.mjs, extend.py and check.py)

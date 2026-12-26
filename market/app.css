@@ -264,6 +264,8 @@ svg.fcchart text.tg { fill: var(--good); } svg.fcchart text.sl, svg.fcchart text
 .ast tr.astg .muted { font-size: 12.5px; }
 .ast td .sn { white-space: normal; }
 @media (max-width: 620px) { .ast td .dim { display: block; font-size: 11px; } }
+p.fcband { margin: 18px 0 2px; padding: 7px 12px; border-inline-start: 3px solid var(--accent); background: var(--panel2); font-size: 13px; color: var(--muted); }
+p.fcband b { color: var(--fg, inherit); font-size: 14.5px; }
 details.fcwhy { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 12.5px; }
 details.fcwhy summary { cursor: pointer; color: var(--dim); }
 
