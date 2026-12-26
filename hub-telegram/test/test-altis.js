@@ -75,6 +75,15 @@ const gOf = jdn => J.toG(jdn);
   ok('/bonds without a cloud bond file says why', /TSETMC/.test(AL.bonds(Object.assign({}, A, { B: null }), inSess)));
   ok('/bonds with a file lists yields', /ytm|٪/.test(AL.bonds(Object.assign({}, A, { B: { session: { date: 20261216, jdate: '1405/09/25' }, akhza: [{ sym: 'اخزا123', mat: '1406/05/20', days: 240, ytm: 0.31 }] } }), inSess)));
 
+  // 5) between the close and the new list: the stage in words, and the warning when it is late (market/chain.js)
+  { const N = J.toG(NX), wait = AL.signals(A, [], teh(N, 14, 0)); ok('after the close /signals says the stage of the new list, not only that the old one ended', /فهرست تازه:/.test(wait) && /فیلترشکن/.test(wait), wait.slice(0, 500));
+    const B = Object.assign({}, A, { K: { v: 1, due: N, desk: gOf(D), opt: gOf(D), stage: 'build', run: { at: new Date(teh(N, 13, 5)).toISOString() }, at: new Date(teh(N, 13, 5)).toISOString(), problems: [], closed: [] } });
+    ok('… and that it is being built, with the time', /در حال ساخت/.test(AL.signals(B, [], teh(N, 13, 10))) && /۱۳:۲۳/.test(AL.signals(B, [], teh(N, 13, 10))));
+    const st = {}, ids = (h, m, d) => AL.detect(A, st, teh(d || N, h, m)).map(v => v.id).filter(x => /^altis:late:/.test(x)), n1 = ids(17, 30).length, n2 = ids(18, 1), n3 = ids(19, 0).length, n4 = ids(7, 35, gOf(C.next(NX))), n5 = ids(8, 0, gOf(C.next(NX))).length;
+    ok('a late list is warned of once in the evening and once more before 08:30', n1 === 0 && n2.length === 1 && n3 === 0 && n4.length === 1 && n5 === 0, [n1, n2, n3, n4, n5]);
+    const Z = Object.assign({}, A, { K: { v: 1, at: new Date(teh(N, 9, 0)).toISOString(), desk: gOf(D), stage: 'bad', why: 'x', problems: [{ code: 'count', why: 'x' }], closed: [], replay: { ok: false, at: 'r1', why: 'y' } } }), z = {}, z1 = AL.detect(Z, z, teh(N, 9, 30)).map(v => v.id), z2 = AL.detect(Z, z, teh(N, 9, 40)).map(v => v.id);
+    ok('a list that failed its check, and a failed nightly test, are told once', ['altis:bad:' + gOf(D), 'altis:replay:r1'].every(i => z1.includes(i) && !z2.includes(i)), [z1, z2]); }
+
   // 6) the bot: Altis commands answer; a Finance Hub failure no longer stops the cycle
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'altisbot-')), cfg = Object.assign(bot.loadConfig(path.join(dir, 'none.json')), { token: '1:x', stateFile: path.join(dir, 'state.json'), altisDir: DATA, allowedChatIds: ['7'], codalWatch: false, apiBase: 'http://127.0.0.1:9' });
   const st6 = bot.loadState(cfg), msg = t => ({ chat: { id: 7 }, text: t });

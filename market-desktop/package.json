@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node tests/rules.test.js && node tests/codal.test.js && node tests/codalread.test.js && node tests/page.test.js && node tests/history.test.js && node tests/relay.test.js && node tests/opthist.test.js && node tests/progress.test.js",
+    "test": "node tests/rules.test.js && node tests/codal.test.js && node tests/codalread.test.js && node tests/page.test.js && node tests/history.test.js && node tests/relay.test.js && node tests/opthist.test.js && node tests/progress.test.js && node tests/quick.test.js",
     "dist": "electron-builder --win nsis --x64 --publish never"
   },
   "build": {
@@ -27,6 +27,7 @@
       "codal-seed.json",
       "history.js",
       "relay.js",
+      "listwatch.js",
       "fundwatch.js",
       "fundwatch-seed.json",
       "opthist.js",
@@ -38,6 +39,12 @@
       "preload.js",
       "vendor/codal.js",
       "vendor/codalwatch.js",
+      "vendor/jcal.js",
+      "vendor/bondcore.js",
+      "vendor/livecore.js",
+      "vendor/relaycore.js",
+      "vendor/phonecore.js",
+      "vendor/chain.js",
       "offline.html",
       "build/icon.png",
       "package.json"

@@ -1,0 +1,38 @@
+# Follows every session from its close to the published list (scripts/market/chain.mjs, since 2026-12-26). The session's prices are sent by Altis in
+# Iran (Windows app or phone); this job starts the engine when the sender's own request failed, retries it, starts the option orders right after the
+# desk, checks that the published list is new, valid and complete and that the page serves it, and writes market/data/chain.json, which the page,
+# the Windows app and the bot read to say the real stage and to warn when the list is late. It loosens no check of the engine.
+# One run follows the whole afternoon (a listener for pacer.yml); a later slot only starts a new one when none is running, and ends at once
+# when nothing is left to follow. Data only: it may commit market/data/chain.json and nothing else.
+name: market-chain
+run-name: "market-chain${{ inputs.via == 'pacer' && ' · paced' || '' }}"
+on:
+  schedule:
+    # one line: the pacer reads only the first cron line. 12:35 to 23:35 and 04:35 to 07:35 Tehran, every hour
+    - cron: '5 1-4,9-20 * * *'
+  push:
+    branches: ['claude/iran-stock-signals-excel-guqwon']
+    paths: ['.github/workflows/market-chain.yml', 'scripts/market/chain.mjs', 'market/chain.js']
+  workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+permissions:
+  contents: write
+  actions: write
+  pages: write
+concurrency:
+  group: market-chain
+  cancel-in-progress: false
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHAIN_BUDGET_MIN: '330'
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node scripts/market/chain.mjs

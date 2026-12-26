@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const X = require(path.join(ROOT, 'market', 'optstrat.js'));
+const X = require(path.join(ROOT, 'market', 'optstrat.js')), J = require(path.join(ROOT, 'market', 'jcal.js'));
 import { update as ledgerUpdate } from './optledger.mjs';
 
 export const KEYS = ['ua', 'sym', 'S', 'expiry', 'days', 'contracts', 'atmIV', 'hv', 'ivMinusHv', 'skew', 'oiCall', 'oiPut', 'pcOI', 'pcVal', 'oiChange', 'convYield', 'ccMonthly'];
@@ -76,6 +76,10 @@ export function fromBundle(b, nowMs = Date.now(), hist = null) {
   const o = b && b.opt;
   if (!b || b.v !== 1 || !o || !Array.isArray(o.k) || !Array.isArray(o.rows) || !(b.session > 20000000)) return null;
   if (nowMs - Date.parse(b.at) > 5 * 86400e3) return null;                                  // older than five days: not used
+  // a closed day: TSETMC names it as its session but nothing traded, so its option prices are the session's before it. On 1405/10/05 such a
+  // file (1405/10/01) was recorded as a session of its own and the option orders got its date
+  const O = b.live && b.live.o1 && b.live.o1.marketOverview;
+  if (O && Number(O.marketActivityDEven) === Number(b.session) && Number(O.marketActivityZTotTran) === 0) return null;
   const rows = o.rows.map((r) => Object.fromEntries(o.k.map((f, i) => [f, r[i]])));
   const L = parseRows(rows);
   if (L.length < 50) return null;
@@ -113,10 +117,20 @@ async function getJson(p, ms = 90e3) {
   }
 }
 const argOf = (n, d) => { const i = process.argv.indexOf(n); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+/** the records of days that were no session (a holiday recorded by mistake) taken out again; cal = forecast.json's session record */
+export function dropClosed(feat, led, cal) {
+  if (!cal || !(cal.s || []).length) return { feat, led, n: 0 };
+  const C = J.sessions({ s: cal.s, q: cal.q }), no = (d) => !C.is(J.gd(d)); let n = 0;
+  const F = feat && Array.isArray(feat.days) ? Object.assign({}, feat, { days: feat.days.filter((d) => { const x = no(d.date); if (x) n++; return !x; }) }) : feat;
+  const L = led && Array.isArray(led.open) ? Object.assign({}, led, { open: led.open.filter((e) => { const x = no(e.d); if (x) n++; return !x; }) }) : led;
+  return { feat: F, led: L, n };
+}
 /** write the session's feature record and update the forward-test ledger (settle what expired, record the day's picks) */
 export function save(out, ledPath, date, L, closes, hv, by) {
-  const led = fs.existsSync(ledPath) ? JSON.parse(fs.readFileSync(ledPath, 'utf8')) : null;
-  const rec = record(date, L, hv), prev = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null;
+  const rj = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
+  let cal = null; try { cal = JSON.parse(fs.readFileSync(path.join(path.dirname(ledPath), 'forecast.json'), 'utf8')).cal; } catch { /* no session record beside it */ }
+  const { feat: prev, led, n: gone } = dropClosed(rj(out), rj(ledPath), cal), rec = record(date, L, hv);
+  if (gone) console.log(gone + ' records of closed days removed');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(merge(prev, rec)));
   const nl = ledgerUpdate(led, date, L, closes);

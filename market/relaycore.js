@@ -104,14 +104,14 @@
 
     // the names the engine follows: codes.json on the branch (the engine writes it each run) and the platform's own list
     function codes() {
-      var out = {}, from = [], last = null;
+      var out = {}, from = [], last = null, refused = false;
       return gh('GET', 'contents/codes.json?ref=' + BRANCH, null, 'application/vnd.github.raw+json').then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+        if (r.status === 401) refused = true; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
       }).then(function (j) { last = Number(j.last) || null; (j.codes || []).forEach(function (c) { if (validCode(c)) out[c] = 1; }); if (Object.keys(out).length) from.push('engine'); }, function () { /* the platform's list still follows */ })
         .then(function () {
           var b = Object.keys(out).length; (opt.allCodes || []).forEach(function (c) { if (validCode(c)) out[String(c)] = 1; });
           if (Object.keys(out).length > b) from.push('all.json');
-          var list = Object.keys(out); if (!list.length) throw new Error('فهرست نمادها دریافت نشد');
+          var list = Object.keys(out); if (refused) throw new Error('GitHub این توکن را نپذیرفت (۴۰۱).'); if (!list.length) throw new Error('فهرست نمادها دریافت نشد');
           return { codes: list, from: from.join('+'), last: last };
         });
     }
@@ -230,7 +230,13 @@
       }, 'data: Altis reminder list [skip ci]');
     }
     // a weekday on which TSETMC shows no trade after the close (a public holiday): no more reminders that day
-    function closedDay(ymd) { return change('phone/closed.json', function (j) { return j && j.day === ymd ? null : { v: 1, day: ymd, at: new Date(now()).toISOString() }; }, 'data: no trading on ' + ymd + ' [skip ci]'); }
+    // days: the last ones, so a holiday stays on record for the validity of the lists (scripts/market/chain.mjs reads them)
+    function closedDay(ymd) {
+      return change('phone/closed.json', function (j) {
+        var D = ((j && (j.days || [j.day])) || []).filter(Boolean); if (D.indexOf(ymd) >= 0) return null;
+        return { v: 1, day: ymd, days: D.concat([ymd]).sort().slice(-20), at: new Date(now()).toISOString() };
+      }, 'data: no trading on ' + ymd + ' [skip ci]');
+    }
     return { check: check, read: read, send: send, codes: codes, subscribe: subscribe, closedDay: closedDay };
   }
 
