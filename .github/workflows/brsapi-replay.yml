@@ -1,0 +1,65 @@
+# On this branch only: session 1405/10/05 built once more from BrsApi alone, the way market-engine.yml does it, and compared with what was published.
+# Prints counts and the differences between two published-type lists; keeps no BrsApi data and commits nothing. Removed before the pull request.
+name: brsapi-replay
+on:
+  push:
+    branches: [claude/brsapi-close]
+    paths: ['.github/workflows/brsapi-replay.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', W: /tmp/r, TZ: UTC, ENG: scripts/market/engine, OUTD: market/data/engine }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: pip install -q -r scripts/market/engine/desk/requirements.txt
+      - name: the data published now, for the comparison
+        run: |
+          mkdir -p "$W/rec/px" "$W/out" "$W/pub"; gh release download market-state -p panel.npz -p hist.json.gz -D "$W"
+          git fetch -q --depth 1 origin claude/iran-stock-signals-excel-guqwon
+          git checkout FETCH_HEAD -- market/data; cp market/data/dash.json market/data/all.json market/data/optledger.json market/data/optfeat.json "$W/pub/"; cp "$OUTD/actiondesk.json" "$W/pub/"
+          python3 -I - "$W/panel.npz" "$W/p1.npz" <<'P'
+          import sys, numpy as np
+          Z = np.load(sys.argv[1], allow_pickle=True); n = len(Z['dates'])
+          np.savez_compressed(sys.argv[2], **{a: (Z[a][:n-1] if Z[a].ndim and Z[a].shape[0] == n else Z[a]) for a in Z.files}); print('panel', int(Z['dates'][-1]), 'cut to', int(Z['dates'][-2]))
+          P
+          python3 -I "$ENG/desk/run/state.py" "$W/p1.npz" > "$W/state.json"
+          echo '{"session":null,"overviewError":"replay","asked":0,"failed":0}' > "$W/rec/fetch-report.json"
+      - name: BrsApi, engine read
+        env: { BRSAPI_KEY: '${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}' }
+        run: |
+          node "$ENG/desk/brs-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz"; cat "$W/brs-report.json"; echo
+          node "$ENG/desk/brs-in.mjs" --options "$W/opt"; node "$ENG/desk/brs-in.mjs" --page "$W/page.json.gz"; BRSAPI_KEY=$BRSAPI_KEY node scripts/market/brsclose.mjs --once
+      - name: home page from it
+        run: |
+          node scripts/market/live.mjs --relay "$W/page.json.gz" --out "$W/l.json" && node scripts/market/build.mjs --live "$W/l.json" --hist "$W/hist.json.gz" && node scripts/market/bonds.mjs --live "$W/l.json" || true
+          node -e "
+          const fs=require('fs'),rd=(f)=>JSON.parse(fs.readFileSync(f)),W=process.env.W,a=rd('market/data/dash.json'),b=rd(W+'/pub/dash.json');
+          console.log('asOf',JSON.stringify(a.asOf),'published',JSON.stringify(b.asOf));
+          for(const k of Object.keys(b)){const x=JSON.stringify(a[k]),y=JSON.stringify(b[k]);if(x!==y)console.log('part differs:',k,(x||'').length,(y||'').length)}
+          const A=rd('market/data/all.json'),B=rd(W+'/pub/all.json');console.log('rows',A.r.length,B.r.length,'keys',JSON.stringify(A.k||null)===JSON.stringify(B.k||null));"
+      - name: options from it
+        run: |
+          F=$(ls "$W"/opt/relay-*.json.gz); node scripts/market/optfeat.mjs --bundle "$F" --hist "$W/hist.json.gz"
+          node -e "
+          const fs=require('fs'),rd=(f)=>JSON.parse(fs.readFileSync(f)),W=process.env.W,a=rd('market/data/optledger.json'),b=rd(W+'/pub/optledger.json');
+          console.log('optledger asOf',a.asOf,b.asOf);for(const k of Object.keys(b)){const n=(x)=>Array.isArray(x)?x.length:x&&typeof x==='object'?Object.keys(x).length:x;if(JSON.stringify(a[k])!==JSON.stringify(b[k]))console.log('differs:',k,JSON.stringify(n(a[k])).slice(0,80),JSON.stringify(n(b[k])).slice(0,80))}"
+      - name: the desk from it
+        run: |
+          node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz" "$W/brs-report.json"
+          python3 -I "$ENG/desk/run/extend.py" "$W/p1.npz" "$W/rec/px" "$W/new.npz"; python3 -I "$ENG/desk/check.py" data "$W/p1.npz" "$W/new.npz" "$W/rec/fetch-report.json"
+          R=$PWD; cd "$W"; export SCORES_LOCK="$R/$ENG/desk/lock.json" CALIB_LOCK="$R/$ENG/desk/lock.json"
+          python3 -I "$R/$ENG/desk/run/scores.py" new.npz scores.npz > scores.log; python3 -I "$R/$ENG/desk/run/calib.py" new.npz scores.npz calib.npz calib.json > calib.log
+          python3 -I "$R/$ENG/desk/check.py" model scores.log "$R/$ENG/desk/lock.json" calib.json
+          cp "$R/$OUTD/desk-forecast-log.csv" out/forecast_log.csv
+          BOTH=1 MKREF="$R/$OUTD/ref.json" MKMON="$R/$OUTD/model-monitor.json" python3 -I "$R/$ENG/desk/run/deskbuild.py" new.npz out > desk.log
+          node -e "
+          const fs=require('fs'),D=(f)=>JSON.parse(fs.readFileSync(f)).stores['hub.actiondesk.v1'],a=D('out/actiondesk.json'),b=D('pub/actiondesk.json');
+          console.log('desk',a.meta.asOf,b.meta.asOf);const kinds=[...new Set([...a.items,...b.items].map(x=>x.kind))];
+          for(const k of kinds){const f=(d)=>d.items.filter(x=>x.kind===k).map(x=>x.sym),x=f(a),y=f(b);console.log(k,'BrsApi',x.length,'published',y.length,'only BrsApi:',x.filter(s=>!y.includes(s)).join(' ')||'-','| only published:',y.filter(s=>!x.includes(s)).join(' ')||'-')}"

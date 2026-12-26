@@ -353,7 +353,7 @@ export function build(live, hist, ref) {
 
   return {
     version: 2, builtAt: new Date().toISOString(),
-    asOf: { date: D, jdate: jstr(D), time, open, state: ov1.stateFa || null, src: 'TSETMC', read: live.at || null, history: tail.head.publishedAt || null },
+    asOf: { date: D, jdate: jstr(D), time, open, state: ov1.stateFa || null, src: /^brsapi/.test(live.src || '') ? 'BrsApi' : 'TSETMC', read: live.at || null, history: tail.head.publishedAt || null },
     coverage: { shares: shares.length, traded: rows.length, funds: funds.length, fundsTraded: funds.filter((x) => liveRow(x.m)).length },
     idx, market: Object.assign(market, { book }), breadth, money, crowd, sectors, top: lists, sp, notes,
     all: { date: D, time, open, k: AK, r: allRows }

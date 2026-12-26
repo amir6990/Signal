@@ -196,18 +196,19 @@
     var today = z.getUTCFullYear() * 1e4 + (z.getUTCMonth() + 1) * 100 + z.getUTCDate();
     return +a.date === today && wd !== 4 && wd !== 5 && m >= 525 && m <= 755;
   }
+  function srcName(a) { return a && a.src === 'BrsApi' ? 'BrsApi' : 'TSETMC'; }
   function render() {
     var d = D, el = document.getElementById('view');
     if (!d) return;
     var a = d.asOf || {}, isOpen = openNow(a);
     document.getElementById('state').textContent = isOpen ? 'بازار باز' : 'بازار بسته';
     document.getElementById('state').className = 'pill' + (isOpen ? ' open' : '');
-    document.getElementById('asof').innerHTML = 'دادهٔ ' + b(fa(a.jdate || '')) + ' ساعت ' + b(fa(a.time || '—'));
+    document.getElementById('asof').innerHTML = 'دادهٔ ' + b(fa(a.jdate || '')) + ' ساعت ' + b(fa(a.time || '—')) + ' · ' + srcName(a);
     menu();
     var R = route();
     if (R[0] && window.MarketPages) { window.MarketPages.render(R, el); return; }
     el.innerHTML = indexBar(d) + mostTraded(d) + marketView(d) + returns(d) + industriesSmall(d) + moneyFlow(d) + sentiment() + orderFlow() + indexDay(d) + industries(d) + about(d);
-    document.getElementById('foot').innerHTML = 'همهٔ ارقام از TSETMC (cdn.tsetmc.com) یا جمع و نسبت سادهٔ همان ارقام است. توصیه به خرید یا فروش نیست. ساخت فایل: ' + b(fa(new Date(d.builtAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }))) + ' به وقت تهران.';
+    document.getElementById('foot').innerHTML = (a.src === 'BrsApi' ? 'همهٔ ارقام دادهٔ TSETMC است که از BrsApi (brsapi.ir) خوانده شده' + (a.read ? '، ' + b(fa(new Date(a.read).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }))) : '') + '، یا جمع و نسبت سادهٔ همان ارقام است.' : 'همهٔ ارقام از TSETMC (cdn.tsetmc.com) یا جمع و نسبت سادهٔ همان ارقام است.') + ' توصیه به خرید یا فروش نیست. ساخت فایل: ' + b(fa(new Date(d.builtAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }))) + ' به وقت تهران.';
   }
   /* a narrow column beside the returns table: shares in buy and sell queues (exact, from the order book) */
   function industriesSmall(d) {
@@ -264,7 +265,7 @@
     ];
     var H = ['ساعت', 'شاخص کل', 'شاخص هم‌وزن', 'ارزش معاملات (ریال)', 'مثبت', 'منفی', 'صف خرید', 'صف فروش', 'ارزش صف خرید (ریال)', 'ارزش صف فروش (ریال)', 'خریداران حقیقی', 'فروشندگان حقیقی', 'حجم خرید حقیقی', 'حجم فروش حقیقی', 'ارزش سفارش‌های خرید (ریال)', 'ارزش سفارش‌های فروش (ریال)'];
     if (dayRows().length) S.push(X.sheet('در طول جلسه', H.map(function (h, i) { return [h, function (r) { return i ? r[i] : String(Math.floor(r[0] / 100)).padStart(2, '0') + ':' + String(r[0] % 100).padStart(2, '0'); }]; }), dayRows()));
-    return { name: 'home', sheets: S, info: [['جلسه', a.jdate || ''], ['ساعت داده', a.time || ''], ['منبع', 'TSETMC']] };
+    return { name: 'home', sheets: S, info: [['جلسه', a.jdate || ''], ['ساعت داده', a.time || ''], ['منبع', srcName(a)]] };
   }
   window.MarketPlatform = { xl: xl, render: render, set: function (d, day) { D = d; DAY = day; render(); } };
   window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, openNow: openNow, reload: function () { var P = window.MarketPages; return (P && P.fresh ? P.fresh() : Promise.resolve()).then(load, load); }, dash: function () { return D; } };

@@ -1,13 +1,13 @@
-// BrsApi as the cloud engine's third source (scripts/market/engine/desk/brs-in.mjs), end to end with relay-in.mjs and the real
+// BrsApi as the cloud engine's first source after the close (scripts/market/engine/desk/brs-in.mjs), end to end with relay-in.mjs and the real
 // extend.py and check.py on a small panel built for this test. No network: the BrsApi answers are WRITTEN FOR THIS TEST in the
 // shape BrsApi's own pages document (AllSymbols: id, l18, pf, pmax, pmin, pc, pl, py, tvol, tval, tno; Index: date, time, index).
 // Usage: node tests/market/test_engine_brs.mjs   (needs python3 with numpy)
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { j2g, parseJalali, parseAllSymbols, parseIndex, parseIndexRaw, toRow, build, tehran, pageLive } from '../../scripts/market/engine/desk/brs-in.mjs';
+import { j2g, parseJalali, parseAllSymbols, parseIndex, parseIndexRaw, toRow, build, tehran, pageLive, optionBoard, optionsFile, OPT_K, client, readMarket, faultOf, FAULT } from '../../scripts/market/engine/desk/brs-in.mjs';
 import { fromRaw } from '../../scripts/market/live.mjs';
-import { ingest, relayUsable } from '../../scripts/market/engine/desk/relay-in.mjs';
+import { ingest, relayUsable, quietReport } from '../../scripts/market/engine/desk/relay-in.mjs';
 import { relayRows } from '../../scripts/market/engine/ref.mjs';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
 const ENG = 'scripts/market/engine/desk';
@@ -59,6 +59,10 @@ const moved = CODES.map((c, i) => sym(c, i < 20 ? 1000 : 1060));     // 40 of 60
 let b = build({ st, symbols: moved, index: IDX, nowMs: NOW, readAt: AT });
 ok(!b.ok && /session is missing/.test(b.why) && Math.abs(b.link - 20 / 60) < 1e-9, 'yesterday price differs from the panel close for most names: a session is missing in between, not used');
 ok(/only 30 of/.test(build({ st, symbols: CODES.map((c, i) => sym(c, 1000, i < 30 ? { tno: 0 } : {})), index: IDX, nowMs: NOW, readAt: AT }).why), 'fewer than 50 panel names traded: not used');
+b = build({ st, symbols: SNAP.slice(0, 52), index: IDX, nowMs: NOW, readAt: AT });
+ok(!b.ok && b.code === 'short' && /8 of the panel's 60/.test(b.why), 'more than 12% of the panel names not listed at all: the snapshot is not complete, not used');
+b = build({ st, symbols: SNAP.slice(0, 55), index: IDX, nowMs: NOW, readAt: AT });
+ok(b.ok && b.bundle.idle.length === 5 && b.bundle.kind === 'watch', 'a few names not listed (halted): used, and they are named as idle');
 
 // 5. the normal case: one new session, continuity proven, every check passes
 b = build({ st, symbols: SNAP, index: IDX, nowMs: NOW, readAt: AT });
@@ -73,19 +77,25 @@ function check(panelFile, recDir, now) {
 }
 const STF = path.join(W, 'state.json'); fs.writeFileSync(STF, JSON.stringify(st));
 let d = rec(DOWN);
-let o = execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, d, path.join(W, 'no-relay.json.gz'), FILE], { encoding: 'utf8', env: Object.assign({}, process.env, { RELAY_IN_NOW: new Date(NOW).toISOString() }) });
+let o = execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, d, FILE, path.join(W, 'no-relay.json.gz')], { encoding: 'utf8', env: Object.assign({}, process.env, { RELAY_IN_NOW: new Date(NOW).toISOString() }) });
 const rep = JSON.parse(fs.readFileSync(path.join(d, 'fetch-report.json'), 'utf8'));
-ok(/brsapi\.json\.gz: USED/.test(o) && rep.source === 'brsapi' && rep.session === 20261216 && rep.failed === 0, 'relay-in.mjs takes the BrsApi file when there is no Altis relay; report marked brsapi');
+ok(/brsapi\.json\.gz: USED/.test(o) && rep.source === 'brsapi' && rep.session === 20261216 && rep.failed === 0, 'relay-in.mjs takes the BrsApi file; report marked brsapi');
 let c = check(path.join(W, 'panel.npz'), d, '202612161530');
 ok(c.code === 0 && c.out.ok && JSON.stringify(c.out.new) === '[20261216]', 'extend.py + check.py: session 20261216 appended and accepted: ' + c.out.why);
 const z = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(d, 'px', CODES[0] + '.json.gz'))));
 ok(z.r.length === 1 && z.r[0][4] === 1010 && z.r[0][6] === 1000, 'the appended row: close 1010 over yesterday 1000');
 
-// 6. an Altis relay with the session wins over BrsApi
+// 6. BrsApi first, whatever order the files come in; the files sent from Iran are the second source
 const altis = { v: 1, by: 'altis', at: AT, session: 20261216, k: b.bundle.k, px: Object.fromEntries(CODES.map((x) => [x, [[20261216, 1000, 1030, 980, 1020, 1020, 1000, 1000, 1e7, 30]]])), fail: {} };
-const AF = path.join(W, 'relay-20261216.json.gz'); fs.writeFileSync(AF, zlib.gzipSync(JSON.stringify(altis)));
-d = rec(DOWN); o = execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, d, AF, FILE], { encoding: 'utf8', env: Object.assign({}, process.env, { RELAY_IN_NOW: new Date(NOW).toISOString() }) });
-ok(/relay-20261216\.json\.gz: USED/.test(o) && !/brsapi\.json\.gz/.test(o) && JSON.parse(fs.readFileSync(path.join(d, 'fetch-report.json'))).source === 'altis-relay', 'the Altis relay is tried first and used');
+const AF = path.join(W, 'relay-20261216-20261216T115500.json.gz'); fs.writeFileSync(AF, zlib.gzipSync(JSON.stringify(altis)));
+const relayIn = (dd, ...f) => execFileSync('node', [path.join(ENG, 'relay-in.mjs'), STF, dd, ...f], { encoding: 'utf8', env: Object.assign({}, process.env, { RELAY_IN_NOW: new Date(NOW).toISOString() }) }), source = (dd) => JSON.parse(fs.readFileSync(path.join(dd, 'fetch-report.json'))).source;
+d = rec(DOWN); o = relayIn(d, AF, FILE);
+ok(/brsapi\.json\.gz: USED/.test(o) && !/relay-2026/.test(o) && source(d) === 'brsapi', 'both hold the session: BrsApi is used and the relay is left alone');
+d = rec(DOWN); o = relayIn(d, '', AF);
+ok(/relay-20261216\S*: USED/.test(o) && source(d) === 'altis-relay', 'BrsApi wrote no file (key refused, quota used up, a missed session): the relay is used');
+fs.writeFileSync(path.join(W, 'brsapi-bad.json.gz'), zlib.gzipSync(JSON.stringify(Object.assign({}, b.bundle, { indexPrev: 20261208 }))));
+d = rec(DOWN); o = relayIn(d, path.join(W, 'brsapi-bad.json.gz'), AF);
+ok(/brsapi-bad\.json\.gz: not used/.test(o) && /relay-20261216\S*: USED/.test(o), 'a BrsApi file that fails its check: the relay is used');
 
 // 7. a direct read that worked wins over both
 d = rec({ session: 20261216, asked: 60, ok: 60, failed: 0 });
@@ -100,9 +110,9 @@ b = build({ st: st2, symbols: CODES.map((x) => sym(x, 1060)), index: IDX, nowMs:
 ok(!b.ok && /20261208/.test(b.why) && /missing/.test(b.why), 'panel through 20261208 and BrsApi on 20261216: refused, the hole is never bridged');
 
 // 10. brs-in.mjs itself: no network call when it is not needed or has no key
-const run = (rep2, env) => { const dd = rec(rep2); return execFileSync('node', [path.join(ENG, 'brs-in.mjs'), STF, dd, path.join(dd, 'b.json.gz')], { encoding: 'utf8', env: Object.assign({}, process.env, { BRSAPI_KEY: '' }, env || {}) }); };
+const run = (rep2, env) => { const dd = rec(rep2); return execFileSync('node', [path.join(ENG, 'brs-in.mjs'), STF, dd, path.join(dd, 'b.json.gz')], { encoding: 'utf8', env: Object.assign({}, process.env, { BRSAPI_KEY: '', MARKET_API_KEY: '' }, env || {}) }); };
 ok(/not needed - direct/.test(run({ session: 20261216, asked: 60, ok: 60, failed: 0 })), 'direct read fine: BrsApi not called');
-ok(/no BRSAPI_KEY/.test(run(DOWN)), 'no key in the repository: BrsApi not called, the run goes on as before');
+ok(/no BRSAPI_KEY or MARKET_API_KEY/.test(run(DOWN)), 'no key in the repository: BrsApi not called, the run goes on as before');
 
 // 11. ref.mjs: BrsApi's total index stands in for TSETMC's only on the same scale
 const old = [[20261214, 3400000], [20261215, 3450000]];
@@ -130,6 +140,46 @@ ok(relayRows(Object.assign({}, bb, { index: [[20261216, 35123.456]] }), 'tedpix'
   ok(!pageLive({ ix1, ix2, sym1: sym1.map((x) => mkSym(+x.id - 30000000, false)), sym4, readAt: 'x' }).ok, 'page: a reset snapshot with no trades (closed market) is not used');
   ok(!pageLive({ ix1, ix2, sym1: sym1.slice(0, 500), sym4: [], readAt: 'x' }).ok, 'page: a short snapshot is not used');
   ok(!pageLive({ ix1: null, sym1, readAt: 'x' }).ok, 'page: no Index answer, no page'); }
+
+// 13. the market totals BrsApi gives, and the sector code as TSETMC writes it
+{ const j = (o) => parseIndexRaw(JSON.stringify(Object.assign({ date: '1405-10-05', time: '14:00:00', state: 'بسته', index: 10809174, index_change: 1 }, o)));
+  const s1 = Array.from({ length: 1100 }, (_, i) => ({ id: String(40000000 + i), l18: 'ن' + i, l30: 'ش', cs_id: i ? '27' : '1', time: '12:30:00', pl: 10, pc: 10, py: 10, pf: 10, pmax: 10, pmin: 10, tvol: 1, tval: 10, tno: 1 }));
+  const L = pageLive({ ix1: j({ tval: 5e13, tvol: 2e10, tno: 4e5, mv: 1e17 }), ix2: j({ tval: 3e13, tvol: 1e10, tno: 2e5, mv: 9e16, mv_main: 2e16 }), sym1: s1, sym4: [], readAt: 'x' }).live;
+  ok(L.o1.marketOverview.marketActivityQTotCap === 5e13 && L.o1.marketOverview.marketValue === 1e17 && L.o2.marketOverview.marketValue === 2e16, 'page: totals of both markets; Farabourse by its first and second markets');
+  ok(L.mw.marketwatch[0].csv === '01' && L.mw.marketwatch[1].csv === '27', 'page: sector 1 is written «01», as TSETMC does'); }
+
+// 14. the option board in the relay's columns
+const OPTX = (i, type, tno) => ({ id: String(50000000 + i * 2 + (type === 'Call' ? 0 : 1)), l18: (type === 'Call' ? 'ض' : 'ط') + i, type, base_id: '65883838195688438', base_l18: 'خودرو', base_pl: 300, base_pc: 299, price_strike: 200 + i, date_end: '1405-11-15', day_remain: 40, size_contract: 1000, pl: 11, pc: 12, tno, tval: 1e6, interest_open: 7, pd1: 10, qd1: 3, po1: 13, qo1: 4 });
+{ const list = []; for (let i = 0; i < 40; i++) list.push(OPTX(i, 'Call', 5), OPTX(i, 'Put', i % 2 ? 3 : 0)); list.push(OPTX(99, 'Call', 1), { id: '1', type: 'x' });
+  const B = optionBoard(list), at = (row, k) => row[OPT_K.indexOf(k)], r0 = B.rows[0];
+  ok(B.rows.length === 41 && at(r0, 'insCode_C') === '50000000' && at(r0, 'insCode_P') === '50000001' && at(r0, 'strikePrice') === 200 && at(r0, 'uaInsCode') === '65883838195688438', 'options: call and put of one strike and expiry on one row, ids whole');
+  ok(at(r0, 'endDate') === 20270204 && at(r0, 'contractSize') === 1000 && at(r0, 'oP_C') === 7 && at(r0, 'pMeDem_C') === 10 && at(r0, 'qTitMeOf_C') === 4 && at(r0, 'yesterdayOP_C') === null, 'options: expiry, size, open interest, first order row; yesterday\'s open interest, which BrsApi does not give, stays empty and not 0');
+  ok(at(B.rows[40], 'insCode_P') === null && optionBoard([]) === null, 'options: a strike with a call only; an empty board is no board');
+  const sym1 = Array.from({ length: 1100 }, (_, i) => ({ id: String(40000000 + i), l18: 'n', cs_id: 27, time: '12:30:00', pl: 10, pc: 10, py: 10, pf: 10, pmax: 10, pmin: 10, tvol: 1, tval: 10, tno: 1 }));
+  const m = (o) => Object.assign({ ix1Text: '{"date":"1405-09-25","time":"12:30:00","state":"بسته","index":3512345}', sym1, sym4: [], sym5: [], opt: B, readAt: AT }, o); for (const x of [m()]) { x.ix1 = parseIndexRaw(x.ix1Text); const f = optionsFile(x, NOW); ok(f.ok && f.name === 'relay-20261216-20261216T115500.json.gz' && f.b.session === 20261216, 'options: the closed session as a file optfeat.mjs reads'); }
+  const mm = (o) => { const x = m(o); x.ix1 = parseIndexRaw(x.ix1Text); return x; };
+  ok(!optionsFile(mm(), Date.parse('2026-12-16T09:00:00Z')).ok, 'options: before the close nothing is written');
+  ok(!optionsFile(mm({ opt: optionBoard(list.map((x) => Object.assign({}, x, { tno: 0 }))) }), NOW).ok && !optionsFile(mm({ sym1: sym1.map((x) => Object.assign({}, x, { tno: 0 })) }), NOW).ok, 'options: a board or a market reset for the next day never replaces the evening\'s record'); }
+
+// 15. requests: refusals in words, the key never shown, one retry for a broken connection only
+{ const KEY = 'SeCrEt+Key/1', res = (status, body) => ({ ok: status === 200, status, text: async () => body }); let calls = [];
+  const C = (L) => { calls = []; return client(KEY, { gap: 0, fetch: async (u) => { calls.push(String(u)); const x = L.shift(); if (x instanceof Error) throw x; return x; } }); };
+  let e = await C([res(429, '{"message_error":"limit for key ' + KEY + '"}')]).get('Index.php').catch((x) => x);
+  ok(e.fault === 'quota' && calls.length === 1 && !e.message.includes(KEY) && /سهمیه/.test(FAULT.quota), 'quota used up: said once, not retried, and the key in the answer is masked');
+  e = await C([res(403, 'no')]).get('Index.php').catch((x) => x); ok(e.fault === 'key' && calls.length === 1 && faultOf(402) === 'plan' && faultOf(500) === 'down', 'key refused, plan over, service down: told apart');
+  e = await C([new Error('connect https://x/?key=' + encodeURIComponent(KEY)), new Error('again')]).get('Index.php').catch((x) => x); ok(e.fault === 'down' && calls.length === 2, 'a broken connection is tried once more');
+  ok(!C([]).hide('GET https://x/?key=' + encodeURIComponent(KEY) + '&type=1 ' + KEY).includes('SeCrEt'), 'the key is masked in its plain and encoded forms');
+  ok(await C([res(502, ''), res(200, 'fine')]).get('Index.php') === 'fine', 'a 502 followed by an answer: the answer is used');
+  const g = await readMarket(C([res(200, '{"date":"1405-09-24","index":1}')]), { gate: () => ({ code: 'no-new' }), say() {} });
+  ok(g.stop.code === 'no-new' && calls.length === 1, 'no new session: one small request and nothing more');
+  e = await readMarket(C([res(200, '<html>')]), { say() {} }).catch((x) => x); ok(e.fault === 'shape', 'an answer that is no data is said to be unreadable'); }
+
+// 16. an evening with no new session ends quietly; a failure stays a failure
+{ const R = (x) => Object.assign({ at: AT, ok: true, code: 'no-new', session: 20261215 }, x); d = rec(DOWN);
+  ok(quietReport(st, R({ ok: false, code: 'quota' }), d, NOW) === null && quietReport(st, R({ session: 20261214 }), d, NOW) === null && quietReport(st, null, d, NOW) === null, 'BrsApi refused, or on another session than the panel: the report stays as it was');
+  ok(quietReport(st, R({ ok: false, code: 'quota' }), rec(DOWN), Date.parse('2026-12-15T15:00:00Z')).source === 'panel', 'the panel already has today: an evening failure of BrsApi is not a failure of the desk');
+  const q = quietReport(st, R(), d, NOW); ok(q && q.overviewError === null && /no session after 20261215/.test(q.stopped), 'BrsApi names the panel\'s own last session: no new session, not a failure');
+  const k = check(path.join(W, 'panel.npz'), d, '202612161530'); ok(k.out.code === 'no-new-session' || /no new session|no session/i.test(k.out.why), 'check.py reads it as «no new session»: ' + k.out.why); }
 
 fs.rmSync(W, { recursive: true, force: true });
 console.log('\nengine BrsApi: ' + n + ' checks passed');

@@ -29,6 +29,12 @@ jobs:
         with: { ref: claude/iran-stock-signals-excel-guqwon }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
+      # the option board of the closed session from BrsApi (seven requests), put beside the files Altis sent: the newest session wins, then the full
+      # file of the Windows app before a phone's, then the latest read. It stays in /tmp: never committed or uploaded
+      - name: the option board from BrsApi
+        env:
+          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+        run: node scripts/market/engine/desk/brs-in.mjs --options /tmp/relay
       - name: record and publish
         run: |
           BR=claude/iran-stock-signals-excel-guqwon

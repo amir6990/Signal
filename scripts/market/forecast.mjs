@@ -94,7 +94,8 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
   if (win && win.window === 1 && Array.isArray(win.rows)) out.win = { asOf: win.asOf, window: win.window, tests: win.tests, alpha: win.alpha, rows: win.rows };
   // the weekly medium-term lists (engine/desk/medlist.py): the newest eight as published; of the older ones only how they ended
   if (med && med.v === 1 && med.rule && Array.isArray(med.lists)) out.med = Object.assign({}, med, { lists: med.lists.map((L, i) => (i >= med.lists.length - 8 ? L : { d: L.d, end: L.end || null, items: [] })).filter((L) => L.items.length || L.end) });
-  if (deskStatus) out.src.deskStatus = { ok: !!deskStatus.ok, at: deskStatus.at || null, deskAsOf: deskStatus.deskAsOf || null, fa: deskStatus.ok ? (deskStatus.code === 'no-new-session' || deskStatus.code === 'session-open' ? deskStatus.fa || null : null) : deskStatus.fa || deskStatus.why || null };
+  if (deskStatus) out.src.deskStatus = { ok: !!deskStatus.ok, at: deskStatus.at || null, deskAsOf: deskStatus.deskAsOf || null, fa: deskStatus.ok ? (deskStatus.code === 'no-new-session' || deskStatus.code === 'session-open' ? deskStatus.fa || null : null) : deskStatus.fa || deskStatus.why || null,
+    source: (deskStatus.prices || {}).source || null, readAt: (deskStatus.prices || {}).readAt || null, brs: (deskStatus.brs && deskStatus.brs.fa) || null };
 
   /* ---------- 2 · AMMIM: approved outputs only ---------- */
   const L = store(am, 'hub.ammim.v1'), N = store(am, 'hub.ammimnow.v1');

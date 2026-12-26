@@ -5,6 +5,8 @@
 # market/data/forecast.json (forecast.mjs), and publishes the files every ten minutes. After the close it makes one last
 # build. Several start times are listed because a scheduled start can be late or skipped; runs never overlap: a later one
 # waits, and when it starts after the close it only makes the final build.
+# Since 2026-12-26 each read is BrsApi's (scripts/market/engine/desk/brs-in.mjs --page, five requests), because TSETMC has not answered the runners since
+# 2026-12-16; TSETMC is asked only when BrsApi did not give the read. The last step starts the day's list after the close (scripts/market/brsclose.mjs).
 # It writes market/data/ only. It does not touch the Finance Hub app, its data, models or settings.
 name: market-live
 run-name: "market-live${{ inputs.via == 'pacer' && ' · paced' || '' }}"
@@ -18,13 +20,17 @@ on:
       via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: market-live
   cancel-in-progress: false
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 260
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: claude/iran-stock-signals-excel-guqwon }
@@ -44,10 +50,16 @@ jobs:
             for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q && return 0 || sleep 7; done
             echo "::warning::market data not pushed this round"
           }
+          # past closes of the engine's panel, for the month change and the averages (as in market-engine.yml)
+          gh release download market-state -p hist.json.gz -D /tmp || echo "no hist.json.gz"; H=""; if [ -f /tmp/hist.json.gz ]; then H=/tmp/hist.json.gz; fi
           i=0
           while true; do
             now=$((10#$(date -u +%H%M)))
-            node scripts/market/live.mjs --out /tmp/marketlive.json && node scripts/market/build.mjs --live /tmp/marketlive.json && node scripts/market/record.mjs || true
+            rm -f /tmp/marketlive.json /tmp/brs-page.json.gz
+            node scripts/market/engine/desk/brs-in.mjs --page /tmp/brs-page.json.gz || true
+            if [ -f /tmp/brs-page.json.gz ]; then node scripts/market/live.mjs --relay /tmp/brs-page.json.gz --out /tmp/marketlive.json || true; fi
+            if [ ! -f /tmp/marketlive.json ]; then node scripts/market/live.mjs --out /tmp/marketlive.json || true; fi
+            if [ -f /tmp/marketlive.json ]; then node scripts/market/build.mjs --live /tmp/marketlive.json --hist "$H" && node scripts/market/record.mjs || true; fi
             # «اوراق و اخزا» from the same read, and «پیش‌بینی» from the Finance Hub's published forecasts (each one skips itself when it cannot run)
             node scripts/market/bonds.mjs --live /tmp/marketlive.json || true
             node scripts/market/forecast.mjs || true
@@ -56,3 +68,6 @@ jobs:
             if [ $((i % 2)) -eq 1 ]; then publish; fi
             sleep 290
           done
+      - name: after the close, start the day's list (no device in Iran needed)
+        if: always()
+        run: node scripts/market/brsclose.mjs

@@ -516,6 +516,11 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     return what + ' بر پایهٔ دادهٔ ' + b(esc(thru || '—')) + ' و فقط برای جلسهٔ ' + b(sessFa(e.e)) + ' بود' + (e.closed ? ' و معاملات آن جلسه تمام شد.' : ' و آن جلسه گذشته است.' + (e.sure ? '' : ' این تاریخ از روی تقویم است؛ اگر آن روز تعطیل رسمی بوده، فهرست برای اولین جلسهٔ پس از آن است.')) + ' فهرست تازه پس از رسیدن دادهٔ جلسهٔ بعدی و اجرای موتور اینجا می‌آید.' + (more || '');
   }
   function deskGone() { var e = deskEntry(); return e ? gone(e, F.src.desk.dataThrough, 'فهرست خرید میز اقدام', ' <b>چرا تمدید نشد:</b> ' + winWhy() + ' نمادی که هنوز شرط قاعده را داشته باشد، در فهرست تازه با مهلت تازه می‌آید.') : ''; }
+  // where the prices of the lists came from and when they were read; a refusal of BrsApi is said here too, also on a day when a file from Iran took its place
+  function deskSrc() {
+    var s = F.src && F.src.deskStatus; if (!s) return ''; var n = { brsapi: 'BrsApi', 'altis-relay': 'خواندن مستقیم TSETMC با Altis', tsetmc: 'TSETMC' }[s.source], t = s.readAt ? new Date(s.readAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }) : '';
+    return (n && t ? n + '، ' + esc(t) : '') + (s.brs ? (n && t ? ' · ' : '') + esc(s.brs) : '');
+  }
   function sigWhy(B, X, OP) {
     var d = F.src && F.src.desk, st = F.src && F.src.deskStatus, H = F.hub, a = [];
     if (!B) {
@@ -534,7 +539,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     // each count is a button: it leaves only its own list, right under the counts; a second tap brings all of them back
     var one = S.sig, cnt = function (k, t, n, c) { return '<button type="button" data-fcs="' + k + '" aria-pressed="' + (one === k) + '"' + (one === k ? ' class="on"' : '') + '><span class="dim">' + t + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + fa(n) + '</b></button>'; };
     var top = '<div class="sigsum">' + cnt('buy', 'خرید', nb, 'good') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit') + cnt('opt', 'اختیار معامله', no, '') + cnt('ast', 'طلا، ارز و رمزارز', na, '') + '</div>';
-    var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
+    var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + (deskSrc() ? '. منبع قیمت‌ها: ' + deskSrc() : '') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
     var bc = [
       { h: 'نماد', f: function (o) { return offTse(o) ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
       { h: 'سیگنال و مهلت', f: sigCell },
@@ -741,6 +746,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       var d = F.src || {};
       body = '<p><b>میز اقدام:</b> ' + esc((d.desk && d.desk.method) || '—') + '</p>' + (d.desk && d.desk.methodBuy ? '<p>' + esc(d.desk.methodBuy) + '</p>' : '') +
         (d.deskStatus && d.deskStatus.ok === false ? '<p class="crit">' + esc(d.deskStatus.fa || '') + '</p>' : '') +
+        (deskSrc() ? '<p><b>منبع قیمت‌ها:</b> ' + deskSrc() + '</p>' : '') +
         '<p><b>AMMIM:</b> نسخهٔ ' + esc((d.ammim && d.ammim.ver) || '—') + '، دادهٔ تا ' + jdt(d.ammim && d.ammim.dataTo) + '. فقط خانه‌های تأییدشده و فقط پیش‌بینی‌های کمتر از یک هفته.</p>' +
         '<p><b>FHS:</b> به‌روزرسانی ' + jdt(d.fhs && d.fhs.updatedAt) + '؛ هر بازه تا تاریخ اعتبارش نشان داده می‌شود.</p>' +
         '<p><b>حکم مرکزی:</b> برای همهٔ دارایی‌ها (سهام، صندوق، طلا، کالا، رمزارز، ارز، اختیار معامله). فقط حکمی که از دروازهٔ اعتبار موتور مرکزی (همان مدل‌های Finance Hub که به Altis منتقل شده‌اند) گذشته (وضعیت «تأییدشده»)، روی دادهٔ تازه و پیش از تاریخ اعتبارش، دستور حساب می‌شود. حکم‌های مشروط با شرطی که هنوز برقرار نیست در «Finance Hub» آمده‌اند و دستور نیستند.</p>' +

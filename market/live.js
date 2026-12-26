@@ -32,12 +32,21 @@
     return (P[other] ? Promise.resolve() : raw(other + '.json').then((x) => { P[other] = x; }, () => {})).then(() => { const o = over(); return (o && o[k]) || j; });
   }
 
+  // the published page was read from BrsApi and no newer price can be there: less than 25 minutes old, or read after the close with no trading day since
+  function fromCloud(a, now) {
+    if (!a || a.src !== 'BrsApi' || !a.read || !a.date) return false; const r = Date.parse(a.read), n = C.tehran(now), t = C.tehran(r); if (now - r < 25 * 6e4) return true;
+    if (a.open || !(t.ymd > a.date || t.min >= C.CLOSED)) return false;
+    for (let d = J.gd(a.date) + 1, end = J.gd(n.ymd); d <= end; d++) if (J.trading(d) && (d < end || n.min >= 9 * 60)) return false; return true;
+  }
+
   function bar() {
     let el = document.getElementById('livebar');
     if (!el) { const m = document.getElementById('menu'); if (!m) return; el = document.createElement('div'); el.id = 'livebar'; el.setAttribute('role', 'status'); m.parentNode.insertBefore(el, m.nextSibling); }
     const pub = P.dash && P.dash.asOf, o = memo, again = ' <button class="btn sm" data-live="again">دوباره</button>';
     let cls = '', t = '';
     if (S.busy && !S.L) t = 'در حال خواندن تازه‌ترین قیمت‌ها از TSETMC…';
+    // TSETMC did not answer this device, but the cloud's own read (BrsApi) is of the newest session: nothing is out of date, and no VPN has to be touched
+    else if (S.code === 'fail' && fromCloud(pub, S.tried)) t = 'دادهٔ جلسهٔ ' + fa(pub.jdate) + (pub.time ? ' ساعت ' + fa(pub.time) : '') + ' · خودکار از BrsApi، ' + hm(Date.parse(pub.read));
     else if (S.code === 'fail') { cls = 'bad'; t = 'به‌روزرسانی انجام نشد (' + hm(S.tried) + '): TSETMC جواب نداد. اگر VPN روشن است خاموشش کنید.' + (pub ? ' این صفحه دادهٔ ' + ((o && o.dash) ? jd(o.session) : fa(pub.jdate)) + ' را نشان می‌دهد.' : '') + again; }
     else if (S.L && o) {
       const a = o.dash ? o.dash.asOf : pub, at = hm(S.at);
@@ -66,7 +75,7 @@
 
   // the days this device's own read shows to have had no session (a holiday), for the validity of a buy list (jcal.sessions)
   function quiet() { try { return S.L && P.dash && P.all ? C.quiet(P.dash, P.all, S.L, S.at) : []; } catch (e) { return []; } }
-  window.AltisLive = { quiet, run, patch, bar, state: S, core: C, after: (f) => tail.push(f), note: (t) => { S.sent = t || ''; bar(); }, over: () => memo };
+  window.AltisLive = { quiet, run, patch, bar, fromCloud, state: S, core: C, after: (f) => tail.push(f), note: (t) => { S.sent = t || ''; bar(); }, over: () => memo };
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-live="again"]')) run(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) run(false); });
   window.addEventListener('online', () => run(true));

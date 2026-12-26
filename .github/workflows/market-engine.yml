@@ -10,7 +10,8 @@
 # (release "altis-relay", market-desktop/relay.js) or by the Altis page on a phone or any browser (branch "altis-relay-data",
 # market/relay.js) are used instead, through ref.mjs and desk/relay-in.mjs; every check still applies.
 # Since 2026-12-25 a phone also sends a quick read by itself after each session, woken by phone-nudge.yml (market/sw.js), so the PC can be off.
-# If those have no newer session either, the session is read from BrsApi (desk/brs-in.mjs, secret BRSAPI_KEY), with the same checks.
+# Since 2026-12-26 the session comes from BrsApi first (desk/brs-in.mjs, secret BRSAPI_KEY or MARKET_API_KEY), with the same checks, and no device in
+# Iran has to be on; the files from the PC and the phone are the second source, and the only one that can fill a missed session.
 # Every check of the Finance Hub desk job runs here too; nothing is published unless all pass. If a step fails, only
 # market/data/engine/desk-status.json is committed with the reason and the previous desk stays. Models, weights and thresholds never
 # change here: they change only through market-learn.yml (pre-registered out-of-sample tests, automatic rollback).
@@ -113,22 +114,23 @@ jobs:
         run: |
           mkdir -p "$OUTD" "$W/out" "$W/rec"
           node "$ENG/desk/fetch-recent.mjs" "$W/state.json" "$W/rec" 30
-      # BrsApi (Api.BrsApi.ir) answers the runners when TSETMC does not. Read only when the direct read failed and the
-      # Altis relay has no newer session, and only if the repository has the secret BRSAPI_KEY; two requests per run.
-      - name: if neither gave the session, read it from BrsApi (same checks follow)
+      # BrsApi (Api.BrsApi.ir) answers the runners when TSETMC does not (it has not since 2026-12-16). The first source after the close since
+      # 2026-12-26; needs the repository secret BRSAPI_KEY or MARKET_API_KEY. Seven requests with a new session, one without. Its answers stay
+      # in $W: never committed, uploaded or printed (its rules forbid passing the service on, and this repository is public).
+      - name: the session from BrsApi, the first source (same checks follow)
         env:
-          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY }}
+          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
         run: |
-          node "$ENG/desk/brs-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz" "${RELAY:-}"
+          node "$ENG/desk/brs-in.mjs" "$W/state.json" "$W/rec" "$W/brsapi.json.gz"
           if [ -f "$W/brsapi.json.gz" ]; then echo "BRS=$W/brsapi.json.gz" >> "$GITHUB_ENV"; fi
-      # With the PC off no relay file arrives; BrsApi's free AllSymbols and Index answers then give the home page the same way
-      # (brs-in.mjs pageLive → live.mjs fromRaw). Only when newer than the published page; a failure never stops the desk.
+      # The home page the same way (brs-in.mjs pageLive → live.mjs fromRaw). Only when newer than the published page, or when that one was read
+      # before the prices were final; a page already built after the close from a file of the Altis app has the index line of the day and stays.
       - name: the Altis home page from BrsApi (only when it is newer than the published page)
         continue-on-error: true
         run: |
           [ -f "$W/brsapi-live.json.gz" ] || { echo "no BrsApi page read"; exit 0; }
           node scripts/market/live.mjs --relay "$W/brsapi-live.json.gz" --out "$W/brslive.json"
-          NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0;console.log(n>o||(n===o&&(D.open||String(D.read||'')<String(L.at)))?'yes':'no '+o)" "$W/brslive.json")
+          NEWER=$(node -e "const fs=require('fs');const L=JSON.parse(fs.readFileSync(process.argv[1]));let D={};try{D=JSON.parse(fs.readFileSync('market/data/dash.json')).asOf||{}}catch(e){}const n=L.ov[1].date,o=D.date||0,t=new Date((Date.parse(D.read)||0)+210*6e4),y=t.getUTCFullYear()*1e4+(t.getUTCMonth()+1)*100+t.getUTCDate(),fin=!D.open&&(y>o||t.getUTCHours()>=13);console.log(n>o||(n===o&&!fin)?'yes':'no '+o)" "$W/brslive.json")
           if [ "$NEWER" != "yes" ]; then echo "the published home page is as new ($NEWER)"; exit 0; fi
           node scripts/market/build.mjs --live "$W/brslive.json" --hist "${HIST:-}"
           node scripts/market/record.mjs
@@ -138,8 +140,8 @@ jobs:
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
           git commit -q -m "data: Altis home page from BrsApi $(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1])).ov[1].date)" "$W/brslive.json") [skip ci]"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
-      - name: if TSETMC did not answer, use the sessions the Altis app read in Iran, else BrsApi's (same checks follow)
-        run: node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "${RELAY:-}" "${RELAYW:-}" "${BRS:-}"
+      - name: if TSETMC did not answer, use BrsApi's session, else the one Altis read in Iran (same checks follow)
+        run: node "$ENG/desk/relay-in.mjs" "$W/state.json" "$W/rec" "${BRS:-}" "${RELAY:-}" "${RELAYW:-}" "$W/brs-report.json"
       # The reference series come after the panel step on purpose: that step publishes codes.json and creates
       # the altis-relay release, which the Altis app needs before it can send anything. Placed first, a day on which
       # neither TSETMC nor TGJU answers the runner would stop the run before the relay could ever be set up.
@@ -203,6 +205,8 @@ jobs:
         if: steps.data.outputs.skip != '1'
         run: |
           node "$ENG/fc/corrisk.mjs"
+          # the status first, so that the page data names the source and read time of this desk and not the note of an earlier run
+          node "$ENG/desk/status.mjs" ok "$W" > "$W/ok.json" && cp "$W/ok.json" "$OUTD/desk-status.json"
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
           node tests/market/test_engine_ref.mjs
@@ -237,7 +241,7 @@ jobs:
             gh release download flows-history-20261208 -p flows-history.jsonl.gz -D "$W/fh"
             gh release download universe-history-20261209 -p flows-extra.jsonl.gz -D "$W/fh"
           fi
-          python3 -I "$ENG/desk/medlist.py" "$W/new.npz" "$W/scores.npz" "$OUTD/medium.json" --flows "$W/medium-flows.npz" --hist "$W/fh" --relay "${RELAY:-},${RELAYW:-}" --archive archive/flows
+          python3 -I "$ENG/desk/medlist.py" "$W/new.npz" "$W/scores.npz" "$OUTD/medium.json" --flows "$W/medium-flows.npz" --hist "$W/fh" --relay "${BRS:-},${RELAY:-},${RELAYW:-}" --archive archive/flows
           gh release upload market-state "$W/medium-flows.npz" --clobber
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
@@ -257,9 +261,11 @@ jobs:
         if: failure()
         run: |
           git checkout -- market/data 2>/dev/null || true
-          node "$ENG/desk/status.mjs" fail "$W" > "$OUTD/desk-status.json"
+          node "$ENG/desk/status.mjs" fail "$W" > "$W/fail.json" && cp "$W/fail.json" "$OUTD/desk-status.json"
+          # the page reads the reason from forecast.json (a refused BrsApi key or a used-up quota is said there in words)
+          node scripts/market/forecast.mjs || git checkout -- market/data/forecast.json
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$OUTD/desk-status.json"
+          git add "$OUTD/desk-status.json" market/data/forecast.json
           node "$ENG/desk/status.mjs" guard
           git commit -q -m "data: Altis engine desk not published $(date -u +%F) [skip ci]" || exit 0
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
