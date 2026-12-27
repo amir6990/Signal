@@ -7,7 +7,7 @@ on:
     # one line: the pacer reads only the first cron line and dispatches the slots GitHub drops. Every hour except 02:52 to 05:52 Tehran
     - cron: '22 3-22 * * *'
   push:
-    branches: ['claude/iran-stock-signals-excel-guqwon']
+    branches: ['claude/iran-stock-signals-excel-guqwon', 'claude/codal-less']
     paths: ['.github/workflows/codal-list.yml', 'scripts/codal/list.mjs']
   workflow_dispatch:
     inputs:
