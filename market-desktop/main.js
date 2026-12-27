@@ -8,6 +8,7 @@
 const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker, powerMonitor, safeStorage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const zlib = require('zlib');
 const R = require('./rules.js');
 const Codal = require('./codal.js');
 const History = require('./history.js');
@@ -189,6 +190,17 @@ function checkNow() {
 
 // ---- Codal, read on this computer (codal.js); the window gets it through preload.js ----
 function fromPlatform(e) { try { return R.bridged(e.senderFrame.url); } catch (x) { return false; } }
+// where GitHub sends a request for a private file: the address of its file store, taken from the redirect and not followed, so the token stays with GitHub
+function redirectOf(url, headers) {
+  return new Promise((resolve, reject) => {
+    const r = net.request({ method: 'GET', url, redirect: 'manual', bypassCustomProtocolHandlers: true }), t = setTimeout(() => { reject(new Error('GitHub جواب نداد')); r.abort(); }, 30e3), end = (f, x) => { clearTimeout(t); f(x); };
+    Object.keys(headers || {}).forEach((k) => r.setHeader(k, headers[k]));
+    r.on('redirect', (code, method, to) => { end(resolve, to); r.abort(); });
+    r.on('response', (q) => { end(reject, new Error('GitHub نشانی فایل را نداد: HTTP ' + q.statusCode)); r.abort(); });
+    r.on('error', (e) => end(reject, e));
+    r.end();
+  });
+}
 function setupCodal() {
   codal = Codal.create({
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
@@ -197,6 +209,8 @@ function setupCodal() {
     version: app.getVersion(),
     // with the token saved for the market-data relay, Codal's result is published for the web and iPhone platform and the bot
     publish: (p, text, msg) => (relay && relay.hasToken() ? relay.putFile(p, text, msg) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ نتیجهٔ کدال فقط روی همین رایانه دیده می‌شود'))),
+    // the list of Codal letters, read once an hour from BrsApi by a job on GitHub (scripts/codal/list.mjs) and kept in a draft release
+    list: () => (relay && relay.hasToken() ? relay.privateFile('codal-private', 'codal-list.json.gz').then((b) => (b ? JSON.parse(zlib.gunzipSync(b)) : null)) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ فهرست اطلاعیه‌ها از خود کدال خوانده می‌شود'))),
     onChange: () => { if (win && !win.isDestroyed()) win.webContents.send('codal:updated'); }
   });
   ipcMain.handle('codal:get', (e) => (fromPlatform(e) ? codal.snapshot() : null));
@@ -331,6 +345,7 @@ function fundsInfo() {
 // ---- data relay (relay.js): this computer reads TSETMC and TGJU from Iran and sends them to the cloud engine ----
 function setupRelay() {
   relay = Relay.create({
+    redirect: redirectOf,
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
     dir: path.join(app.getPath('userData'), 'relay'),
     version: app.getVersion(),
@@ -476,7 +491,7 @@ function codalNow() {
   const hold = codal.limitedUntil ? codal.limitedUntil() : 0;
   if (hold) {
     dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'کدال فعلاً درخواست تازه نمی‌پذیرد.',
-      detail: 'کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429). مشکل از اینترنت، IP یا فیلترشکن نیست. برنامه تا حدود ساعت ' + tehranClock(hold) + ' چیزی به کدال نمی‌فرستد و بعد خودش دوباره می‌خواند.' }).catch(() => {});
+      detail: 'کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429 یا کد امنیتی). مشکل از اینترنت، IP یا فیلترشکن نیست. برنامه تا حدود ساعت ' + tehranClock(hold) + ' چیزی به کدال نمی‌فرستد و بعد خودش دوباره می‌خواند.' }).catch(() => {});
     return;
   }
   codal.now().then(() => {

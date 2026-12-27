@@ -70,7 +70,7 @@ async function drain(Hx, max) { for (let i = 0; i < (max || 60) && Hx._state().p
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hist-')), calls = [];
-  const Cx = C.create({ fetch: fake(calls, { flaky: {} }), store: memStore(), gap: 0 });
+  const Cx = C.create({ fetch: fake(calls, { flaky: {} }), store: memStore(), gap: 0, pace: { even: false } });
   const Hx = H.create({ req: Cx.req, fetch: fake(calls, { flaky: {} }), codal: Cx._codal, dir, version: '1.0.9' });
   Hx._state().phase = 'list'; Hx._state().on = true;
   await drain(Hx);
@@ -99,7 +99,7 @@ async function drain(Hx, max) { for (let i = 0; i < (max || 60) && Hx._state().p
 
   // Codal not reachable: three failures, then a pause; nothing written
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hist-')), c2 = [];
-  const Cd = C.create({ fetch: fake(c2, { down: true }), store: memStore(), gap: 0 });
+  const Cd = C.create({ fetch: fake(c2, { down: true }), store: memStore(), gap: 0, pace: { even: false } });
   const Hd = H.create({ req: Cd.req, fetch: fake(c2, { down: true }), codal: Cd._codal, dir: dir2 });
   H.CFG.pause = 2000;
   Hd.start();

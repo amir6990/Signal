@@ -14,14 +14,14 @@ ok(V.jms('1405/10/04 03:30:00') === Date.UTC(2026, 11, 25) && V.jms('1405/09/30 
 
 /* ---------- the allowance ---------- */
 { let t = Date.UTC(2026, 11, 25, 6); const st = memStore(), P = V.Pace(st, () => t);
-  let k = 0; while (!P.wait(1)) { P.sent(); k++; t += 6000; }
-  ok(k === 12, 'pace: at most 12 requests in one 10-minute cycle (' + k + ')');
-  ok(P.wait(0) === 0 && P.wait(1) > t, 'pace: a symbol the user opens still goes through');
-  let h = 0; const t1 = t; while (t < t1 + 6 * H) { if (!P.wait(1)) { P.sent(); P.ok(); h++; } t += 6000; }
-  const inf = P.info(); ok(inf.perHour > 45 && inf.perHour <= 120, 'pace: clean busy hours raise the allowance slowly (45 → ' + inf.perHour + ' in 6 hours)');
-  const before = inf.perHour; P.hit('HTTP 429', 0); const af = P.info(); ok(af.perHour < before && af.perHour >= 20 && af.blocks24h === 1, 'pace: a block lowers it (' + before + ' → ' + af.perHour + ')');
+  P.sent(); const w = P.wait(1) - t; ok(w === H / V.CFG.cap && P.wait(0) === 0, 'pace: one request every ' + w / 6e4 + ' minutes, spread over the hour; a symbol the user opens goes at once');
+  let h = 0, max10 = 0; const t1 = t, L = []; while (t < t1 + 6 * H) { if (!P.wait(1)) { P.sent(); P.ok(); h++; L.push(t); max10 = Math.max(max10, L.filter((x) => x > t - 10 * M).length); } t += 6000; }
+  const inf = P.info(); ok(inf.perHour > V.CFG.cap && inf.perHour <= 120, 'pace: clean busy hours raise the allowance slowly (' + V.CFG.cap + ' → ' + inf.perHour + ' in 6 hours, at most ' + max10 + ' in ten minutes)');
+  const before = inf.perHour; P.hit('HTTP 429', 0); const af = P.info(); ok(af.perHour < before && af.perHour >= 10 && af.blocks24h === 1, 'pace: a block lowers it (' + before + ' → ' + af.perHour + ')');
   t += 2 * H; P.sent(); P.hit('HTTP 429', 0); ok(P.info().perHour === af.perHour, 'pace: a refused probe after the wait does not lower it again');
-  ok(V.Pace(st, () => t).info().perHour === af.perHour, 'pace: kept across a restart'); }
+  for (const t2 = t; t < t2 + 20 * H; t += 6000) if (!P.wait(1)) { P.sent(); P.ok(); }
+  ok(P.info().perHour > af.perHour && P.info().perHour < before * 0.9, 'pace: for a day it stays under the rate that met the block (' + P.info().perHour + ' of ' + before + ')');
+  ok(V.Pace(st, () => t).info().perHour === P.info().perHour, 'pace: kept across a restart'); }
 
 /* ---------- a simulated Codal ---------- */
 const FA = 'ابپتجحدرزسشفقکگلمنوهی';
@@ -103,8 +103,8 @@ async function run(W, C, ms, until) { const end = W.t + ms; let k = 0; while (W.
 
   // 6. a captcha page is a block, not a statement without data
   const W3 = world(3), st3 = memStore(), g = W3.fetch; W3.fetch = (u) => (/Decision/.test(u) ? Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve('<html>لطفاً کد امنیتی را وارد کنید <img src="captcha.png"></html>') }) : g(u));
-  const C3 = app(W3, st3); await C3._cycle(); const s3 = C3.status();
-  ok(s3.holdUntil && s3.pace.kind === 'captcha' && s3.reach === 'ok' && Object.values(C3.snapshot().store.data).every((E) => !Object.keys(E.tried || {}).length), 'a captcha page stops the reading for a while and marks nothing as unreadable');
+  const C3 = app(W3, st3); await run(W3, C3, H, () => C3.limitedUntil()); const s3 = C3.status();
+  ok(s3.holdUntil && s3.pace.kind === 'captcha' && s3.reach === 'no' && /کد امنیتی/.test(s3.why) && !/وصل نشد/.test(s3.why) && s3.journal[0].code === 'captcha' && Object.values(C3.snapshot().store.data).every((E) => !Object.keys(E.tried || {}).length), 'a captcha page stops the reading for a while and marks nothing as unreadable');
 
   // 6b. the plain list is empty, or fails: the site's own list, or symbol by symbol; nothing stops because of the feed alone
   const feedless = (W, how) => { const g0 = W.fetch; W.fetch = (u) => { const q = new URL(u); if (q.hostname === 'search.codal.ir' && !q.searchParams.get('Symbol') && (how === 'err' || q.searchParams.get('Childs') === 'false')) { W.t += 6000; return Promise.resolve(how === 'err' ? { ok: false, status: 500, headers: { get: () => null }, text: () => Promise.resolve('') } : { ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve('{"Letters":[],"Page":0}') }); } return g0(u); }; return W; };
@@ -116,8 +116,8 @@ async function run(W, C, ms, until) { const end = W.t + ms; let k = 0; while (W.
   // 7. two readers share one file: neither loses the other's symbols, and an overwritten file is repaired
   const W4 = world(40), pubs = []; const put = (p, text) => { if (/codal\.json/.test(p)) { W4.pub = JSON.parse(text); pubs.push(Object.keys(W4.pub.stores['hub.codal.v1'].data).length); } return Promise.resolve(true); };
   W4.pub = { stores: { 'hub.codal.v1': { cv: 'codal1', at: 5, data: { [W4.syms[7]]: { at: W4.t - H, letters: [{ title: 'نامهٔ رایانهٔ دیگر', t: jal(W4.t - 2 * H), url: 'https://codal.ir/z', tn: 9 }], eps: { ok: true, ttm: 4321, end: '1405/6/31', months: 6, url: 'https://codal.ir/y', pub: '1405/09/01' } } } } } };
-  const C4 = app(W4, memStore(), { publish: put }); await C4._cycle();
-  ok(W4.pub.stores['hub.codal.v1'].data[W4.syms[7]].eps.ttm === 4321 && pubs[0] > 1, 'publishing keeps the symbol another computer had read');
+  const C4 = app(W4, memStore(), { publish: put }); await run(W4, C4, 2.2 * H);
+  ok(W4.pub.stores['hub.codal.v1'].data[W4.syms[7]].eps.ttm === 4321 && pubs[pubs.length - 1] > 1, 'publishing keeps the symbol another computer had read');
   await run(W4, C4, DAY); ok(Math.max.apply(null, pubs) === 40, 'the published file holds every share');
   W4.pub = { stores: { 'hub.codal.v1': { cv: 'codal1', at: 6, data: { [W4.syms[1]]: { at: 1, letters: [], eps: null, why: 'x' } } } } };
   await run(W4, C4, 2.2 * H); ok(Object.keys(W4.pub.stores['hub.codal.v1'].data).length === 40, 'a file overwritten by an older copy is put back within two hours');
@@ -127,15 +127,41 @@ async function run(W, C, ms, until) { const end = W.t + ms; let k = 0; while (W.
   const W7 = world(60), C7 = app(W7, memStore()); W7.down = true;
   for (let i = 0; i < 14; i++) { await C7._cycle(); W7.t += 20e3; }
   const off = C7.status(); ok(off.reach === 'no' && off.pace.lastHour === 0 && Date.parse(off.next) - W7.t <= 10 * M && /DISCONNECTED/.test(off.journal[0].code), 'tries that never reached Codal do not count; the journal has the exact error');
-  W7.down = false; await C7._cycle();
+  W7.down = false; await run(W7, C7, 25 * M);
   let e7 = null; await C7.req('https://search.codal.ir/api/search/v2/q?x=1', 'json', 2, ['history']).catch((e) => { e7 = e; });
-  const on = C7.status(); ok(on.reach === 'ok' && on.coverage.read >= 5 && e7 && e7.budget, 'the first answer starts the reading at once (' + on.coverage.read + ' shares in that cycle), and the backfill waits its turn');
+  const on = C7.status(); ok(on.reach === 'ok' && on.coverage.read >= 5 && e7 && e7.budget, 'the first answer starts the reading at once (' + on.coverage.read + ' shares in 25 minutes), and the backfill waits its turn');
   ok(on.journal.length === 15 && on.journal[0].code === 'HTTP 200' && on.journal.some((x) => x.k === 'page' && x.n === 1 && x.s) && on.journal.some((x) => x.k === 'search' && x.n > 0), 'status: the last 15 answers with time, code and count');
-  await run(W7, C7, 10 * H, () => !C7._reader.busy()); W7.t += 2 * H; await C7._cycle(); e7 = null; await C7.req('https://search.codal.ir/api/search/v2/q?x=1', 'json', 2, ['history']).catch((e) => { e7 = e; });
+  await run(W7, C7, 10 * H, () => !C7._reader.busy()); W7.t += 2 * H; await C7._cycle(); W7.t += 3 * M; e7 = null; await C7.req('https://search.codal.ir/api/search/v2/q?x=1', 'json', 2, ['history']).catch((e) => { e7 = e; });
   ok(!e7 && C7.status().coverage.withEps === 60, 'when every share is read the backfill goes on');
   // Codal alone does not connect: TSETMC tells it apart from a VPN
   const g7 = W7.fetch; W7.fetch = g7; const C8 = app({ fetch: (u) => (/tsetmc/.test(u) ? Promise.resolve({ ok: true, status: 200 }) : /codal\.ir/.test(u) ? Promise.reject(new Error('net::ERR_CONNECTION_TIMED_OUT')) : g7(u)), get t() { return W7.t; } }, memStore());
   await C8._cycle(); ok(/TSETMC از همین رایانه جواب می‌دهد/.test(C8.status().why) && /ERR_CONNECTION_TIMED_OUT/.test(C8.status().why), 'Codal down while TSETMC answers: said so, not «VPN»');
+
+  // 9. 2026-12-27: the list of letters comes from the private file (BrsApi, through GitHub). Codal is asked for statement pages only
+  const listOf = (W, days) => { const from = W.t - (days || 10) * DAY; return { v: 1, at: W.t, from, r: W.letters.filter((L) => L._t <= W.t && (L._t >= from || /صورت‌های مالی/.test(L.Title))).map((L) => [L.Symbol, L.Title, L.LetterCode, L.PublishDateTime, L.TracingNo, 'https://codal.ir' + L.Url]) }; };
+  const W9 = world(120), pub9 = []; let asked9 = 0, dead = false; const st9 = memStore();
+  const put9 = (p, text) => { if (/codal\.json/.test(p)) { W9.pub = JSON.parse(text); pub9.push(text); } return Promise.resolve(true); };
+  const list9 = () => { asked9++; return dead ? Promise.reject(new Error('HTTP 503')) : Promise.resolve(listOf(W9)); };
+  let C9 = app(W9, st9, { list: list9, publish: put9 }); const t9 = W9.t;
+  await C9._cycle(); const first = Object.keys(W9.byKind)[0], s90 = C9.status().coverage;
+  ok(s90.list.on && s90.pages >= 118 && s90.waiting === s90.pages && W9.pages[first] && W9.letters.find((L) => L.Url.endsWith('=' + first)).Symbol === W9.syms[119], 'list: every statement still to read is known after one download, and the desk\'s symbol is opened first');
+  await run(W9, C9, 3 * DAY, () => C9.status().coverage.waiting === 0); const s91 = C9.status();
+  ok(s91.coverage.withEps === 120 && !W9.searches && !W9.feeds && W9.total === 120 && W9.hits === 0, 'list: 120 shares read with exactly 120 requests to Codal, no search and no list page (' + ((W9.t - t9) / H).toFixed(1) + ' hours, pace now ' + s91.pace.perHour + ')');
+  ok(asked9 <= (W9.t - t9) / H + 2, 'list: the private file is fetched about once an hour (' + asked9 + ')');
+  const D9 = () => C9.snapshot().store.data, X = W9.syms[7]; W9.add(X, 'افشای خصوصی فقط در فهرست', W9.t + M, 'ن-۲۰');
+  W9.add(X, 'صورت‌های مالی سال مالی منتهی به ۱۴۰۵/۰۹/۳۰ (حسابرسی نشده)', W9.t + 2 * M, 'ن-۱۰', page({ m: 12, ends: ['1405/09/30', '1404/09/30', '1404/09/30'], y: '1405/09/30', v: [888, 1, 1] })); const n9 = W9.total;
+  await run(W9, C9, 3 * H); ok(D9()[X].eps.ttm === 888 && W9.total === n9 + 1 && D9()[X].letters.some((L) => /افشای خصوصی/.test(L.title)) && D9()[X].seen > W9.t - 1.5 * H, 'list: a new statement is read within the hour with one request; the window shows its letters');
+  const P9 = W9.pub.stores['hub.codal.v1'].data; ok(pub9.length && pub9.every((t) => !/"b":1/.test(t) && !/افشای خصوصی|گزارش فعالیت ماهانه/.test(t)) && P9[X].eps.ttm === 888 && P9[X].letters.every((L) => W9.byKind[L.url.split('=')[1]]), 'published file: only what was opened on Codal itself, no row of the private list');
+  const np = pub9.length; await run(W9, C9, 5 * H); ok(pub9.length <= np + 1, 'published file: not written again every hour because of the letters it leaves out');
+  // the list stops coming: the last one serves six hours, then Codal's own list goes on from where it ended
+  dead = true; const f9 = W9.total; await run(W9, C9, 5 * H); ok(W9.total === f9 && !W9.feeds, 'list gone for 5 hours: still no list request to Codal');
+  W9.add(W9.syms[3], 'نامهٔ تازه', W9.t + 2 * H, 'ن-۲۰'); await run(W9, C9, 4 * H); const s92 = C9.status();
+  ok(W9.feeds > 0 && !W9.searches && D9()[W9.syms[3]].letters[0].title === 'نامهٔ تازه' && /503/.test(s92.listWhy) && !s92.coverage.list.on, 'then Codal\'s list is read again (' + W9.feeds + ' pages, no search), with the reason in the status');
+  dead = false; await run(W9, C9, 2 * H); const f92 = W9.feeds; await run(W9, C9, 4 * H); ok(W9.feeds === f92 && C9.status().coverage.list.on, 'and the private list takes over again');
+  // no internet in the middle: no page is written off
+  const W10 = world(40), C10 = app(W10, memStore(), { list: () => Promise.resolve(listOf(W10)) }); await run(W10, C10, 20 * M); W10.down = true; const g10 = W10.fetch; await run(W10, C10, 12 * H); W10.down = false;
+  ok(C10.status().reach === 'no' && Object.values(C10.snapshot().store.data).every((E) => !Object.values(E.tried || {}).some((x) => x !== 'ok')), 'half a day with the VPN on: no statement is marked as unreadable');
+  await run(W10, C10, 6 * H); ok(C10.status().coverage.withEps === 40, 'and all are read once Codal is reachable');
 
   // 8. no internet: nothing is lost, the reason is the internet, not the limit
   W.down = true; await C._cycle(); ok(C.status().reach === 'no' && /اینترنت/.test(C.status().why) && C.status().coverage.withEps === N, 'offline: the reason, and the data stays');

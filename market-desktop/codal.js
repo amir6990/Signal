@@ -14,7 +14,8 @@
  * and adds: the desk's symbols from the live platform (hub/data/actiondesk.json), the schedule, a status in the same
  * shape as codal-status.json (by: 'app'), and reading one symbol when the user opens its page.
  * With the GitHub token saved for the market-data relay, the result is also published to hub/data/codal.json and
- * codal-status.json (see publish below), so the web and iPhone platform and the Telegram bot get it without Finance Hub. */
+ * codal-status.json (see publish below), so the web and iPhone platform and the Telegram bot get it without Finance Hub.
+ * With the same token the list of letters comes from a private file instead of Codal (opt.list; codalread.js says why). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -24,6 +25,7 @@ const CODAL_HOSTS = new Set(['search.codal.ir', 'codal.ir', 'www.codal.ir']);
 const DESK_URL = 'https://amir6990.github.io/Signal/hub/data/actiondesk.json';
 const LIST_URL = 'https://amir6990.github.io/Signal/market/data/all.json';
 const TSE_URL = 'https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1';
+const TSE_API = 'https://cdn.tsetmc.com/api/';
 const PUB_URL = 'https://amir6990.github.io/Signal/hub/data/codal.json';
 
 // a JSON file as the store; written 0.5 s after the last change, through a temporary file
@@ -76,7 +78,7 @@ function create(opt) {
   const waitFor = (prio) => { if (now() < holdUntil) return holdUntil; const w = pace.wait(prio == null ? 1 : prio); return w || (prio === 2 && reader && reader.busy() ? now() + 10 * 6e4 : 0); };
   // what Codal answered to the last 40 requests, shown on the page and published with the status: time, what, HTTP code or error, how much
   const JKEY = 'altis.codaljournal', J = pstore.get(JKEY, null) || [];
-  function note(tag, t0, code, n) { J.push({ t: t0, k: (tag && tag[0]) || 'other', s: (tag && tag[1]) || undefined, code: String(code).slice(0, 80), ms: now() - t0, n: n == null ? undefined : n }); if (J.length > 40) J.splice(0, J.length - 40); pstore.set(JKEY, J); }
+  function note(tag, t0, code, n, net) { J.push({ net: net ? 1 : undefined, t: t0, k: (tag && tag[0]) || 'other', s: (tag && tag[1]) || undefined, code: String(code).slice(0, 80), ms: now() - t0, n: n == null ? undefined : n }); if (J.length > 40) J.splice(0, J.length - 40); pstore.set(JKEY, J); }
   const errText = (e) => String(e && e.cause && e.cause.code || e && e.message || e);
   // the request did not get as far as Codal
   const OFFLINE = /ERR_(NAME|INTERNET|ADDRESS|PROXY|TUNNEL|NETWORK|SOCKS|CONNECTION_(TIMED_OUT|REFUSED|FAILED))|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT/;
@@ -125,7 +127,8 @@ function create(opt) {
       .then((x) => { note(tag, t0, code, n); return x; }, (e) => {
         const m = e && e.kind ? e.kind : e && e.name === 'AbortError' ? 'timeout 40 s' : errText(e);
         if (!code && OFFLINE.test(m)) pace.unsent();
-        note(tag, t0, code && code !== 'HTTP 200' ? code : m); throw code || !e || e.limited || e.message === m ? e : Object.assign(new Error(m), { cause: e });
+        note(tag, t0, e && e.kind === 'captcha' ? m : code && code !== 'HTTP 200' ? code : m, null, !code);
+        const x = code || !e || e.limited || e.message === m ? e : Object.assign(new Error(m), { cause: e }); if (!code && x && typeof x === 'object') x.net = true; throw x;
       })
       .finally(() => clearTimeout(tm));
   }
@@ -166,6 +169,26 @@ function create(opt) {
     return Promise.resolve(fetchFn(TSE_URL, { signal: ac.signal, headers: { accept: 'application/json' } })).then((r) => !!r.ok, () => false).finally(() => clearTimeout(tm))
       .then((ok) => (ok ? 'کدال وصل نشد (' + m + ')، ولی TSETMC از همین رایانه جواب می‌دهد. پس اینترنت و IP ایران درست است و مشکل از خود کدال یا مسیر اینترنت تا کدال است.'
         : 'نه کدال وصل شد (' + m + ') و نه TSETMC. اینترنت قطع است یا فیلترشکن روشن است؛ فیلترشکن را خاموش کنید.') + ' برنامه چند دقیقه بعد خودش دوباره تلاش می‌کند.'); }
+  // the list of letters from the private file (main.js: relay.privateFile), looked for when ours is over an hour old, at most every 10 minutes.
+  // Any failure leaves the last list in use until it is stale; then Codal's own list is read again
+  let listTry = 0, listWhy = null;
+  function letters() {
+    if (typeof opt.list !== 'function' || now() - reader.listAt() < 62 * 6e4 || now() - listTry < 10 * 6e4) return Promise.resolve();
+    listTry = now();
+    return Promise.resolve().then(() => opt.list()).then((j) => { if (!j) { listWhy = 'فهرست خصوصی اطلاعیه‌ها هنوز ساخته نشده است'; return; } listWhy = null; const n = reader.takeList(j); log('codal list: ' + n + ' shares changed'); }, (e) => { listWhy = why(e); log('codal list: ' + listWhy); });
+  }
+  // One look, once for each version of this check: does TSETMC, which answers inside Iran and has no such limit, hold the statements' figures?
+  // Its own site asks these addresses; what they hold cannot be seen from outside Iran. A short sample goes out with the status.
+  const TSE_V = 1;
+  function tseLook() {
+    const K = 'altis.tselook', had = store.get(K, null); if (opt.tseLook === false || had && had.v === TSE_V || !reader.insOf || !reader.insOf()) return Promise.resolve();
+    const x = reader.insOf(), P = ['Codal/GetStatementContentByInsCode/6/6/0/' + x.i, 'Codal/GetStatementContentByInsCode/6/6/1/' + x.i, 'Codal/GetStatementContentByInsCode/6/8/-1/' + x.i, 'Codal/GetPreparedDataByInsCode/9/' + x.i], out = [];
+    const one = (p) => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20e3);
+      return Promise.resolve(fetchFn(TSE_API + p, { signal: ac.signal, headers: { accept: 'application/json' } })).then((r) => r.text().then((t) => { const q = t.search(/هر سهم/); out.push({ p, code: r.status || 200, len: t.length, head: t.slice(0, 500), eps: q < 0 ? undefined : t.slice(Math.max(0, q - 200), q + 400) }); }),
+        (e) => { out.push({ p, code: errText(e).slice(0, 80) }); }).finally(() => clearTimeout(tm)); };
+    return P.reduce((a, p) => a.then(() => one(p)), Promise.resolve()).then(() => { if (out.some((o) => o.code === 200)) store.set(K, { v: TSE_V, at: now(), s: x.s, r: out }); });
+  }
+  const CAPTCHA = 'کدال برای این رایانه کد امنیتی خواست. مشکل از اینترنت یا فیلترشکن نیست؛ برنامه به کد جواب نمی‌دهد، صبر می‌کند و بعد آهسته‌تر ادامه می‌دهد.';
   let pubd = null, pubdAt = 0;
   function adopt(force) { if (!force && now() - pubdAt < 60 * 6e4) return Promise.resolve();
     return getJ(PUB_URL).then((j) => { const P = j && j.stores && j.stores[codal.KEY]; if (!P || P.cv !== 'codal1') return; pubd = P; pubdAt = now(); const n = reader.adopt(P); if (n) log('codal: ' + n + ' published records merged'); }); }
@@ -188,7 +211,7 @@ function create(opt) {
     if (has && t0 - P.pubAt >= PUB.every) {
       p = p.then(() => adopt(true)).then(() => {
         if (!reader.differs(pubd) && t0 - P.pubAt < PUB.again) return null;
-        const body = JSON.stringify({ version: 1, publishedAt: new Date(t0).toISOString(), by: 'app', stores: { [codal.KEY]: reader.view() } });
+        const body = JSON.stringify({ version: 1, publishedAt: new Date(t0).toISOString(), by: 'app', stores: { [codal.KEY]: reader.view(true) } });
         return opt.publish('hub/data/codal.json', body, 'data: codal from Altis').then(() => { P.pubAt = now(); P.pubWhy = null; });
       }).catch((e) => { P.pubWhy = 'انتشار codal.json ناموفق: ' + why(e); });
     }
@@ -205,7 +228,8 @@ function create(opt) {
     s.by = 'app'; s.next = watch.state().next ? new Date(watch.state().next).toISOString() : null;
     s.codalPublishedAt = P.pubAt ? new Date(P.pubAt).toISOString() : null;
     s.publishWhy = typeof opt.publish !== 'function' ? null : (P.pubWhy || P.beatWhy || null);
-    s.coverage = reader.coverage(); s.pace = pace.info(); s.journal = J.slice(-15).reverse();
+    // the window shows every letter; what is published says how many there are, not which (they are not in the published file)
+    s.coverage = reader.coverage(); s.symbols = s.coverage.read || s.symbols; s.listWhy = typeof opt.list === 'function' && !reader.listOn() ? listWhy : null; s.pace = pace.info(); s.tse = store.get('altis.tselook', null) || undefined; s.journal = J.slice(-15).reverse();
     if (now() < holdUntil) {
       s.holdUntil = new Date(holdUntil).toISOString();
       if (!s.next || Date.parse(s.next) < holdUntil) s.next = s.holdUntil;
@@ -217,22 +241,25 @@ function create(opt) {
   function cycle(force) {
     if (RUN) return RUN;
     const st = watch.state();
-    RUN = Promise.all([desk(), shares(), adopt(false)]).then(() => reader.cycle(st, !!force))
+    RUN = Promise.all([desk(), shares(), adopt(false)]).then(letters).then(() => reader.cycle(st, !!force))
       .catch((e) => { st.reach = 'no'; st.why = why(e); })
-      .then(() => { const l = J[J.length - 1]; st.off = st.reach === 'no' && l && !/^HTTP/.test(l.code) ? (st.off || 0) + 1 : 0; return st.off ? diagnose(l.code).then((w) => { st.why = w; }) : null; })
+      .then(() => { const l = J[J.length - 1]; st.off = st.reach === 'no' && l && l.net ? (st.off || 0) + 1 : 0; if (st.reach === 'no' && now() < holdUntil && pace.info().kind === 'captcha') st.why = CAPTCHA; return st.off ? diagnose(l.code).then((w) => { st.why = w; }) : null; })
       .then(() => {
         // work left over is read around the clock, a finished list keeps the old rhythm (10 minutes by day, hourly at night)
-        const left = reader.plan().length; st.next = now() + (st.reach === 'ok' && left ? watch.CFG.every : st.off ? (st.off <= 5 ? 3 : 10) * 6e4 : watch.nextDelay(st.reach !== 'no', now()));
+        const left = reader.plan().length; const w = waitFor(1);
+        // with work left the next cycle starts when the next request may go
+        st.next = now() + (st.reach === 'ok' && left ? Math.min(watch.CFG.every, Math.max(20e3, w ? w - now() + 500 : 0)) : st.off ? (st.off <= 5 ? 3 : 10) * 6e4 : watch.nextDelay(st.reach !== 'no', now()));
         st.log = (st.log || []).slice(-30); store.set(watch.KEY, st);
         return publish().catch((e) => log('codal publish: ' + why(e)));
       })
+      .then(() => tseLook().catch((e) => log('tsetmc look: ' + why(e))))
       .then(() => { store.flush(); if (pstore !== store) pstore.flush(); onChange(); log('codal cycle: ' + st.reach + ' ' + JSON.stringify(st.log.slice(-1)[0] || {}) + ' ' + JSON.stringify(pace.info())); return st; })
       .finally(() => { RUN = null; });
     return RUN;
   }
   function schedule(ms) {
     clearTimeout(T); if (stopped) return;
-    T = setTimeout(() => cycle(false).then((st) => schedule(Math.max(6e4, Math.max((st && st.next) || 0, holdUntil) - now()) || watch.CFG.every), () => schedule(watch.CFG.retry)), ms);
+    T = setTimeout(() => cycle(false).then((st) => schedule(Math.max(15e3, Math.max((st && st.next) || 0, holdUntil) - now()) || watch.CFG.every), () => schedule(watch.CFG.retry)), ms);
   }
   // one symbol the user opened: only what is missing is read, ahead of the queue; one symbol at a time
   let Q = Promise.resolve();
