@@ -4,10 +4,10 @@
  "have": 20261226,
  "devices": 0,
  "day": {
-  "date": 20261226,
-  "why": "arrived",
-  "arrived": true,
-  "at": "2026-12-26T20:23:04.934Z"
+  "date": 20261227,
+  "why": "brsapi",
+  "arrived": false,
+  "at": "2026-12-27T09:41:24.809Z"
  },
  "last": {
   "at": "2026-12-26T09:41:22.259Z",
