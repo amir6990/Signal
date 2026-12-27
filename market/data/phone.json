@@ -4,10 +4,10 @@
  "have": 20261227,
  "devices": 0,
  "day": {
-  "date": 20261227,
-  "why": "arrived",
-  "arrived": true,
-  "at": "2026-12-27T18:41:23.044Z"
+  "date": 20261228,
+  "why": "before-close",
+  "arrived": false,
+  "at": "2026-12-27T20:58:35.621Z"
  },
  "last": {
   "at": "2026-12-26T09:41:22.259Z",
