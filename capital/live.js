@@ -2,12 +2,16 @@
    دو راه، به این ترتیب:
    ۱. TSETMC مستقیم (cdn.tsetmc.com)؛ این سرور به هر سایتی اجازهٔ خواندن می‌دهد، ولی معمولاً فقط از اینترنت داخل ایران در دسترس است.
    ۲. فایل‌هایی که آلتیس روی همین سایت منتشر می‌کند (../market/data/all.json و ../hub/data/codal.json)؛ تاریخشان همیشه نشان داده می‌شود.
+   بخش ریسک فقط از فایل‌های منتشرشدهٔ آلتیس می‌آید (forecast.json و engine/symta.json و ستون v20 در all.json)؛
+   هیچ قیمتی از این دو فایل خوانده نمی‌شود و قیمت همیشه از TSETMC یا فایل قیمت می‌آید.
    آخرین دادهٔ درست با تاریخش روی همین دستگاه می‌ماند و هرگز به‌جای دادهٔ امروز نشان داده نمی‌شود.
    متن قوانین و مقررات هیچ‌وقت خودکار عوض نمی‌شود. */
 (function (root) {
   'use strict';
   const TSE = 'https://cdn.tsetmc.com/api/';
   const ALL = '../market/data/all.json', CODAL = '../hub/data/codal.json';
+  const FCF = '../market/data/forecast.json', TAF = '../market/data/engine/symta.json';
+  const OLD_DAYS = 7; // دادهٔ ریسکی که تاریخش بیش از ۷ روز پیش باشد «قدیمی» علامت می‌خورد
   const KEY = 'ci-live-v1';
 
   const http = (url, ms) => {
@@ -41,9 +45,9 @@
     if (IDXP && !force) return IDXP;
     IDXP = http(ALL, 15000).then(j => {
       const k = j.k || [], at = n => k.indexOf(n);
-      const I = { ins: at('ins'), s: at('s'), n: at('n'), p: at('p'), mcap: at('mcap'), mk: at('mk') };
+      const I = { ins: at('ins'), s: at('s'), n: at('n'), p: at('p'), mcap: at('mcap'), mk: at('mk'), v20: at('v20') };
       if (I.ins < 0 || I.s < 0 || I.p < 0) throw new Error('format');
-      const rows = (j.r || []).map(r => ({ ins: String(r[I.ins]), s: r[I.s], n: I.n >= 0 ? r[I.n] : '', p: r[I.p], mcap: I.mcap >= 0 ? r[I.mcap] : null, mk: I.mk >= 0 ? r[I.mk] : '' }));
+      const rows = (j.r || []).map(r => ({ ins: String(r[I.ins]), s: r[I.s], n: I.n >= 0 ? r[I.n] : '', p: r[I.p], mcap: I.mcap >= 0 ? r[I.mcap] : null, mk: I.mk >= 0 ? r[I.mk] : '', v20: I.v20 >= 0 ? r[I.v20] : null }));
       const a = j.asOf || {};
       IDX = { rows, by: Object.fromEntries(rows.map(r => [r.s, r])), date: a.date || j.date, jdate: a.jdate || jOf(a.date || j.date), time: a.time || j.time || '', src: a.src || 'TSETMC', builtAt: j.builtAt || '' };
       const st = store.get(); st.idx = { rows: rows.map(r => [r.ins, r.s, r.n]), jdate: IDX.jdate, savedAt: Date.now() }; store.set(st);
@@ -111,6 +115,39 @@
   }
   const isCI = t => /افزایش\s*سرمایه/.test(t || '');
 
+
+  /* ---------- ریسک سهم در مهلت حق تقدم، از فایل‌های منتشرشدهٔ آلتیس ---------- */
+  const ageOld = d => { const x = d instanceof Date ? d : ymd(d); return !x || (Date.now() - x.getTime()) / 864e5 > OLD_DAYS; };
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  let FCJ = null, TAJ = null;
+  const getFC = () => FCJ ? Promise.resolve(FCJ) : http(FCF, 25000).then(j => { if (!j || !Array.isArray(j.fc)) throw new Error('format'); FCJ = j; return j; });
+  const getTA = () => TAJ ? Promise.resolve(TAJ) : http(TAF, 25000).then(j => { const st = j && j.stores && j.stores['hub.symta.v1']; if (!st || !st.by) throw new Error('format'); TAJ = st; return st; });
+  function risk(sym) {
+    return Promise.allSettled([getFC(), getTA()]).then(([fc, ta]) => {
+      const o = { diag: {} };
+      if (ta.status === 'fulfilled') {
+        const st = ta.value, m = st.meta || {}, x = st.by[sym];
+        o.diag.ta = 'موفق، جلسهٔ ' + jOf(m.lastSession);
+        if (x && x.ok !== false && isNum(x.atrp) && x.atrp > 0) o.atr = { v: x.atrp, d: x.d, jd: jOf(x.d), old: ageOld(x.d) };
+        else o.atrMiss = true;
+      } else o.diag.ta = 'ناموفق (' + why(ta.reason) + ')';
+      if (fc.status === 'fulfilled') {
+        const j = fc.value, desk = (j.src && j.src.desk) || {};
+        o.diag.fc = 'موفق، ' + (desk.dataThrough ? 'دادهٔ تا ' + desk.dataThrough : 'فایل ' + (j.builtAt ? g2j(new Date(j.builtAt)) : ''));
+        const r = j.fc.find(x => x.key === 's:' + sym && x.h === 20 && isNum(x.dd) && isNum(x.s));
+        const cell = (j.cells || []).find(c => c.fam === 'stock' && c.h === 20 && c.t === 'T6');
+        if (r) o.dd = { p: r.dd, base: isNum(r.dd0) ? r.dd0 : null, thr: 1.5 * r.s, h: 20, d: r.d, jd: jOf(r.d), old: ageOld(r.d), st: cell ? cell.st : '' };
+        else o.ddMiss = true;
+        const q = j.queue || {}, sq = Array.isArray(q.sq) ? q.sq : null;
+        if (sq) {
+          const hit = sq.find(x => x.sym === sym), at = desk.asOf ? new Date(desk.asOf + 'T12:00:00') : null;
+          o.sq = { in: !!hit, prob: hit ? hit.prob : null, prob1: hit ? hit.prob1 : null, h: hit ? hit.horizon || 5 : 5, jd: desk.dataThrough || (at ? g2j(at) : ''), old: ageOld(at) };
+        }
+      } else o.diag.fc = 'ناموفق (' + why(fc.reason) + ')';
+      return o;
+    });
+  }
+
   /* ---------- همهٔ داده‌های یک نماد ---------- */
   async function symbol(sym) {
     sym = String(sym || '').trim();
@@ -122,6 +159,7 @@
     if (!row) { res.error = idx ? 'این نماد نه در فهرست سهام پیدا شد، نه در جست‌وجوی TSETMC.' : 'فهرست نمادها خوانده نشد، نسخهٔ ذخیره‌شده‌ای نیست و TSETMC هم جواب نداد.'; return finish(res); }
     res.name = row.n || ''; res.ins = row.ins;
 
+    const riskP = risk(sym).catch(() => ({ diag: { fc: 'ناموفق', ta: 'ناموفق' } }));
     const live = await tse(row.ins).catch(e => ({ ok: {}, err: { cp: why(e) } }));
     const liveOk = Object.keys(live.ok).length;
     res.diag.tse = liveOk === 4 ? 'موفق' : liveOk ? 'بخشی موفق (' + liveOk.toLocaleString('fa-IR') + ' از ۴)' : 'ناموفق (' + (live.err.cp || 'نامعلوم') + ')';
@@ -143,6 +181,9 @@
       } else res.diag.codal = 'این نماد در فایل کدال آلتیس نیست';
       res.codalAt = c.at ? g2j(c.at) : '';
     } catch (e) { res.diag.codal = 'ناموفق (' + why(e) + ')'; }
+    res.risk = await riskP;
+    res.diag.risk = 'پیش‌بینی ' + res.risk.diag.fc + '؛ نوسان ' + res.risk.diag.ta;
+    if (idx && row.v20 > 0) res.risk.liq = { v: row.v20, jd: idx.jdate, old: ageOld(idx.date) };
     const seen = new Set(); res.letters = L.filter(x => { const k = x.title.replace(/\s+/g, ' ') + x.t; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
     return finish(res);
   }
@@ -150,18 +191,18 @@
   /* آخرین نتیجهٔ درست ذخیره می‌شود؛ اگر هیچ منبعی جواب نداد، نسخهٔ ذخیره‌شده با برچسب «قدیمی» برمی‌گردد */
   function finish(res) {
     const st = store.get(); st.sym = res.sym; st.last = st.last || {};
-    if (res.price) { st.last[res.sym] = { name: res.name, price: res.price, shares: res.shares || null, avg: res.avg || null, letters: res.letters || [], savedAt: res.at.getTime() }; }
-    else if (st.last[res.sym]) { const o = st.last[res.sym]; res.saved = { at: stamp(new Date(o.savedAt)), price: o.price, shares: o.shares, avg: o.avg, letters: o.letters, name: o.name }; }
+    if (res.price) { st.last[res.sym] = { name: res.name, price: res.price, shares: res.shares || null, avg: res.avg || null, letters: res.letters || [], risk: res.risk || null, savedAt: res.at.getTime() }; }
+    else if (st.last[res.sym]) { const o = st.last[res.sym]; res.saved = { at: stamp(new Date(o.savedAt)), price: o.price, shares: o.shares, avg: o.avg, letters: o.letters, risk: o.risk || null, name: o.name }; }
     store.set(st);
     res.diagLine = diagLine(res);
     return res;
   }
   function diagLine(res) {
     const d = res.diag;
-    return 'آزمون داده ' + stamp(res.at) + ' | نماد ' + res.sym + ' | TSETMC مستقیم: ' + (d.tse || 'اجرا نشد') + ' | فایل قیمت آلتیس: ' + (d.file || 'اجرا نشد') + ' | فایل کدال آلتیس: ' + (d.codal || 'اجرا نشد') + ' | نسخهٔ اپ ' + (root.CI_VERSION || '');
+    return 'آزمون داده ' + stamp(res.at) + ' | نماد ' + res.sym + ' | TSETMC مستقیم: ' + (d.tse || 'اجرا نشد') + ' | فایل قیمت آلتیس: ' + (d.file || 'اجرا نشد') + ' | فایل کدال آلتیس: ' + (d.codal || 'اجرا نشد') + ' | فایل‌های ریسک آلتیس: ' + (d.risk || 'اجرا نشد') + ' | نسخهٔ اپ ' + (root.CI_VERSION || '');
   }
 
-  const api = { index, savedNames, symbol, tse, codal, store, KEY, ALL, CODAL, TSE };
+  const api = { index, savedNames, symbol, tse, codal, risk, store, KEY, ALL, CODAL, TSE, FCF, TAF, OLD_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CILIVE = api;
 })(typeof window !== 'undefined' ? window : this);

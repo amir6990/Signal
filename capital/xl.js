@@ -112,7 +112,28 @@
     return { ws, at };
   }
 
-  /* کل کتاب: مقایسه، اثرها، جزئیات روش‌ها، مراحل، ماشین‌حساب، منابع */
+  /* ریسک نمادی که در ماشین‌حساب خوانده شد؛ فقط وقتی داده‌ای هست. هر عدد با تاریخ و منبع خودش */
+  function riskSheet(wb, ctx) {
+    const L = ctx.live; if (!L) return;
+    const k = L.risk || (L.saved && L.saved.risk); if (!k) return;
+    const saved = !L.risk, P = n => Math.round(n * 1000) / 10, S = ctx.S.c, K = ctx.K;
+    const st = x => (saved || (x && x.old)) ? 'قدیمی' : '';
+    const rows = [];
+    if (k.atr) rows.push(['نوسان روزانهٔ معمول سهم (٪)', P(k.atr.v), 'یک جلسه', k.atr.jd, 'ATR ۱۴ جلسه ÷ قیمت پایانی؛ فایل تحلیل آلتیس از دادهٔ TSETMC', st(k.atr)]);
+    if (k.atr && S.r > 0) {
+      const o = K.rights({ N: S.N, P: S.P, r: S.r / 100, S: S.S, b: S.b / 100, n: S.n }), lv = K.rightsLev(o.adj, S.S);
+      if (lv) rows.push(['نوسان روزانهٔ معمول حق تقدم، تقریبی (٪)', P(k.atr.v * lv), 'یک جلسه', k.atr.jd, 'نوسان سهم × اهرم حق تقدم ' + (Math.round(lv * 100) / 100) + ' (قیمت تئوریک ' + Math.round(o.adj) + ' و قیمت پذیره‌نویسی ' + S.S + ' ریال از ماشین‌حساب)', st(k.atr)]);
+    }
+    if (k.dd) rows.push(['احتمال افت دست‌کم ' + Math.round(k.dd.thr * 100) + '٪ (٪)', P(k.dd.p), '۲۰ جلسه', k.dd.jd, 'مدل پیش‌بینی آلتیس (forecast.json)؛ نرخ پایه از سابقه ' + (k.dd.base != null ? P(k.dd.base) + '٪' : 'نامعلوم') + '؛ وضعیت مدل: ' + ({ approved: 'تأییدشده در آزمون روبه‌جلوی آلتیس', trial: 'در حال آزمون', rejected: 'ردشده', none: 'بدون مدل' }[k.dd.st] || k.dd.st || 'نامعلوم'), st(k.dd)]);
+    if (k.sq) rows.push(['احتمال صف فروش (٪)', k.sq.in ? P(k.sq.prob) : 'در فهرست هشدار نیست (صفر نیست)', k.sq.h + ' جلسه', k.sq.jd, 'فهرست هشدار صف فروش آلتیس (forecast.json)' + (k.sq.in && k.sq.prob1 != null ? '؛ جلسهٔ بعد ' + P(k.sq.prob1) + '٪' : ''), st(k.sq)]);
+    if (k.liq) rows.push(['میانگین ارزش معاملات روزانه (میلیارد ریال)', Math.round(k.liq.v / 1e9), '۲۰ جلسهٔ گذشته', k.liq.jd, 'فایل قیمت آلتیس (all.json، ستون v20)', st(k.liq)]);
+    if (!rows.length) return;
+    const ws = table(wb, 'ریسک ' + String(L.sym || '').slice(0, 20), ['شاخص', 'مقدار', 'بازه', 'تاریخ داده', 'منبع و توضیح', 'وضعیت'], rows, [40, 16, 16, 14, 80, 10]);
+    ws.addRow([]);
+    ws.addRow(['مهلت حق تقدم در شرکت‌های ثبت‌شده نزد سازمان ۳۰ روز است و یک‌بار تا ۱۵ روز تمدید می‌شود (ق.ت.م. م۱۸). هر عدد فقط بازهٔ ستون «بازه» را می‌سنجد؛ پیش‌بینی قطعی یا توصیهٔ خرید و فروش نیست.']).alignment = RTL;
+  }
+
+  /* کل کتاب: مقایسه، اثرها، جزئیات روش‌ها، مراحل، ماشین‌حساب، ریسک نماد، منابع */
   function build(X, ctx) {
     const { C, F, S } = ctx;
     const type = C.TYPES.find(t => t.id === S.type) || C.TYPES[0];
@@ -145,6 +166,7 @@
       [36, 70, 30, 22, 12, 30]);
 
     calcSheet(wb, ctx);
+    riskSheet(wb, ctx);
 
     const ws = wb.addWorksheet('منابع', { views: [{ rightToLeft: true }] });
     ws.getColumn(1).width = 60; ws.getColumn(2).width = 50; ws.getColumn(3).width = 70;
