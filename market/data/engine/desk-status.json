@@ -1,9 +1,9 @@
 {
  "version": 1,
- "at": "2026-12-27T03:22:44.346Z",
+ "at": "2026-12-27T03:52:21.382Z",
  "ok": false,
  "deskAsOf": "2026-12-26",
- "run": "https://github.com/amir6990/Signal/actions/runs/52049409901",
+ "run": "https://github.com/amir6990/Signal/actions/runs/52052512507",
  "checks": [
   {
    "ok": false,
@@ -15,7 +15,7 @@
  "brs": {
   "ok": true,
   "code": "open",
-  "at": "2026-12-27T03:17:37.074Z"
+  "at": "2026-12-27T03:47:38.539Z"
  },
  "code": "no-overview",
  "why": "TSETMC did not report its latest session date: fetch failed",
