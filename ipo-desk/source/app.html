@@ -117,7 +117,7 @@ loadLive();
  * Userscripts app on iPhone carries the request (bridge/ipo-desk-bridge.user.js). Without either, only pub updates. */
 var LVK='ipo.live.v2',LV=ls(LVK)||{};LV.src=LV.src||{};LV.rows=LV.rows||{};LV.cands=LV.cands||[];
 function lvSave(){ls(LVK,LV)}
-var SRCS=[['pub','داده منتشرشده در مخزن Signal (Altis)'],['tse','TSETMC'],['codal','کدال'],['tseipo','ipo.tse.ir'],['ifb','listing.ifb.ir']];
+var SRCS=[['pub','داده منتشرشده در مخزن Signal (Altis)'],['tse','TSETMC'],['codal','کدال'],['tseipo','ipo.tse.ir'],['ifb','listing.ifb.ir'],['mkt','حال بازار و صنایع (Altis)']];
 var STL={ok:['خوانده شد','g'],part:['بخشی خوانده شد','a'],cors:['در دسترس، ولی خواندن از صفحه ممنوع','c'],down:['در دسترس نیست','c'],bad:['پاسخ نامعتبر','c'],off:['اینجا اجرا نمی‌شود','']};
 function stSet(k,o){LV.src[k]=Object.assign({},LV.src[k]||{},o,{tried:Date.now()});if(o.st==='ok'||o.st==='part')LV.src[k].good=Date.now();lvSave();paintSt()}
 var BR=null;   // the Userscripts bridge, when installed
@@ -150,6 +150,76 @@ function runPub(){if(!/^https?:/.test(location.protocol)){stSet('pub',{st:'off',
   return xget('../hub/data/codal.json','json').then(function(c){var st=c&&c.stores&&c.stores['hub.codal.v1'];PUBC=st||null},function(){})}).then(function(){
   stSet('pub',{st:n?'ok':'part',n:n,msg:fa(n)+' نماد با قیمت'+(asOf?'، دیده‌بان تا '+fa(asOf):'')+(PUBC?'؛ کدال منتشرشده برای '+fa(IPOSYMS().filter(function(s){return PUBC.data&&PUBC.data[s]}).length)+' نماد':'')})},
   function(e){var m=String(e&&e.message||e);stSet('pub',/^HTTP|JSON|shape/.test(m)?{st:'bad',msg:'خوانده نشد: '+m}:{st:'down',msg:'به اینترنت وصل نیست یا مخزن پاسخ نداد؛ آخرین داده سالم سر جایش است.'})})}
+/* --- mkt: market mood and same-size peers, from files Altis publishes under market/data (same address as this page, so it works on iPhone too).
+ *  engine/index-risk.json  chance of a fall in the TSETMC total index (only rows that passed Altis's walk-forward test are shown)
+ *  dash.json               index changes over a week, a month and three months (its sectors and breadth pool both exchanges, so they are not used)
+ *  all.json                every share with industry, exchange and market value: per-exchange breadth, industry figures and same-size peers
+ *  dash.json and all.json are used only when they say they were built from TSETMC; a day built from BrsApi is not shown (its terms bar passing its data on).
+ *  No price is taken from these files: day prices stay with the app's own reading. --- */
+var MKT={ir:null,dash:null,all:null,brs:false,A:null};
+var MKX={'بورس':'TSE','فرابورس':'IFB','بازار پایه':'BASE'};
+function mktAge(n){n=String(n||'');if(!/^\d{8}$/.test(n))return null;return Math.floor((Date.now()-Date.UTC(+n.slice(0,4),+n.slice(4,6)-1,+n.slice(6,8)))/864e5)}
+function mktWhen(n){var a=mktAge(n);return fa(g2j(n))+(a!=null&&a>4?' <span class="pill c">قدیمی، '+fa(a)+' روز پیش</span>':'')}
+function mktWhenX(n){var a=mktAge(n);return g2j(n)+(a!=null&&a>4?' (قدیمی، '+a+' روز پیش)':'')}
+function runMkt(){if(!/^https?:/.test(location.protocol)){stSet('mkt',{st:'off',msg:'در نسخه تک‌فایلی روی رایانه، فایل‌های مخزن در کنار اپ نیستند.'});return Promise.resolve()}
+ var got=[],bad=[],B='../market/data/';
+ var one=function(k,u,ok){return xget(B+u,'json').then(function(j){if(!ok(j))throw new Error('shape');MKT[k]=j;got.push(k)},function(e){bad.push(k+': '+String(e&&e.message||e))})};
+ return Promise.all([one('ir','engine/index-risk.json',function(j){return j&&Array.isArray(j.cells)}),one('dash','dash.json',function(j){return j&&j.asOf&&Array.isArray(j.idx)}),
+   one('all','all.json',function(j){return j&&j.asOf&&Array.isArray(j.k)&&Array.isArray(j.r)})]).then(function(){
+  MKT.brs=false;['dash','all'].forEach(function(k){if(MKT[k]&&!/^TSETMC$/i.test(MKT[k].asOf.src||'')){MKT[k]=null;MKT.brs=true;got=got.filter(function(x){return x!==k})}});
+  MKT.A=null;if(MKT.all){var K=MKT.all.k,ix=function(n){return K.indexOf(n)},I={s:ix('s'),ind:ix('ind'),mk:ix('mk'),mcap:ix('mcap'),c:ix('c'),m1:ix('m1'),a20:ix('a20'),td:ix('td'),v20:ix('v20')};
+   MKT.A=MKT.all.r.map(function(r){return {s:nz(r[I.s]),ind:r[I.ind]||'',ex:MKX[r[I.mk]]||'',mcap:isF(r[I.mcap])?r[I.mcap]/1e9:null,c:r[I.c],m1:r[I.m1],a20:r[I.a20],td:I.td>=0?r[I.td]:1,v20:isF(r[I.v20])?r[I.v20]/1e9:null}})}
+  var okC=MKT.ir?MKT.ir.cells.filter(function(c){return c.ok}).length:0;
+  stSet('mkt',{st:got.length===3?'ok':got.length?'part':(bad.length&&/HTTP|JSON|shape/.test(bad.join(' '))?'bad':'down'),
+   msg:(MKT.ir?'احتمال افت شاخص تا '+fa(g2j(MKT.ir.asOf))+' ('+fa(okC)+' برآورد آزمون‌شده)':'احتمال افت شاخص خوانده نشد')+'؛ '+
+    (MKT.all?fa(MKT.A.length)+' سهم با صنعت و ارزش بازار تا '+fa(MKT.all.asOf.jdate||g2j(MKT.all.asOf.date)):'فهرست سهم‌ها خوانده نشد')+
+    (MKT.brs?'؛ داده روز بازار این بار از BrsApi ساخته شده و طبق شرایط آن اینجا نشان داده نمی‌شود':'')})},
+  function(){stSet('mkt',{st:'down',msg:'به اینترنت وصل نیست یا مخزن پاسخ نداد؛ آخرین داده سالم سر جایش است.'})})}
+function mktRisk(){var J=MKT.ir;if(!J)return null;return {at:J.asOf,ok:J.cells.filter(function(c){return c.ok&&isF(c.p)&&isF(c.base)}).sort(function(a,b){return a.x-b.x||a.h-b.h}),all:J.cells.length}}
+function riskTxt(c){return 'افت '+fa(Math.round(c.x*100))+'٪ یا بیشتر شاخص کل تا '+fa(c.h)+' جلسه آینده'}
+function mktEx(ex){if(!MKT.A)return null;var R=MKT.A.filter(function(r){return r.ex===ex}),T=R.filter(function(r){return r.td&&isF(r.c)}),a=R.map(function(r){return r.a20}).filter(isF);
+ return {n:R.length,tr:T.length,up:T.filter(function(r){return r.c>0}).length,dn:T.filter(function(r){return r.c<0}).length,a20:a.length?a.filter(function(v){return v===1}).length/a.length:null,mcap:sum(R.map(function(r){return r.mcap}))}}
+function mktInd(ex,ind){if(!MKT.A||!ind)return null;var R=MKT.A.filter(function(r){return r.ex===ex&&r.ind===ind});if(!R.length)return null;
+ return {n:R.length,c:med(R.filter(function(r){return r.td}).map(function(r){return r.c})),m1:med(R.map(function(r){return r.m1})),mcap:sum(R.map(function(r){return r.mcap})),mmed:med(R.map(function(r){return r.mcap}))}}
+function mktInds(ex){if(!MKT.A)return [];var g={};MKT.A.forEach(function(r){if(r.ex===ex&&r.ind)(g[r.ind]=g[r.ind]||1)});return Object.keys(g).map(function(k){var x=mktInd(ex,k);x.ind=k;return x}).sort(function(a,b){return (b.mcap||0)-(a.mcap||0)})}
+// same industry, same exchange, market value closest to the size asked for (billion rials)
+function sizePeers(ex,ind,size,n,skip){if(!MKT.A||!ind||!isF(size)||size<=0)return [];skip=skip||[];
+ return MKT.A.filter(function(r){return r.ex===ex&&r.ind===ind&&isF(r.mcap)&&r.mcap>0&&skip.indexOf(r.s)<0}).map(function(r){return Object.assign({d:Math.abs(Math.log(r.mcap/size))},r)}).sort(function(a,b){return a.d-b.d}).slice(0,n||5)}
+function idxLine(){var D2=MKT.dash;if(!D2)return '';var t=D2.idx.find(function(i){return i.name==='شاخص کل'}),f2=D2.idx.find(function(i){return i.name==='شاخص کل فرابورس'}),sg=function(x){return isF(x)?'<span class="'+(x>=0?'good':'crit')+'">'+(x>=0?'+':'')+pc(x)+'</span>':'—'};
+ return '<p>'+(t?'شاخص کل: امروز '+sg(t.chgP)+'، یک هفته '+sg(t.w1)+'، یک ماه '+sg(t.m1)+'، سه ماه '+sg(t.m3):'')+(f2?'؛ شاخص کل فرابورس امروز '+sg(f2.chgP):'')+' <span class="muted" style="font-size:12px">(TSETMC در داده Altis، '+mktWhen(D2.asOf.date)+')</span></p>'}
+function mktPanel(ex){var R=mktRisk(),h='<div class="panel" id="mktp"><h2>حال بازار برای عرضه</h2>';
+ if(!MKT.ir&&!MKT.dash&&!MKT.all){var s=LV.src.mkt;return h+'<p class="muted">'+(s?esc(s.msg||'خوانده نشد'):'هنوز خوانده نشده؛ با باز شدن اپ از مخزن Signal خوانده می‌شود.')+'</p></div>'}
+ if(R){if(R.ok.length)h+='<ul>'+R.ok.map(function(c){return '<li>احتمال '+riskTxt(c)+': <b class="num">'+pc(c.p)+'</b> <span class="muted">(نرخ معمول '+pc(c.base)+')</span> '+(c.p>c.base?'<span class="pill c">بالاتر از معمول</span>':'<span class="pill g">پایین‌تر از معمول</span>')+'</li>'}).join('')+'</ul>';
+  else h+='<p>هیچ برآوردی از احتمال افت شاخص آزمون خود را نگذرانده است، پس عددی نشان داده نمی‌شود.</p>';
+  h+='<p class="muted" style="font-size:12px">برآورد Altis از تاریخچه شاخص کل TSETMC، تا '+mktWhen(R.at)+'. فقط برآوردهایی آمده که در آزمون روی سال‌های گذشته از نرخ معمول دقیق‌تر بوده‌اند ('+fa(R.ok.length)+' از '+fa(R.all)+'). این یک احتمال است، نه توصیه یا تضمین'+(ex==='IFB'?'؛ برای شاخص فرابورس برآورد جداگانه‌ای منتشر نمی‌شود':'')+'.</p>'}
+ h+=idxLine();
+ var exs=ex?[ex]:['TSE','IFB'];if(MKT.all)h+=exs.map(function(x){var b=mktEx(x);return b&&b.tr?'<p>'+EXN[x]+': از '+fa(b.tr)+' سهم معامله‌شده، '+fa(b.up)+' مثبت و '+fa(b.dn)+' منفی'+(isF(b.a20)?'؛ '+pc(b.a20,0)+' بالاتر از میانگین ۲۰ جلسه':'')+' <span class="muted" style="font-size:12px">(TSETMC در داده Altis، '+mktWhen(MKT.all.asOf.date)+')</span></p>':''}).join('');
+ if(MKT.brs)h+='<p class="muted" style="font-size:12px">داده روز بازار این بار از BrsApi ساخته شده و طبق شرایط آن اینجا نشان داده نمی‌شود.</p>';
+ return h+'</div>'}
+function indMktLine(ex,ind){var x=mktInd(ex,ind);if(!x)return '';return '<p class="muted" style="font-size:12px;margin:6px 0">«'+esc(ind)+'» در '+EXN[ex]+': '+fa(x.n)+' سهم، میانه تغییر امروز '+pc(x.c)+'، میانه یک ماه '+pc(x.m1)+'، ارزش بازار کل '+H(x.mcap/1e4)+' (TSETMC در داده Altis، '+mktWhen(MKT.all.asOf.date)+')</p>'}
+function peersPanel(ex,size,lab){var ind=A.ind;if(!MKT.A)return '';var h='<div class="panel"><h2>شرکت‌های هم‌اندازه در همان صنعت ('+EXN[ex]+')</h2>';
+ if(!ind)return h+'<p class="muted">صنعت را در بخش ۲ انتخاب کنید.</p></div>';if(!isF(size)||size<=0)return h+'<p class="muted">برای پیدا کردن شرکت‌های هم‌اندازه، ارزش لازم است: داده‌های بخش ۱ و یک ضریب، یا «ارزش مدنظر سهامدار» را وارد کنید.</p></div>';
+ var P=sizePeers(ex,ind,size,5),Ar=REP&&REP.all||{};if(!P.length)return h+'<p class="muted">در '+EXN[ex]+' سهمی از صنعت «'+esc(ind)+'» با ارزش بازار در داده نیست.</p></div>';
+ return h+'<p class="muted" style="font-size:12px">نزدیک‌ترین ارزش بازار به '+f(size)+' میلیارد ریال ('+lab+')، فقط از '+EXN[ex]+(ex==='IFB'?'؛ بازار پایه کنار گذاشته شد':'')+'. ارزش بازار از TSETMC در داده Altis، '+mktWhen(MKT.all.asOf.date)+'.</p>'+
+  '<div class="tw"><table><thead><tr><th>نماد</th><th>ارزش بازار</th><th>نسبت به ارزش شما</th><th>P/E (تا '+repAsOf()+')</th><th>میانگین ارزش معاملات ۲۰ جلسه</th></tr></thead><tbody>'+P.map(function(p){var pe=Ar[p.s]&&isF(Ar[p.s][0])?Ar[p.s][0]:null;return '<tr><td>'+esc(p.s)+'</td><td class="n">'+H(p.mcap/1e4,2)+'</td><td class="n">'+f(p.mcap/size,2)+'×</td><td class="n">'+f(pe,1)+'</td><td class="n">'+(isF(p.v20)?f(p.v20)+' م‌ریال':'—')+'</td></tr>'}).join('')+'</tbody></table></div>'+
+  '<div class="row" style="margin-top:6px"><button class="btn s" id="sizep">افزودن این‌ها به مشابه‌ها</button></div></div>'}
+function addSizePeers(){var ex=advEx(),o=advCalc(),size=isF(num(A.tgt))&&num(A.tgt)>0?num(A.tgt):o.V,have=A.peers.map(function(p){return nz(p.s)}).filter(Boolean),P=sizePeers(ex,A.ind,size,5,have),Ar=REP&&REP.all||{},n=0;
+ P.forEach(function(p){var slot=A.peers.find(function(q){return !String(q.s||'').trim()});if(!slot){slot={s:'',ex:'',pe:'',ps:'',pb:''};A.peers.push(slot)}slot.s=p.s;slot.ex=ex;var y=Ar[p.s];if(y&&isF(y[0]))slot.pe=String(y[0]);n++});
+ ls('ipo.adv.v1',A);render(true);toast(n?fa(n)+' شرکت هم‌اندازه از '+EXN[ex]+' اضافه شد؛ P/E از دیده‌بان TSETMC در داده Altis تا '+repAsOf()+'.':'شرکت تازه‌ای برای افزودن نماند.')}
+function xlMkt(){var o=[],R=mktRisk(),SRC='Altis (TSETMC)';
+ if(R){R.ok.forEach(function(c){o.push(['احتمال '+riskTxt(c),{v:c.p,f:'0.0%'},{v:c.base,f:'0.0%'},'engine/index-risk.json، '+SRC,mktWhenX(R.at)])});
+  if(!R.ok.length)o.push(['احتمال افت شاخص','هیچ برآوردی آزمون خود را نگذرانده است','','engine/index-risk.json، '+SRC,mktWhenX(R.at)]);
+  o.push(['یادداشت','فقط برآوردهای آزمون‌شده (بهتر از نرخ معمول در آزمون روی سال‌های گذشته)؛ احتمال است، نه توصیه یا تضمین','','','']);}
+ var D2=MKT.dash;if(D2){var t=D2.idx.find(function(i){return i.name==='شاخص کل'}),f2=D2.idx.find(function(i){return i.name==='شاخص کل فرابورس'}),P=function(v){return isF(v)?{v:v,f:'0.0%'}:null};
+  if(t)[['امروز','chgP'],['یک هفته','w1'],['یک ماه','m1'],['سه ماه','m3']].forEach(function(z){o.push(['تغییر شاخص کل، '+z[0],P(t[z[1]]),'','dash.json، '+SRC,mktWhenX(D2.asOf.date)])});
+  if(f2)o.push(['تغییر شاخص کل فرابورس، امروز',P(f2.chgP),'','dash.json، '+SRC,mktWhenX(D2.asOf.date)])}
+ if(MKT.all)['TSE','IFB'].forEach(function(x){var b=mktEx(x);if(!b)return;var w=mktWhenX(MKT.all.asOf.date);o.push([EXN[x]+': سهم معامله‌شده',b.tr,'','all.json، '+SRC,w],[EXN[x]+': مثبت / منفی',b.up+' / '+b.dn,'','all.json، '+SRC,w],[EXN[x]+': بالاتر از میانگین ۲۰ جلسه',isF(b.a20)?{v:b.a20,f:'0%'}:null,'','all.json، '+SRC,w])});
+ if(MKT.brs)o.push(['داده روز بازار','این بار از BrsApi ساخته شده و طبق شرایط آن در این خروجی نیامده است','','','']);
+ if(!o.length)return [];
+ var sh=[['حال بازار',['شرح','مقدار','نرخ معمول','منبع','تاریخ'],o,[]]];
+ if(MKT.all)['TSE','IFB'].forEach(function(x){sh.push(['صنایع '+EXN[x],['صنعت','تعداد سهم','میانه تغییر امروز','میانه تغییر یک ماه','ارزش بازار کل (همت)','میانه ارزش بازار (همت)','منبع','تاریخ'],
+  mktInds(x).map(function(r){return [r.ind,r.n,isF(r.c)?{v:r.c,f:'0.0%'}:null,isF(r.m1)?{v:r.m1,f:'0.0%'}:null,isF(r.mcap)?{v:r.mcap/1e4,f:'#,##0.0'}:null,isF(r.mmed)?{v:r.mmed/1e4,f:'#,##0.00'}:null,'all.json، '+SRC,mktWhenX(MKT.all.asOf.date)]}),[]])});
+ return sh}
 /* --- TSETMC, symbol by symbol --- */
 var CDN='https://cdn.tsetmc.com/api';
 function nz(s){return String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s]/g,'')}
@@ -202,7 +272,7 @@ function discover(k,url,ex){var host=new URL(url).origin,out=[],log={tables:0,ap
 var RUN=false;
 function runAll(force){if(RUN)return Promise.resolve();RUN=true;paintSt();
  var direct=force||inAltis()||BR||!LV.src.tse||Date.now()-(LV.src.tse.tried||0)>3*36e5;
- var ch=runPub();if(direct)ch=ch.then(runTse).then(function(){return discover('tseipo','https://ipo.tse.ir/dossier','TSE')}).then(function(){return discover('ifb','https://listing.ifb.ir/','IFB')}).then(function(){return (force||inAltis()||BR)?runCodal():0});
+ var ch=Promise.all([runPub(),runMkt()]);if(direct)ch=ch.then(runTse).then(function(){return discover('tseipo','https://ipo.tse.ir/dossier','TSE')}).then(function(){return discover('ifb','https://listing.ifb.ir/','IFB')}).then(function(){return (force||inAltis()||BR)?runCodal():0});
  return ch.then(function(){RUN=false;paintSt();if(cur!=='adv')render(true)},function(){RUN=false;paintSt()})}
 var autoT=null;function autoRun(){clearTimeout(autoT);autoT=setTimeout(function(){runAll(false)},700)}
 function stPill(k){var s=LV.src[k];if(!s)return '<span class="pill">هنوز امتحان نشده</span>';var x=STL[s.st]||['—',''];return '<span class="pill '+x[1]+'">'+x[0]+'</span>'}
@@ -342,7 +412,7 @@ var IND=[
  ['chg','تغییر ارزش بازار از روز عرضه',function(x){return pc(x,0)},'افزایش سرمایه و سود نقدی لحاظ نشده']];
 function methMix(R){var c={BB:0,HYB:0,na:0};R.forEach(function(r){c[r.m||'na']++});return [['BB','ثبت سفارش'],['HYB','ترکیبی'],['na','نامشخص']].filter(function(x){return c[x[0]]}).map(function(x){return x[1]+' '+fa(c[x[0]])}).join(' · ')||'—'}
 function vDash(){if(EXM==='CMP')return vCmp();var R=filt(rows());var by=function(k){return R.map(function(r){return r[k]})};
- var h='<h1>داشبورد عرضه‌های اولیه: '+EXN[EXM]+'</h1><p class="sub">همه آمار این صفحه فقط از عرضه‌های '+EXN[EXM]+' است. برای کنار هم دیدن دو بازار، «مقایسه دو بازار» را بزنید.</p>'+fbar(false)+srcNote()+
+ var h='<h1>داشبورد عرضه‌های اولیه: '+EXN[EXM]+'</h1><p class="sub">همه آمار این صفحه فقط از عرضه‌های '+EXN[EXM]+' است. برای کنار هم دیدن دو بازار، «مقایسه دو بازار» را بزنید.</p>'+fbar(false)+srcNote()+mktPanel(EXM)+
  '<div class="grid g4">'+
  kpi('تعداد عرضه',fa(R.length),methMix(R))+
  kpi('جمع ارزش عرضه‌شده',H(sum(by('ov'))),'سطرهای قابل محاسبه: '+fa(by('ov').filter(isF).length))+
@@ -360,7 +430,7 @@ function vDash(){if(EXM==='CMP')return vCmp();var R=filt(rows());var by=function
  return h}
 function vCmp(){var R=filt(rows(),null),T=R.filter(function(r){return r.ex==='TSE'}),I=R.filter(function(r){return r.ex==='IFB'});
  var g=function(A0,k){return A0.map(function(r){return r[k]})},cnt=function(a){return fa(a.filter(isF).length)};
- var h='<h1>مقایسه عرضه‌های بورس تهران و فرابورس</h1><p class="sub">هر بازار جدا محاسبه شده است؛ هیچ ستونی دو بازار را با هم میانگین نمی‌گیرد. قواعد متفاوت دو بازار در زبانه «بورس و فرابورس: تفاوت‌ها» آمده است.</p>'+fbar(false)+srcNote()+
+ var h='<h1>مقایسه عرضه‌های بورس تهران و فرابورس</h1><p class="sub">هر بازار جدا محاسبه شده است؛ هیچ ستونی دو بازار را با هم میانگین نمی‌گیرد. قواعد متفاوت دو بازار در زبانه «بورس و فرابورس: تفاوت‌ها» آمده است.</p>'+fbar(false)+srcNote()+mktPanel(null)+
  '<div class="grid g2"><div class="panel"><h2>بورس تهران</h2><div class="grid g2">'+kpi('تعداد عرضه',fa(T.length),methMix(T))+kpi('میانه درصد عرضه',pc(med(g(T,'pct'))),'')+kpi('میانه ارزش روز عرضه',H(med(g(T,'mc0'))),'')+kpi('میانه تغییر ارزش',pc(med(g(T,'chg')),0),'')+'</div></div>'+
  '<div class="panel"><h2>فرابورس</h2><div class="grid g2">'+kpi('تعداد عرضه',fa(I.length),methMix(I))+kpi('میانه درصد عرضه',pc(med(g(I,'pct'))),'')+kpi('میانه ارزش روز عرضه',H(med(g(I,'mc0'))),'')+kpi('میانه تغییر ارزش',pc(med(g(I,'chg')),0),'')+'</div></div></div>'+
  '<div class="panel"><h2>شاخص‌ها کنار هم</h2><div class="tw" style="max-height:none"><table class="cmp"><thead><tr><th>شاخص</th><th class="t">بورس: میانه</th><th class="t">بورس: میانگین</th><th class="t">بورس: تعداد</th><th class="t">فرابورس: میانه</th><th class="t">فرابورس: میانگین</th><th class="t">فرابورس: تعداد</th><th>توضیح</th></tr></thead><tbody>'+
@@ -481,14 +551,14 @@ function empirical(ex,meth){var R=rows().filter(function(r){return r.ex===ex&&(!
 function vAdv(){if(EXM!=='CMP'&&advEx()!==EXM){A.mk=EXM==='TSE'?'TSE2':'IFB1';A.meth=PRAC[EXM];ls('ipo.adv.v1',A)}var ex=advEx(),E=empirical(ex,A.meth);
  var I=function(k,l,ph,cls){return '<div><label>'+l+'</label><input data-a="'+k+'" value="'+esc(A[k])+'" placeholder="'+esc(ph||'')+'" class="'+(cls==null?'n':cls)+'"></div>'};
  var h='<h1>ارزیابی مشاور پذیرش</h1><p class="sub">امکان عرضه، ارزش تقریبی، درصد عرضه و سهم هر گروه. اعداد را از صورت‌های مالی حسابرسی‌شده وارد کنید؛ واحد مبالغ میلیارد ریال است.</p>'+
- '<div class="flt"><div class="exsw" role="group" aria-label="بورس هدف">'+[['TSE','بورس تهران'],['IFB','فرابورس']].map(function(b){return '<button data-ex="'+b[0]+'" aria-pressed="'+(ex===b[0])+'">'+b[1]+'</button>'}).join('')+'</div><span class="muted">همه معیارها، شرایط شناوری و نمونه‌های تجربی این صفحه فقط از '+EXN[ex]+' است.</span></div>'+
+ '<div class="flt"><div class="exsw" role="group" aria-label="بورس هدف">'+[['TSE','بورس تهران'],['IFB','فرابورس']].map(function(b){return '<button data-ex="'+b[0]+'" aria-pressed="'+(ex===b[0])+'">'+b[1]+'</button>'}).join('')+'</div><span class="muted">همه معیارها، شرایط شناوری و نمونه‌های تجربی این صفحه فقط از '+EXN[ex]+' است.</span></div>'+mktPanel(ex)+
  '<div class="grid g2"><div class="panel"><h2>۱. شرکت و بازار هدف</h2><div class="fi">'+I('name','نام شرکت','',' ')+
  '<div><label>بازار هدف در '+EXN[ex]+'</label><select data-a="mk">'+MKS[ex].map(function(m){return '<option value="'+m[0]+'">'+m[1]+'</option>'}).join('')+'</select></div>'+
  '<div><label>روش عرضه <span class="muted">(رویه ۱۴۰۴ و ۱۴۰۵ در '+EXN[ex]+': '+MN[PRAC[ex]]+'؛ قاعده نیست)</span></label><select data-a="meth"><option value="BB">ثبت سفارش</option><option value="HYB">ترکیبی</option></select></div>'+
  I('sh','تعداد سهام فعلی (پیش از عرضه)')+I('np','سود خالص آخرین سال')+I('npF','سود خالص پیش‌بینی سال جاری','اختیاری')+I('sales','فروش آخرین سال')+I('eq','حقوق صاحبان سهام')+I('flt0','سهام شناور فعلی (درصد)')+
  '</div><h2 style="margin-top:12px">۲. صنعت و شرکت‌های مشابه</h2><div class="fi">'+(REP&&REP.ind?'<div><label>صنعت (فهرست Altis، '+EXN[ex]+')</label><select data-a="ind"><option value="">انتخاب کنید</option>'+Object.keys(REP.ind[ex]||{}).map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+fa(REP.ind[ex][k].n)+')</option>'}).join('')+'</select></div>':'')+I('secPE','P/E صنعت (گروه)',REP?'دکمه زیر یا دستی':'از TSETMC')+I('indM','حاشیه سود خالص صنعت (٪)')+I('indR','ROE صنعت (٪)')+'</div>'+
  '<table class="peers" style="margin-top:8px"><thead><tr><th>نماد مشابه</th><th>بازار</th><th>P/E</th><th>P/S</th><th>P/B</th></tr></thead><tbody>'+A.peers.map(function(p,i){return '<tr><td><input data-p="'+i+'.s" value="'+esc(p.s)+'"></td><td><select data-p="'+i+'.ex"><option value="">؟</option><option value="TSE"'+(p.ex==='TSE'?' selected':'')+'>بورس</option><option value="IFB"'+(p.ex==='IFB'?' selected':'')+'>فرابورس</option></select></td><td><input class="n" data-p="'+i+'.pe" value="'+esc(p.pe)+'"></td><td><input class="n" data-p="'+i+'.ps" value="'+esc(p.ps)+'"></td><td><input class="n" data-p="'+i+'.pb" value="'+esc(p.pb)+'"></td></tr>'}).join('')+'</tbody></table>'+
- (REP&&A.ind?'<p class="muted" style="font-size:12px;margin:6px 0">'+indLine(A.ind)+'</p>':'')+
+ (REP&&A.ind?'<p class="muted" style="font-size:12px;margin:6px 0">'+indLine(A.ind)+'</p>':'')+(A.ind?indMktLine(ex,A.ind):'')+
  '<div class="row" style="margin-top:6px"><button class="btn s" id="addp">+ مشابه</button><button class="btn s" id="fillp">پر کردن P/E و بازار مشابه‌ها</button>'+(REP?'<button class="btn s" id="fillind">P/E صنعت از داده Altis</button>':'')+'</div>'+
  '<h2 style="margin-top:12px">۳. طراحی عرضه</h2><div class="fi">'+I('off','درصد عرضه از کل سهام پس از عرضه',E.pct?'میانه: '+fa((E.pct*100).toFixed(1)):'')+I('prim','سهم سهام جدید (سلب حق تقدم) از عرضه ٪','۰ = فقط فروش سهامدار')+I('disc','تخفیف عرضه نسبت به ارزش منصفانه ٪')+
  (A.meth==='HYB'?I('f1','سهم مرحله اول (صندوق‌ها) از عرضه ٪',E.f1?'میانه: '+fa((E.f1*100).toFixed(0)):''):'')+I('part','تعداد مشارکت‌کننده مورد انتظار',E.part?'میانه ۱۴۰۵: '+f(E.part):'')+I('cap','سقف خرید هر کد (سهم)','اختیاری')+
@@ -530,6 +600,7 @@ function advOut(E,ex){var o=advCalc(),o2=advCalc('ex'),h='',FL=FLOAT[A.mk];
  '<tr><td>ب: فقط مشابه‌های '+EXN[ex]+'</td><td class="n">'+f(o2.V)+'</td><td class="muted">'+fa(o2.pe.length)+' ضریب P/E؛ P/E صنعت TSETMC کنار گذاشته شد چون بازار آن مشخص نیست</td></tr></tbody></table>'+
  (pU?'<p class="muted" style="font-size:12px">بازار '+fa(pU)+' مشابه مشخص نشده و فقط در سناریو الف آمده است.</p>':'')+
  '<p class="muted" style="font-size:12px">P/E روز عرضه فقط برای عرضه‌هایی است که سود خالصشان را دستی از کدال وارد کرده‌اید؛ P/E امروز از داده زنده یا، در نبود آن، از دیده‌بان TSETMC در داده Altis (تا '+repAsOf()+') است. معیار تجربی درصد عرضه، مشارکت و سهم صندوق‌ها فقط از '+fa(E.n)+' عرضه '+EXN[ex]+' با روش '+MN[A.meth]+' است'+(E.n<5?' و چون کمتر از ۵ نمونه است، با احتیاط بخوانید':'')+'.</p></div>';
+ var szT=num(A.tgt),sz=isF(szT)&&szT>0?szT:o.V;h+=peersPanel(ex,sz,isF(szT)&&szT>0?'ارزش مدنظر سهامدار':'ارزش منصفانه برآوردشده');
  // profitability
  var sm=isF(num(A.sales))&&num(A.sales)>0&&isF(num(A.np))?num(A.np)/num(A.sales):null,roe=isF(num(A.eq))&&num(A.eq)>0&&isF(num(A.np))?num(A.np)/num(A.eq):null,iM=num(A.indM),iR=num(A.indR);
  h+='<div class="panel"><h2>سودآوری در مقایسه با صنعت</h2><table><tbody><tr><td>حاشیه سود خالص</td><td class="n">'+pc(sm)+'</td><td class="muted">صنعت '+(isF(iM)?pc(iM/100):'وارد نشده')+'</td><td>'+(isF(sm)&&isF(iM)?gap(sm-iM/100):'')+'</td></tr>'+
@@ -566,7 +637,7 @@ function ff(o){var W=520,rh=26,Hh=o.M.length*rh+24,lo=0,hi=o.hi*1.08,sx=function
  if(isF(o.V))s+='<line x1="'+sx(o.V)+'" x2="'+sx(o.V)+'" y1="0" y2="'+(Hh-14)+'" stroke="var(--good)" stroke-dasharray="3 3"></line>';
  if(isF(o.tgt))s+='<line x1="'+sx(Math.min(o.tgt,hi))+'" x2="'+sx(Math.min(o.tgt,hi))+'" y1="0" y2="'+(Hh-14)+'" stroke="var(--crit)" stroke-dasharray="2 2"></line>';
  return s+'<text x="8" y="'+(Hh-2)+'">0</text><text x="'+(W-150)+'" y="'+(Hh-2)+'">'+f(hi)+'</text></svg><div class="muted" style="font-size:11px">نوار: کمینه تا بیشینه هر روش؛ خط سفید: میانه؛ خط سبز: ارزش منصفانه؛ خط قرمز: ارزش مدنظر سهامدار.</div>'}
-function bindAdv(){$$('[data-a]').forEach(function(i){i.value=A[i.dataset.a];var up=function(){A[i.dataset.a]=i.value;ls('ipo.adv.v1',A);if(i.tagName==='SELECT')render(true);else{var ex=advEx();$('#advOut').innerHTML=advOut(empirical(ex,A.meth),ex)}};i.oninput=up;i.onchange=up});
+function bindAdv(){var ao=$('#advOut');if(ao)ao.onclick=function(e){if(e.target&&e.target.id==='sizep')addSizePeers()};$$('[data-a]').forEach(function(i){i.value=A[i.dataset.a];var up=function(){A[i.dataset.a]=i.value;ls('ipo.adv.v1',A);if(i.tagName==='SELECT')render(true);else{var ex=advEx();$('#advOut').innerHTML=advOut(empirical(ex,A.meth),ex)}};i.oninput=up;i.onchange=up});
  $$('[data-p]').forEach(function(i){i.oninput=i.onchange=function(){var p=i.dataset.p.split('.');A.peers[+p[0]][p[1]]=i.value;ls('ipo.adv.v1',A);var ex=advEx();$('#advOut').innerHTML=advOut(empirical(ex,A.meth),ex)}});
  $('#addp').onclick=function(){A.peers.push({s:'',ex:'',pe:'',ps:'',pb:''});ls('ipo.adv.v1',A);render(true)};
  $('#fillp').onclick=function(){var Lr=LIVE&&LIVE.peers||{},Rr=LIVE&&LIVE.rows||{},Ar=REP&&REP.all||{},n=0;A.peers.forEach(function(p){var s0=(p.s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').trim(),x=Lr[s0]||Rr[s0],y=Ar[s0];if(x&&isF(x.pe)){p.pe=String(+x.pe.toFixed(2));n++}else if(y&&isF(y[0])){p.pe=String(y[0]);n++}if(y&&!p.ex)p.ex=y[2];if(x&&isF(x.sectorPE)&&!A.secPE)A.secPE=String(+x.sectorPE.toFixed(2))});ls('ipo.adv.v1',A);render(true);
@@ -617,7 +688,7 @@ function vLearn(){return '<div class="learn"><h1>عرضه اولیه با سلب
 function vData(){var Ls=LIVE?('<p>داده زنده: <b>'+esc(LIVE.asOf||'—')+'</b>؛ '+fa(Object.keys(LIVE.rows||{}).length)+' نماد'+(LIVE.peers?' و '+fa(Object.keys(LIVE.peers).length)+' نماد مشابه':'')+(LIVE.fails&&LIVE.fails.length?'؛ ناموفق: '+esc(LIVE.fails.join('، ')):'')+'</p>'):'<p class="muted">هنوز داده زنده‌ای وارد نشده است.</p>';
  return '<h1>داده و به‌روزرسانی</h1>'+stPanel()+'<div class="panel"><h2>وضعیت</h2><p>داده پایه: '+fa(D.meta.n)+' عرضه، به تاریخ '+fa(D.meta.asOf)+'. '+esc(D.meta.note||'')+'</p>'+Ls+
  '<p>ورود دستی (سود، فروش، روش): '+fa(Object.keys(EDIT).length)+' نماد.</p></div>'+
- (REP?'<div class="panel"><h2>داده موجود در مخزن Signal (Altis)</h2><p>بدون جمع‌آوری تازه، از فایل‌هایی که Altis منتشر می‌کند خوانده شد:</p><ul><li>EPS و P/E: '+esc(REP.src.eps)+'، تا '+repAsOf()+'؛ برای '+fa(Object.keys(REP.rows).filter(function(k){return isF(REP.rows[k].pe)}).length)+' عرضه از '+fa(D.rows.length)+'.</li><li>صنعت و بازار: '+esc(REP.src.watch)+'، دیده‌بان '+fa(REP.asOf.watch||'—')+'؛ '+fa(REP.nAll)+' سهم بورس و فرابورس با P/E، برای P/E صنعت هر بازار جدا.</li><li>کدال: '+esc(REP.src.codal)+'؛ این ماژول فقط نمادهای فهرست Altis را دنبال می‌کند و از عرضه‌های ۱۴۰۴ و ۱۴۰۵ فقط '+fa(Object.keys(REP.rows).filter(function(k){return REP.rows[k].codal}).length)+' نماد را دارد.</li></ul><p class="muted">سود خالص، فروش و سرمایه شرکت‌ها در این فایل‌ها نیست؛ این سه ستون تا ورود دستی از کدال یا اجرای به‌روزرسانی روی کامپیوتر خالی می‌مانند. برای تازه کردن این داده، در مخزن Signal دستور <span class="num">python3 ipo-desk/source/repo_data.py . ipo-desk</span> و سپس build_html.py را اجرا کنید.</p></div>':'')+
+ (REP?'<div class="panel"><h2>داده موجود در مخزن Signal (Altis)</h2><p>بدون جمع‌آوری تازه، از فایل‌هایی که Altis منتشر می‌کند خوانده شد:</p><ul><li>EPS و P/E: '+esc(REP.src.eps)+'، تا '+repAsOf()+'؛ برای '+fa(Object.keys(REP.rows).filter(function(k){return isF(REP.rows[k].pe)}).length)+' عرضه از '+fa(D.rows.length)+'.</li><li>صنعت و بازار: '+esc(REP.src.watch)+'، دیده‌بان '+fa(REP.asOf.watch||'—')+'؛ '+fa(REP.nAll)+' سهم بورس و فرابورس با P/E، برای P/E صنعت هر بازار جدا.</li><li>کدال: '+esc(REP.src.codal)+'؛ این ماژول فقط نمادهای فهرست Altis را دنبال می‌کند و از عرضه‌های ۱۴۰۴ و ۱۴۰۵ فقط '+fa(Object.keys(REP.rows).filter(function(k){return REP.rows[k].codal}).length)+' نماد را دارد.</li><li>حال بازار و صنایع (با هر بار باز شدن اپ خوانده می‌شود): market/data/engine/index-risk.json (احتمال افت شاخص کل، فقط برآوردهای آزمون‌شده)، market/data/dash.json (تغییر شاخص) و market/data/all.json (صنعت، بازار و ارزش بازار هر سهم، برای گستره بازار و صنایع هر بورس جدا و شرکت‌های هم‌اندازه). قیمت روز از این فایل‌ها گرفته نمی‌شود؛ روزی که از BrsApi ساخته شده باشد نشان داده نمی‌شود.</li></ul><p class="muted">سود خالص، فروش و سرمایه شرکت‌ها در این فایل‌ها نیست؛ این سه ستون تا ورود دستی از کدال یا اجرای به‌روزرسانی روی کامپیوتر خالی می‌مانند. برای تازه کردن این داده، در مخزن Signal دستور <span class="num">python3 ipo-desk/source/repo_data.py . ipo-desk</span> و سپس build_html.py را اجرا کنید.</p></div>':'')+
  '<div class="panel"><h2>به‌روزرسانی از داخل ایران</h2><p>TSETMC، کدال، ipo.tse.ir و listing.ifb.ir فقط از اینترنت داخل ایران پاسخ می‌دهند و به صفحه وب هم اجازه خواندن نمی‌دهند؛ پس راه خواندن به دستگاه بستگی دارد:</p><ul><li><b>ویندوز:</b> در Altis از منوی Altis گزینه «عرضه اولیه (IPO Desk)» را بزنید. اپ همان‌جا باز می‌شود و با هر بار باز شدن و با دکمه «به‌روزرسانی همین حالا» هر چهار سایت را می‌خواند. Altis اجازه خواندن را فقط برای پنجره خودش می‌دهد. (این گزینه بعد از ادغام تغییر و به‌روزرسانی خودکار Altis می‌آید.)</li><li><b>آیفون:</b> اپ در هر حال قیمت‌هایی را که Altis در مخزن منتشر می‌کند می‌خواند. برای خواندن مستقیم سایت‌ها، اسکریپت <a href="bridge/ipo-desk-bridge.user.js">ipo-desk-bridge.user.js</a> را در اپ Userscripts نصب کنید و IPO Desk را در تب سافاری باز کنید؛ سافاری افزونه‌ها را داخل اپ نصب‌شده روی صفحه اصلی اجرا نمی‌کند.</li><li><b>بدون هر دو:</b> فایل <span class="num">refresh/run-refresh.bat</span> روی رایانه (Node.js لازم است) و وارد کردن <span class="num">data/ipo-live.json</span> با دکمه زیر.</li></ul>'+
  '<div class="row"><label class="btn s" style="margin:0;color:var(--fg)">وارد کردن ipo-live.json<input type="file" id="imp" accept=".json,application/json" hidden></label><button class="btn s" id="clrlive">حذف داده زنده واردشده</button><button class="btn s" id="expE">خروجی ورودهای دستی</button><label class="btn s" style="margin:0;color:var(--fg)">وارد کردن ورودهای دستی<input type="file" id="impE" accept=".json" hidden></label></div></div>'+
  '<div class="panel"><h2>منابع</h2><ul>'+Object.keys(D.sources).map(function(k){var s=D.sources[k];return '<li><a href="'+esc(s.u)+'" target="_blank" rel="noopener">'+esc(s.t)+'</a> <span class="pill">'+esc(s.kind)+'</span></li>'}).join('')+
@@ -722,6 +793,7 @@ function xlAll(){var R=rows(true),T=R.filter(function(r){return r.ex==='TSE'&&!r
  sh.push(['منبع هر رقم',SRCH,srcRows(T.concat(I,C)),[]],['کامل بودن',['نماد','بورس','پر','از','خالی'],T.concat(I).map(function(r){return [r.sym,EXN[r.ex],r.comp.n,r.comp.of,r.comp.miss.join('، ')]}),[]],
   ['اختلاف منابع',['نماد','بورس','شرح'],T.concat(I).reduce(function(a,r){return a.concat(r.conf.map(function(x){return [r.sym,EXN[r.ex],x.t]}))},[]),[]],['سهامداران عمده',['نماد','بورس','درصد','سهامدار'],holdRows(T.concat(I)),[]],
   ['منابع',['عنوان','نوع','تاریخ','نشانی'],srcList(),[]]);
+ var mk=xlMkt();if(mk.length)sh.splice.apply(sh,[sh.length-1,0].concat(mk));
  return {name:'ipo-1404-1405-'+todayJ().replace(/\//g,'')+'.xlsx',sheets:sh}}
 function xlOne(sym){var r=rows(true).find(function(x){return x.sym===sym}),o=[];
  SEC.forEach(function(s){o.push([{v:s[1],b:1},null,'','','','']);FLD.filter(function(x){return x[2]===s[0]}).forEach(function(x){var a=fv(r,x[0]),v=a[0];if(v==null||v==='')return;if(x[3]==='p'&&isF(v))v={v:v,f:'0.00%'};o.push([x[1],v,UNIT[x[3]]||'',LK(srcLabel(r,a[1]),srcUrl(r,a[1])),srcKind(r,a[1]),srcAt(r,a[1])])});
@@ -741,7 +813,7 @@ function render(keep){var y=window.scrollY,ip=cur.indexOf('ipo/')===0?decodeURIC
  var fc=$('#fcount');if(fc)fc.textContent=fa(filt(rows()).length)+' عرضه';if(keep)window.scrollTo(0,y);else window.scrollTo(0,0)}
 window.addEventListener('hashchange',function(){var t=location.hash.slice(1);if(t&&t!==cur){cur=t;nav();render()}});
 nav();render();autoRun();
-window.IPOAPP={rows:rows,advCalc:advCalc,A:A,W0:W0,whoOut:whoOut,empirical:empirical,xlAll:xlAll,xlOne:xlOne,xlBook:xlBook,xlLib:xlLib,fv:fv,LV:function(){return LV},runAll:runAll,discover:discover,runPub:runPub,codalOne:codalOne,completeness:completeness};
+window.IPOAPP={rows:rows,advCalc:advCalc,A:A,W0:W0,whoOut:whoOut,empirical:empirical,xlAll:xlAll,xlOne:xlOne,xlBook:xlBook,xlLib:xlLib,fv:fv,LV:function(){return LV},runAll:runAll,discover:discover,runPub:runPub,codalOne:codalOne,completeness:completeness,MKT:function(){return MKT},runMkt:runMkt,sizePeers:sizePeers,addSizePeers:addSizePeers,mktEx:mktEx,mktInd:mktInd};
 })();
 </script>
 <!--PWA-SW-->

@@ -66,6 +66,19 @@ async function standIns(pg) {
   ok(sT && sI && sT.rowCount === 18 && sI.rowCount === 34, 'exchange sheets apart, 17 + 33 rows');
   all = ''; wb.eachSheet((s) => s.eachRow((r) => r.eachCell((c) => { all += ' ' + c.text; }))); ok(!/undefined|NaN|\[object/.test(all), 'workbook clean');
   ok(wb.getWorksheet('منبع هر رقم').rowCount > 500, 'a source for every figure');
+  ok(wb.getWorksheet('حال بازار') && wb.getWorksheet('صنایع بورس تهران') && wb.getWorksheet('صنایع فرابورس'), 'market sheets in the workbook');
+  // market mood and same-size peers, from the files Altis publishes under market/data
+  src = await pg.evaluate(() => window.IPOAPP.LV().src); ok(src.mkt && src.mkt.st === 'ok', 'market files read: ' + (src.mkt && src.mkt.msg));
+  const tested = await pg.evaluate(() => window.IPOAPP.MKT().ir.cells.filter((c) => c.ok).length);
+  await pg.goto(base + '#dash'); await pg.waitForTimeout(300); let vd = await pg.textContent('#view');
+  ok(/حال بازار برای عرضه/.test(vd) && (tested ? /احتمال افت [۰-۹]+٪ یا بیشتر شاخص کل/.test(vd) : /هیچ برآوردی/.test(vd)) && /نه توصیه یا تضمین/.test(vd), 'mood panel on the dashboard (' + tested + ' tested rows)');
+  ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'dashboard: no sideways scroll');
+  await logShot(pg, 'mood');
+  await pg.evaluate(() => { const A = window.IPOAPP.A; A.mk = 'TSE2'; A.ind = 'غذایی بجز قند'; A.tgt = '20000'; localStorage.setItem('ipo.adv.v1', JSON.stringify(A)); });
+  await pg.goto(base + '#adv'); await pg.waitForTimeout(300); vd = await pg.textContent('#view');
+  ok(/شرکت‌های هم‌اندازه در همان صنعت/.test(vd) && !/NaN|undefined/.test(vd), 'same-size peers in the advisor');
+  ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'advisor: no sideways scroll');
+  await pg.click('#sizep'); const np = await pg.evaluate(() => window.IPOAPP.A.peers.filter((p) => p.s && p.ex === 'TSE').length); ok(np >= 3, 'peers added from the same exchange: ' + np);
   // then: the sites answer (inside Altis, or through the Userscripts bridge)
   await pg.unroute(/cdn\.tsetmc\.com|search\.codal\.ir|ipo\.tse\.ir|listing\.ifb\.ir/); await standIns(pg);
   await pg.goto(base + '#data'); await pg.waitForTimeout(300);

@@ -6,7 +6,7 @@ Usage: python3 build_html.py APP_DIR"""
 import os, sys, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD = "20261225a"
+BUILD = "20261227a"
 
 PWA_HEAD = ('<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icons/icon-180.png">\n'
             '<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">')
@@ -37,12 +37,12 @@ def main(app):
            "icons": [{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
                      {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}]}
     open(os.path.join(app, "manifest.webmanifest"), "w", encoding="utf-8").write(json.dumps(man, ensure_ascii=False, indent=1))
-    sw = """/* offline cache for IPO Desk; data/ipo-live.* and the Signal repo's hub/data files are always fetched fresh when online */
+    sw = """/* offline cache for IPO Desk; data/ipo-live.* and the Signal repo's hub/data and market/data files are always fetched fresh when online */
 const C='ipo-desk-%s';const CORE=['./','index.html','manifest.webmanifest','data/ipo-data.js?v=%s','data/ipo-guide.js?v=%s','data/ipo-repo.js?v=%s','data/ipo-detail.js?v=%s','vendor/exceljs.min.js?v=%s','icons/icon-180.png','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
- if(/ipo-live\\.|\\/hub\\/data\\//.test(u.pathname)){e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)));return}
+ if(/ipo-live\\.|\\/hub\\/data\\/|\\/market\\/data\\//.test(u.pathname)){e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)));return}
  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(n=>{const cp=n.clone();caches.open(C).then(c=>c.put(e.request,cp));return n})))});
 """ % (BUILD, BUILD, BUILD, BUILD, BUILD, BUILD)
     open(os.path.join(app, "sw.js"), "w", encoding="utf-8").write(sw)
