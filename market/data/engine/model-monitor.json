@@ -1,58 +1,58 @@
 {
  "version": 1,
- "asOf": 20261226,
+ "asOf": 20261227,
  "champion": "c1-20261214",
  "window": {
-  "start": 20260922,
-  "end": 20261214,
+  "start": 20260923,
+  "end": 20261215,
   "sessions": 60
  },
  "age": {
-  "sinceRefit": 6,
-  "sinceMap": 6,
+  "sinceRefit": 7,
+  "sinceMap": 7,
   "lastRefit": 20261214,
   "lastMap": 20261214
  },
  "auc_up5": {
-  "recent": 0.6298,
-  "usualLow": 0.6755,
+  "recent": 0.629,
+  "usualLow": 0.6754,
   "median": 0.7429
  },
  "auc_dn5": {
-  "recent": 0.6984,
-  "usualLow": 0.7421,
-  "median": 0.8224
+  "recent": 0.6971,
+  "usualLow": 0.742,
+  "median": 0.8223
  },
  "cal_up5": {
-  "n": 8811,
+  "n": 8973,
   "sessions": 60,
-  "pred": 0.2551,
-  "obs": 0.4192,
-  "z": 9.03
+  "pred": 0.2554,
+  "obs": 0.4171,
+  "z": 8.94
  },
  "cal_dn5": {
-  "n": 2939,
+  "n": 2732,
   "sessions": 45,
-  "pred": 0.1836,
-  "obs": 0.1164,
-  "z": -2.53
+  "pred": 0.1839,
+  "obs": 0.1215,
+  "z": -2.33
  },
  "bq10": {
   "days": 55,
-  "trades": 4102,
-  "meanPerDay": 0.0652
+  "trades": 4135,
+  "meanPerDay": 0.0659
  },
  "orderEdge": {
-  "start": 20251116,
-  "end": 20261207,
-  "days": 148,
+  "start": 20251117,
+  "end": 20261208,
+  "days": 149,
   "firstK": 8,
-  "meanDiff": 0.0045,
-  "p_better": 0.1085,
-  "p_worse": 0.8915,
-  "shareDaysBetter": 0.547,
-  "fillFirstK": 0.722,
-  "fillAll": 0.82
+  "meanDiff": 0.0046,
+  "p_better": 0.1138,
+  "p_worse": 0.8862,
+  "shareDaysBetter": 0.55,
+  "fillFirstK": 0.721,
+  "fillAll": 0.819
  },
  "alerts": [],
  "ORDER_ALERT": {
@@ -68,15 +68,15 @@
  "triggers": [
   {
    "code": "auc-up5",
-   "why": "up5 ranking AUC 0.630 is below its usual low (0.675)"
+   "why": "up5 ranking AUC 0.629 is below its usual low (0.675)"
   },
   {
    "code": "auc-dn5",
-   "why": "dn5 ranking AUC 0.698 is below its usual low (0.742)"
+   "why": "dn5 ranking AUC 0.697 is below its usual low (0.742)"
   },
   {
    "code": "cal-up5",
-   "why": "up5 odds >= 20%: predicted 25.5%, observed 41.9% (z 9.03)"
+   "why": "up5 odds >= 20%: predicted 25.5%, observed 41.7% (z 8.94)"
   }
  ],
  "TRIG": {

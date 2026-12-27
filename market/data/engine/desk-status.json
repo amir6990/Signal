@@ -1,23 +1,49 @@
 {
  "version": 1,
- "at": "2026-12-27T08:57:14.596Z",
- "ok": false,
- "deskAsOf": "2026-12-26",
- "run": "https://github.com/amir6990/Signal/actions/runs/52083937763",
+ "at": "2026-12-27T09:54:42.894Z",
+ "ok": true,
+ "deskAsOf": "2026-12-27",
+ "run": "https://github.com/amir6990/Signal/actions/runs/52088591144",
  "checks": [
   {
-   "ok": false,
-   "code": "no-overview",
-   "why": "TSETMC did not report its latest session date: fetch failed"
+   "ok": true,
+   "code": "ok",
+   "why": "appended sessions [20261227]",
+   "new": [
+    20261227
+   ],
+   "names": [
+    773
+   ],
+   "usual": 783,
+   "behind": null
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "live champion c1-20261214: 37 refits, 18 probability maps"
+  },
+  {
+   "ok": true,
+   "code": "ok",
+   "why": "desk 2026-12-27: 334 items, 333 log rows added",
+   "kinds": {
+    "buy": 83,
+    "alloc": 1,
+    "sq": 82,
+    "bq": 168
+   }
   }
  ],
- "source": "tsetmc",
+ "source": "brsapi",
+ "relayReadAt": "2026-12-27T09:33:31.048Z",
  "brs": {
   "ok": true,
-  "code": "open",
-  "at": "2026-12-27T08:52:10.541Z"
+  "code": "ok",
+  "at": "2026-12-27T09:33:37.599Z"
  },
- "code": "no-overview",
- "why": "TSETMC did not report its latest session date: fetch failed",
- "fa": "میز اقدام امروز منتشر نشد: تی‌اس‌ای‌تی‌ام‌سی تاریخ آخرین جلسه را اعلام نکرد. میز قبلی (2026-12-26) سر جایش است."
+ "prices": {
+  "source": "brsapi",
+  "readAt": "2026-12-27T09:33:31.048Z"
+ }
 }
