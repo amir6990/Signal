@@ -38,7 +38,7 @@ What it cannot show, and no index built on it can claim:
 Why no group is called smart in advance: the evidence differs by market and horizon. Buying by individuals preceded *higher* returns on the NYSE over a month
 (Kaniel, Saar and Titman 2008) and over a week (Barber, Odean and Zhu 2009; Boehmer et al. 2021), but lower returns a year later in the same Barber study, and lower
 returns in Taiwan (Chen et al. 2013). Institutional flow estimated from the tape preceded lower returns in Campbell et al. (2005) and higher ones in Boehmer and Wu (2006) and
-Ha and Hu (2018). In Tehran a study of individuals' intensive trading found no relation to later short-term returns (Tabatabaei et al. 2021), and a
+Ha et al. (2018). In Tehran a study of individuals' intensive trading found no relation to later short-term returns (Tabatabaei et al. 2021), and a
 vector autoregression found returns leading both groups' trades and not the reverse (2014). In theory, price moves made by informed trades
 continue and those made by risk sharing reverse (Llorente et al. 2002), which is why flow is judged together with price and volume. How flow is
 scaled matters (Kang 2025, Korea), so three scalings are tried.
@@ -104,7 +104,7 @@ Labels on the page (`SMI` probability, day ranks): highest fifth and 20-session 
 - Barber, Odean, Zhu (2009), *Do Retail Trades Move Markets?*, Review of Financial Studies.
 - Boehmer, Jones, Zhang, Zhang (2021), *Tracking Retail Investor Activity*, Journal of Finance.
 - Griffin, Harris, Topaloglu (2003), *The Dynamics of Institutional and Individual Trading*, Journal of Finance.
-- Boehmer, Wu (2006), *Order Flow and Prices*; Campbell, Ramadorai, Vuolteenaho (2005), *Caught on Tape: Institutional Order Flow and Stock Returns*; Ha, Hu (2018), *How Smart is Institutional Trading?* (working papers, SSRN).
+- Boehmer, Wu (2006), *Order Flow and Prices*; Campbell, Ramadorai, Vuolteenaho (2005), *Caught on Tape: Institutional Order Flow and Stock Returns*; Ha et al. (2018), *How Smart is Institutional Trading?* (working papers, SSRN).
 - Chen et al. (2013), *The Impact of Individual Investor Trading on Stock Returns* (Taiwan), Emerging Markets Finance and Trade.
 - Kang (2025), *Optimal Signal Extraction from Order Flow* (Korea), arXiv.
 - Tabatabaei et al. (2021), *Individual Investors' Intensive Trading and Stock Returns: Evidence from Tehran Stock Exchange*, Asset Management and Financing.
