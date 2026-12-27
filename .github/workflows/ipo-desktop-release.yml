@@ -1,0 +1,92 @@
+# Windows installer of IPO Desk (ipo-desktop, Electron), its own app: separate from Altis and Finance Hub.
+# Every build on the default branch goes to ONE fixed release, tag «ipo-desktop-latest»:
+#   - IPO-Desk-Setup.exe   the installer (stable download link, shown on IPO Desk's data tab)
+#   - latest.yml           what the installed app reads to update itself (electron-updater, generic provider)
+# The app opens the live IPO Desk page (GitHub Pages), so changes to ipo-desk/ need no new installer; only ipo-desktop/ changes rebuild.
+# Before publishing, the unpacked app is started once on the Windows runner (IPO_SMOKE): it must draw the live page and tell it that it runs
+# in the app (window.ipoDesktop). Pull requests build and run that check but publish nothing. Version: 1.0.<run number>.
+name: ipo-desktop-release
+on:
+  push:
+    branches: [claude/iran-stock-signals-excel-guqwon]
+    paths: ['ipo-desktop/**', '.github/workflows/ipo-desktop-release.yml']
+  pull_request:
+    paths: ['ipo-desktop/**', '.github/workflows/ipo-desktop-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ipo-desktop-release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: true
+env:
+  TAG: ipo-desktop-latest
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: version
+        id: v
+        run: |
+          echo "version=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: tests
+        working-directory: ipo-desktop
+        run: node tests/rules.test.js
+      - name: install
+        working-directory: ipo-desktop
+        run: npm install --no-audit --no-fund
+      - name: build installer
+        working-directory: ipo-desktop
+        run: npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=${{ steps.v.outputs.version }}
+      - name: start the built app once (must draw the live page and expose ipoDesktop to it)
+        working-directory: ipo-desktop/dist/win-unpacked
+        run: |
+          OUT="$RUNNER_TEMP/smoke.json"
+          IPO_SMOKE="$OUT" "./IPO Desk.exe" || true
+          for i in $(seq 1 30); do [ -s "$OUT" ] && break; sleep 3; done
+          cat "$OUT"; echo
+          node -e "const r=require(process.argv[1]); if(!r.ok){console.error('app did not draw IPO Desk or did not tell the page it runs in the app'); process.exit(1)} console.log('ok: '+r.nodes+' elements, '+r.url)" "$OUT"
+      - name: list output
+        working-directory: ipo-desktop/dist
+        run: ls -la && cat latest.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPO-Desk-Setup-${{ steps.v.outputs.version }}
+          path: ipo-desktop/dist/IPO-Desk-Setup.exe
+          retention-days: 7
+      - name: publish to release ${{ env.TAG }}
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VER: ${{ steps.v.outputs.version }}
+          SHA: ${{ steps.v.outputs.sha }}
+        working-directory: ipo-desktop/dist
+        run: |
+          set -e
+          BODY="IPO Desk ${VER} for Windows (commit ${SHA}). Download IPO-Desk-Setup.exe and run it; installed copies update themselves. Separate from Altis."
+          ID=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id 2>/dev/null || true)
+          case "$ID" in (*[!0-9]*|"") ID="";; esac
+          if [ -z "$ID" ]; then
+            ID=$(gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="IPO Desk ${VER} (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=false --jq .id)
+          else
+            gh api -X PATCH "repos/$REPO/releases/$ID" -f name="IPO Desk ${VER} (Windows)" -f body="$BODY" -F prerelease=false -f make_latest=false > /dev/null
+          fi
+          del() { for old in $(gh api "repos/$REPO/releases/$ID/assets?per_page=100" --jq ".[] | select(.name==\"$1\") | .id"); do gh api -X DELETE "repos/$REPO/releases/assets/$old"; done; }
+          up() { for i in 1 2 3 4; do
+              curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $2" --data-binary @"$1" \
+                "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$1" > /dev/null && return 0
+              sleep $((i*10)); del "$1"
+            done; return 1; }
+          del latest.yml; del IPO-Desk-Setup.exe
+          up IPO-Desk-Setup.exe application/octet-stream
+          up latest.yml text/yaml
+          gh api "repos/$REPO/releases/$ID/assets" --jq '.[] | "\(.name) \(.size)"'
+          echo "Download: https://github.com/$REPO/releases/download/$TAG/IPO-Desk-Setup.exe"
