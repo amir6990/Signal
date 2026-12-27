@@ -134,8 +134,10 @@ export function ingest(st, recDir, bundle, asset, nowMs = Date.now()) {
 export function quietReport(st, rep, recDir, nowMs = Date.now()) {
   const f = path.join(recDir, 'fetch-report.json'); let d = null; try { d = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
   const named = !!rep && rep.ok === true && rep.code === 'no-new' && Number(rep.session) === Number(st.last), today = tehran(nowMs).ymd === Number(st.last);
-  if (directOk(d) || !(named || today)) return null;
-  const out = { at: new Date(nowMs).toISOString(), source: named ? 'brsapi' : 'panel', direct: d ? { session: d.session, overviewError: d.overviewError, stopped: d.stopped } : null, panelLast: st.last, session: Number(st.last), overviewError: null, stopped: 'no session after ' + st.last, asked: 0, ok: 0, failed: 0, failures: {}, latestRowDates: {} };
+  // the morning runs: BrsApi names today, whose session is not over, so the desk of the last closed one is the current one (check.py: session-open)
+  const open = !!rep && rep.ok === true && rep.code === 'open' && Number(rep.session) === tehran(nowMs).ymd && Number(rep.session) > Number(st.last);
+  if (directOk(d) || !(named || today || open)) return null;
+  const S = open ? Number(rep.session) : Number(st.last), out = { at: new Date(nowMs).toISOString(), source: named || open ? 'brsapi' : 'panel', direct: d ? { session: d.session, overviewError: d.overviewError, stopped: d.stopped } : null, panelLast: st.last, session: S, overviewError: null, stopped: open ? 'session ' + S + ' is not closed yet' : 'no session after ' + st.last, asked: 0, ok: 0, failed: 0, failures: {}, latestRowDates: {} };
   fs.writeFileSync(f, JSON.stringify(out, null, 1)); return out;
 }
 
@@ -155,7 +157,7 @@ async function main() {
     console.log(FILE ? path.basename(FILE) + ':' : '', r.used ? 'USED' : 'not used', '-', r.why);
     if (r.used || r.why === 'direct TSETMC read is fine') break;
   }
-  if (!r.used) { let rep = null; try { rep = JSON.parse(fs.readFileSync(REPORT, 'utf8')); } catch { /* BrsApi was not asked */ } const q = quietReport(st, rep, REC, NOW); if (q) console.log('no new session after ' + q.session + ' (' + q.source + ')'); }
+  if (!r.used) { let rep = null; try { rep = JSON.parse(fs.readFileSync(REPORT, 'utf8')); } catch { /* BrsApi was not asked */ } const q = quietReport(st, rep, REC, NOW); if (q) console.log(q.stopped + ' (' + q.source + ')'); }
   if (r.used) console.log('session', r.report.session, 'asked', r.report.asked, 'ok', r.report.ok, 'failed', r.report.failed, 'latest rows', JSON.stringify(r.report.latestRowDates),
     'market watch rows', r.report.watch.used, r.report.watch.why || '', r.report.through ? 'through ' + r.report.through : '');
 }
