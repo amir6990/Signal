@@ -6,7 +6,7 @@ Usage: python3 build_html.py APP_DIR"""
 import os, sys, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD = "20261225a"
+BUILD = "20261227a"
 
 PWA_HEAD = ('<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icons/icon-180.png">\n'
             '<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">')
