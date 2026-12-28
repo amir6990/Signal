@@ -38,7 +38,7 @@ function serve() {
 (async () => {
   const srv = await serve();
   const base = 'http://127.0.0.1:' + srv.address().port + '/market/index.html';
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   const fails = []; let n = 0;
   const check = (name, ok, why) => { n++; if (!ok) fails.push(name + (why ? ': ' + why : '')); };
 

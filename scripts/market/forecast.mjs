@@ -100,7 +100,7 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
     out.log = (D.log || []).slice(-300);
     // the short buys keep only the shares in the upper half of the day by smart-money index (docs/SMART_MONEY.md, test 5a). What was left out of a
     // list is written down once with the list and never decided again, so the sell list and «listed before» speak of the list that was shown
-    const SM = smartOf(smart, out.orders, m, smartHist), left = (r) => (SM.hist[r.date] || []).includes(r.sym); out.smart = SM;
+    const SM = smartOf(smart, out.orders, m, smartHist), left = (r) => (SM.hist[r.date] || []).includes(r.sym); out.smart = SM; if (SM.warn && Object.keys(ins).length) SM.warn = SM.warn.filter((w) => ins[w.sym]); // shares only: a fund's price follows its assets
     out.orders = out.orders.filter((o) => o.kind !== 'buy' || !(SM.hist[m.dataThrough] || []).includes(o.sym));
     // the buy lists of the last twelve desk dates: the page works out which of their positions the rule still holds and
     // when it sells them (time exit after the rule's horizon); the cumulative log holds every list in date order

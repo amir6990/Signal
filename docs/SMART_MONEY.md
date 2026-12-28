@@ -216,6 +216,9 @@ The placebo gave false passes on 4.5% of meaningless scores over the whole span 
 
 - **Selection inside the walk.** After the plan was committed and the audit seen, Amir decided (2026-12-27) that a measure that fails gets weight zero. A choice made on the whole history would look ahead, so
   `proved()` repeats test 2 at every refit on outcomes that had ended. The index with all 20 indicators and the boosted trees were run too and are not used.
+- **`cmf20` is in the index although test 2 marks it "no".** The walk selects on the whole past, and its sign turned only in the last 12 months. Asking in addition that the last 250 sessions agree in sign was run as
+  a check: the 20-session index moves to +1.71 / +1.63 / +0.60 and −1.60 / −2.05 / −1.88, the short buys gain 0.85 / 0.49 / 0.24 points instead of 0.90 / 0.57 / 0.24, and `cmf20` still enters the last refit. Nothing depends
+  on it, so the rule was not changed after the fact; the page marks the indicator.
 - **The pairs of price and strength**, "buying two sessions later" and the running check below were added after the plan.
 - **The running check.** Over any 250 past sessions the filter's gain was below zero on 1.3% of days. `short_gate()` measures it again every day; while it is not above zero the filter is off and the page says so.
 

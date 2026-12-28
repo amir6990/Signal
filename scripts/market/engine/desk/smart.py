@@ -24,8 +24,10 @@ def lnr(a, b): r = div(a, b); return np.log(np.where(r > 0, r, np.nan))
 
 def rank(a, mask):
     """Day rank among mask, -0.5 .. 0.5 (ties averaged), NaN elsewhere."""
-    import pandas as pd
-    return (pd.DataFrame(np.where(mask, a, np.nan)).rank(axis=1, pct=True).to_numpy() - 0.5).astype(np.float32)
+    o = np.full(a.shape, np.nan, np.float32); f = mask & ~np.isnan(a)
+    for t in np.flatnonzero(f.any(1)):
+        j = np.flatnonzero(f[t]); v = a[t, j]; k = np.argsort(v, kind='stable'); w = v[k]; n = len(j); s = np.flatnonzero(np.r_[True, w[1:] != w[:-1]]); c = np.diff(np.r_[s, n]); o[t, j[k]] = np.repeat(s + (c + 1) / 2, c) / n - 0.5
+    return o
 
 
 def shares_out(changes, dates, codes, now=None):

@@ -292,4 +292,4 @@ details.fcwhy summary { cursor: pointer; color: var(--dim); }
 .mob { display: none; }
 @media (max-width: 700px) { .mob { display: inline; } .wide { display: none; } }
 /* the panel opened under a table row wraps to the screen on a phone, instead of to the width of the scrolling table */
-@media (max-width: 700px) { tr.fcx td > p, tr.fcx td > ul { max-width: calc(100vw - 72px); white-space: normal; } }
+@media (max-width: 700px) { tr.fcx td > p, tr.fcx td > ul, tr.fcx td > .stats, tr.fcx td > .chart { max-width: calc(100vw - 72px); white-space: normal; } }

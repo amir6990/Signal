@@ -30,30 +30,32 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - run: pip install -q -r scripts/market/engine/desk/requirements.txt -r scripts/market/engine/desk/requirements-medium.txt
-      - name: the engine's panel and its scores
-        run: |
-          mkdir -p "$W"; bash scripts/market/store.sh get "$W" panel.npz
-          cd "$W"; SCORES_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/scores.py" panel.npz scores.npz | tail -1
-          CALIB_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/calib.py" panel.npz scores.npz calib.npz calib.json | tail -1
+      # the refill comes first and is stored at once: its rows cost a day's requests, the scores below only time
       - name: the flow store, and the sessions it lacks
         env:
           BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
         run: |
+          mkdir -p "$W"; bash scripts/market/store.sh get "$W" panel.npz
           rc=0; bash scripts/market/store.sh get "$W" smart-flows.npz || rc=$?; [ "$rc" = 0 ] || [ "$rc" = 4 ] || exit 1
           if [ "$rc" = 4 ]; then
             echo "building the flow store from the two history releases (once)"
             gh release download flows-history-20261208 -p flows-history.jsonl.gz -D "$W/fh"
             gh release download universe-history-20261209 -p flows-extra.jsonl.gz -p universe.json.gz -D "$W/fh"
           fi
-          python3 -I "$ENG/desk/smartday.py" need "$W/panel.npz" "$W/need.json" --store "$W/smart-flows.npz" --hist "$W/fh" --archive archive/flows
-          node "$ENG/desk/brs-hist.mjs" "$W/need.json" "$W/refill.json.gz"
+          flow() { python3 -I "$ENG/desk/smartday.py" need "$W/panel.npz" "$W/need.json" --store "$W/smart-flows.npz" --hist "$W/fh" --archive archive/flows "$@"; }
+          flow; node "$ENG/desk/brs-hist.mjs" "$W/need.json" "$W/refill.json.gz"
+          if [ -f "$W/refill.json.gz" ]; then flow --refill "$W/refill.json.gz"; fi
+          bash scripts/market/store.sh put "$W/smart-flows.npz"
+      - name: the engine's scores
+        run: |
+          cd "$W"; SCORES_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/scores.py" panel.npz scores.npz | tail -1
+          CALIB_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/calib.py" panel.npz scores.npz calib.npz calib.json | tail -1
       - name: the page's files
         run: |
-          python3 -I "$ENG/desk/smartday.py" build "$W/panel.npz" "$W/scores.npz" "$OUTD/smart.json" "$OUTD/smart-hist.json" --store "$W/smart-flows.npz" --refill "$W/refill.json.gz" --calib "$W/calib.npz"
+          python3 -I "$ENG/desk/smartday.py" build "$W/panel.npz" "$W/scores.npz" "$OUTD/smart.json" "$OUTD/smart-hist.json" --store "$W/smart-flows.npz" --calib "$W/calib.npz"
           node tests/market/test_smart.mjs
       - name: publish (computed figures only)
         run: |
-          bash scripts/market/store.sh put "$W/smart-flows.npz"
           F=""; if [ "$GITHUB_REF_NAME" = "${{ github.event.repository.default_branch }}" ]; then node scripts/market/forecast.mjs && node tests/market/test_market_forecast.mjs; F=market/data/forecast.json; fi
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$OUTD/smart.json" "$OUTD/smart-hist.json" $F; if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi

@@ -43,6 +43,6 @@ if (fs.existsSync(f)) {
   ok(J.r.every((x) => [1, 5, 20, 60].every((w) => x[K['nr' + w]] === null || Math.abs(x[K['nr' + w]]) <= 1)), 'smart.json: a net flow never exceeds the traded amount');
   ok(!J.k.some((x) => /volume|value|count|close|price/i.test(x)), "smart.json: no group's own volumes, values or counts and no price");
   ok(Object.keys(J.weights.SMI.w).every((x) => J.ind.includes(x)) && ['nf5', 'nf20', 'nf60'].every((x) => J.weights.SMI.w[x] == null), 'smart.json: net money flow, which failed the test, has no weight');
-  const h = path.join(path.dirname(f), 'smart-hist.json'); if (fs.existsSync(h)) { const H = JSON.parse(fs.readFileSync(h, 'utf8')); ok(H.asOf === J.asOf && Object.values(H.s).every((s) => ['n', 'p', 'w'].every((x) => s[x].length === H.d.length)), 'smart-hist.json: one figure a session, of the same day'); }
+  const h = path.join(path.dirname(f), 'smart-hist.json'); if (fs.existsSync(h)) { const H = JSON.parse(fs.readFileSync(h, 'utf8')); ok(H.asOf === J.asOf && Object.values(H.s).every((s) => ['n', 'p'].every((x) => s[x].length === H.d.length)), 'smart-hist.json: one figure a session, of the same day'); }
 } else console.log('SKIP smart.json is not there yet');
 console.log(n + ' checks passed');

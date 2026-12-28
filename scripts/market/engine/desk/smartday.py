@@ -9,7 +9,7 @@ Usage: python3 -I smartday.py need  panel.npz need.json --store f --hist dir    
 import sys, os, glob, gzip, json, datetime as dt, numpy as np, importlib.util as u
 HERE = os.path.dirname(os.path.abspath(__file__))
 def lib(n): s = u.spec_from_file_location(n, os.path.join(HERE, n + '.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
-M = lib('smart'); FROM, KEEP, WIN = 20071201, 90, (1, 5, 20, 60)
+M = lib('smart'); FROM, KEEP, WIN = 20071201, 60, (1, 5, 20, 60)
 ALIAS = {'buy_CountI': 'buy_I_Count', 'buy_CountN': 'buy_N_Count', 'sell_CountI': 'sell_I_Count', 'sell_CountN': 'sell_N_Count'}
 VOL = M.KEYS[:4]
 
@@ -128,7 +128,8 @@ def build(panel, scores, out, hist, opt):
     t = T - 1; fresh = np.isfinite(F['buy_I_Volume'][t, tr[t]]).mean() >= .5; miss = missing(P, A)
     if not fresh: raise SystemExit('no individual / institutional read for ' + str(int(d[t])))
     net = (F['buy_I_Volume'].astype(float) - F['sell_I_Volume']) * np.where(tr, P['close'], np.nan); NF = {w: M.rsum(net, w, .6) for w in WIN}; B = (F['buy_I_Volume'] + F['buy_N_Volume']).astype(float); nr = {w: M.div(M.rsum(F['buy_I_Volume'].astype(float) - F['sell_I_Volume'], w), M.rsum(B, w)) for w in WIN}
-    pw1 = M.lnr(M.div(F['buy_I_Volume'], F['buy_CountI']), M.div(F['sell_I_Volume'], F['sell_CountI'])); pn = lambda w: M.lnr(M.div(M.rsum(F['buy_N_Volume'].astype(float), w), M.rsum(F['buy_CountN'].astype(float), w)), M.div(M.rsum(F['sell_N_Volume'].astype(float), w), M.rsum(F['sell_CountN'].astype(float), w)))
+    pw1 = M.lnr(M.div(F['buy_I_Volume'], F['buy_CountI']), M.div(F['sell_I_Volume'], F['sell_CountI']))
+    w5 = lambda k: M.rsum(F[k][-5:].astype(float), 5)[-1:]; pn5 = M.lnr(M.div(w5('buy_N_Volume'), w5('buy_CountN')), M.div(w5('sell_N_Volume'), w5('sell_CountN')))[0]
     r1 = np.where(tr, P['ret'], np.nan); r5 = np.full((T, N), np.nan); r5[5:] = TR[5:] / TR[:-5] - 1
     n = lambda v, k=0: None if v is None or not np.isfinite(v) else (int(round(float(v))) if k == 0 else round(float(v), k)); ex = lambda v: n(np.exp(v), 2) if np.isfinite(v) else None; ml = lambda v: n(v / 1e7)   # million toman
     rk = lambda a: M.rank(np.where(liq, a, np.nan)[t:t + 1], liq[t:t + 1])[0] + .5; rr, rp = rk(X['r20']), rk(X['pw20'])
@@ -143,7 +144,7 @@ def build(panel, scores, out, hist, opt):
     for j in np.where(tr[t] & np.isfinite(F['buy_I_Volume'][t]))[0]:
         p = lambda k, i=t: n(PB[k][i, j], 3)
         rows.append([str(P['codes'][j]), str(P['meta'][j, 0]), int(liq[t, j]), int(lab[t, j]), p('SMI'), p('SMI_I'), p('SMI_N'), n(q[t, j], 3), p('SMI', t - 5), ml(a20[t, j])] + [ml(NF[w][t, j]) for w in WIN] + [n(nr[w][t, j], 3) for w in WIN] +
-                    [n(g('nfmc20', j), 5), n(g('nfz5', j), 1), ex(pw1[t, j]), ex(g('pw5', j)), ex(g('pw20', j)), ex(pn(5)[t, j]), ex(g('pwN20', j)), n(g('ip20', j), 3), n(g('per20', j), 2), n(g('perN20', j), 2), ex(g('vs5', j)), n(g('cmf20', j), 2), n(r1[t, j], 4), n(r5[t, j], 4), n(np.expm1(g('r20', j)), 4), turn(j)])
+                    [n(g('nfmc20', j), 5), n(g('nfz5', j), 1), ex(pw1[t, j]), ex(g('pw5', j)), ex(g('pw20', j)), ex(pn5[j]), ex(g('pwN20', j)), n(g('ip20', j), 3), n(g('per20', j), 2), n(g('perN20', j), 2), ex(g('vs5', j)), n(g('cmf20', j), 2), n(r1[t, j], 4), n(r5[t, j], 4), n(np.expm1(g('r20', j)), 4), turn(j)])
     w = coef['SMI'][-1]; last = lambda k: {'at': int(d[coef[k][-1][0]]), 'w': coef[k][-1][1]}
     s250 = range(max(0, T - 250), T); mk = [[int(d[i]), ml(np.nansum(net[i])), n(np.nansum(net[i]) / max(np.nansum(np.where(np.isfinite(net[i]), P['val'][i], np.nan)), 1), 4), int((lab[i] == 0).sum() + (lab[i] == 1).sum()), int((lab[i] == 2).sum() + (lab[i] == 3).sum())] if int(d[i]) not in miss else [int(d[i]), None, None, None, None] for i in s250]
     rec = json.load(open(os.path.join(HERE, 'smart-record.json')))
@@ -156,11 +157,11 @@ def build(panel, scores, out, hist, opt):
     except Exception: O = {}
     D = [int(x) for x in d[max(0, T - KEEP):]]; old = {x: i for i, x in enumerate(O.get('d') or [])}; H = dict(v=1, asOf=int(d[t]), d=D, s={}); base = T - len(D)
     for r in rows:
-        c = r[0]; j = int(np.where(P['codes'] == c)[0][0]); o = (O.get('s') or {}).get(c); nf, pr, pw = [], [], []
+        c = r[0]; j = int(np.where(P['codes'] == c)[0][0]); o = (O.get('s') or {}).get(c); nf, pr = [], []
         for i, x in enumerate(D):
             z = old.get(x); keep = o is not None and z is not None and o['n'][z] is not None
-            nf.append(o['n'][z] if keep else ml(net[base + i, j])); pr.append(o['p'][z] if keep else (None if not np.isfinite(PB['SMI'][base + i, j]) else int(round(1000 * float(PB['SMI'][base + i, j]))))); pw.append(o['w'][z] if keep else (None if not np.isfinite(pw1[base + i, j]) else int(round(100 * float(np.exp(pw1[base + i, j]))))))
-        H['s'][c] = dict(n=nf, p=pr, w=pw)
+            nf.append(o['n'][z] if keep else ml(net[base + i, j])); pr.append(o['p'][z] if keep else (None if not np.isfinite(PB['SMI'][base + i, j]) else int(round(1000 * float(PB['SMI'][base + i, j])))))
+        H['s'][c] = dict(n=nf, p=pr)
     dump(H, hist); C = np.bincount(lab[t][lab[t] >= 0], minlength=5); print(int(d[t]), len(rows), 'names;', dict(zip(M.LABELS, C.tolist())), 'missing', miss, 'weights', last('SMI'), 'gate', gate)
 
 

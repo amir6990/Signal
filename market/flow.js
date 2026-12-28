@@ -37,10 +37,10 @@
     cmf20: ['پایان روز نزدیک سقف یا کف', 'قیمت و حجم', 'معامله‌های ۲۰ جلسه بیشتر در روزهایی بوده که قیمت پایانی نزدیک سقف روز بسته شده یا نزدیک کف.', 'نزدیک سقف روز بسته شده؛ در بازار ایران این سهم‌ها بعداً ضعیف‌تر بوده‌اند.', 'نزدیک کف روز بسته شده؛ بعداً بهتر بوده‌اند.'],
     px20: ['قیمت خرید حقیقی نسبت به میانگین روز', 'قیمت و حجم', 'حقیقی‌ها گران‌تر از میانگین روز خریده‌اند یا ارزان‌تر.', 'با عجله و گران‌تر خریده‌اند.', 'ارزان‌تر خریده‌اند.'] };
   var DIV = {
-    lowStrong: ['قیمت پایین، خریدار قوی', 'good', 'قیمت در ۲۰ جلسه جزو ضعیف‌ترین‌هاست، ولی خریدارهای حقیقی درشت‌تر از فروشنده‌ها هستند.'],
-    outStrong: ['خروج خالص حقیقی، ولی خریدار درشت', 'good', 'در مجموع حقیقی‌ها فروشنده بوده‌اند، ولی آن‌ها که خریده‌اند پول بیشتری گذاشته‌اند.'],
-    highWeak: ['قیمت بالا، خریدار ضعیف', 'crit', 'قیمت جزو پررشدترین‌هاست، ولی خریدارهای حقیقی خردتر از فروشنده‌ها هستند.'],
-    inWeak: ['ورود خالص حقیقی، ولی خریدار خرد', 'crit', 'حقیقی‌ها در مجموع خریدار بوده‌اند، ولی با خریدهای کوچک؛ فروشنده‌ها درشت‌ترند.'] };
+    lowStrong: ['قیمت عقب مانده، خریدار قوی', 'good', 'رشد قیمت در ۲۰ جلسه جزو یک‌سوم پایین بازار است، ولی قدرت خریدار حقیقی جزو یک‌سوم بالاست.'],
+    outStrong: ['خروج خالص حقیقی، ولی خریدار درشت', 'good', 'حقیقی‌ها در مجموع فروشنده بوده‌اند، ولی قدرت خریدارشان جزو یک‌سوم بالای بازار است: فروش‌ها خرد و خریدها درشت‌تر بوده است.'],
+    highWeak: ['قیمت جلو افتاده، خریدار ضعیف', 'crit', 'رشد قیمت در ۲۰ جلسه جزو یک‌سوم بالای بازار است، ولی قدرت خریدار حقیقی جزو یک‌سوم پایین است.'],
+    inWeak: ['ورود خالص حقیقی، ولی خریدار خرد', 'crit', 'حقیقی‌ها در مجموع خریدار بوده‌اند، ولی قدرت خریدارشان جزو یک‌سوم پایین بازار است: خریدها خرد و فروش‌ها درشت‌تر بوده است.'] };
   function get(f) { return M.get('engine/' + f); }
   function load(force) {
     if (D && !force && Date.now() - Dt < 12e4) return Promise.resolve(D); if (run) return run;
@@ -60,7 +60,7 @@
   function x(v) { return typeof v === 'number' ? b(num(v, 2) + '×', v > 1 ? 'good' : v < 1 ? 'crit' : '') : NA; }
   function p0(v) { return typeof v === 'number' ? b(pct(v, 0, false)) : NA; }
   function lab(o) { var l = LAB[o.lab]; return l ? '<b class="' + l[2] + '">' + l[0] + '</b>' : '<span class="dim">بدون امتیاز</span>'; }
-  function cell(o) { var r = rowOf(o); return '<a class="symlink" href="#/sym/' + esc(o.ins) + '"><span class="sym">' + esc(o.s) + '</span><span class="sn">' + esc((r && r.n) || '') + '</span></a>'; }
+  function cell(o) { var r = rowOf(o); return '<a class="symlink" href="#/sym/' + esc(o.ins) + '"><span class="sym">' + esc(o.s) + '</span><span class="sn">' + esc((r && r.n) || (D.fund && D.fund[o.ins] ? 'صندوق یا ورقهٔ دیگر' : '')) + '</span></a>'; }
   function card(t, sub, body, cls) { return '<section class="card ' + (cls || 'span12') + '"><div class="hd"><h2>' + t + '</h2>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>' + body + '</section>'; }
   function tbl(cols, rows, key) {
     return '<div class="scroll"><table class="rows"><thead><tr>' + cols.map(function (c) { return '<th' + (c.l ? ' class="l"' : '') + '>' + (c.s ? '<button class="th' + (S.sort === c.s ? ' on' : '') + '" data-ms="' + c.s + '">' + c.h + (S.sort === c.s ? (S.dir < 0 ? ' ↓' : ' ↑') : '') + '</button>' : c.h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -68,14 +68,16 @@
   }
   function wIn(k) { return (D.weights[k] || {}).w || {}; }
   function share(k) { var w = wIn('SMI'), t = 0; Object.keys(w).forEach(function (q) { t += Math.abs(w[q]); }); return w[k] != null && t ? Math.abs(w[k]) / t : 0; }
-  function side(s) { return D.L.filter(function (o) { return s > 0 ? o.lab === 0 || o.lab === 1 : o.lab === 2 || o.lab === 3; }).sort(function (a, c) { return s * (c.p - a.p) || c.v20 - a.v20; }); }
+  // a fund or a paper is scored as in the test, but its price follows its assets: it is marked and left out of the lists of shares
+  function other(o) { return !!(D.fund && D.fund[o.ins]); }
+  function side(s) { return D.L.filter(function (o) { return !other(o) && (s > 0 ? o.lab === 0 || o.lab === 1 : o.lab === 2 || o.lab === 3); }).sort(function (a, c) { return s * (c.q - a.q) || c.v20 - a.v20; }); }
   function rec(h, sd, sc) { return ((D.rec && D.rec.index) || []).filter(function (r) { return r.score === (sc || 'SMI') && r.H === h && r.side === sd; })[0]; }
   function bars(v, d, w, h, fmt) {   // money in above the line, out below it
     var X = v.filter(function (q) { return typeof q === 'number'; }); if (!X.length) return '<div class="empty">هنوز داده‌ای نیست.</div>';
     var mx = Math.max.apply(null, X.map(Math.abs)) || 1, n = v.length, L = 4, Rr = 74, y0 = h / 2 - 6, s = (w - L - Rr) / n, o = '<line x1="' + L + '" x2="' + (w - Rr) + '" y1="' + y0 + '" y2="' + y0 + '" stroke="var(--line2)"/>';
     v.forEach(function (q, i) { if (typeof q !== 'number') return; var z = Math.max(1, Math.abs(q) / mx * (h / 2 - 16)); o += '<rect x="' + (L + i * s).toFixed(1) + '" width="' + Math.max(1, s * 0.74).toFixed(1) + '" y="' + (q > 0 ? y0 - z : y0).toFixed(1) + '" height="' + z.toFixed(1) + '" fill="var(--' + (q > 0 ? 'good' : 'crit') + ')"><title>' + jd(d[i]) + ' · ' + fmt(q).replace(/<[^>]+>/g, '') + '</title></rect>'; });
     o += '<text x="' + (w - Rr + 6) + '" y="16" fill="var(--dim)" font-size="10.5">' + fmt(mx) + '</text><text x="' + (w - Rr + 6) + '" y="' + (h - 24) + '" fill="var(--dim)" font-size="10.5">' + fmt(-mx) + '</text>';
-    [0, Math.floor(n / 2), n - 1].forEach(function (i, k) { o += '<text x="' + (L + (i + .5) * s).toFixed(1) + '" y="' + (h - 4) + '" fill="var(--dim)" font-size="10.5" text-anchor="' + ['start', 'middle', 'end'][k] + '">' + jd(d[i]) + '</text>'; });
+    (w < 420 ? [0, n - 1] : [0, Math.floor(n / 2), n - 1]).forEach(function (i, k) { o += '<text x="' + (L + (i + .5) * s).toFixed(1) + '" y="' + (h - 4) + '" fill="var(--dim)" font-size="10.5" text-anchor="' + (i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle') + '">' + jd(d[i]) + '</text>'; });
     return '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" preserveAspectRatio="none">' + o + '</svg>';
   }
   function line(v, d, w, h, lo, hi, mid, fmt, col) {
@@ -85,6 +87,7 @@
     if (!p) return '<div class="empty">برای این نماد هنوز امتیازی نیست.</div>';
     return '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" preserveAspectRatio="none">' + o + '<path d="' + p + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round"/><text x="' + L + '" y="' + (h - 4) + '" fill="var(--dim)" font-size="10.5">' + jd(d[0]) + '</text><text x="' + (w - Rr) + '" y="' + (h - 4) + '" fill="var(--dim)" font-size="10.5" text-anchor="end">' + jd(d[n - 1]) + '</text></svg>';
   }
+  function wide(w) { return Math.min(w, Math.max(280, window.innerWidth - 80)); }   // drawn for the screen's own width, so the letters keep their shape
   function fmtM(v) { return toman(v * 1e7, true); }
 
   /* ---------- one share, in words ---------- */
@@ -98,9 +101,9 @@
   }
   function panel(o) {
     loadH(); var l = LAB[o.lab], h = H && H.s && H.s[o.ins], dv = (o.div || []).filter(function (k) { return DIV[k]; }), v = function (k, f) { return typeof o[k] === 'number' ? f(o[k]) : NA; };
-    var out = '<p><b class="' + (l ? l[2] : 'muted') + '">' + (l ? l[0] + ' (' + l[1] + ')' : 'بدون امتیاز') + '</b> · ' + (l ? l[3] : 'امتیاز فقط برای سهم‌های پرمعامله ساخته می‌شود؛ این سهم جزو آن‌ها نیست.') + '</p><ul class="fcl">' + say(o).map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
+    var out = (other(o) ? '<p class="note">این نماد سهم شرکت نیست (صندوق یا ورقهٔ دیگر)؛ قیمتش از دارایی‌هایش می‌آید و معاملهٔ حقوقی‌اش بیشتر بازارگردانی است، پس امتیازش معنی کمتری دارد.</p>' : '') + '<p><b class="' + (l ? l[2] : 'muted') + '">' + (l ? l[0] + ' (' + l[1] + ')' : 'بدون امتیاز') + '</b> · ' + (l ? l[3] : 'امتیاز فقط برای سهم‌های پرمعامله ساخته می‌شود؛ این سهم جزو آن‌ها نیست.') + '</p><ul class="fcl">' + say(o).map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
     if (dv.length) out += dv.map(function (k) { return '<p><b class="' + DIV[k][1] + '">' + DIV[k][0] + ':</b> ' + DIV[k][2] + '</p>'; }).join('');
-    out += !H ? '<div class="boot"><div class="spin"></div></div>' : h ? '<div class="chart"><h3 class="grp">پول خالص حقیقی، هر جلسه</h3>' + bars(h.n, H.d, 640, 150, fmtM) + '<h3 class="grp">احتمال پول هوشمند</h3>' + line(h.p.map(function (q) { return q == null ? null : q / 1000; }), H.d, 640, 130, .4, .6, .5, function (g) { return pct(g, 0, false); }, 'var(--accent)') + '</div>' : '';
+    out += !H ? '<div class="boot"><div class="spin"></div></div>' : h ? '<div class="chart"><h3 class="grp">پول خالص حقیقی، هر جلسه</h3>' + bars(h.n, H.d, wide(640), 150, fmtM) + '<h3 class="grp">احتمال پول هوشمند</h3>' + line(h.p.map(function (q) { return q == null ? null : q / 1000; }), H.d, wide(640), 130, .4, .6, .5, function (g) { return pct(g, 0, false); }, 'var(--accent)') + '</div>' : '';
     var G = [['جریان پول', [['حقیقی، امروز', m(o.nf1)], ['حقیقی، ۵ جلسه', m(o.nf5)], ['حقیقی، ۲۰ جلسه', m(o.nf20)], ['حقیقی، ۶۰ جلسه', m(o.nf60)], ['نسبت به ارزش بازار، ۲۰ جلسه', v('mc20', function (z) { return b(pct(z, 2), tone(z)); })], ['غیرعادی بودن', v('z5', function (z) { return b(num(z, 1)); })]]],
       ['قدرت', [['خریدار حقیقی، امروز', x(o.pw1)], ['خریدار حقیقی، ۵ جلسه', x(o.pw5)], ['خریدار حقیقی، ۲۰ جلسه', x(o.pw20)], ['خریدار حقوقی، ۵ جلسه', x(o.pn5)], ['خریدار حقوقی، ۲۰ جلسه', x(o.pn20)], ['رونق معامله', x(o.vs5)]]],
       ['پول هوشمند', [['احتمال، ترکیبی', p0(o.p)], ['احتمال، حقیقی', p0(o.pI)], ['احتمال، حقوقی', p0(o.pN)], ['۵ جلسه پیش', p0(o.p5)], ['سهم حقوقی‌ها از معامله', p0(o.ip20)], ['روزهای خرید خالص حقوقی', p0(o.upN20)]]]];
@@ -112,7 +115,7 @@
   function sum() {
     var K = D.mk, last = K[K.length - 1], A = side(1), Z = side(-1), s = function (n) { var t = 0; K.slice(-n).forEach(function (r) { if (r[1] != null) t += r[1]; }); return t; }, hi = rec(20, 'hi'), lo = rec(20, 'lo');
     var st = function (t, v, d) { return '<div class="stat"><div class="t">' + t + '</div><div class="v">' + v + '</div><div class="s">' + d + '</div></div>'; };
-    var h = card('در یک نگاه', 'جلسهٔ ' + b(wk(D.asOf)), '<div class="stats">' + st('پول حقیقی امروز', m(last[1]), last[1] > 0 ? 'حقیقی‌ها در کل بازار خریدار بودند' : 'حقیقی‌ها در کل بازار فروشنده بودند') + st('پول حقیقی، ۵ جلسه', m(s(5)), 'جمع همهٔ سهم‌ها') + st('پول حقیقی، ۲۰ جلسه', m(s(20)), 'جمع همهٔ سهم‌ها') +
+    var h = card('در یک نگاه', 'جلسهٔ ' + b(wk(D.asOf)), '<div class="stats">' + st('پول حقیقی امروز', m(last[1]), last[1] > 0 ? 'حقیقی‌ها در کل بازار خریدار بودند' : 'حقیقی‌ها در کل بازار فروشنده بودند') + st('پول حقیقی، ۵ جلسه', m(s(5)), 'جمع همهٔ نمادها') + st('پول حقیقی، ۲۰ جلسه', m(s(20)), 'جمع همهٔ نمادها') +
       st('انباشت و ورود', b(fa(A.length), 'good') + ' نماد', 'یک‌پنجم بالای امتیاز پول هوشمند') + st('توزیع و خروج', b(fa(Z.length), 'crit') + ' نماد', 'یک‌پنجم پایین امتیاز پول هوشمند') + '</div>' +
       '<div class="formula" style="margin-top:12px"><p><b>سه چیز را قاطی نکنید:</b></p><ul class="notes"><li><b>جریان پول (Money Flow):</b> چقدر پول بین حقیقی و حقوقی جابه‌جا شد.</li><li><b>قدرت (Strength):</b> خریدارها درشت‌ترند یا فروشنده‌ها.</li><li><b>پول هوشمند (Smart Money):</b> آیا این الگو در گذشته، بعدش بازده بهتری داشته است؟ این یک احتمال است، نه نام یک گروه.</li></ul></div>' +
       (D.miss && D.miss.length ? '<p class="note">برای ' + D.miss.map(jd).join('، ') + ' دادهٔ حقیقی و حقوقی نرسیده و جای آن خالی مانده است.</p>' : ''));
@@ -120,11 +123,11 @@
     h += card('احتمال بهتر از بازار', 'مرتب با احتمال', li(A) + '<p class="note">در آزمون از ۱۴۰۰، این گروه در ۲۰ جلسه ' + (hi ? pct(hi.y1400.adv, 1) + ' نسبت به بقیه جلوتر بود و در ۱۲ ماه اخیر ' + pct(hi.m12.adv, 1) : '—') + '.</p>', 'span6') +
       card('احتمال ضعیف‌تر از بازار', 'مرتب با احتمال', li(Z) + '<p class="note">در آزمون از ۱۴۰۰، این گروه در ۲۰ جلسه ' + (lo ? pct(lo.y1400.adv, 1) + ' نسبت به بقیه عقب ماند و در ۱۲ ماه اخیر ' + pct(lo.m12.adv, 1) : '—') + '.</p>', 'span6');
     var T = K.slice(-120), d = T.map(function (r) { return r[0]; });
-    h += '<section class="card span12 chart"><div class="hd"><h2>پول حقیقی در کل بازار</h2><span class="sub">۱۲۰ جلسهٔ اخیر، هر ستون یک جلسه</span></div>' + bars(T.map(function (r) { return r[1]; }), d, 1100, 190, fmtM) + '<div class="legend"><span><i style="background:var(--good)"></i>حقیقی خریدار خالص</span><span><i style="background:var(--crit)"></i>حقیقی فروشندهٔ خالص</span></div></section>';
+    h += '<section class="card span12 chart"><div class="hd"><h2>پول حقیقی در کل بازار</h2><span class="sub">۱۲۰ جلسهٔ اخیر، هر ستون یک جلسه</span></div>' + bars(T.map(function (r) { return r[1]; }), d, wide(1100), 190, fmtM) + '<div class="legend"><span><i style="background:var(--good)"></i>حقیقی خریدار خالص</span><span><i style="background:var(--crit)"></i>حقیقی فروشندهٔ خالص</span></div></section>';
     return h;
   }
   var COLS = {
-    s: function (o) { return o.s; }, p: function (o) { return o.p; }, nf: function (o) { return o['nf' + S.w]; }, nr: function (o) { return o['nr' + S.w]; }, pw: function (o) { return S.w === 1 ? o.pw1 : S.w === 5 ? o.pw5 : o.pw20; }, pn: function (o) { return S.w <= 5 ? o.pn5 : o.pn20; }, pI: function (o) { return o.pI; }, pN: function (o) { return o.pN; }, r: function (o) { return S.w === 1 ? o.r1 : S.w === 5 ? o.r5 : o.r20; }, v: function (o) { return o.v20; } };
+    s: function (o) { return o.s; }, p: function (o) { return o.q; }, nf: function (o) { return o['nf' + S.w]; }, nr: function (o) { return o['nr' + S.w]; }, pw: function (o) { return S.w === 1 ? o.pw1 : S.w === 5 ? o.pw5 : o.pw20; }, pn: function (o) { return S.w <= 5 ? o.pn5 : o.pn20; }, pI: function (o) { return o.pI; }, pN: function (o) { return o.pN; }, r: function (o) { return S.w === 1 ? o.r1 : S.w === 5 ? o.r5 : o.r20; }, v: function (o) { return o.v20; } };
   function rows() {
     var q = S.q.replace(/ي/g, 'ی').replace(/ك/g, 'ک'), f = COLS[S.sort] || COLS.p;
     return D.L.filter(function (o) { return (!q || o.s.indexOf(q) >= 0 || String((rowOf(o) || {}).n || '').indexOf(q) >= 0) && (!S.ind || ind(o) === S.ind) && (!S.mk || mkt(o) === S.mk) && (S.lab === '' || o.lab === +S.lab); })
@@ -146,7 +149,7 @@
     var P = (D.rec && D.rec.pairs) || {};
     return card('واگرایی‌های مهم', 'وقتی قیمت و خریدار هم‌جهت نیستند', '<p>خالص حقیقی و خالص حقوقی همیشه قرینه‌اند، پس اختلاف آن دو خبر تازه‌ای نیست. چیزی که خبر دارد، اختلاف قیمت با اندازهٔ خریدار است.</p>') +
       Object.keys(DIV).map(function (k) {
-        var L = D.L.filter(function (o) { return (o.div || []).indexOf(k) >= 0; }).sort(function (a, c) { return c.v20 - a.v20; }), r = P[k];
+        var L = D.L.filter(function (o) { return !other(o) && (o.div || []).indexOf(k) >= 0; }).sort(function (a, c) { return c.v20 - a.v20; }), r = P[k];
         return card('<span class="' + DIV[k][1] + '">' + DIV[k][0] + '</span>', fa(L.length) + ' نماد', '<p>' + DIV[k][2] + '</p>' + (r ? '<p class="dim">۲۰ جلسه بعد، نسبت به بقیهٔ سهم‌ها: از ۱۴۰۰ ' + b(pct(r.adv.y1400, 1), tone(r.adv.y1400)) + '، ۱۲ ماه اخیر ' + b(pct(r.adv.m12, 1), tone(r.adv.m12)) + (r.p1400 <= .05 ? '' : ' (از ۱۴۰۰ هنوز نمی‌شود شانس را رد کرد)') + '.</p>' : '') +
           (L.length ? tbl([{ h: 'نماد', f: cell }, { h: 'بازده ۲۰ جلسه', l: 1, f: function (o) { return b(pct(o.r20, 1), tone(o.r20)); } }, { h: 'قدرت خریدار', l: 1, f: function (o) { return x(o.pw20); } }, { h: 'پول حقیقی', l: 1, f: function (o) { return m(o.nf20); } }], L.slice(0, 15), function (o) { return o.ins; }) : '<div class="empty">امروز نمادی این حالت را ندارد.</div>'), 'span6');
       }).join('');
@@ -155,10 +158,10 @@
   function guide() {
     var I = (D.rec && D.rec.ind) || {}, ks = D.ind.slice().sort(function (a, c) { return share(c) - share(a); });
     var dirc = function (k) { var i = I[k] && I[k].ic; return !i ? NA : i.m > 0 ? '<span class="good">بالا بهتر</span>' : '<span class="crit">بالا بدتر</span>'; };
-    var t = '<p>هر شاخص سه خط دارد: چه چیزی را می‌سنجد، مقدار بالا یعنی چه و مقدار پایین یعنی چه. شاخصی که در آزمون چیزی بیشتر از خودِ قیمت نگفته باشد، وزنش صفر است و فقط برای اطلاع نشان داده می‌شود. این انتخاب هر ۱۲۰ جلسه، فقط با دادهٔ همان روز به قبل، دوباره انجام می‌شود.</p>' +
+    var t = '<p>هر شاخص سه خط دارد: چه چیزی را می‌سنجد، مقدار بالا یعنی چه و مقدار پایین یعنی چه. شاخصی که در آزمون چیزی بیشتر از خودِ قیمت نگفته باشد، وزنش صفر است و فقط برای اطلاع نشان داده می‌شود. این انتخاب هر ۱۲۰ جلسه، فقط با دادهٔ همان روز به قبل، دوباره انجام می‌شود. شاخص‌های هم‌خانواده بخشی از کار هم را انجام می‌دهند، پس وزن‌ها را کنار هم بخوانید.</p>' +
       '<div class="mfg">' + ks.map(function (k) {
         var i = IND[k], w = share(k), q = I[k] || {}; if (!i) return '';
-        return '<div class="stat"><div class="t">' + i[1] + '</div><div class="v" style="font-size:14px">' + i[0] + '</div><p><b>چیست:</b> ' + i[2] + '</p><p><b>بالا:</b> ' + i[3] + '</p><p><b>پایین:</b> ' + i[4] + '</p><p>' + (w ? '<b class="good">در امتیاز اثر دارد</b> · ' + pct(w, 0, false) + ' وزن' : '<b class="muted">فقط اطلاع · وزن صفر</b>') + '<br><span class="dim">در آزمون: ' + dirc(k) + (q.ic ? ' · ارتباط با بازده بعدی: ' + num(q.ic.y1400 * 100, 1) + ' از ۱۴۰۰ و ' + num(q.ic.m12 * 100, 1) + ' در ۱۲ ماه اخیر (صفر یعنی بی‌ارتباط، ۱۰۰ یعنی کامل)' : '') + '</span></p></div>';
+        return '<div class="stat"><div class="t">' + i[1] + '</div><div class="v" style="font-size:14px">' + i[0] + '</div><p><b>چیست:</b> ' + i[2] + '</p><p><b>بالا:</b> ' + i[3] + '</p><p><b>پایین:</b> ' + i[4] + '</p><p>' + (w ? '<b class="good">در امتیاز اثر دارد</b> · ' + pct(w, 0, false) + ' وزن' : '<b class="muted">فقط اطلاع · وزن صفر</b>') + '<br><span class="dim">در آزمون: ' + dirc(k) + (q.ic ? ' · ارتباط با بازده بعدی: ' + num(q.ic.y1400 * 100, 1) + ' از ۱۴۰۰ و ' + num(q.ic.m12 * 100, 1) + ' در ۱۲ ماه اخیر (صفر یعنی بی‌ارتباط، ۱۰۰ یعنی کامل)' : '') + '</span>' + (w && q.beta && q.beta.y1400 * q.beta.m12 < 0 ? '<br><span class="crit">در ۱۲ ماه اخیر اثر مستقلش برعکس شده است.</span>' : '') + '</p></div>';
       }).join('') + '</div>';
     var h = card('هر شاخص یعنی چه', fa(Object.keys(wIn('SMI')).length) + ' شاخص از ' + fa(ks.length) + ' در امتیاز اثر دارند', t);
     h += card('پنج وضعیت', '', '<ul class="notes">' + LAB.map(function (l) { return '<li><b class="' + l[2] + '">' + l[0] + ' (' + l[1] + '):</b> ' + l[3] + '</li>'; }).join('') + '</ul><p class="note">وضعیت از رتبهٔ امتیاز میان سهم‌های پرمعاملهٔ همان روز می‌آید: یک‌پنجم بالا، یک‌پنجم پایین، بقیه خنثی.</p>');
@@ -171,14 +174,14 @@
     var g = D.gate, sh = D.rec.short;
     h += card('اثر روی سیگنال‌ها', '', '<ul class="notes">' + (sh ? '<li><b>خرید کوتاه‌مدت:</b> فقط نمادهایی می‌مانند که امتیاز پول هوشمندشان در نیمهٔ بالا باشد. در آزمون، بازده خالص هر خرید از ۱۴۰۰ از ' + pct(sh.now.net.y1400, 1) + ' به ' + pct(sh.cases[2].net.y1400, 1) + ' رسید و در ۱۲ ماه اخیر از ' + pct(sh.now.net.m12, 1) + ' به ' + pct(sh.cases[2].net.m12, 1) + '.' + (g && g.gain != null ? ' در ' + fa(g.n) + ' روز سیگنال اخیر اثرش ' + pct(g.gain, 1) + ' بوده و الان ' + (g.on ? 'روشن' : 'خاموش') + ' است؛ اگر اثرش منفی شود، خودش خاموش می‌شود.' : '') + '</li>' : '') +
       '<li><b>خرید میان‌مدت:</b> بدون تغییر. مدل آن از قبل دادهٔ حقیقی و حقوقی را می‌خواند و اضافه کردن شاخص‌های تازه از ۱۴۰۰ بهبود قابل‌اثباتی نداد.</li><li><b>هشدار فروش:</b> سهم‌های یک‌پنجم پایین در ۲۰ جلسه ' + pct(((D.rec.sell || [])[2] || { gap: {} }).gap.y1400, 1) + ' نسبت به سهم‌های مشابه عقب ماندند. این هشدار است، نه دستور فروش.</li></ul>');
-    h += card('چه چیزهایی را نمی‌شود فهمید', '', '<ul class="notes"><li><b>هویت خریدار:</b> داده فقط می‌گوید حقیقی یا حقوقی. خرید حقوقی می‌تواند بازارگردانی، حمایت از سهم یا جابه‌جایی داخل یک گروه باشد؛ و یک حقیقی می‌تواند سرمایه‌گذار بزرگ و مطلع باشد.</li><li><b>خالص حقیقی و حقوقی یک عدد است:</b> هر خرید یک فروش است، پس ورود پول حقیقی همیشه یعنی خروج همان‌قدر پول حقوقی.</li><li><b>سفارش‌ها:</b> تاریخچهٔ صف و سفارش‌ها در دسترس نیست، پس شاخص‌هایی که به آن نیاز دارند ساخته نشده‌اند.</li><li><b>آینده تضمین نیست:</b> این‌ها احتمال‌اند.</li></ul><p class="note">روش کامل، منابع و همهٔ عددها: <a class="accent" href="https://github.com/amir6990/Signal/blob/HEAD/docs/SMART_MONEY.md" target="_blank" rel="noopener">سند آزمون</a></p>');
+    h += card('چه چیزهایی را نمی‌شود فهمید', '', '<ul class="notes"><li><b>هویت خریدار:</b> داده فقط می‌گوید حقیقی یا حقوقی. خرید حقوقی می‌تواند بازارگردانی، حمایت از سهم یا جابه‌جایی داخل یک گروه باشد؛ و یک حقیقی می‌تواند سرمایه‌گذار بزرگ و مطلع باشد.</li><li><b>خالص حقیقی و حقوقی یک عدد است:</b> هر خرید یک فروش است، پس ورود پول حقیقی همیشه یعنی خروج همان‌قدر پول حقوقی.</li><li><b>صندوق‌ها:</b> صندوق‌های بورسی هم امتیاز می‌گیرند، ولی حقوقیِ آن‌ها بیشتر بازارگردان است؛ در فهرست‌های خلاصه نیامده‌اند.</li><li><b>سفارش‌ها:</b> تاریخچهٔ صف و سفارش‌ها در دسترس نیست، پس شاخص‌هایی که به آن نیاز دارند ساخته نشده‌اند.</li><li><b>آینده تضمین نیست:</b> این‌ها احتمال‌اند.</li></ul><p class="note">روش کامل، منابع و همهٔ عددها: <a class="accent" href="https://github.com/amir6990/Signal/blob/HEAD/docs/SMART_MONEY.md" target="_blank" rel="noopener">سند آزمون</a></p>');
     return h;
   }
   var WHEN = { 'market up over 60 sessions': 'بازار در ۶۰ جلسه صعودی', 'market down over 60 sessions': 'بازار در ۶۰ جلسه نزولی', 'most traded third': 'پرمعامله‌ترین سهم‌ها', 'least traded third': 'کم‌معامله‌ترین سهم‌های فهرست', 'price in the top third (20 sessions)': 'قیمت تازه بالا رفته', 'price in the middle third': 'قیمت در میانه', 'price in the bottom third': 'قیمت تازه پایین آمده', 'a full buy queue in the last 5 sessions': 'در ۵ جلسهٔ اخیر صف خرید شده', 'about one legal buyer a day': 'فقط یک حقوقی خریدار در روز' };
   function head() {
     return '<section class="card span12"><div class="pagehd"><h1>Money Flow &amp; Smart Money</h1><span class="sub">جریان پول و پول هوشمند · دادهٔ جلسهٔ ' + b(wk(D.asOf)) + '</span></div><div class="tabs" style="margin-top:10px">' + [['sum', 'خلاصه'], ['all', 'نمادها'], ['div', 'واگرایی‌ها'], ['how', 'راهنما و آزمون']].map(function (t) { return '<button data-mt="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div></section>';
   }
-  function draw() { if (!here() || !D) return; el.innerHTML = head() + (S.tab === 'all' ? names() : S.tab === 'div' ? divs() : S.tab === 'how' ? guide() : sum()) + '<p class="note">این بخش دستور خرید یا فروش نیست و سودی را تضمین نمی‌کند.</p>'; }
+  function draw() { if (!here() || !D) return; D.fund = {}; if (D.L.some(rowOf)) D.L.forEach(function (o) { if (!rowOf(o)) D.fund[o.ins] = 1; }); el.innerHTML = head() + (S.tab === 'all' ? names() : S.tab === 'div' ? divs() : S.tab === 'how' ? guide() : sum()) + '<p class="note">این بخش دستور خرید یا فروش نیست و سودی را تضمین نمی‌کند.</p>'; }
   function render(r, target, A) {
     api = A; el = target; R = r; if (r[1] && /^\d+$/.test(r[1]) && S.from !== r[1]) { S.from = S.open = r[1]; S.tab = 'all'; S.q = ''; }
     if (!D) el.innerHTML = '<div class="boot"><div class="spin"></div><p>در حال خواندن جریان پول…</p></div>'; else draw();
