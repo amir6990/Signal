@@ -1,7 +1,13 @@
-# Fund watch with the PC off: started by the phone after it sent the shareholder lists (market/phonecore.js); scripts/market/fundwatch-in.mjs
-# compares them with the published holdings and writes hub/data/fundwatch.json, which Altis shows and the Telegram bot announces.
+# Fund watch with the PC off (hub/data/fundwatch.json, which Altis shows and the Telegram bot announces):
+#  - brs: on each trading day at 10:00, 12:00, 14:00 and 18:00 Tehran, the shareholder lists come from BrsApi (scripts/market/fundwatch-brs.mjs,
+#    secret BRSAPI_KEY or MARKET_API_KEY) and go through the same watcher as the Altis app; no PC and no phone needed.
+#  - compare: started by the phone after it sent the shareholder lists (market/phonecore.js); scripts/market/fundwatch-in.mjs compares them.
 name: fund-watch
+run-name: "fund-watch${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
+  schedule:
+    # one line: scripts/ops/schedule.cjs reads only the first cron line, and pacer.yml dispatches a slot GitHub's cron drops
+    - cron: '30 6,8,10,14 * * 0-3,6'
   workflow_dispatch:
     inputs:
       via: { description: 'who started it', required: false, default: 'manual', type: string }
@@ -11,7 +17,29 @@ concurrency:
   group: fund-watch
   cancel-in-progress: false
 jobs:
+  brs:
+    if: github.event_name == 'schedule' || inputs.via == 'pacer' || inputs.via == 'brsapi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: claude/iran-stock-signals-excel-guqwon }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: read the followed holders' shareholder lists from BrsApi and publish (hub/data/fundwatch.json only)
+        run: |
+          BR=claude/iran-stock-signals-excel-guqwon
+          set +e; node scripts/market/fundwatch-brs.mjs; rc=$?; set -e
+          if [ "$rc" = 3 ]; then exit 0; fi; [ "$rc" = 0 ] || exit "$rc"
+          git add hub/data/fundwatch.json; if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git config user.name "fund-watch"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: fund watch (BrsApi) [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q origin HEAD:"$BR" && exit 0 || sleep 5; done
+          echo "::warning::the fund watch was not published"; exit 1
   compare:
+    if: github.event_name == 'workflow_dispatch' && inputs.via != 'pacer' && inputs.via != 'brsapi'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
