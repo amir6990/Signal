@@ -5,7 +5,7 @@
 Rules: a source that fails keeps its earlier values and says so in "src"; a number is taken from the central bank's files only when it
 agrees with the growth rates printed beside it; nothing here is estimated. Standard library plus openpyxl and pypdf.
 """
-import csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, zipfile
+import time, csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..')
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]; CHECK = '--check' in sys.argv   # --check: forget the newest index first, so the CPI reader proves itself on the live release
 OUT = ARGS[0] if ARGS else os.path.join(ROOT, 'macro', 'data', 'latest.json')
@@ -20,7 +20,8 @@ def norm(s):
 
 def get(url, binary=False, tries=3):
     last = None
-    for _ in range(tries):
+    for n in range(tries):
+        if n: time.sleep(6 * n)
         try:
             r = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (macro-data)', 'Accept': '*/*'}), timeout=60)
             b = r.read(); return b if binary else b.decode('utf-8', 'replace')
@@ -209,7 +210,7 @@ def src_tgju(_):
             c = float(re.sub(r'<[^>]*>|,', '', str(r[3]))) / 10; g = re.sub(r'<[^>]*>', '', str(r[6])).strip().replace('/', '-'); f = re.sub(r'<[^>]*>', '', str(r[7])).strip()
             day[g] = c; mon.setdefault(f[:4] + '-' + f[5:7], []).append(c)
         cur = max(mon); first = min(mon); out[k] = {p: sum(v) / len(v) for p, v in mon.items() if p not in (cur, first) and len(v) >= 8}; last = max(day)
-        if kd: out[kd] = dict(sorted(day.items())[-40:])
+        if kd: out[kd] = dict(sorted(day.items())[-1:])
     return out, last
 
 

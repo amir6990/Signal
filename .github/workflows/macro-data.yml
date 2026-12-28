@@ -11,7 +11,7 @@ permissions:
   contents: read
 concurrency:
   group: macro-data-${{ github.event_name }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   collect:
     runs-on: ubuntu-latest

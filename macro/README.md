@@ -12,5 +12,7 @@ A standalone, offline-capable page for macro data and forecasts, Iran first (Per
 
 - On opening, the page reads the sources that allow it (TGJU, US Treasury, NY Fed, IMF, Eurostat, OECD) and `data/latest.json`, and shows for each whether it answered.
 - A point forecast is shown only for a model that beat a naive benchmark out of sample; otherwise a range from past errors.
+- The models page also reads `timing/register/state.json`, written nightly by the timing engine. Budget 1406 scenarios feed the Iran inflation scenario through money growth.
+- The public copy holds monthly averages of free-market prices, not the daily history.
 - Prices from BrsApi are not used here. The person's own entries stay in the browser.
 - Tests: `node tests/macro/test_engine.mjs`, `python tests/macro/test_collect.py`.
