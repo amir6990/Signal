@@ -39,6 +39,37 @@
     "79403"
    ],
    "not": []
+  },
+  {
+   "id": "namak",
+   "label": "نمک",
+   "title": "صندوق سرمایه‌گذاری بخشی گستره فیروزه، صنعت غذایی (نمک)",
+   "all": [
+    "بخشی",
+    "گستره",
+    "فیروز",
+    "نمک"
+   ],
+   "not": [
+    "بازارگردانی"
+   ],
+   "note": "TSETMC writes it «صندوق سرمايه گذاري بخشي گستره فيروزه -ذژنمك»; the ذژنمك suffix tells it from other گستره فیروزه funds"
+  },
+  {
+   "id": "sobhan",
+   "label": "وسبحان",
+   "title": "شرکت سرمایه‌گذاری سبحان (وسبحان)",
+   "all": [
+    "سرمایهگذاری",
+    "سبحان"
+   ],
+   "not": [
+    "صندوق",
+    "دارو",
+    "انکولوژی",
+    "بازارگردانی"
+   ],
+   "note": "TSETMC writes it «شركت سرمايه گذاري سبحان»; Sobhan pharma and Sobhan oncology companies, and funds, are left out"
   }
  ],
  "monthly": {
