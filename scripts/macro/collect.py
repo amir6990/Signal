@@ -1,0 +1,224 @@
+"""Altis Macro · cloud collector. Reads official sources with no key and writes macro/data/latest.json for the page.
+
+    python scripts/macro/collect.py [OUT.json]
+
+Rules: a source that fails keeps its earlier values and says so in "src"; a number is taken from the central bank's files only when it
+agrees with the growth rates printed beside it; nothing here is estimated. Standard library plus openpyxl and pypdf.
+"""
+import csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, urllib.parse
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..')
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]; CHECK = '--check' in sys.argv   # --check: forget the newest index first, so the CPI reader proves itself on the live release
+OUT = ARGS[0] if ARGS else os.path.join(ROOT, 'macro', 'data', 'latest.json')
+MON = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
+NOW = datetime.datetime.now(datetime.timezone.utc)
+
+
+def norm(s):
+    s = unicodedata.normalize('NFKC', str(s)).replace('ي', 'ی').replace('ى', 'ی').replace('ك', 'ک').replace('\u200c', '')
+    return ''.join(str(unicodedata.digit(c)) if c.isdigit() and not c.isascii() else c for c in s)
+
+
+def get(url, binary=False, tries=3):
+    last = None
+    for _ in range(tries):
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (macro-data)', 'Accept': '*/*'}), timeout=60)
+            b = r.read(); return b if binary else b.decode('utf-8', 'replace')
+        except Exception as e: last = e
+    raise last
+
+
+def per(p, i):
+    t = int(p[:4]) * 12 + int(p[5:7]) - 1 + i; return '%d-%02d' % (t // 12, t % 12 + 1)
+
+
+def mean_by(rows):
+    m = {}
+    for k, v in rows: m.setdefault(k, []).append(v)
+    return {k: sum(v) / len(v) for k, v in m.items()}
+
+
+# ---- central bank of Iran ----
+def links(html):
+    return [(h, norm(re.sub(r'<[^>]+>', ' ', a)).strip()) for h, a in re.findall(r'<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I)]
+
+
+def cbi(u): return 'https://www.cbi.ir' + u if u.startswith('/') else u
+
+
+def numbers(t):
+    out = set()
+    for a, b in re.findall(r'(\d+)(?:\s?[./٫,]\s?(\d+))?', t):
+        for i, d in ((a, b), (a[::-1], b), (a[::-1], b[::-1]), (b[::-1], a[::-1]), (b, a)):
+            if i: out.add(float(i + '.' + (d or '0')))
+    return out
+
+
+def cpi_index(text, known, step=200, win=900):
+    """The newest index in the CPI release. PDF digits can come out reversed, so a number is taken only when it reproduces, to the printed
+    decimal, all three growth rates of the same paragraph: on the month, on the year, and the twelve-month average."""
+    t = norm(text); last = max(known); nxt = per(last, 1); base = known[last]; ks = [per(nxt, -i) for i in range(1, 24)]
+    if any(k not in known for k in ks): return None
+    s1 = sum(known[k] for k in ks[:11]); s0 = sum(known[k] for k in ks[11:]); yr = known[per(nxt, -12)]
+    for a in range(0, max(1, min(len(t), 6000)), step):
+        toks = numbers(t[a:a + win]); near = lambda v: any(abs(z - abs(v)) < 1e-6 for z in toks)
+        good = [x for x in toks if base * .9 < x < base * 1.6 and near(round((x / base - 1) * 100, 1)) and near(round((x / yr - 1) * 100, 1)) and near(round(((s1 + x) / s0 - 1) * 100, 1))]
+        if len(good) == 1: return nxt, good[0]
+    return None
+
+
+def src_cpi(known):
+    from pypdf import PdfReader
+    top = links(get(cbi('/simplelist/1611.aspx'))); years = sorted((int(a), h) for h, a in top if re.fullmatch(r'14\d\d', a) and 'simplelist' in h)
+    nxt = per(max(known), 1); out = {}
+    for y, h in years[-2:]:
+        for hh, a in links(get(cbi(h))):
+            if '/page/' in hh and a in MON:
+                p = '%d-%02d' % (y, MON.index(a) + 1)
+                if p == nxt:
+                    r = cpi_index('\n'.join(q.extract_text() or '' for q in PdfReader(io.BytesIO(get(cbi(hh), True))).pages[:6]), known)
+                    if not r: raise ValueError('new release for %s could not be read safely' % p)
+                    known[r[0]] = out[r[0]] = r[1]; nxt = per(nxt, 1)
+    return {'ir_cpi_idx': out}, max(known)
+
+
+def money_table(rows):
+    """Base money, money and liquidity from the central bank's main-variables sheet; checked against its printed yearly growth. Unit: hemat."""
+    R = [[norm(c).strip() if c is not None else '' for c in r] for r in rows]; per_ = None
+    for i, r in enumerate(R):
+        c = [x for x in r if x in MON]
+        if len(c) >= 3 and i + 1 < len(R):
+            y = [x for x in (re.sub(r'\.0$', '', v) for v in R[i + 1]) if re.fullmatch(r'14\d\d', x)]
+            if len(y) >= 3: per_ = ['%s-%02d' % (y[k], MON.index(c[k]) + 1) for k in range(3)]; break
+    if not per_: raise ValueError('header not found')
+    out = {}
+    for r in R:
+        lab = ' '.join(x for x in r[:2] if x); num = []
+        for x in r:
+            try: num.append(float(x.replace(',', '')))
+            except ValueError: pass
+        k = 'ir_mb' if 'پایه پولی از سمت منابع' in lab else 'ir_m2' if lab.startswith('نقدینگی') else 'ir_m1' if lab == 'پول' else None
+        if k and k not in out and len(num) >= 4:
+            a, b, c, g = num[:4]
+            if abs((c / a - 1) * 100 - g) > .11: raise ValueError('%s does not match its printed growth' % k)
+            out[k] = {per_[0]: a / 10, per_[1]: b / 10, per_[2]: c / 10}
+    if set(out) != {'ir_mb', 'ir_m2', 'ir_m1'}: raise ValueError('rows missing: %s' % sorted(out))
+    return out
+
+
+def src_money(_):
+    import openpyxl
+    L = [h for h, a in links(get(cbi('/category/2692.aspx'))) if 'simplelist' in h and a in MON]; err = None
+    for h, _a in [x for x in links(get(cbi(L[-1]))) if '/page/' in x[0]]:
+        try:
+            b = get(cbi(h), True)
+            if b[:2] != b'PK': continue
+            wb = openpyxl.load_workbook(io.BytesIO(b), data_only=True, read_only=True)
+            for ws in wb.worksheets:
+                try: o = money_table([list(r) for r in ws.iter_rows(values_only=True, max_row=80)]); return o, max(o['ir_m2'])
+                except ValueError as e: err = e
+        except Exception as e: err = e
+    raise ValueError(str(err or 'no table found'))
+
+
+def policy_rows(html):
+    t = norm(re.sub(r'<[^>]+>', ' | ', html)); t = re.sub(r'(\|\s*)+', '| ', t)
+    return [('-'.join(m[:3]), [float(x) for x in m[3:6]]) for m in re.findall(r'(14\d\d)/(\d\d)/(\d\d)\s*\|\s*(\d+(?:\.\d+)?)\s*\|\s*(\d+(?:\.\d+)?)\s*\|\s*(\d+(?:\.\d+)?)', t)]
+
+
+def src_policy(_):
+    r = policy_rows(get(cbi('/PolicyRates/policyrates_fa.aspx')))
+    if not r: raise ValueError('table not found')
+    return {k: {p: v[i] for p, v in r} for i, k in enumerate(('ir_ib', 'ir_repo', 'ir_ceil'))}, max(p for p, _v in r)
+
+
+# ---- world ----
+def src_ust(_):
+    out = {'ust10': {}, 'ust2': {}, 'ust3m': {}}; last = ''
+    y = NOW.year; txt = get('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/%d/all?type=daily_treasury_yield_curve&field_tdr_date_value=%d&page&_format=csv' % (y, y))
+    R = list(csv.DictReader(io.StringIO(txt)))
+    if not R: return {}, ''
+    for c, k in (('10 Yr', 'ust10'), ('2 Yr', 'ust2'), ('3 Mo', 'ust3m')): out[k] = mean_by([(r['Date'][6:] + '-' + r['Date'][:2], float(r[c])) for r in R if r.get(c)])
+    d = R[0]['Date']; return out, '%s-%s-%s' % (d[6:], d[:2], d[3:5])
+
+
+def src_effr(_):
+    j = json.loads(get('https://markets.newyorkfed.org/api/rates/unsecured/effr/last/90.json')); r = [(x['effectiveDate'], float(x['percentRate'])) for x in j['refRates'] if x.get('percentRate') is not None]
+    m = mean_by([(d[:7], v) for d, v in r]); m.pop(min(m)); return {'effr': m}, max(d for d, _v in r)
+
+
+def src_hicp(_):
+    j = json.loads(get('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr?format=JSON&geo=EA&coicop18=TOTAL&unit=RCH_A&sinceTimePeriod=%d-01' % (NOW.year - 1)))
+    v = {k: j['value'][str(i)] for k, i in j['dimension']['time']['category']['index'].items() if str(i) in j['value']}; return {'ecb_hicp': v}, max(v)
+
+
+def src_oecd(_):
+    t = get('https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/USA+GBR+DEU+CHN+TUR+IND+G20+OECD.M.N.CPI.PA._T.N.GY?startPeriod=%d-01&dimensionAtObservation=AllDimensions&format=csvfile' % (NOW.year - 1))
+    out = {}
+    for r in csv.DictReader(io.StringIO(t)):
+        if r['OBS_VALUE']: out.setdefault('oe_' + r['REF_AREA'], {})[r['TIME_PERIOD']] = float(r['OBS_VALUE'])
+    return out, max(p for v in out.values() for p in v)
+
+
+def src_ecb(_):
+    r = list(csv.DictReader(io.StringIO(get('https://data-api.ecb.europa.eu/service/data/EXR/M.USD.EUR.SP00.A?format=csvdata&startPeriod=%d-01' % (NOW.year - 1)))))
+    v = {x['TIME_PERIOD']: float(x['OBS_VALUE']) for x in r if x['OBS_VALUE'] and x['TIME_PERIOD'] < NOW.strftime('%Y-%m')}; return {'ecb_eurusd': v}, max(v)
+
+
+PINK = {'Crude oil, Brent': 'w_brent', 'Gold': 'w_gold', 'Copper': 'w_copper', 'Iron ore, cfr spot': 'w_iron', 'Aluminum': 'w_alu', 'Zinc': 'w_zinc', 'Urea': 'w_urea', 'Natural gas, Europe': 'w_gaseu', 'Silver': 'w_silver', 'Wheat, US HRW': 'w_wheat'}
+
+
+def src_pink(_):
+    import openpyxl
+    u = re.search(r'https://thedocs\.worldbank\.org/[^"\']*CMO-Historical-Data-Monthly\.xlsx', get('https://www.worldbank.org/en/research/commodity-markets')).group(0)
+    ws = openpyxl.load_workbook(io.BytesIO(get(u, True)), data_only=True, read_only=True)['Monthly Prices']; H = None; out = {k: {} for k in PINK.values()}
+    for r in ws.iter_rows(values_only=True):
+        if H is None and r and any(isinstance(c, str) and c.strip().startswith('Crude oil, Brent') for c in r): H = [re.sub(r'\s*\*+$', '', c.strip()) if isinstance(c, str) else c for c in r]
+        m = re.fullmatch(r'(\d{4})M(\d\d)', str(r[0] or ''))
+        if H and m and int(m[1]) >= NOW.year - 1:
+            for i, h in enumerate(H):
+                if h in PINK and isinstance(r[i], (int, float)): out[PINK[h]]['%s-%s' % m.groups()] = float(r[i])
+    if not all(out.values()): raise ValueError('columns missing: %s' % [k for k, v in out.items() if not v])
+    return out, max(out['w_brent'])
+
+
+def src_tgju(_):
+    out = {}; last = ''; cur = None
+    for sym, k, kd in (('price_dollar_rl', 'ir_usd', 'ir_usd_d'), ('geram18', 'ir_gold18', 'ir_gold18_d'), ('sekee', 'ir_coin', None)):
+        j = json.loads(get('https://api.tgju.org/v1/market/indicator/summary-table-data/' + sym)); mon = {}; day = {}
+        for r in j['data'][:120]:
+            c = float(re.sub(r'<[^>]*>|,', '', str(r[3]))) / 10; g = re.sub(r'<[^>]*>', '', str(r[6])).strip().replace('/', '-'); f = re.sub(r'<[^>]*>', '', str(r[7])).strip()
+            day[g] = c; mon.setdefault(f[:4] + '-' + f[5:7], []).append(c)
+        cur = max(mon); first = min(mon); out[k] = {p: sum(v) / len(v) for p, v in mon.items() if p not in (cur, first) and len(v) >= 8}; last = max(day)
+        if kd: out[kd] = dict(sorted(day.items())[-40:])
+    return out, last
+
+
+SRC = [('cbi_cpi', 'بانک مرکزی، شاخص قیمت', src_cpi), ('cbi_money', 'بانک مرکزی، پول و نقدینگی', src_money), ('cbi_rate', 'بانک مرکزی، نرخ سیاستی', src_policy), ('tgju', 'TGJU، ارز و طلا', src_tgju), ('pink', 'بانک جهانی، کالاها', src_pink),
+       ('ust', 'خزانه‌داری آمریکا', src_ust), ('effr', 'فدرال‌رزرو نیویورک', src_effr), ('hicp', 'یورواستات', src_hicp), ('oecd', 'OECD', src_oecd), ('ecb', 'بانک مرکزی اروپا، یورو', src_ecb)]
+
+
+def main():
+    try: old = json.load(open(OUT, encoding='utf8'))
+    except (OSError, ValueError): old = {}
+    pts = old.get('pts') or {}; src = old.get('src') or {}; known = dict(json.load(open(os.path.join(HERE, 'cpi_index.json'), encoding='utf8')))
+    known.update(pts.get('ir_cpi_idx') or {}); drop = max(known); want = known[drop]; at = NOW.strftime('%Y-%m-%dT%H:%MZ'); before = json.dumps(pts, sort_keys=True)
+    if CHECK: known.pop(drop)
+    for k, name, f in SRC:
+        try:
+            got, last = f(known)
+            for s, v in got.items():
+                if v: pts.setdefault(s, {}).update({p: round(x, 6) for p, x in v.items()})
+            src[k] = {'n': name, 'ok': True, 'last': last, 'at': at}
+        except Exception as e:
+            src[k] = dict(src.get(k) or {}, n=name, ok=False, err=('%s: %s' % (type(e).__name__, e))[:140], tried=at)
+        print(k, src[k])
+    # keep only what adds to the page's built-in data: 30 months per monthly series, 60 days per daily one
+    pts = {s: dict(sorted(v.items())[-(60 if s.endswith('_d') else 30):]) for s, v in sorted(pts.items())}
+    os.makedirs(os.path.dirname(OUT), exist_ok=True); json.dump({'at': at, 'pts': pts, 'src': src}, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    print('changed' if json.dumps(pts, sort_keys=True) != before else 'no new numbers', sum(1 for x in src.values() if x['ok']), 'of', len(SRC), 'sources')
+    if CHECK: print('CPI reader check:', 'PASS' if known.get(drop) == want else 'FAIL', drop, want, known.get(drop))
+    return 0 if any(x['ok'] for x in src.values()) else 1
+
+
+if __name__ == '__main__': sys.exit(main())

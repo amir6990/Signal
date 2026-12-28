@@ -1,0 +1,38 @@
+# Altis Macro: reads official sources (central bank of Iran, World Bank, US Treasury, NY Fed, Eurostat, OECD, ECB, TGJU) and writes
+# macro/data/latest.json. No secrets, no paid source, writes nothing else. On a pull request it only tries the readers and commits nothing.
+name: macro-data
+on:
+  schedule:
+    - cron: '20 5,13 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/macro/**', '.github/workflows/macro-data.yml']
+permissions:
+  contents: read
+concurrency:
+  group: macro-data-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }
+      - run: pip install -q openpyxl==3.1.5 pypdf==5.1.0
+      - name: Try the readers (pull request)
+        if: github.event_name == 'pull_request'
+        run: python scripts/macro/collect.py --check "$RUNNER_TEMP/latest.json"
+      - name: Collect
+        if: github.event_name != 'pull_request'
+        run: python scripts/macro/collect.py
+      - name: Commit
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "macro-data-bot"; git config user.email "actions@users.noreply.github.com"
+          git add macro/data/latest.json
+          git commit -qm "macro: data $(date -u +%FT%TZ) [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push -q && exit 0; sleep $((i*10)); done; exit 1
