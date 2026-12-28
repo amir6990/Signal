@@ -113,8 +113,11 @@ def src_money(_):
     import openpyxl
     A = links(get(cbi('/category/2692.aspx'))); L = [h for h, a in A if 'simplelist' in h and a in MON]; err = None
     if CHECK: print('  money', L)
+    nav = {h.lower() for h, _a in A}           # menu links repeat on every page
     for u in L[:-4:-1]:                       # newest month first; a month may be listed before its table is out
-        for h, _a in [x for x in links(get(cbi(u))) if re.search(r'/(page|file|simplelist|userfiles)', x[0], re.I)]:
+        C_ = [x for x in links(get(cbi(u))) if x[0].lower() not in nav and re.match(r'/(page|file|showitem|userfiles|uploads)', x[0], re.I)][:12]
+        if CHECK: print('  list', u, C_)
+        for h, _a in C_:
             try:
                 b = get(cbi(h), True)
                 if CHECK: print('  file', u, h, _a[:60], b[:4], len(b))
