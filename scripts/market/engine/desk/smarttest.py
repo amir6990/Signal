@@ -3,6 +3,7 @@ Usage: python3 -I smarttest.py alone  X.npz ctx.npz scores.npz out.json        t
        python3 -I smarttest.py index  X.npz ctx.npz out.json smi.npz            test 3 (walk-forward scores, probability, highest and lowest fifth)
        python3 -I smarttest.py more   X.npz ctx.npz smi.npz calib.npz out.json  tests 4, 5a, 5c and 6
        python3 -I smarttest.py medium panel.npz scores.npz medium-flows.npz X.npz out.json    test 5b
+       python3 -I smarttest.py pairs X.npz ctx.npz out.json; record alone.json index.json more.json medium.json placebo.json pairs.json smart-record.json
        python3 -I smarttest.py placebo X.npz ctx.npz out.json                   the same machinery on meaningless scores"""
 import sys, os, json, numpy as np, importlib.util as u
 HERE = os.path.dirname(os.path.abspath(__file__)); s = u.spec_from_file_location('smart', os.path.join(HERE, 'smart.py')); M = u.module_from_spec(s); s.loader.exec_module(M)
@@ -175,6 +176,22 @@ def medium(panel, scores, flows, xf, out):
     y4 = int(np.searchsorted(d, 20210321)); X = np.column_stack(cols); b = boot(X[t0:T - 21], 60); b4 = boot(X[y4:T - 21], 60); era = lambda x: {e: float(np.nanmean(x[f])) for e, f in E.items()}
     J = [dict(day=k, now=era(R['now', 'none', k][1]), with_=era(R['with', 'none', k][1]), netNow=era(R['now', 'none', k][0]), netWith=era(R['with', 'none', k][0]), gain=era(cols[i]), pFam=b['f1'][i], p1400=b4['f1'][i], ok=bool(min(era(cols[i]).values()) > 0 and b4['f1'][i] <= .05)) for i, k in enumerate((1, 4, 7))]
     json.dump(dict(rows=J, same=float((L['now'] & L['with']).sum() / L['now'].sum())), open(out, 'w'), default=float); np.savez_compressed(out + '.npz', **L)
+
+
+def pairs(xf, cf, out):
+    """The four pairings of price or net flow with buyer strength shown on the page, 20 sessions (after the plan; description, not a rule)."""
+    Z = np.load(xf); C = np.load(cf); d = C['dates']; tr, TR, liq, UQ, DQ = (C[k] for k in ('tr', 'TR', 'liq', 'UQ', 'DQ')); t0 = int(np.searchsorted(d, M.START)); E = eras(d); r = M.rank(Z['r20'], liq) + .5; p = M.rank(Z['pw20'], liq) + .5; nf = Z['nf20']; y = M.fwd(tr, TR, UQ, DQ, 20)
+    D = dict(lowStrong=(r <= 1 / 3) & (p > 2 / 3), highWeak=(r > 2 / 3) & (p <= 1 / 3), outStrong=(nf < -.05) & (p > 2 / 3), inWeak=(nf > .05) & (p <= 1 / 3)); R = {k: adv(A, y, liq) for k, A in D.items()}; X = np.column_stack([v[1] for v in R.values()]); b = boot(X[t0:], 60); b4 = boot(X[np.searchsorted(d, 20210321):], 60)
+    json.dump({k: dict(net={e: float(np.nanmean(v[0][f])) for e, f in E.items()}, adv={e: float(np.nanmean(v[1][f])) for e, f in E.items()}, pFam=b['f2'][i], p1400=b4['f2'][i]) for i, (k, v) in enumerate(R.items())}, open(out, 'w'), default=float)
+
+
+def record(alone_, index_, more_, medium_, placebo_, pairs_, out):
+    """The figures the page shows, taken from the result files."""
+    L = lambda f: json.load(open(f)); A, I, O, W, Q, D = map(L, (alone_, index_, more_, medium_, placebo_, pairs_)); r = lambda x, k=4: {a: r(b, k) for a, b in x.items()} if isinstance(x, dict) else round(x, k) if isinstance(x, float) else x; ind = {}
+    for x in A:
+        if x['H'] == 20: ind.setdefault(x['ind'], {})[x['test']] = r(dict(m=x['mean'], pre=x['pre'], y1400=x['y1400'], m12=x['m12'], p=x['pFam'], ok=x['ok']))
+    J = dict(v=1, H=20, cost=M.COST, ind=ind, index=[r({k: v for k, v in x.items()}) for x in I['rows']], calib=I['calib1400'], short=r(O['short']), sell=[r(x) for x in O['sell']], sellQueueGap=r(O['sellQueueGap']), when=[r(x) for x in O['when']], labels=r(O['labels']), robust=[r(x) for x in O['robust']], years=r(O['years']), weekly=[r(x) for x in W['rows']], placebo=Q, pairs=r(D))
+    json.dump(J, open(out, 'w'), separators=(',', ':'))
 
 
 if __name__ == '__main__':

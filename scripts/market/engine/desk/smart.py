@@ -49,7 +49,8 @@ def clean(F, close, val):
     return {k: np.where(ok, F[k], np.nan) for k in F}, ok
 
 
-def indicators(F, close, hi, lo, val, tr, TR, liq, mcap):
+def indicators(F, close, hi, lo, val, tr, TR, liq, mcap, show=False):
+    """show: also for the shares outside the liquid set (figures on the page; the index and its test use the liquid set)."""
     f = {k: v.astype(np.float64) for k, v in F.items()}; close = close.astype(float); val = np.where(tr, val, np.nan).astype(float); X = {}
     B = f['buy_I_Volume'] + f['buy_N_Volume']; net = f['buy_I_Volume'] - f['sell_I_Volume']; cp = np.where(tr, close, np.nan)
     for w in (5, 20, 60): X[f'nf{w}'] = div(rsum(net, w), rsum(B, w))
@@ -76,7 +77,7 @@ def indicators(F, close, hi, lo, val, tr, TR, liq, mcap):
     h = np.where(tr, np.fmax(hi, close), np.nan).astype(float); l = np.where(tr, np.fmin(lo, close), np.nan).astype(float); clv = np.where(h > l, (2 * close - h - l) / np.where(h > l, h - l, 1), 0.0)
     X['cmf20'] = div(rsum(np.where(tr, clv * val, np.nan), 20), rsum(val, 20))
     pb = div(f['buy_I_Value'], f['buy_I_Volume']); pv = div(f['buy_I_Value'] + f['buy_N_Value'], B); X['px20'] = rmean(lnr(pb, pv), 20)
-    return {k: np.where(tr & liq, v, np.nan) for k, v in X.items()}
+    return {k: np.where(tr if show else tr & liq, v, np.nan) for k, v in X.items()}
 
 
 def next_exit(tr, DQ):
