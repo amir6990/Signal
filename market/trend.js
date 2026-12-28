@@ -1,0 +1,46 @@
+/* Altis · the 12-month trend of shares, indexes, gold and currencies (Moskowitz, Ooi, Pedersen 2012; docs/TIME_SERIES_MOMENTUM.md,
+ * scripts/market/engine/desk/tsmday.py). Information only: no order is made from it. This file words the section «بیشتر ← روند ۱۲ ماهه» and its Excel sheets.
+ * Loaded by the page (window.AltisTrend) and by the tests (module.exports). */
+(function (root) {
+  'use strict';
+  var node = typeof module === 'object' && module.exports, J = node ? require('./jcal.js') : root.MKJ;
+  var CLS = { market: 'شاخص بازار سهام', industry: 'شاخص صنایع', gold: 'طلا و سکه', fx: 'دلار و ارز' }, ORDER = ['market', 'industry', 'gold', 'fx'];
+  var FAIL = { months: 'سابقهٔ کوتاه', exc: 'بازده کمتر از سپرده', cost2: 'زیان با هزینهٔ دو برابر', years: 'سود در کمتر از ۶۰٪ سال‌ها', last2: 'زیان در دو سال اخیر', dd: 'افت بیشتر از نگه‌داری', p: 'ممکن است شانسی باشد' };
+  function okT(T) { return !!(T && T.v === 1 && T.rec && T.watch && Array.isArray(T.shares)); }
+  /* T: forecast.json's tsm; X: the page's own helpers {b, fa, num, pct, esc, tone, tbl, symCell, S} */
+  function html(T, X) {
+    if (!okT(T)) return '<div class="empty">این بخش هنوز ساخته نشده است.</div>';
+    var b = X.b, fa = X.fa, pct = X.pct, num = X.num, esc = X.esc, d = function (x) { return fa(J.toJ(J.gd(x))); }, R = T.rec, W = T.watch, w = W.shares, S = X.S, E = R.shares.eras, any = w.ok || ORDER.some(function (c) { return (W.cls[c] || {}).ok; });
+    var st = function (x) { return x ? '<span class="good">قبول</span>' : '<span class="crit">رد</span>'; };
+    var h = '<p><b>روند ۱۲ ماهه فقط برای اطلاع است و در هیچ سیگنالی وزن ندارد.</b> ' + (any ? 'در سنجش امروز دست‌کم یک گروه همهٔ شرط‌ها را داشت؛ واردکردنش در سیگنال‌ها تصمیم جداگانه می‌خواهد.' : 'در آزمون با دادهٔ ایران هیچ گروهی همهٔ شرط‌ها را نگذراند و اضافه‌کردنش فهرست‌های خرید را به شکل قابل‌اتکا بهتر نکرد.') + '</p>' +
+      '<p>قاعده از مقالهٔ «مومنتوم سری زمانی» (موسکوویتز، اوی و پدرسن، ۲۰۱۲) است: اگر بازده ۱۲ ماه گذشتهٔ خود دارایی از سود سپردهٔ یک‌ساله بیشتر باشد روند مثبت است و یک ماه نگه داشته می‌شود؛ وگرنه پول در سپرده می‌ماند. مقاله آن را روی ۵۸ قرارداد آتی خارجی آزموده بود، نه روی سهام تکی.</p>' +
+      '<div class="stats"><div class="stat"><div class="t">روند مثبت، ' + d(T.asOf) + '</div><div class="v">' + fa(T.pos) + ' از ' + fa(T.n) + '</div><div class="s">سهم نقدشونده</div></div><div class="stat"><div class="t">برتری روند مثبت از ۱۴۰۰</div><div class="v">' + num(w.adv[1] * 100, 1) + '</div><div class="s">واحد درصد در هر ۲۰ جلسه</div></div><div class="stat"><div class="t">همان، ۱۲ ماه اخیر</div><div class="v">' + num(w.adv[2] * 100, 1) + '</div><div class="s">واحد درصد در هر ۲۰ جلسه</div></div></div>' +
+      (T.pos / T.n > 0.9 ? '<p class="note">الان تقریباً همهٔ سهم‌ها روند مثبت دارند، پس این قاعده بین آن‌ها فرقی نمی‌گذارد.</p>' : '');
+    h += '<h3 class="fch">روند امروز شاخص‌ها، طلا و ارز</h3>' + X.tbl([{ h: 'دارایی', f: function (r) { return esc(r[0]); } }, { h: 'گروه', f: function (r) { return CLS[r[3]]; } }, { h: 'بازده ۱۲ ماه منهای سود سپرده', l: 1, f: function (r) { return b(pct(r[2], 0), X.tone(r[2])); } }, { h: 'روند', f: function (r) { return r[2] > 0 ? '<span class="good">مثبت</span>' : '<span class="crit">منفی</span>'; } }, { h: 'تاریخ داده', f: function (r) { return '<span class="dim">' + d(r[1]) + '</span>'; } }], rowsNow(T));
+    h += '<h3 class="fch">آزمون روی شاخص‌ها، طلا و ارز</h3>' + X.tbl([{ h: 'گروه', f: function (c) { return CLS[c]; } }, { h: 'سنجش امروز', f: function (c) { return st(W.cls[c].ok); } }, { h: 'دلیل', f: function (c) { return '<span class="fcw">' + (W.cls[c].fails || []).map(function (x) { return FAIL[x] || esc(x); }).join('؛ ') + '</span>'; } }, { h: 'احتمال شانس', l: 1, f: function (c) { return b(pct(W.cls[c].p, 1, false)); } },
+      { h: 'سالانهٔ قاعده', l: 1, f: function (c) { return b(pct(R.cls[c].ann, 0)); } }, { h: 'سالانهٔ نگه‌داری', l: 1, f: function (c) { return b(pct(R.cls[c].hold, 0)); } }, { h: 'افت قاعده', l: 1, f: function (c) { return b(pct(R.cls[c].dd, 0)); } }, { h: 'افت نگه‌داری', l: 1, f: function (c) { return b(pct(R.cls[c].holdDd, 0)); } }, { h: 'سال‌های سودده', l: 1, f: function (c) { return fa(R.cls[c].ypos) + ' از ' + fa(R.cls[c].yn); } }], ORDER.filter(function (c) { return R.cls[c] && W.cls[c]; })) +
+      '<p class="dim">بازده سالانه پس از هزینه، تا ' + d(R.asOf) + '؛ شاخص‌ها از ۱۳۸۲، طلا از ۱۳۹۰ و ارز از ۱۳۹۱. حد قبول احتمال شانس ' + pct(T.line, 1, false) + ' است، چون هر جلسه دوباره سنجیده می‌شود. روندهای بلند در این مدت چند بار بیشتر عوض نشده‌اند؛ «رد» یعنی ثابت نشده، نه اینکه خلافش ثابت شده باشد.</p>';
+    var er = [['pre', '۱۳۹۰ تا ۱۳۹۹'], ['y1400', 'از ۱۴۰۰'], ['m12', '۱۲ ماه اخیر']];
+    h += '<h3 class="fch">آزمون روی سهام، نگه‌داری ۲۰ جلسه · ' + st(w.ok) + '</h3>' + X.tbl([{ h: 'دوره', f: function (e) { return e[1]; } }, { h: 'خالص سهم‌های با روند مثبت', l: 1, f: function (e) { return b(pct(E[e[0]].net, 1), X.tone(E[e[0]].net)); } }, { h: 'سود سپرده در همان روزها', l: 1, f: function (e) { return b(pct(E[e[0]].rf, 1)); } }, { h: 'برتری بر روند منفی (واحد درصد)', l: 1, f: function (e) { return b(num(E[e[0]].adv * 100, 1)); } }], er) +
+      '<p class="note">برتری روند مثبت واقعی به نظر می‌رسد ولی کوچک است: احتمال شانسی بودنش از ۱۳۹۰ ' + b(pct(w.p[0], 1, false)) + ' و فقط از ۱۴۰۰ ' + b(pct(w.p[1], 1, false)) + ' است و هر دو باید ' + pct(T.line, 1, false) + ' یا کمتر باشند. از ۱۴۰۰ بازده خالصش فقط کمی از سپرده بیشتر بوده است.</p>';
+    var A = R.add;
+    h += '<details class="fcwhy"><summary>چرا به فهرست‌های خرید اضافه نشد، و افق‌های دیگر</summary><ul class="fcl"><li><b>خرید کوتاه‌مدت:</b> نگه‌داشتن فقط روند مثبت‌ها برتری فهرست را از ۱۴۰۰ از ' + num(A.short.eras.y1400.full * 100, 1) + ' به ' + num(A.short.eras.y1400.kept * 100, 1) + ' واحد درصد رساند (احتمال شانس ' + pct(A.short.p, 0, false) + ').</li>' +
+      '<li><b>خرید میان‌مدت:</b> با همین صافی، برتری از ۱۴۰۰ ' + num(A.weekly.eras.y1400.full * 100, 2) + ' به ' + num(A.weekly.eras.y1400.kept * 100, 2) + ' رسید و حدود نیمی از نمادها حذف شد (احتمال شانس ' + pct(A.weekly.p, 1, false) + '؛ حد ۱٫۷٪).</li>' +
+      '<li><b>ورودی تازهٔ مدل میان‌مدت:</b> برتری از ۱۴۰۰ از ' + num(A.feature.eras.y1400.old * 100, 2) + ' به ' + num(A.feature.eras.y1400.new * 100, 2) + ' رسید (احتمال شانس ' + pct(A.feature.p, 0, false) + '). مدل بازده ۱ تا ۱۲۰ جلسه و فاصله از سقف یک‌ساله را از قبل دارد و بیشترِ این اثر را می‌بیند.</li></ul>' +
+      X.tbl([{ h: 'بازده گذشته', f: function (g) { return fa(g[0]) + ' ماه'; } }, { h: 'نگه‌داری', f: function (g) { return fa(g[1]) + ' ماه'; } }, { h: 'برتری ۱۳۹۰ تا ۱۳۹۹', l: 1, f: function (g) { return b(num(g[2] * 100, 1), X.tone(g[2])); } }, { h: 'برتری از ۱۴۰۰', l: 1, f: function (g) { return b(num(g[3] * 100, 1), X.tone(g[3])); } }, { h: 'احتمال شانس با ۲۴ انتخاب', l: 1, f: function (g) { return b(pct(g[6], 0, false)); } }], R.grid) +
+      '<p class="dim">فقط برای خواندن. انتخاب بهترین ردیف بعد از دیدن جواب معتبر نیست؛ ستون آخر همین را حساب کرده است. مثل مقاله، ادامهٔ روند تا حدود یک سال دیده می‌شود و بعد برمی‌گردد.</p></details>';
+    var all = S.open.trall, L = T.shares, rows = all ? L : L.slice(0, 10).concat(L.slice(-10));
+    h += '<h3 class="fch">سهم‌ها به ترتیب روند ۱۲ ماهه</h3><p class="dim">' + (all ? 'همهٔ سهم‌های نقدشونده.' : 'ده سهم با قوی‌ترین و ده سهم با ضعیف‌ترین روند.') + ' این ترتیب رتبهٔ خرید نیست.</p>' + X.tbl([{ h: 'نماد', f: function (r) { return X.symCell(r[0], r[1]); } }, { h: 'بازده ۱۲ ماه منهای سود سپرده', l: 1, f: function (r) { return b(pct(r[2], 0), X.tone(r[2])); } }, { h: 'نوسان سالانه', l: 1, f: function (r) { return b(pct(r[3], 0, false)); } }], rows) +
+      (L.length > 20 ? '<button type="button" class="more" data-fc="open" data-k="trall">' + (all ? 'فقط بیست سهم' : 'همهٔ ' + fa(L.length) + ' سهم') + '</button>' : '') +
+      '<p class="dim">سود سپرده: بالاترین نرخ مجاز سپردهٔ یک‌ساله در هر تاریخ، الان ' + pct(T.rate / 100, 1, false) + '. بازده سهام با سود نقدی و افزایش سرمایه تعدیل شده است.' + (T.log && T.log.length ? ' آخرین تغییر نتیجه: ' + d(T.log[T.log.length - 1][0]) + '.' : '') + '</p>';
+    return h;
+  }
+  function rowsNow(T) { var o = []; ORDER.forEach(function (c) { (T.cls[c] || []).forEach(function (r) { o.push(r.slice(0, 3).concat(c)); }); }); return o; }
+  function sheets(T, X) {
+    if (!okT(T)) return []; var d = function (x) { return X.fa(J.toJ(J.gd(x))); }, R = T.rec;
+    return [['روند ۱۲ ماهه', ['دارایی', 'گروه', 'تاریخ داده', 'بازده ۱۲ ماه منهای سود سپرده', 'روند (فقط اطلاع)', 'نوسان سالانه'], rowsNow(T).map(function (r) { return [r[0], CLS[r[3]], d(r[1]), r[2], r[2] > 0 ? 'مثبت' : 'منفی', null]; }).concat(T.shares.map(function (r) { return [r[0], 'سهم', d(T.asOf), r[2], r[2] > 0 ? 'مثبت' : 'منفی', r[3]]; })), [4, 6]],
+      ['آزمون روند ۱۲ ماهه', ['گروه', 'نتیجهٔ امروز', 'احتمال شانس', 'سالانهٔ قاعده', 'سالانهٔ نگه‌داری', 'افت قاعده', 'افت نگه‌داری', 'سالانهٔ قاعده از ۱۴۰۰', 'سالانهٔ نگه‌داری از ۱۴۰۰'], ORDER.filter(function (c) { return R.cls[c] && T.watch.cls[c]; }).map(function (c) { var q = R.cls[c]; return [CLS[c], T.watch.cls[c].ok ? 'قبول' : 'رد', T.watch.cls[c].p, q.ann, q.hold, q.dd, q.holdDd, q.ann1400, q.hold1400]; }), [3, 4, 5, 6, 7, 8, 9]]];
+  }
+  var M = { html: html, sheets: sheets, ok: okT };
+  if (node) module.exports = M; else root.AltisTrend = M;
+})(typeof window !== 'undefined' ? window : this);

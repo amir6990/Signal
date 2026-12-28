@@ -77,3 +77,53 @@ finding only if it passes corrected for all 24); the paper's lag-by-lag regressi
 information only (Amir's rule of 2026-12-27 for the money-flow indicators). No limit is moved after the results.
 
 ---
+
+## Result (data to 2026-12-16)
+
+**Verdict: nothing passes all of its lines, so the rule has zero weight in every signal and is shown as information only.** Numbers: `scripts/market/engine/desk/tsmom-record.json`.
+
+**Test 1, single shares: a small advantage, not proven by the plan's letter.**
+
+| 20 sessions | since 1390, to 1399 | since 1400 | last 12 months |
+|---|---|---|---|
+| net return, positive trend | 3.4% | 1.9% | 6.1% |
+| deposit over the same days | 1.4% | 1.7% | 2.1% |
+| advantage over negative-trend shares (points) | +0.65 | +0.75 | +1.35 |
+
+Lines 1 and 2 hold. Line 3 does not. Block resampling gave a chance of 1.7% since 1390 and 1.4% since 1400, but on meaningless signals it called 8% and 15% "significant" at a
+limit of 5%, so, as the plan says, the limits were tightened: to 3.6% and 0.1%. The second is not met.
+As a portfolio since 1390 the rule made 40.9% a year with a largest fall of 33%, holding all liquid shares 42.4% with 38%; since 1400 it was 30.3% and 19% against 26.0% and 30%.
+
+**Test 2, the paper's own kinds of assets: all four classes fail** (yearly, after cost; hold = always holding the same basket).
+
+| class | rule / hold | since 1400 | last 12 months | largest fall | years up | chance | fails on |
+|---|---|---|---|---|---|---|---|
+| market | 36.4 / 39.6% | 32.8 / 36.7% | 138 / 146% | 40 / 46% | 12 of 23 | 8.1% | years, chance |
+| industries | 30.3 / 33.0% | 26.6 / 27.5% | 103 / 115% | 38 / 50% | 11 of 24 | 4.7% | years, chance |
+| gold, coins | 49.8 / 50.9% | 59.6 / 70.9% | 59 / 59% | 42 / 47% | 11 of 14 | 6.5% | chance |
+| currencies | 37.3 / 35.1% | 45.1 / 43.8% | 84 / 84% | 44 / 45% | 8 of 13 | 6.1% | chance |
+
+The falls are a little smaller; the return is lower in three of four.
+
+**Test 3, on top of the present signals: no.** Keeping only positive trends moved the daily buys' advantage since 1400 from 2.16 to 1.97 points (chance 12%) and the weekly
+list's from 1.85 to 1.88 while dropping half of its names (3.1%; limit 1.7%). As a new input of the weekly model it moved 1.86 to 1.90 (22%), with 84% of the names unchanged.
+
+**For reading only.** The best of the 24 cells is 12 months back and 3 months held (+2.3 and +2.5 points a quarter); corrected for 24 choices its chance is 34%. The lag
+regression has the paper's shape: continuation to about 12 months, reversal at 14 to 18. With a risk-free rate of 0 or 10 points more every verdict is the same.
+
+**Departures from the plan.**
+- Because the block test proved too generous, two direct tests were added *after* the first results were seen: against noise signals of the same slowness the
+  chance is 0.1% in both periods; against the real signals moved to other dates it is 0.8% since 1390 and 3.8% since 1400. The effect in single shares is therefore probably real, and small. These cannot turn a fail into a pass.
+- The repeated test on the page uses the second of these with a limit of 1.5%, since it is looked at after each session (`ASSET_SIGNALS.md`).
+- Test 3 (c) uses a small boosting model written in numpy, not the engine's library; its list since 1400 has the published list's advantage (1.86 against 1.9 points).
+
+**Published work on Tehran does not agree with itself.** Read as abstracts, except the one marked: momentum at 3 to 12 months, 1997 to 2002 (Foster and Kharazi 2006); profitable at 3, 6 and 12
+months, 1383 to 1387 (Ghalibaf Asl and others 2010); negative in all periods, 2001 to 2010 (Mansouri and others 2012); positive at 9 to 10 months but without an excess after risk, 1383 to
+1389 (Hashemi and Miraki, page read); only at one month (Mostafavi and others 2022); ahead of the market, 2011 to 2023 (Eteghadi and others 2026). All rank shares against each other; no study of
+the paper's own rule in Tehran was found. The paper's evidence is itself disputed (Huang, Li, Wang and Zhou 2020, "Time series momentum: Is it there?").
+
+## How it runs
+
+After each session, last in `market-engine.yml` and never blocking a list: `desk/tsmday.py` → `market/data/engine/trend.json` (percentages only, no price) →
+`forecast.json` (`tsm`) → `market/trend.js`, «بیشتر ← روند ۱۲ ماهه» and two Excel sheets. The same tests are repeated on the grown record and a change of verdict is logged with its date.
+A class that passes later is said on the page; giving it weight is a separate change. Tests: `tests/desk/test_tsmom.py`, `tests/market/test_trend.mjs`. By hand: `desk/tsmom.py`, `desk/tsmom_null.py`, `desk/tsmom_lists.py`.

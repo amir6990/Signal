@@ -119,7 +119,7 @@ def shares(panel, scores, out, thr=None):
     thr = thr or [0.05, 0.05]; P = load(panel, scores); d = P['d']; t0 = int(np.searchsorted(d, START)); T, N = P['tr'].shape; V = ewvol(P['TR'], P['tr']); W = weight(V); O = dict(asOf=int(d[-1]), thr=thr, cost=COST); res = {}
     for nm, kw, wt, mo in (('main', {}, W, 12), ('equal', {}, None, 12), ('rf0', dict(flat=0.0), W, 12), ('rf+10', dict(add=10.0), W, 12)):
         rf = rf_index(d, **kw); x = signal(P, rf, mo); R = lists_ret(P, x > 0, wt, rf_index(d), H, base=P['liq'] & np.isfinite(x), t0=t0); A = adv(R)[:, None]; g = era_rows(d, R); r = dict(eras=g, p=p_of(A, d, START)[0][0], p1400=p_of(A, d, 20210321)[0][0])
-        r['c1'] = all(g[e]['net'] > g[e]['rf'] for e in g); r['c2'] = all(g[e]['adv'] is not None and g[e]['adv'] > 0 for e in g); r['c3'] = r['p'] <= thr[0] and r['p1400'] <= thr[1]; r['ok'] = r['c1'] and r['c2'] and r['c3']; res[nm] = r; print(nm, json.dumps(r), flush=True)
+        r['c1'] = all(g[e]['net'] > g[e]['rf'] for e in g); r['c2'] = all(g[e]['adv'] is not None and g[e]['adv'] > 0 for e in g); r['c3'] = r['p'] <= thr[0] and r['p1400'] <= thr[1]; r['ok'] = r['c1'] and r['c2'] and r['c3']; r.update({k: bool(r[k]) for k in ('c1', 'c2', 'c3', 'ok')}); res[nm] = r; print(nm, json.dumps(r), flush=True)
         if nm == 'main': X0, R0 = x, R
     O['test1'] = res; rf = rf_index(d)
     O['share_pos'] = {int(y): float(np.mean([(X0[t][P['liq'][t]] > 0).mean() for t in np.where((d // 10000 == y) & P['liq'].any(1))[0]])) for y in range(2011, 2027)}
