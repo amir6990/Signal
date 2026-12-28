@@ -92,3 +92,9 @@ the page). With the GitHub token saved, the result is published to `hub/data/fun
 the bot; once the Iran server keeps that file fresh (its file is newer than 3 hours), Altis only reads and notifies. Menu:
 Altis → «پیگیری اهرم و موج» (show the page, check now, status). Reading TSETMC needs the VPN off. Tests:
 `iran-server/fundwatch.test.js`.
+
+Since 2026-12-28 the same watcher also runs with no device: `.github/workflows/fund-watch.yml` reads the shareholder lists from
+BrsApi (`scripts/market/fundwatch-brs.mjs`) at 10:00, 12:00, 14:00 and 18:00 Tehran on trading days, and Altis steps aside from
+publishing while that file is less than 26 hours old. Holdings are kept by the company's TSETMC code (insCode), which the app, the
+phone and BrsApi all know. Followed: «اهرم», «موج», the PRX account, «نمک» (the گستره فیروزه food sector fund) and Sobhan
+Investment Company («وسبحان»).
