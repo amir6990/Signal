@@ -107,6 +107,22 @@ jobs:
       - name: "Altis data server in Iran (iran-server/altis-server.js, token kept 600, browser agent only for the Iranian sites)"
         run: node iran-server/test.js
 
+  timing:
+    name: Timing engine (no look-ahead, register chain)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: timing/requirements.txt
+      - run: pip install -r timing/requirements.txt
+      - run: python tests/timing/test_timing.py
+      - name: Daily run on the committed data, into a scratch copy of the register
+        run: cp -r timing/register "$RUNNER_TEMP/register" && python timing/src/daily.py --public "$RUNNER_TEMP/register"
+
   browser:
     name: Browser tests (${{ matrix.group }})
     runs-on: ubuntu-latest
