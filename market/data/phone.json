@@ -5,9 +5,9 @@
  "devices": 0,
  "day": {
   "date": 20261228,
-  "why": "before-close",
+  "why": "brsapi",
   "arrived": false,
-  "at": "2026-12-27T20:58:35.621Z"
+  "at": "2026-12-28T09:41:23.195Z"
  },
  "last": {
   "at": "2026-12-26T09:41:22.259Z",
