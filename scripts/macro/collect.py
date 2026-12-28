@@ -71,8 +71,11 @@ def src_cpi(known):
     from pypdf import PdfReader
     top = links(get(cbi('/simplelist/1611.aspx'))); years = sorted((int(a), h) for h, a in top if re.fullmatch(r'14\d\d', a) and 'simplelist' in h)
     nxt = per(max(known), 1); out = {}
+    if CHECK: print('  years', years[-3:], [x for x in top if '14' in x[1]][:6])
     for y, h in years[-2:]:
-        for hh, a in links(get(cbi(h))):
+        L = links(get(cbi(h)))
+        if CHECK: print('  months', y, [x for x in L if 'page/' in x[0].lower()][-14:])
+        for hh, a in L:
             if '/page/' in hh and a in MON:
                 p = '%d-%02d' % (y, MON.index(a) + 1)
                 if p == nxt:
@@ -108,7 +111,8 @@ def money_table(rows):
 
 def src_money(_):
     import openpyxl
-    L = [h for h, a in links(get(cbi('/category/2692.aspx'))) if 'simplelist' in h and a in MON]; err = None
+    A = links(get(cbi('/category/2692.aspx'))); L = [h for h, a in A if 'simplelist' in h and a in MON]; err = None
+    if CHECK: print('  money', A[-30:])
     for h, _a in [x for x in links(get(cbi(L[-1]))) if '/page/' in x[0]]:
         try:
             b = get(cbi(h), True)
