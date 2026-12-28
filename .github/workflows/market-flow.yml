@@ -5,9 +5,6 @@
 name: market-flow
 on:
   workflow_dispatch:
-  push:   # TEMPORARY: first run of the refill on a runner, removed before the pull request
-    branches: [claude/smart-money]
-    paths: ['.github/workflows/market-flow.yml']
 permissions:
   contents: write
 concurrency:
