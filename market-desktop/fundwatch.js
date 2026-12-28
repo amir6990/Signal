@@ -108,6 +108,10 @@ function parseReports(html, site) {
 }
 function sortedRows(H) { return Object.keys(H || {}).map((c) => Object.assign({ cIsin: c }, H[c])).sort((a, b) => b.pct - a.pct || b.shares - a.shares); }
 
+/* which names a target's holdings were read with, and the key they are kept by ('ins' since 2026-12-28: the company's TSETMC code).
+ * A snapshot with another signature is dropped and read again as a baseline, so no false buys follow a change of either. */
+function sigFor(t) { return JSON.stringify([t.all || [], t.not || [], 'ins']); }
+
 /* ---------- the watcher ---------- */
 function create(opt) {
   const fetchFn = opt.fetch;
@@ -122,12 +126,12 @@ function create(opt) {
   // which names a target's holdings were read with: when the seed's match words change (2026-12-25: «موج» is cut to
   // «...موج فيروز» in TSETMC), that target's snapshot is dropped and the next full read starts it again as a baseline,
   // so holdings that were simply not recognised before are not reported as buys
-  const sigOf = (t) => JSON.stringify([t.all || [], t.not || []]);
+  const sigOf = (t) => sigFor(t);
   let S = load();
   for (const t of targets) { const h = S.holdings[t.id]; if (h && h.sig !== sigOf(t)) delete S.holdings[t.id]; }
   let busy = false, timer = null, lastPub = 0;
 
-  function blank() { return { v: 1, holdings: {}, isin: {}, reports: {}, events: [], status: {} }; }
+  function blank() { return { v: 1, holdings: {}, isin: {}, cmap: {}, reports: {}, events: [], status: {} }; }
   function load() { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return Object.assign(blank(), j); } catch (e) { return blank(); } }
   function save() { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(S)); fs.renameSync(file + '.tmp', file); } catch (e) { log('fundwatch: state not saved: ' + e.message); } }
   async function getJson(url, ms) {
@@ -171,13 +175,16 @@ function create(opt) {
       try {
         const j = await getJson(TSE + 'Shareholder/GetInstrumentShareHolderLast/' + u.ins);
         st.ok++;
+        // holdings are kept by the company's TSETMC code (insCode): the Altis app, the phone and BrsApi (whose rows carry no ISIN) all
+        // know it, so the three sources compare the same keys. A company read with no listed holder counts as read.
+        const c = String(u.ins); readIsin.add(c); S.isin[c] = { ins: u.ins, s: u.s, n: u.n };
         for (const raw of rowsOf(j, ['shareHolder'])) {
           const r = holderRow(raw); if (!r) continue;
-          readIsin.add(r.cIsin); S.isin[r.cIsin] = { ins: u.ins, s: u.s, n: u.n };
+          if (/^IR/.test(r.cIsin)) S.cmap[r.cIsin] = c;
           const t = who(r.name); if (!t) continue;
-          st.found++; const H = now0[t]; const old = H[r.cIsin];
+          st.found++; const H = now0[t]; const old = H[c];
           // the same holder can be listed twice for one company (two codes): add them up
-          H[r.cIsin] = { s: u.s, n: u.n, shares: (old ? old.shares : 0) + r.shares, pct: Math.round(((old ? old.pct : 0) + r.pct) * 1000) / 1000 };
+          H[c] = { s: u.s, n: u.n, shares: (old ? old.shares : 0) + r.shares, pct: Math.round(((old ? old.pct : 0) + r.pct) * 1000) / 1000 };
         }
       } catch (e) { st.failed++; }
       if (gap) await sleep(gap);
@@ -222,6 +229,8 @@ function create(opt) {
       for (const k of Object.keys(last)) {
         const { t, r } = last[k]; st.found++;
         const H = S.holdings[t]; if (!H || !H.rows) continue;            // before the first full scan there is nothing to compare with
+        const c = S.cmap[r.cIsin]; if (!c) continue;                     // a company no full read has mapped to its TSETMC code yet
+        r.cIsin = c;
         const was = H.rows[r.cIsin], map = S.isin[r.cIsin] || {};
         if (was && was.shares === r.shares && Math.abs(was.pct - r.pct) <= PCT_EPS) continue;
         if (!was && r.shares <= 0) continue;
@@ -320,4 +329,4 @@ function create(opt) {
   return { start, stop, tick, scan, quick, reports, publish, snapshot, once, check, watchList, state: () => S, busy: () => busy };
 }
 
-module.exports = { create, norm, matcher, holderRow, rowsOf, classify, diff, evId, parseReports, tehran, OUT_PATH, SITE_HOSTS };
+module.exports = { sigFor, create, norm, matcher, holderRow, rowsOf, classify, diff, evId, parseReports, tehran, OUT_PATH, SITE_HOSTS };

@@ -280,7 +280,8 @@ function setupFunds() {
       const r = await net.fetch(FW_RAW + '?t=' + Date.now(), { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(20000) });
       if (!r.ok) return null;
       const j = await r.json(), at = Date.parse((j.status && j.status.pubAt) || j.at || '');
-      return j.src === 'server' && j.by !== 'seed' && at && Date.now() - at < 3 * 36e5 ? 'سرور داخل ایران همین فایل را به‌روز نگه می‌دارد' : null;
+      // the cloud run (BrsApi, fund-watch.yml) publishes four times a trading day; Altis steps aside while its file is less than 26 hours old
+      return j.src === 'server' && j.by !== 'seed' && at && Date.now() - at < 26 * 36e5 ? 'پیگیری ابری (BrsApi) همین فایل را به‌روز نگه می‌دارد' : null;
     },
     onEvents: fundsNotify
   });
