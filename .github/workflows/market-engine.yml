@@ -233,7 +233,7 @@ jobs:
           python3 -I "$ENG/desk/smartday.py" build "$W/new.npz" "$W/scores.npz" "$W/smart.json" "$OUTD/smart-hist.json" --store "$W/smart-flows.npz" --relay "${BRS:-},${RELAY:-},${RELAYW:-}" --archive archive/flows --calib "$W/calib.npz"
           node tests/market/test_smart.mjs "$W/smart.json"
           cp "$W/smart.json" "$OUTD/smart.json"; bash scripts/market/store.sh put "$W/smart-flows.npz"
-          node -e "if(JSON.parse(require('fs').readFileSync(process.argv[1])).miss.length)console.log('fill=1')" "$W/smart.json" | tee -a "$GITHUB_OUTPUT"
+          node -e "const J=JSON.parse(require('fs').readFileSync(process.argv[1]));if(J.mk.slice(-4).some(r=>J.miss.includes(r[0])))console.log('fill=1')" "$W/smart.json" | tee -a "$GITHUB_OUTPUT"
       - name: rebuild the forecast page data and run its tests
         if: steps.data.outputs.skip != '1'
         run: |
