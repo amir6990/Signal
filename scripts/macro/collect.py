@@ -5,7 +5,7 @@
 Rules: a source that fails keeps its earlier values and says so in "src"; a number is taken from the central bank's files only when it
 agrees with the growth rates printed beside it; nothing here is estimated. Standard library plus openpyxl and pypdf.
 """
-import csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, urllib.parse
+import csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..')
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]; CHECK = '--check' in sys.argv   # --check: forget the newest index first, so the CPI reader proves itself on the live release
 OUT = ARGS[0] if ARGS else os.path.join(ROOT, 'macro', 'data', 'latest.json')
@@ -117,9 +117,14 @@ def src_money(_):
         try:
             b = get(cbi(h), True)
             if b[:2] != b'PK': continue
-            wb = openpyxl.load_workbook(io.BytesIO(b), data_only=True, read_only=True)
-            for ws in wb.worksheets:
-                try: o = money_table([list(r) for r in ws.iter_rows(values_only=True, max_row=80)]); return o, max(o['ir_m2'])
+            z = zipfile.ZipFile(io.BytesIO(b)).namelist()
+            if CHECK: print('  file', h, _a, z[:12])
+            if 'xl/workbook.bin' in z:
+                from pyxlsb import open_workbook
+                wb = open_workbook(io.BytesIO(b)); tabs = [[[c.v for c in r] for r in wb.get_sheet(n).rows()][:80] for n in wb.sheets]
+            else: tabs = [[list(r) for r in ws.iter_rows(values_only=True, max_row=80)] for ws in openpyxl.load_workbook(io.BytesIO(b), data_only=True, read_only=True).worksheets]
+            for t in tabs:
+                try: o = money_table(t); return o, max(o['ir_m2'])
                 except ValueError as e: err = e
         except Exception as e: err = e
     raise ValueError(str(err or 'no table found'))
