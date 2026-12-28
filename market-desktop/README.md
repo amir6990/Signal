@@ -8,15 +8,23 @@ Windows application of the market platform (`market/`, https://amir6990.github.i
   `offline.html` and tries again every 30 s.
 - Symbol pages read TSETMC straight from the market; the app adds a CORS header to TSETMC answers for its own window only (`rules.js`).
 - Links that leave the platform (Codal letters, TSETMC pages) open in the default browser.
-- **Codal, read by the app itself** (`codal.js` + `codalread.js`, no GitHub token). What a page says is read by Finance Hub's code
+- **Codal, read by the app itself** (`codal.js` + `codalread.js`; works without a GitHub token, faster with one). What a page says is read by Finance Hub's code
   (`vendor/codal.js`, `vendor/codalwatch.js`, byte-identical copies of `hub/js/core/`, checked by `tests/codal.test.js`). Which
-  request goes next is `codalread.js` (since 2026-12-25): one page of the whole market's newest letters every 10 min (hourly at
-  night once nothing is left), paging back only to the letters it already knows; every share of `market/data/all.json` searched
-  once (desk first, then by market value); one page per new income statement, never opened twice. Codal answers HTTP 429 after a
-  burst of about 40 requests and then blocks the address for up to an hour or more, so requests are 6 s apart, at most 12 in 10
-  minutes, and count against an hourly allowance (45, rising to 120 in clean hours, ×0.7 after a block, never under 20) kept across
-  restarts in `userData/codal-store-pace.json`. After a 429 or a captcha page nothing is sent for 30 min, doubling to 2 h; a captcha
-  is never answered. A first full read of about 800 shares takes about 1,400 to 1,700 requests: 15 to 24 hours of the app being open.
+  request goes next is `codalread.js`. Since 2026-12-27 the LIST of letters does not come from Codal: `.github/workflows/codal-list.yml`
+  (`scripts/codal/list.mjs`) reads it from BrsApi once an hour, with the link of every letter, into the draft release `codal-private`
+  (private: BrsApi's rules forbid passing its service on), and the app fetches it with the token saved for the relay
+  (`relay.js` `privateFile`). While that list is under 6 hours old Codal gets no feed page and no search, only one page per income
+  statement not read yet: the desk's shares first, then by market value, the newest period of each, never opened twice. BrsApi has no
+  figures of statements, so those pages still come from Codal. Letters known only from the list are marked `b` and are left out of the
+  published `hub/data/codal.json` (`pubRec`). Without a token, or with an old list, the earlier way goes on: the market's newest
+  letters (every 10 min, every 30 while statements wait) and one search per share never read.
+  Codal answers HTTP 429, or a captcha page, to an address that asks too often, so requests are spread evenly over an hourly
+  allowance (30 at first, +10 after a clean busy hour up to 120, ×0.7 after a block, never under 10, and for a day after a block at
+  most 85% of the rate that met it) kept across restarts in `userData/codal-store-pace.json`. After a refusal nothing is sent for 30
+  min, doubling to 2 h; a captcha is never answered. On 2026-12-27, 637 pages were left: about 10 hours of the app being open if Codal
+  never refuses, 16 to 28 if it allows 60 to 30 an hour, 45 at 20 an hour (simulated with `tests/codalread.test.js`'s Codal).
+  Once per version of the check, four TSETMC addresses are read for one share to learn whether TSETMC holds the statements' figures;
+  sizes and a short sample are in `codal-status.json` (`tse`).
   The history backfill gets nothing while a share still waits for its regular reading, and a try that never reached Codal does not
   count against the allowance (both since 2026-12-26). When Codal does not connect, one request to TSETMC tells a VPN or a cut line
   from a fault on Codal's side, and the next try is 3 minutes later. `status.journal` holds the last 15 answers (time, what, HTTP
