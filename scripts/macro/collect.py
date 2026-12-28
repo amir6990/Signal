@@ -113,20 +113,27 @@ def src_money(_):
     import openpyxl
     A = links(get(cbi('/category/2692.aspx'))); L = [h for h, a in A if 'simplelist' in h and a in MON]; err = None
     if CHECK: print('  money', L)
-    for h, _a in [x for x in links(get(cbi(L[-1]))) if '/page/' in x[0]]:
-        try:
-            b = get(cbi(h), True)
-            if b[:2] != b'PK': continue
-            z = zipfile.ZipFile(io.BytesIO(b)).namelist()
-            if CHECK: print('  file', h, _a, z[:12])
-            if 'xl/workbook.bin' in z:
-                from pyxlsb import open_workbook
-                wb = open_workbook(io.BytesIO(b)); tabs = [[[c.v for c in r] for r in wb.get_sheet(n).rows()][:80] for n in wb.sheets]
-            else: tabs = [[list(r) for r in ws.iter_rows(values_only=True, max_row=80)] for ws in openpyxl.load_workbook(io.BytesIO(b), data_only=True, read_only=True).worksheets]
-            for t in tabs:
-                try: o = money_table(t); return o, max(o['ir_m2'])
-                except ValueError as e: err = e
-        except Exception as e: err = e
+    for u in L[:-4:-1]:                       # newest month first; a month may be listed before its table is out
+        for h, _a in [x for x in links(get(cbi(u))) if re.search(r'/(page|file|simplelist|userfiles)', x[0], re.I)]:
+            try:
+                b = get(cbi(h), True)
+                if CHECK: print('  file', u, h, _a[:60], b[:4], len(b))
+                if b[:4] == b'\xd0\xcf\x11\xe0':
+                    import xlrd
+                    wb = xlrd.open_workbook(file_contents=b); tabs = [[wb.sheet_by_name(n).row_values(i) for i in range(min(80, wb.sheet_by_name(n).nrows))] for n in wb.sheet_names()]
+                elif b[:2] == b'PK':
+                    z = zipfile.ZipFile(io.BytesIO(b)).namelist()
+                    if CHECK: print('  file parts', z[:6])
+                    if 'xl/workbook.bin' in z:
+                        from pyxlsb import open_workbook
+                        wb = open_workbook(io.BytesIO(b)); tabs = [[[c.v for c in r] for r in wb.get_sheet(n).rows()][:80] for n in wb.sheets]
+                    elif 'xl/workbook.xml' in z: tabs = [[list(r) for r in ws.iter_rows(values_only=True, max_row=80)] for ws in openpyxl.load_workbook(io.BytesIO(b), data_only=True, read_only=True).worksheets]
+                    else: continue
+                else: continue
+                for t in tabs:
+                    try: o = money_table(t); return o, max(o['ir_m2'])
+                    except ValueError as e: err = e
+            except Exception as e: err = e
     raise ValueError(str(err or 'no table found'))
 
 
