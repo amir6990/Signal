@@ -94,6 +94,8 @@ jobs:
         run: DESK_DIR=scripts/market/engine/desk python tests/desk/test_checks.py && DESK_DIR=scripts/market/engine/desk python tests/desk/test_learn.py && python tests/desk/test_entrywin.py
       - name: The weekly medium-term list (desk/medlist.py, market/medium.js, hub-telegram/medium.js)
         run: python tests/desk/test_medlist.py && node tests/market/test_medium.mjs
+      - name: Money flow and smart money (desk/smart.py, desk/smartday.py, desk/brs-hist.mjs, the filter in forecast.mjs)
+        run: pip install -q pandas scipy && python tests/desk/test_smart.py && node tests/market/test_smart.mjs
       - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)
         run: node tests/market/test_engine_relay.mjs
       - name: BrsApi as the engine's first source (desk/brs-in.mjs, then relay-in.mjs, extend.py and check.py)

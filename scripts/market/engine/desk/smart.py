@@ -192,3 +192,12 @@ def label(score, r20, liq):
     """0..4 = LABELS, -1 without a score."""
     q = rank(score, liq & np.isfinite(score)) + .5; r = rank(r20, liq) + .5; o = np.where(np.isfinite(q), 4, -1); hi, lo = q > 1 - TOP, q <= TOP
     o[hi & (r <= 2 / 3)] = 0; o[hi & (r > 2 / 3)] = 1; o[lo & (r > 1 / 3)] = 2; o[lo & (r <= 1 / 3)] = 3; return o.astype(np.int8), q
+
+
+def short_gate(cup5, q, liq, tr, TR, UQ, DQ, H=10, back=250):
+    """Test 5a kept going: what keeping only the upper half by index did for the short buys (odds of a buy queue 20% or more, sold after 10 sessions), in points a
+    signal day over the last `back` sessions whose trades have ended. The filter works while that is above zero (in the test it fell below on 1.3% of days)."""
+    L = (np.nan_to_num(cup5) >= .2) & liq & np.isfinite(q); y = fwd(tr, TR, UQ, DQ, H); f = np.isfinite(y) & L; k = f & (q > .5); v = np.where(f, y, 0.0); n, m = f.sum(1), k.sum(1); ok = (n > 0) & (m > 0)
+    a, b = (v * k).sum(1) / np.maximum(m, 1), (v * f).sum(1) / np.maximum(n, 1); e = len(y) - 1 - H; w = slice(max(0, e - back), e); g = ok[w]
+    if g.sum() < back / 4: return dict(on=False, n=int(g.sum()), gain=None)
+    x = float((a[w] - b[w])[g].mean()); return dict(on=bool(x > 0), n=int(g.sum()), gain=round(x, 4), kept=round(float(a[w][g].mean()) - COST, 4), all=round(float(b[w][g].mean()) - COST, 4))

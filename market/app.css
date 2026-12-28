@@ -147,6 +147,10 @@ main > .empty { grid-column: 1 / -1; }
 .sc { display: inline-block; min-width: 30px; text-align: center; border-radius: 4px; padding: 1px 4px; background: rgba(140, 184, 255, calc(var(--s) / 400)); }
 .wrap { white-space: normal; display: inline-block; max-width: 340px; }
 
+.mfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.mfg .stat p { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.8; }
+.mfg .stat p b { font-weight: 500; }
+
 /* market map */
 .tmap svg { width: 100%; height: auto; display: block; }
 .tmap a rect { cursor: pointer; }

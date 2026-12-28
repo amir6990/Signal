@@ -107,6 +107,17 @@ function serve() {
         const hist = await page.$('.tabs[data-bt] button[data-v="hist"]');
         if (hist) { await hist.click(); await page.waitForTimeout(1500); }
         { const bad = await narrow(); const t = await page.$eval('main', (m) => m.innerText); check(`bonds yield-history tab @${w}px draws and fills the width`, !!hist && !bad.length && /روند بازده/.test(t), (hist ? '' : 'no history tab ') + JSON.stringify(bad)); }
+        await visit('#/mf', 'money flow');
+        for (const [k, want] of [['sum', 'سه چیز را قاطی نکنید'], ['all', 'روی هر ردیف بزنید'], ['div', 'واگرایی'], ['how', 'فقط اطلاع']]) {
+          const b = await page.$(`.tabs button[data-mt="${k}"]`); if (b) { await b.click(); await page.waitForTimeout(400); }
+          const t = await page.$eval('main', (m) => m.innerText), bad = await narrow(); check(`money flow tab ${k} @${w}px draws and fills the width`, !!b && !bad.length && t.includes(want) && !/undefined|NaN|\[object/.test(t), (b ? '' : 'no tab button ') + JSON.stringify(bad));
+          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/flow-${k}-${w}.jpg`, type: 'jpeg', quality: 60, fullPage: true });
+        }
+        { // a tap on a share opens its words, its charts and its figures inside the page width
+          await page.click('.tabs button[data-mt="all"]'); await page.waitForTimeout(300); const row = await page.$('main table tr.clk td:nth-child(3)'); if (row) { await row.click(); await page.waitForTimeout(1200); }
+          const bad = await narrow(), svg = (await page.$$('main tr.fcx svg')).length; check(`money flow: a share opens with two charts @${w}px`, svg === 2 && !bad.length, svg + ' ' + JSON.stringify(bad));
+          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/flow-open-${w}.jpg`, type: 'jpeg', quality: 60, clip: { x: 0, y: 0, width: w, height: 2200 }, fullPage: true });
+        }
         for (const r of ['', '#/watch', '#/fa', '#/opt', '#/funds', '#/fw', '#/com', '#/relay']) await visit(r, 'page ' + (r || 'home'));
       } else {
         await visit('#/bond', 'bonds without a file');

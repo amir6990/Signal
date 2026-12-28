@@ -1,0 +1,61 @@
+# Money flow and smart money (docs/SMART_MONEY.md): builds the flow store once, fills sessions no read has brought, and publishes the page's files.
+# The daily run is a step of market-engine.yml, before the lists are published; that step starts this workflow when the store does not exist
+# yet or a session is missing. BrsApi's history service is asked only for missing sessions, one request a name; its rows stay in the job and in the
+# private draft release (scripts/market/store.sh), never in the repository, an artifact or the log.
+name: market-flow
+on:
+  workflow_dispatch:
+  push:   # TEMPORARY: first run of the refill on a runner, removed before the pull request
+    branches: [claude/smart-money]
+    paths: ['.github/workflows/market-flow.yml']
+permissions:
+  contents: write
+concurrency:
+  group: market-flow
+  cancel-in-progress: false
+jobs:
+  flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: /tmp/flow
+      ENG: scripts/market/engine
+      OUTD: market/data/engine
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: pip install -q -r scripts/market/engine/desk/requirements.txt -r scripts/market/engine/desk/requirements-medium.txt
+      - name: the engine's panel and its scores
+        run: |
+          mkdir -p "$W"; bash scripts/market/store.sh get "$W" panel.npz
+          cd "$W"; SCORES_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/scores.py" panel.npz scores.npz | tail -1
+          CALIB_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/calib.py" panel.npz scores.npz calib.npz calib.json | tail -1
+      - name: the flow store, and the sessions it lacks
+        env:
+          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+        run: |
+          rc=0; bash scripts/market/store.sh get "$W" smart-flows.npz || rc=$?; [ "$rc" = 0 ] || [ "$rc" = 4 ] || exit 1
+          if [ "$rc" = 4 ]; then
+            echo "building the flow store from the two history releases (once)"
+            gh release download flows-history-20261208 -p flows-history.jsonl.gz -D "$W/fh"
+            gh release download universe-history-20261209 -p flows-extra.jsonl.gz -p universe.json.gz -D "$W/fh"
+          fi
+          python3 -I "$ENG/desk/smartday.py" need "$W/panel.npz" "$W/need.json" --store "$W/smart-flows.npz" --hist "$W/fh" --archive archive/flows
+          node "$ENG/desk/brs-hist.mjs" "$W/need.json" "$W/refill.json.gz"
+      - name: the page's files
+        run: |
+          python3 -I "$ENG/desk/smartday.py" build "$W/panel.npz" "$W/scores.npz" "$OUTD/smart.json" "$OUTD/smart-hist.json" --store "$W/smart-flows.npz" --refill "$W/refill.json.gz" --calib "$W/calib.npz"
+          node tests/market/test_smart.mjs
+      - name: publish (computed figures only)
+        run: |
+          bash scripts/market/store.sh put "$W/smart-flows.npz"
+          F=""; if [ "$GITHUB_REF_NAME" = "${{ github.event.repository.default_branch }}" ]; then node scripts/market/forecast.mjs && node tests/market/test_market_forecast.mjs; F=market/data/forecast.json; fi
+          git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUTD/smart.json" "$OUTD/smart-hist.json" $F; if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "data: Altis money flow $(node -p "JSON.parse(require('fs').readFileSync('$OUTD/smart.json')).asOf") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done

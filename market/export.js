@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var PAGES = { '': 'MarketPlatform', watch: 'MarketPages', map: 'MarketPages', tape: 'MarketPages', filters: 'MarketPages', rank: 'MarketPages', sym: 'MarketPages',
-    ta: 'MarketTA', fa: 'MarketFundamental', opt: 'MarketOptions', funds: 'MarketFunds', fw: 'MarketFundWatch', com: 'MarketCommodity' };
+    ta: 'MarketTA', fa: 'MarketFundamental', opt: 'MarketOptions', funds: 'MarketFunds', fw: 'MarketFundWatch', com: 'MarketCommodity', mf: 'AltisFlow' };
   var TITLE = 'خروجی اکسل';
   function route() { return (location.hash || '').replace(/^#\/?/, '').split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }); }
   function source() { var X = window[PAGES[route()[0]] || '']; return X && typeof X.xl === 'function' ? X : null; }

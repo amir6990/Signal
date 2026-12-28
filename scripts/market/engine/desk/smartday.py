@@ -5,7 +5,7 @@ Scores are walked forward from 1390 every time with the code of the test, so the
 What is written for the public page is computed here (net flows, ratios, ranks, probabilities). The rows read from BrsApi (each group's bought and sold volumes,
 prices) stay in the store.
 Usage: python3 -I smartday.py need  panel.npz need.json --store f --hist dir                 which sessions of the last 60 no source has brought yet
-       python3 -I smartday.py build panel.npz scores.npz smart.json smart-hist.json --store f [--hist dir] [--relay a,b] [--archive dir] [--refill refill.json.gz]"""
+       python3 -I smartday.py build panel.npz scores.npz smart.json smart-hist.json --store f [--hist dir] [--relay a,b] [--archive dir] [--refill refill.json.gz] [--calib calib.npz]"""
 import sys, os, glob, gzip, json, datetime as dt, numpy as np, importlib.util as u
 HERE = os.path.dirname(os.path.abspath(__file__))
 def lib(n): s = u.spec_from_file_location(n, os.path.join(HERE, n + '.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
@@ -147,7 +147,9 @@ def build(panel, scores, out, hist, opt):
     w = coef['SMI'][-1]; last = lambda k: {'at': int(d[coef[k][-1][0]]), 'w': coef[k][-1][1]}
     s250 = range(max(0, T - 250), T); mk = [[int(d[i]), ml(np.nansum(net[i])), n(np.nansum(net[i]) / max(np.nansum(np.where(np.isfinite(net[i]), P['val'][i], np.nan)), 1), 4), int((lab[i] == 0).sum() + (lab[i] == 1).sum()), int((lab[i] == 2).sum() + (lab[i] == 3).sum())] if int(d[i]) not in miss else [int(d[i]), None, None, None, None] for i in s250]
     rec = json.load(open(os.path.join(HERE, 'smart-record.json')))
-    J = dict(v=1, asOf=int(d[t]), at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), H=M.H0, labels=list(M.LABELS), miss=miss, unit='million toman', k=list(K), r=rows, mk=mk, weights={k: last(k) for k in coef}, ind=list(M.IND), sets=dict(SMI_I=list(M.SET_I), SMI_N=list(M.SET_N)), rec=rec)
+    gate = None
+    if opt.get('calib'): C = np.load(opt['calib'])['cup5'][P['k0']:]; gate = M.short_gate(C, q, liq, tr, TR, S['UQ'], S['DQ']) if len(C) == T else None
+    J = dict(v=1, asOf=int(d[t]), at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), H=M.H0, labels=list(M.LABELS), miss=miss, gate=gate, unit='million toman', k=list(K), r=rows, mk=mk, weights={k: last(k) for k in coef}, ind=list(M.IND), sets=dict(SMI_I=list(M.SET_I), SMI_N=list(M.SET_N)), rec=rec)
     dump(J, out)
     # history of the page: a session once published keeps its probability and label; only sessions that were missing are added
     try: O = json.load(open(hist))
@@ -159,7 +161,7 @@ def build(panel, scores, out, hist, opt):
             z = old.get(x); keep = o is not None and z is not None and o['n'][z] is not None
             nf.append(o['n'][z] if keep else ml(net[base + i, j])); pr.append(o['p'][z] if keep else (None if not np.isfinite(PB['SMI'][base + i, j]) else int(round(1000 * float(PB['SMI'][base + i, j]))))); pw.append(o['w'][z] if keep else (None if not np.isfinite(pw1[base + i, j]) else int(round(100 * float(np.exp(pw1[base + i, j]))))))
         H['s'][c] = dict(n=nf, p=pr, w=pw)
-    dump(H, hist); C = np.bincount(lab[t][lab[t] >= 0], minlength=5); print(int(d[t]), len(rows), 'names;', dict(zip(M.LABELS, C.tolist())), 'missing', miss, 'weights', last('SMI'))
+    dump(H, hist); C = np.bincount(lab[t][lab[t] >= 0], minlength=5); print(int(d[t]), len(rows), 'names;', dict(zip(M.LABELS, C.tolist())), 'missing', miss, 'weights', last('SMI'), 'gate', gate)
 
 
 def dump(J, f): json.dump(J, open(f + '.tmp', 'w'), ensure_ascii=False, separators=(',', ':'), allow_nan=False); os.replace(f + '.tmp', f)
