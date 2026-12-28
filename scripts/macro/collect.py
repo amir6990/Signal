@@ -134,6 +134,9 @@ def src_money(_):
                     elif 'xl/workbook.xml' in z: tabs = [[list(r) for r in ws.iter_rows(values_only=True, max_row=80)] for ws in openpyxl.load_workbook(io.BytesIO(b), data_only=True, read_only=True).worksheets]
                     else: continue
                 else: continue
+                if CHECK and u == L[-1]:
+                    for i, t in enumerate(tabs[:6]):
+                        for r in [q for q in t if any(str(c or '').strip() for c in q)][:16 if i < 3 else 5]: print('  row', i, [norm(c)[:28] for c in r if str(c or '').strip()][:14])
                 for t in tabs:
                     try: o = money_table(t); return o, max(o['ir_m2'])
                     except ValueError as e: err = e
