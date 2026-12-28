@@ -19,10 +19,12 @@ export function rowsOf(text, id, days) {
   }
   return out;
 }
-export async function refill({ need, get, most = 900, say = console.log }) {
-  const out = {}; let n = 0, bad = 0, row = 0, err = null; for (const d of need.days) out[d] = [];
+export async function refill({ need, get, most = 900, minutes = 25, say = console.log, now = Date.now }) {
+  const out = {}; const t0 = now(); let n = 0, bad = 0, row = 0, err = null; for (const d of need.days) out[d] = [];
   if (!need.days.length) return { out, n, bad };
   for (const [id, sym] of need.names.slice(0, most)) {
+    if (now() - t0 > minutes * 6e4) { say('stopped after ' + minutes + ' minutes; the rest is asked next time'); break; }
+    if (n && n % 100 === 0) say(n + ' of ' + need.names.length + ' names, ' + Math.round((now() - t0) / 1000) + ' s');
     try { n++; const r = rowsOf(await get('History.php', { type: 1, l18: sym }), id, need.days); for (const d of Object.keys(r)) out[d].push(r[d]); row = 0; } catch (e) {
       bad++; row++; err = e; if (e.fault === 'key' || e.fault === 'plan' || e.fault === 'quota' || row >= 8) { say('stopped: ' + (e.fault || String(e.message).slice(0, 80))); break; }
     }

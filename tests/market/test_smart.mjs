@@ -13,6 +13,7 @@ let asked = 0; const get = async (p, q) => { asked++; if (q.l18 === 'بد') thro
 r = await BH.refill({ need: { days: [], names: [['1', 'الف']] }, get, say: () => {} }); ok(asked === 0, 'no missing session, no request');
 r = await BH.refill({ need: { days: [20261215], names: [['1', 'الف'], ['2', 'بد'], ['3', 'ج']] }, get, say: () => {} }); ok(r.out[20261215].length === 2 && r.bad === 1, 'one name that fails does not stop the rest');
 r = await BH.refill({ need: { days: [20261215], names: [['1', 'الف'], ['2', 'ب']] }, get: async () => { const e = new Error('q'); e.fault = 'quota'; throw e; }, say: () => {} }); ok(r.n === 1, 'a used-up quota stops the refill at once');
+let clock = 0; r = await BH.refill({ need: { days: [20261215], names: Array.from({ length: 50 }, (_, i) => ['' + i, 'ا' + i]) }, get, minutes: 1, now: () => (clock += 1e4), say: () => {} }); ok(r.n > 0 && r.n < 10, 'a slow service does not hold the job: it stops at its time limit and keeps what came');
 
 /* the filter of the short buys */
 const k = ['ins', 's', 'lab', 'p', 'q', 'v20'], S = (o) => Object.assign({ v: 1, asOf: 20261228, k, gate: { on: true, gain: 0.002 }, r: [['1', 'بالا', 0, 0.56, 0.95, 9], ['2', 'پایین', 2, 0.45, 0.1, 5], ['3', 'مرز', 4, 0.5, 0.5, 5], ['4', 'بی‌امتیاز', -1, null, null, 1], ['5', 'خروج', 3, 0.44, 0.05, 2]] }, o);
