@@ -43,7 +43,7 @@ def macro_ir(idx):
 def macro_us(idx):
     s = tdata.load_open()['uscpi']; s.index = [t + pd.DateOffset(months=2) for t in s.index]; return asof(s, idx, 0)
 
-def build(A, raw, tracks):
+def build(A, raw, tracks, hmm=True):
     """A: dict key->Asset. returns key -> (dict block->DataFrame)"""
     C = {k: v['close'] for k, v in raw.items()}; O = tdata.load_open(); F = {}
     L = {k: np.log(s) for k, s in {**C, 'dxy': O['dxy']}.items()}
@@ -66,7 +66,7 @@ def build(A, raw, tracks):
             if len(ds) >= 5: dur[t] = np.median(ds)
         amp = np.abs(ext - lp[np.clip(a.beg1, 0, None)]) / a.thr1; age2 = np.arange(n) - a.beg2
         B['age'] = pd.DataFrame({'lage': np.log1p(age), 'rel': np.log((age + 1) / dur), 'amp': np.log1p(amp), 'lage2': np.log1p(age2), 'since_ext': np.log1p(np.arange(n) - a.ext1)})
-        B['hmm'] = pd.DataFrame({'calm': hmm_calm(r, sig)})
+        if hmm: B['hmm'] = pd.DataFrame({'calm': hmm_calm(r, sig)})
         doy = np.array([(t - NR[t.year if t >= NR[t.year] else t.year - 1]).days for t in idx]); w = 2 * np.pi * doy / 365.25
         B['season'] = pd.DataFrame({'s1': np.sin(w), 'c1': np.cos(w), 's2': np.sin(2 * w), 'c2': np.cos(2 * w), 'nowruz': ((doy <= 15) | (doy >= 350)).astype(float)})
         cs = W.centres(a, tracks.get(key, [])); d = a.day

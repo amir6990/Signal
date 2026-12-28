@@ -45,7 +45,7 @@ def turn_probs(A):
 def ridge_scores(A, raw):
     """R12 for the assets that passed: expected 20-session move in units of the 20-session sigma, refitted every 60 sessions on past data only"""
     from sklearn.linear_model import Ridge
-    B = {k: A[k] for k in RIDGE_OK}; F = feats.build(B, raw, {}); o = {}
+    B = {k: A[k] for k in RIDGE_OK}; F = feats.build(B, raw, {}, hmm=False); o = {}
     for k, a in B.items():
         X = np.hstack([F[k][b].values for b in ('vol', 'price', 'inter', 'macro')]); n, lp = a.n, a.lp; y = np.full(n, np.nan); y[:-22] = (lp[22:] - lp[2:-20]) / a.thr1[:-22]; pr = np.full(n, np.nan)
         for t in range(a.t0 + 750, n, 60):
