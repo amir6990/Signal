@@ -179,14 +179,16 @@ function create(opt) {
   }
   // One look, once for each version of this check: does TSETMC, which answers inside Iran and has no such limit, hold the statements' figures?
   // Its own site asks these addresses; what they hold cannot be seen from outside Iran. A short sample goes out with the status.
-  const TSE_V = 1;
+  // It runs beside the reading, never in its way: without a connection it stops at the first address and tries again an hour later.
+  const TSE_V = 1; let tseAt = 0;
   function tseLook() {
-    const K = 'altis.tselook', had = store.get(K, null); if (opt.tseLook === false || had && had.v === TSE_V || !reader.insOf || !reader.insOf()) return Promise.resolve();
+    const K = 'altis.tselook', had = store.get(K, null); if (opt.tseLook === false || had && had.v === TSE_V || !reader.insOf() || now() - tseAt < 36e5) return Promise.resolve();
+    tseAt = now();
     const x = reader.insOf(), P = ['Codal/GetStatementContentByInsCode/6/6/0/' + x.i, 'Codal/GetStatementContentByInsCode/6/6/1/' + x.i, 'Codal/GetStatementContentByInsCode/6/8/-1/' + x.i, 'Codal/GetPreparedDataByInsCode/9/' + x.i], out = [];
     const one = (p) => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20e3);
       return Promise.resolve(fetchFn(TSE_API + p, { signal: ac.signal, headers: { accept: 'application/json' } })).then((r) => r.text().then((t) => { const q = t.search(/هر سهم/); out.push({ p, code: r.status || 200, len: t.length, head: t.slice(0, 500), eps: q < 0 ? undefined : t.slice(Math.max(0, q - 200), q + 400) }); }),
-        (e) => { out.push({ p, code: errText(e).slice(0, 80) }); }).finally(() => clearTimeout(tm)); };
-    return P.reduce((a, p) => a.then(() => one(p)), Promise.resolve()).then(() => { if (out.some((o) => o.code === 200)) store.set(K, { v: TSE_V, at: now(), s: x.s, r: out }); });
+        (e) => { out.push({ p, code: errText(e).slice(0, 80) }); throw e; }).finally(() => clearTimeout(tm)); };
+    return P.reduce((a, p) => a.then(() => one(p)), Promise.resolve()).catch(() => {}).then(() => { if (out.some((o) => o.code === 200)) store.set(K, { v: TSE_V, at: now(), s: x.s, r: out }); });
   }
   const CAPTCHA = 'کدال برای این رایانه کد امنیتی خواست. مشکل از اینترنت یا فیلترشکن نیست؛ برنامه به کد جواب نمی‌دهد، صبر می‌کند و بعد آهسته‌تر ادامه می‌دهد.';
   let pubd = null, pubdAt = 0;
@@ -252,7 +254,7 @@ function create(opt) {
         st.log = (st.log || []).slice(-30); store.set(watch.KEY, st);
         return publish().catch((e) => log('codal publish: ' + why(e)));
       })
-      .then(() => tseLook().catch((e) => log('tsetmc look: ' + why(e))))
+      .then(() => { tseLook().catch((e) => log('tsetmc look: ' + why(e))); })
       .then(() => { store.flush(); if (pstore !== store) pstore.flush(); onChange(); log('codal cycle: ' + st.reach + ' ' + JSON.stringify(st.log.slice(-1)[0] || {}) + ' ' + JSON.stringify(pace.info())); return st; })
       .finally(() => { RUN = null; });
     return RUN;

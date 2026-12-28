@@ -163,6 +163,14 @@ async function run(W, C, ms, until) { const end = W.t + ms; let k = 0; while (W.
   ok(C10.status().reach === 'no' && Object.values(C10.snapshot().store.data).every((E) => !Object.values(E.tried || {}).some((x) => x !== 'ok')), 'half a day with the VPN on: no statement is marked as unreadable');
   await run(W10, C10, 6 * H); ok(C10.status().coverage.withEps === 40, 'and all are read once Codal is reachable');
 
+  // 10. the one look at TSETMC: beside the reading, once, a short sample in the status; without a connection one request an hour
+  const W11 = world(3), seen11 = []; let up = false; const g11 = W11.fetch; W11.fetch = (u) => { if (/all\.json/.test(u)) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ k: ['ins', 's', 'ind', 'mcap'], r: W11.syms.map((s, i) => ['1234567890' + i, s, 'سیمان', 9 - i]) }) });
+    if (!/tsetmc/.test(u)) return g11(u); seen11.push(u); return up ? Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"x":"' + 'y'.repeat(900) + ' سود هر سهم 12"}') }) : Promise.reject(new Error('net::ERR_CONNECTION_TIMED_OUT')); };
+  const C11 = app(W11, memStore()), tick = () => new Promise((r) => setTimeout(r, 20)); await C11._cycle(); await tick(); await C11._cycle(); await tick();
+  ok(seen11.length === 1 && !C11.status().tse, 'TSETMC not reachable: one request, nothing kept, not again within the hour');
+  up = true; W11.t += 61 * M; await C11._cycle(); await tick(); const n11 = seen11.length; W11.t += 3 * H; await C11._cycle(); await tick(); const T11 = C11.status().tse;
+  ok(n11 === 5 && seen11.length === 5 && T11.r.length === 4 && T11.r.every((x) => x.code === 200 && x.head.length === 500 && /هر سهم/.test(x.eps)) && /12345678900$/.test(seen11[1]), 'reachable: four addresses once, sizes and a short sample in the status');
+
   // 8. no internet: nothing is lost, the reason is the internet, not the limit
   W.down = true; await C._cycle(); ok(C.status().reach === 'no' && /اینترنت/.test(C.status().why) && C.status().coverage.withEps === N, 'offline: the reason, and the data stays');
 
