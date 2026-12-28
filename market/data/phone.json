@@ -1,13 +1,13 @@
 {
  "v": 1,
  "key": "BOPEJR4ZyJf7GqmC94uv_K4EPsd-UvJuvSfHhJqtfOcR2gBCqIMb3Yz83pbH4-jXtLq4W4G94NlAV5FdHKdry2g",
- "have": 20261227,
+ "have": 20261228,
  "devices": 0,
  "day": {
   "date": 20261228,
-  "why": "brsapi",
-  "arrived": false,
-  "at": "2026-12-28T09:41:23.195Z"
+  "why": "arrived",
+  "arrived": true,
+  "at": "2026-12-28T10:41:25.905Z"
  },
  "last": {
   "at": "2026-12-26T09:41:22.259Z",
