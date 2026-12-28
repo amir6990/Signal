@@ -96,16 +96,20 @@ const evId = (t, e) => t + ':' + e.cIsin + ':' + e.kind + ':' + e.shares;
  * whose title names the portfolio («پرتفوی» or «پورتفوی»). The page is the fund platform's own; read tolerantly. */
 function parseReports(html, site) {
   const out = [], seen = new Set();
-  for (const chunk of String(html || '').split(/<tr[\s>]/i).slice(1)) {
+  for (const part of String(html || '').split(/<tr(?=[\s>])/i).slice(1)) {
+    const chunk = part.slice(part.indexOf('>') + 1);          // the rest of the <tr ...> tag itself is not text (2026-12-29: «class="cssGridItem">» in a title)
     const id = /attachmentId=(\d+)/i.exec(chunk); if (!id || seen.has(id[1])) continue;
     const text = chunk.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
     if (!/پرتفوی|پورتفوی|پرتفوي|پورتفوي/.test(text)) continue;
     const dl = /(\d{4}|[۰-۹]{4})\/(\d{2}|[۰-۹]{2})\/(\d{2}|[۰-۹]{2})/.exec(text);
-    const title = text.replace(/دانلود/g, '').replace(/(\d{4}|[۰-۹]{4})\/(\d{2}|[۰-۹]{2})\/(\d{2}|[۰-۹]{2})/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    // the period's end stays in the title («منتهی به ۱۴۰۵/۰۹/۳۰»); the other dates are the page's own columns
+    const title = cleanTitle(text.replace(/دانلود/g, '').replace(/(?<!منتهی به\s?)(\d{4}|[۰-۹]{4})\/(\d{2}|[۰-۹]{2})\/(\d{2}|[۰-۹]{2})/g, ''));
     seen.add(id[1]); out.push({ id: id[1], title, date: dl ? norm(dl[0]) : null, url: site + '/Download/DownloadPDFByAttachmentId?attachmentId=' + id[1] });
   }
   return out;
 }
+// a title as read before 2026-12-29 may still start with the row tag's attributes
+function cleanTitle(t) { return String(t || '').replace(/^\s*(?:[a-z-]+="[^"]*"\s*)*>?\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 160); }
 function sortedRows(H) { return Object.keys(H || {}).map((c) => Object.assign({ cIsin: c }, H[c])).sort((a, b) => b.pct - a.pct || b.shares - a.shares); }
 
 /* which names a target's holdings were read with, and the key they are kept by ('ins' since 2026-12-28: the company's TSETMC code).
@@ -132,7 +136,36 @@ function create(opt) {
   let busy = false, timer = null, lastPub = 0;
 
   function blank() { return { v: 1, holdings: {}, isin: {}, cmap: {}, reports: {}, events: [], status: {} }; }
-  function load() { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return Object.assign(blank(), j); } catch (e) { return blank(); } }
+  function load() { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return tidy(Object.assign(blank(), j)); } catch (e) { return blank(); } }
+  function tidy(X) {
+    for (const k of Object.keys(X.reports || {})) { const r = X.reports[k]; if (r && r.latest && r.latest.title) r.latest.title = cleanTitle(r.latest.title); }
+    for (const e of X.events || []) if (e.kind === 'report' && e.n) e.n = cleanTitle(e.n);
+    if (X.status) delete X.status.deferred;              // the 26-hour step-aside of 2026-12-28 is gone
+    return X;
+  }
+  /* another source's newer published file (the cloud run from BrsApi, or the phone): its holdings, events and reports are taken
+   * over, so this copy continues from the same snapshot and publishes nothing older. Events new to this copy and seen in the last
+   * 6 hours go to opt.onEvents too (the Altis app shows them as Windows notifications). Returns how many events were taken. */
+  async function adopt() {
+    if (!opt.remote) return 0;
+    let R = null; try { R = await opt.remote(); } catch (e) { R = null; }
+    const at = R && R.status && R.status.lastOk;
+    if (!at || !(at > (S.status.lastOk || '')) || !(at > (S.adoptedAt || ''))) return 0;
+    for (const t of targets) {
+      const h = R.holdings && R.holdings[t.id]; if (!h || !Array.isArray(h.rows) || h.rows.some((r) => !/^\d{5,25}$/.test(String(r.cIsin)))) continue;
+      const rows = {}; for (const r of h.rows) { rows[r.cIsin] = { s: r.s, n: r.n, shares: r.shares, pct: r.pct }; S.isin[r.cIsin] = Object.assign({ ins: r.cIsin }, S.isin[r.cIsin], { s: r.s, n: r.n || (S.isin[r.cIsin] || {}).n }); }
+      S.holdings[t.id] = { asOf: h.asOf, at: h.at, rows, baseline: !!h.baseline, sig: sigOf(t) };
+      const rp = R.reports && R.reports[t.id];
+      if (rp && rp.id) { const m = S.reports[t.id] || { ids: [] }; if (!m.ids.includes(rp.id)) m.ids = m.ids.concat(rp.id).slice(-40); m.latest = rp; m.at = m.at || h.at; S.reports[t.id] = m; }
+    }
+    const have = new Set(S.events.map((e) => e.id)), fresh = (R.events || []).filter((e) => e && e.id && !have.has(e.id)).map((e) => (e.kind === 'report' && e.n ? Object.assign({}, e, { n: cleanTitle(e.n) }) : e));
+    S.events = S.events.concat(fresh).sort((a, b) => String(a.seen).localeCompare(String(b.seen))).slice(-KEEP_EVENTS);
+    S.adoptedAt = at; S.status.adopted = { at: new Date(now()).toISOString(), from: R.src || null, lastOk: at, events: fresh.length }; save();
+    const recent = fresh.filter((e) => now() - Date.parse(e.seen) < 6 * 36e5);
+    if (recent.length && opt.onEvents) { try { opt.onEvents(recent); } catch (e) { log('fundwatch: onEvents: ' + e.message); } }
+    log('fundwatch: took over ' + (R.src || 'another source') + "'s file of " + at + ' (' + fresh.length + ' new events)');
+    return fresh.length;
+  }
   function save() { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(S)); fs.renameSync(file + '.tmp', file); } catch (e) { log('fundwatch: state not saved: ' + e.message); } }
   async function getJson(url, ms) {
     const r = await fetchFn(url, { headers: HDR, signal: AbortSignal.timeout(ms || 25000) });
@@ -300,6 +333,7 @@ function create(opt) {
   async function tick() {
     if (busy) return; busy = true;
     try {
+      await adopt();
       const T = tehran(now()), work = T.dow !== 4 && T.dow !== 5;
       const sc = S.status.scan, scannedToday = sc && !sc.err && tehran(Date.parse(sc.at)).ymd === T.ymd;
       // a full scan once per trading day after 17:00; also at once when there is no snapshot yet, and (opt.catchUp hours)
@@ -320,13 +354,14 @@ function create(opt) {
   async function check() {
     if (busy) return { busy: true }; busy = true;
     try {
+      await adopt();
       await quick();
       const L = watchList(); const st = L.length ? await scan(L) : await scan();
       await reports(); const pub = await publish(false);
       return { scan: st, published: pub, deferred: S.status.deferred || null };
     } finally { busy = false; }
   }
-  return { start, stop, tick, scan, quick, reports, publish, snapshot, once, check, watchList, state: () => S, busy: () => busy };
+  return { start, stop, tick, scan, quick, reports, publish, adopt, snapshot, once, check, watchList, state: () => S, busy: () => busy };
 }
 
-module.exports = { sigFor, create, norm, matcher, holderRow, rowsOf, classify, diff, evId, parseReports, tehran, OUT_PATH, SITE_HOSTS };
+module.exports = { sigFor, cleanTitle, create, norm, matcher, holderRow, rowsOf, classify, diff, evId, parseReports, tehran, OUT_PATH, SITE_HOSTS };

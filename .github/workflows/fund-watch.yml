@@ -33,6 +33,8 @@ jobs:
           BR=claude/iran-stock-signals-excel-guqwon
           set +e; node scripts/market/fundwatch-brs.mjs; rc=$?; set -e
           if [ "$rc" = 3 ]; then exit 0; fi; [ "$rc" = 0 ] || exit "$rc"
+          # the Altis app may have published while this run was reading: keep its events too
+          git fetch -q origin "$BR" && git show "origin/$BR:hub/data/fundwatch.json" > /tmp/fw-latest.json && node scripts/market/fundwatch-brs.mjs --merge /tmp/fw-latest.json || true
           git add hub/data/fundwatch.json; if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
           git config user.name "fund-watch"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "data: fund watch (BrsApi) [skip ci]"
@@ -55,6 +57,8 @@ jobs:
           F=$(node scripts/market/engine/desk/relay-branch.mjs get /tmp/funds funds); [ -n "$F" ] || { echo "no file from the phone"; exit 0; }
           set +e; node scripts/market/fundwatch-in.mjs "$F"; rc=$?; set -e
           if [ "$rc" = 3 ]; then exit 0; fi; [ "$rc" = 0 ] || exit "$rc"
+          # the Altis app may have published while this run was reading: keep its events too
+          git fetch -q origin "$BR" && git show "origin/$BR:hub/data/fundwatch.json" > /tmp/fw-latest.json && node scripts/market/fundwatch-brs.mjs --merge /tmp/fw-latest.json || true
           git add hub/data/fundwatch.json; if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
           git config user.name "fund-watch"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "data: fund watch (phone) [skip ci]"
