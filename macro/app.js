@@ -28,6 +28,9 @@
   function jstamp(ms) { var d = new Date(ms + 126e5), j = E.g2j(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); return fa(j[0] + '/' + ('0' + j[1]).slice(-2) + '/' + ('0' + j[2]).slice(-2) + ' ' + d.toISOString().slice(11, 16)); }
   /* ---------- new points on top of the built-in data ---------- */
   Object.keys(S).forEach(function (k) { S[k].base = S[k].data; });
+  var HOLD = {};                          // series the public copy ships without numbers: they appear once this device has read them itself
+  Object.keys(S).forEach(function (k) { if (!S[k].base.length && !(state.pts[k] && Object.keys(state.pts[k]).length)) { HOLD[k] = S[k]; delete S[k]; } });
+  function dk(id) { return S[id + '_d'] ? id + '_d' : id; }
   function merge() {
     Object.keys(S).forEach(function (k) { var o = state.pts[k]; if (!o) { S[k].data = S[k].base; return; } var m = {}; S[k].base.forEach(function (d) { m[d[0]] = d[1]; }); Object.keys(o).forEach(function (p) { m[p] = o[p].v; }); S[k].data = Object.keys(m).sort().map(function (p) { return [p, m[p]]; }); });
     derive();
@@ -101,9 +104,9 @@
   /* ================= pages ================= */
   var P = {};
   P.home = function () {
-    var yy = last('ir_cpi_yoy'), mm = last('ir_cpi_m'), av = last('ir_cpi_avg'), m2 = last('ir_m2_yoy'), mb = last('ir_mb_yoy'), ib = last('ir_ib'), us = last('ir_usd_d'), pm = last('ir_pmi_ind'), rg = E.regime(pm[1], yy[1]), eop = imfv('PCPIEPCH', 'IRN', 2026), nd = E.needed(S, eop), sc = usdSet().map(function (u) { return E.iran(S, D.models.cpi_cond, u); }), yend = sc[1].rows.filter(function (r) { return r.p === sc[1].year + '-12'; })[0];
+    var yy = last('ir_cpi_yoy'), mm = last('ir_cpi_m'), av = last('ir_cpi_avg'), m2 = last('ir_m2_yoy'), mb = last('ir_mb_yoy'), ib = last('ir_ib'), us = last(dk('ir_usd')), pm = last('ir_pmi_ind'), rg = E.regime(pm[1], yy[1]), eop = imfv('PCPIEPCH', 'IRN', 2026), nd = E.needed(S, eop), sc = usdSet().map(function (u) { return E.iran(S, D.models.cpi_cond, u); }), yend = sc[1].rows.filter(function (r) { return r.p === sc[1].year + '-12'; })[0];
     var rib = E.fisher(ib[1], yy[1]), usA = at('ir_usd', yy[0]), usY = at('ir_usd', E.per(yy[0], -12)), usCpi = usA && usY ? E.fisher((usA / usY - 1) * 100, yy[1]) : null;
-    var tiles = [['ir_cpi_yoy', 'تورم نقطه‌ای'], ['ir_cpi_m', 'تورم ماهانه'], ['ir_m2_yoy', 'رشد نقدینگی'], ['ir_mb_yoy', 'رشد پایهٔ پولی'], ['ir_ib', 'نرخ بین‌بانکی'], ['ir_usd_d', 'دلار آزاد'], ['ir_gold18_d', 'طلای ۱۸ عیار'], ['ir_pmi_ind', 'شامخ صنعت'], ['w_brent', 'نفت برنت'], ['ust10', 'بازده ۱۰ سالهٔ آمریکا']];
+    var tiles = [['ir_cpi_yoy', 'تورم نقطه‌ای'], ['ir_cpi_m', 'تورم ماهانه'], ['ir_m2_yoy', 'رشد نقدینگی'], ['ir_mb_yoy', 'رشد پایهٔ پولی'], ['ir_ib', 'نرخ بین‌بانکی'], [dk('ir_usd'), 'دلار آزاد'], [dk('ir_gold18'), 'طلای ۱۸ عیار'], ['ir_pmi_ind', 'شامخ صنعت'], ['w_brent', 'نفت برنت'], ['ust10', 'بازده ۱۰ سالهٔ آمریکا']];
     var h = head('نمای کلان', 'امروز ' + jnow().t + ' · آخرین دادهٔ هر شاخص با تاریخ خودش');
     h += '<section class="card span12 key"><div class="hd"><h2>نتیجهٔ کلیدی</h2><span class="sub">از داده‌های همین برنامه حساب می‌شود</span></div>' +
       '<p class="big">' + rg.name + ': تورم نقطه‌ای ' + b(num(yy[1], 1) + '٪') + '، شامخ صنعت ' + b(num(pm[1], 1)) + ' و رشد پایهٔ پولی ' + b(num(mb[1], 1) + '٪') + '.</p><ul class="pts">' +
@@ -298,14 +301,14 @@
 
   /* ================= reading the sources that allow it ================= */
   function get(u, kind) { var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 25000); return fetch(u, { signal: c.signal, cache: 'no-store', credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('پاسخ ' + r.status); return kind === 'json' ? r.json() : r.text(); }).finally(function () { clearTimeout(t); }); }
-  function put(id, p2, v, by) { if (!S[id] || !isFinite(v)) return 0; var base = null; S[id].base.some(function (d) { if (d[0] === p2) { base = d[1]; return true; } }); if (base != null && Math.abs(base - v) <= Math.abs(base) * 1e-6 + 1e-9) return 0; var o = state.pts[id] = state.pts[id] || {}; if (o[p2] && o[p2].by === 'me') return 0; var n = !o[p2] || o[p2].v !== v; o[p2] = { v: v, by: by }; return n ? 1 : 0; }
+  function put(id, p2, v, by) { if (!isFinite(v)) return 0; if (!S[id] && HOLD[id]) { S[id] = HOLD[id]; delete HOLD[id]; } if (!S[id]) return 0; var base = null; S[id].base.some(function (d) { if (d[0] === p2) { base = d[1]; return true; } }); if (base != null && Math.abs(base - v) <= Math.abs(base) * 1e-6 + 1e-9) return 0; var o = state.pts[id] = state.pts[id] || {}; if (o[p2] && o[p2].by === 'me') return 0; var n = !o[p2] || o[p2].v !== v; o[p2] = { v: v, by: by }; return n ? 1 : 0; }
   function mavg(rows) { var m = {}; rows.forEach(function (r) { (m[r[0]] = m[r[0]] || []).push(r[1]); }); return m; }
   function tgju(sym, mid, did) {
     return get('https://api.tgju.org/v1/market/indicator/summary-table-data/' + sym, 'json').then(function (j) {
       var rows = []; ((j && j.data) || []).forEach(function (r) { var g = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(String(r[6]).replace(/<[^>]*>/g, '').trim()), c = parseFloat(String(r[3]).replace(/<[^>]*>/g, '').replace(/,/g, '')); if (g && +g[1] > 1900 && c > 0) rows.push([g[1] + '-' + ('0' + g[2]).slice(-2) + '-' + ('0' + g[3]).slice(-2), c / 10]); });
       if (!rows.length) throw new Error('پاسخ خالی'); rows.sort(function (a, z) { return a[0] < z[0] ? -1 : 1; }); var n = 0, L = S[mid].base[S[mid].base.length - 1][0], cur = jnow().ym;
       var m = mavg(rows.slice(-400).map(function (r) { var j2 = E.g2j(+r[0].slice(0, 4), +r[0].slice(5, 7), +r[0].slice(8)); return [j2[0] + '-' + ('0' + j2[1]).slice(-2), r[1]]; }));
-      Object.keys(m).forEach(function (k) { if (k > L && k < cur && m[k].length >= 8) n += put(mid, k, E.mean(m[k]), 'TGJU'); }); if (did) { var ld = S[did].base[S[did].base.length - 1][0]; rows.slice(-400).forEach(function (r) { if (r[0] > ld || S[did].base.length < 30) n += put(did, r[0], r[1], 'TGJU'); }); } return { n: n, last: rows[rows.length - 1][0] };
+      Object.keys(m).forEach(function (k) { if (k > L && k < cur && m[k].length >= 8) n += put(mid, k, E.mean(m[k]), 'TGJU'); }); if (did) { var bs = (S[did] || HOLD[did]).base, ld = bs.length ? bs[bs.length - 1][0] : ''; rows.slice(-400).forEach(function (r) { if (r[0] > ld) n += put(did, r[0], r[1], 'TGJU'); }); } return { n: n, last: rows[rows.length - 1][0] };
     });
   }
   function CLOUD(f) { return (/^https?:$/.test(location.protocol) ? '' : 'https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/macro/') + f + '?t=' + Date.now(); }
@@ -360,7 +363,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target, u = t.getAttribute('data-usd'), cbi = t.getAttribute('data-cb'), bq = t.getAttribute('data-bud'), q = t.getAttribute('data-prob'), c = t.getAttribute('data-calc'), v = parseFloat(toLat(t.value));
     if (u != null) { if (isFinite(v) && v > -50 && v <= 100) { var a = usdSet().slice(); a[+u] = v; state.usd = a; save(); } render(true); } else if (cbi != null) { if (isFinite(v) && v >= 0 && v < 20000) { var cs = cbSet().slice(); cs[+cbi] = v; state.cb = cs; save(); } render(true); } else if (bq) { if (isFinite(v) && v >= 0) BQ[bq] = v; render(true); } else if (q != null) { if (isFinite(v) && v >= 0) { state.prob[+q] = v; save(); } render(true); } else if (c) { if (isFinite(v)) CALC[c] = v; render(true); }
-    else if (t.id === 'imp' && t.files[0]) { var r = new FileReader(); r.onload = function () { try { var o = JSON.parse(r.result); if (!o || typeof o.pts !== 'object' || !Array.isArray(o.log)) throw 0; Object.keys(o.pts).forEach(function (k) { if (!S[k]) delete o.pts[k]; else Object.keys(o.pts[k]).forEach(function (z) { if (!isFinite(o.pts[k][z].v)) delete o.pts[k][z]; }); }); localStorage.setItem(KEY, JSON.stringify(o)); state = load(); merge(); render(true); say('bm', 'پشتیبان بازگردانده شد.'); } catch (x) { say('bm', 'این فایل پشتیبان این برنامه نیست.', 1); } }; r.readAsText(t.files[0]); }
+    else if (t.id === 'imp' && t.files[0]) { var r = new FileReader(); r.onload = function () { try { var o = JSON.parse(r.result); if (!o || typeof o.pts !== 'object' || !Array.isArray(o.log)) throw 0; Object.keys(o.pts).forEach(function (k) { if (!S[k] && !HOLD[k]) delete o.pts[k]; else Object.keys(o.pts[k]).forEach(function (z) { if (!isFinite(o.pts[k][z].v)) delete o.pts[k][z]; }); }); localStorage.setItem(KEY, JSON.stringify(o)); state = load(); merge(); render(true); say('bm', 'پشتیبان بازگردانده شد.'); } catch (x) { say('bm', 'این فایل پشتیبان این برنامه نیست.', 1); } }; r.readAsText(t.files[0]); }
   });
   window.addEventListener('hashchange', function () { render(); }); var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(drawAll, 120); });
   function tick() { var e = document.getElementById('clock'); if (e) e.textContent = fa(new Date(Date.now() + 126e5).toISOString().slice(11, 16)); }

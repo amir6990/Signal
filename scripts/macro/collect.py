@@ -97,16 +97,16 @@ def money_table(rows):
     if not per_: raise ValueError('header not found')
     out = {}
     for r in R:
-        lab = ' '.join(x for x in r[:2] if x); num = []
+        lab = ' '.join(x for x in r if x and not re.fullmatch(r'-?[\d.,]+', x)).strip(); num = []
         for x in r:
             try: num.append(float(x.replace(',', '')))
             except ValueError: pass
-        k = 'ir_mb' if 'پایه پولی از سمت منابع' in lab else 'ir_m2' if lab.startswith('نقدینگی') else 'ir_m1' if lab == 'پول' else None
+        k = 'ir_mb' if 'پایه پولی از سمت منابع' in lab else 'ir_m2' if lab.startswith('نقدینگی') else 'ir_m1' if re.fullmatch(r'پول( ?\(\d\))?', lab) else None
         if k and k not in out and len(num) >= 4:
             a, b, c, g = num[:4]
             if abs((c / a - 1) * 100 - g) > .11: raise ValueError('%s does not match its printed growth' % k)
             out[k] = {per_[0]: a / 10, per_[1]: b / 10, per_[2]: c / 10}
-    if set(out) != {'ir_mb', 'ir_m2', 'ir_m1'}: raise ValueError('rows missing: %s' % sorted(out))
+    if not {'ir_mb', 'ir_m2'} <= set(out): raise ValueError('rows missing: %s' % sorted(out))
     return out
 
 
@@ -135,11 +135,13 @@ def src_money(_):
                     else: continue
                 else: continue
                 if CHECK and u == L[-1]:
-                    for i, t in enumerate(tabs[:6]):
-                        for r in [q for q in t if any(str(c or '').strip() for c in q)][:16 if i < 3 else 5]: print('  row', i, [norm(c)[:28] for c in r if str(c or '').strip()][:14])
+                    for r in tabs[0]:
+                        if re.search('نقدینگی|پول', ' '.join(norm(c) for c in r if c)): print('  row', [norm(c)[:34] for c in r if str(c or '').strip()][:7])
                 for t in tabs:
                     try: o = money_table(t); return o, max(o['ir_m2'])
-                    except ValueError as e: err = e
+                    except ValueError as e:
+                        err = err or e
+                        if CHECK: print('  sheet:', e)
             except Exception as e: err = e
     raise ValueError(str(err or 'no table found'))
 
@@ -207,13 +209,12 @@ def src_pink(_):
 
 def src_tgju(_):
     out = {}; last = ''; cur = None
-    for sym, k, kd in (('price_dollar_rl', 'ir_usd', 'ir_usd_d'), ('geram18', 'ir_gold18', 'ir_gold18_d'), ('sekee', 'ir_coin', None)):
+    for sym, k in (('price_dollar_rl', 'ir_usd'), ('geram18', 'ir_gold18'), ('sekee', 'ir_coin')):   # monthly means only: the daily quotes are not republished
         j = json.loads(get('https://api.tgju.org/v1/market/indicator/summary-table-data/' + sym)); mon = {}; day = {}
         for r in j['data'][:120]:
             c = float(re.sub(r'<[^>]*>|,', '', str(r[3]))) / 10; g = re.sub(r'<[^>]*>', '', str(r[6])).strip().replace('/', '-'); f = re.sub(r'<[^>]*>', '', str(r[7])).strip()
             day[g] = c; mon.setdefault(f[:4] + '-' + f[5:7], []).append(c)
         cur = max(mon); first = min(mon); out[k] = {p: sum(v) / len(v) for p, v in mon.items() if p not in (cur, first) and len(v) >= 8}; last = max(day)
-        if kd: out[kd] = dict(sorted(day.items())[-1:])
     return out, last
 
 
