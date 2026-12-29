@@ -12,9 +12,6 @@ Usage, from the repo root: python3 ipo-desk/source/adj_build.py . ipo-desk
 """
 import datetime, glob, json, os, sys
 
-ROOT, APP = sys.argv[1:3]
-rows = json.load(open(os.path.join(APP, 'data', 'ipo-data.json'), encoding='utf-8'))['rows']
-
 
 def jal(n):
     y, m, d = n // 10000, n // 100 % 100, n % 100
@@ -36,23 +33,54 @@ def halted(a, b):
     return c
 
 
-hist = {}
-num = lambda p: int(os.path.basename(p)[:-5].split('-')[-1])
-data = os.path.join(ROOT, 'hub', 'data')
-tail = [p for p in glob.glob(os.path.join(data, 'stocks-*.json')) if '-base' not in p]
-for p in sorted(glob.glob(os.path.join(data, 'stocks-base-*.json')), key=num) + sorted(tail, key=num):
-    for sym, v in json.load(open(p, encoding='utf-8'))['stores']['hub.sigstocks.v1']['data'].items():
-        if v.get('px'):
-            for r in v['px']['r']:
-                x = dict(zip(v['px']['k'], r)); hist.setdefault(sym, {})[x['date']] = x
+def load_history(root):
+    """symbol -> {yyyymmdd: row} from the repo's published TSETMC history"""
+    hist = {}
+    num = lambda p: int(os.path.basename(p)[:-5].split('-')[-1])
+    data = os.path.join(root, 'hub', 'data')
+    tail = [p for p in glob.glob(os.path.join(data, 'stocks-*.json')) if '-base' not in p]
+    for p in sorted(glob.glob(os.path.join(data, 'stocks-base-*.json')), key=num) + sorted(tail, key=num):
+        for sym, v in json.load(open(p, encoding='utf-8'))['stores']['hub.sigstocks.v1']['data'].items():
+            if v.get('px'):
+                for r in v['px']['r']:
+                    x = dict(zip(v['px']['k'], r)); hist.setdefault(sym, {})[x['date']] = x
+    return hist
 
-out = {}
-for r in rows:
-    H = [x for _, x in sorted(hist.get(r['sym'], {}).items()) if jal(x['date']) >= r['d'] and x['close'] and x['trades']]
-    if not H or jal(H[0]['date']) != r['d']:
-        print('no history from the offering day:', r['sym']); continue
+
+def sessions(rows, jd):
+    """the traded sessions since the offering, or None when the history does not start on the offering day"""
+    H = [x for _, x in sorted(rows.items()) if jal(x['date']) >= jd and x['close'] and x['trades']]
+    return H if H and jal(H[0]['date']) == jd else None
+
+
+def events(rows, jd):
+    H = sessions(rows, jd)
+    if not H:
+        return None
     ev = [{'d': jal(b['date']), 'p': a['close'], 'r': b['yclose']} for a, b in zip(H, H[1:])
           if b['yclose'] and abs(b['yclose'] / a['close'] - 1) >= 0.0005 and halted(a['date'], b['date'])]
-    out[r['sym']] = {'c0': H[0]['close'], 'to': jal(H[-1]['date']), 'toG': H[-1]['date'], 'last': H[-1]['close'], 'ev': ev}
-json.dump(out, open(os.path.join(APP, 'source', 'adj_events.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
-print('%d symbols, %d with events, %d events' % (len(out), sum(1 for x in out.values() if x['ev']), sum(len(x['ev']) for x in out.values())))
+    return {'c0': H[0]['close'], 'to': jal(H[-1]['date']), 'toG': H[-1]['date'], 'last': H[-1]['close'], 'ev': ev}
+
+
+def growth(rows, jd, ev):
+    """[[yyyymmdd, close / close of the offering day, on the same shares]]"""
+    H = sessions(rows, jd); out = []
+    for x in H:
+        k = 1.0
+        for e in ev:
+            if e['d'] <= jal(x['date']):
+                k *= e['r'] / e['p']
+        out.append([x['date'], round(x['close'] / (H[0]['close'] * k), 4)])
+    return out
+
+
+if __name__ == '__main__':
+    ROOT, APP = sys.argv[1:3]
+    rows = json.load(open(os.path.join(APP, 'data', 'ipo-data.json'), encoding='utf-8'))['rows']
+    hist, out = load_history(ROOT), {}
+    for r in rows:
+        a = events(hist.get(r['sym'], {}), r['d'])
+        if a: out[r['sym']] = a
+        else: print('no history from the offering day:', r['sym'])
+    json.dump(out, open(os.path.join(APP, 'source', 'adj_events.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    print('%d symbols, %d with events, %d events' % (len(out), sum(1 for x in out.values() if x['ev']), sum(len(x['ev']) for x in out.values())))
