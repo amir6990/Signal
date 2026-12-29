@@ -1,0 +1,640 @@
+{
+ "v": 1,
+ "updated": "2026-12-29T00:06Z",
+ "about": "Latest value of each key series. source_type: official, market or secondary (quoted by news outlets because the official site gave nothing). Periods of ir_ series are Iranian months (YYYY-MM) or quarters (YYYY-Qn).",
+ "items": [
+  {
+   "id": "ir_cpi_yoy",
+   "name": "تورم نقطه‌به‌نقطه",
+   "value": 85.76278,
+   "unit": "درصد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 83.50877
+   },
+   "source": "بانک مرکزی ایران، شاخص بهای مصرف‌کننده در مناطق شهری",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/page/37334.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_cpi_m",
+   "name": "تورم ماهانهٔ مصرف‌کننده",
+   "value": 4.624761,
+   "unit": "درصد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 4.6
+   },
+   "source": "بانک مرکزی ایران، شاخص بهای مصرف‌کننده در مناطق شهری",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/page/37334.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_cpi_avg",
+   "name": "تورم ۱۲ماهه (سالانه)",
+   "value": 74.4841,
+   "unit": "درصد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 71.41215
+   },
+   "source": "بانک مرکزی ایران، شاخص بهای مصرف‌کننده در مناطق شهری",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/page/37334.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_cpi_idx",
+   "name": "شاخص قیمت مصرف‌کننده",
+   "value": 875.5,
+   "unit": "۱۴۰۰=۱۰۰",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 836.8
+   },
+   "source": "بانک مرکزی ایران، شاخص بهای مصرف‌کننده در مناطق شهری",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/page/37334.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_sci_yoy",
+   "name": "تورم نقطه‌ای، مرکز آمار",
+   "value": 91,
+   "unit": "درصد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 88.7
+   },
+   "source": "عصر ایران",
+   "source_type": "secondary",
+   "url": "https://www.asriran.com/fa/news/1210617/",
+   "published": "2026-12-02",
+   "first_seen": null,
+   "outlets": [
+    "عصر ایران",
+    "خبرگزاری دانشجو",
+    "ایران‌جیب",
+    "نورنیوز",
+    "دنیای اقتصاد"
+   ],
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_sci_m",
+   "name": "تورم ماهانه، مرکز آمار",
+   "value": 4.7,
+   "unit": "درصد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 4.4
+   },
+   "source": "عصر ایران",
+   "source_type": "secondary",
+   "url": "https://www.asriran.com/fa/news/1210617/",
+   "published": "2026-12-02",
+   "first_seen": null,
+   "outlets": [
+    "عصر ایران",
+    "خبرگزاری دانشجو",
+    "ایران‌جیب",
+    "نورنیوز",
+    "دنیای اقتصاد"
+   ],
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_sci_avg",
+   "name": "تورم ۱۲ماهه، مرکز آمار",
+   "value": 80.1,
+   "unit": "درصد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 76.8
+   },
+   "source": "عصر ایران",
+   "source_type": "secondary",
+   "url": "https://www.asriran.com/fa/news/1210617/",
+   "published": "2026-12-02",
+   "first_seen": null,
+   "outlets": [
+    "عصر ایران",
+    "خبرگزاری دانشجو",
+    "ایران‌جیب",
+    "نورنیوز",
+    "دنیای اقتصاد"
+   ],
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_pmi_econ",
+   "name": "شامخ کل اقتصاد",
+   "value": 44.9,
+   "unit": "واحد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 46.5
+   },
+   "source": "مرکز پژوهش‌های اتاق ایران، گزارش شامخ",
+   "source_type": "official",
+   "url": "https://iccima.ir/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_pmi_ind",
+   "name": "شامخ صنعت",
+   "value": 43.8,
+   "unit": "واحد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 45.4
+   },
+   "source": "مرکز پژوهش‌های اتاق ایران، گزارش شامخ",
+   "source_type": "official",
+   "url": "https://iccima.ir/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_pmi_ord",
+   "name": "شامخ: سفارش جدید",
+   "value": 44.3,
+   "unit": "واحد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 45.5
+   },
+   "source": "مرکز پژوهش‌های اتاق ایران، گزارش شامخ",
+   "source_type": "official",
+   "url": "https://iccima.ir/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_pmi_pin",
+   "name": "شامخ: قیمت مواد اولیه",
+   "value": 88.4,
+   "unit": "واحد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 91.5
+   },
+   "source": "مرکز پژوهش‌های اتاق ایران، گزارش شامخ",
+   "source_type": "official",
+   "url": "https://iccima.ir/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_pmi_pout",
+   "name": "شامخ: قیمت فروش",
+   "value": 73.4,
+   "unit": "واحد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 75.4
+   },
+   "source": "مرکز پژوهش‌های اتاق ایران، گزارش شامخ",
+   "source_type": "official",
+   "url": "https://iccima.ir/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_pmi_emp",
+   "name": "شامخ: استخدام",
+   "value": 46.7,
+   "unit": "واحد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 49.3
+   },
+   "source": "مرکز پژوهش‌های اتاق ایران، گزارش شامخ",
+   "source_type": "official",
+   "url": "https://iccima.ir/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_m2_yoy",
+   "name": "رشد سالانهٔ نقدینگی",
+   "value": 50.1,
+   "unit": "درصد",
+   "period": "1405-08",
+   "previous": {
+    "period": "1405-07",
+    "value": 50.9
+   },
+   "source": "اقتصادآنلاین",
+   "source_type": "secondary",
+   "url": "https://www.eghtesadonline.com/fa/news/2179111/%D8%AA%D8%B1%D9%85%D8%B2-%D8%B1%D8%B4%D8%AF-%D9%86%D9%82%D8%AF%DB%8C%D9%86%DA%AF%DB%8C-%DA%A9%D8%B4%DB%8C%D8%AF%D9%87-%D8%B4%D8%AF-%D9%81%D8%A7%D8%B5%D9%84%D9%87-%D8%AA%D8%A7-%DA%A9%D8%A7%D9%86%D8%A7%D9%84-40-%D8%AF%D8%B1%D8%B5%D8%AF-%DA%86%D9%82%D8%AF%D8%B1-%D8%A7%D8%B3%D8%AA",
+   "published": "2026-12-01",
+   "first_seen": null,
+   "outlets": [
+    "اقتصادآنلاین",
+    "همشهری آنلاین",
+    "TGJU",
+    "آخرین خبر"
+   ],
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_mb_yoy",
+   "name": "رشد سالانهٔ پایهٔ پولی",
+   "value": 97.30772,
+   "unit": "درصد",
+   "period": "1405-06",
+   "previous": {
+    "period": "1405-05",
+    "value": 89.94507
+   },
+   "source": "بانک مرکزی ایران، گزیدهٔ آمارهای پولی و نماگرهای اقتصادی ۱۲۰ و ۱۲۳",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/simplelist/36726.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_m2",
+   "name": "نقدینگی",
+   "value": 18805.22,
+   "unit": "همت",
+   "period": "1405-06",
+   "previous": {
+    "period": "1405-05",
+    "value": 18558.5
+   },
+   "source": "بانک مرکزی ایران، گزیدهٔ آمارهای پولی و نماگرهای اقتصادی ۱۲۰ و ۱۲۳",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/simplelist/36726.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_mb",
+   "name": "پایهٔ پولی",
+   "value": 3181.37,
+   "unit": "همت",
+   "period": "1405-06",
+   "previous": {
+    "period": "1405-05",
+    "value": 2956.78
+   },
+   "source": "بانک مرکزی ایران، گزیدهٔ آمارهای پولی و نماگرهای اقتصادی ۱۲۰ و ۱۲۳",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/simplelist/36726.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_ib",
+   "name": "نرخ سود بین‌بانکی",
+   "value": 33.2,
+   "unit": "درصد",
+   "period": "1405-10-03",
+   "previous": {
+    "period": "1405-09-26",
+    "value": 33.74
+   },
+   "source": "بانک مرکزی ایران، نرخ‌های سیاستی",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/PolicyRates/policyrates_fa.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_unemp",
+   "name": "نرخ بیکاری (فصلی)",
+   "value": 7.8,
+   "unit": "درصد",
+   "period": "1405-Q2",
+   "previous": {
+    "period": "1405-Q1",
+    "value": 9.1
+   },
+   "source": "همشهری آنلاین",
+   "source_type": "secondary",
+   "url": "https://www.hamshahrionline.ir/news/1091655/%D9%86%D9%85%D8%A7%DB%8C-%D8%AA%D8%A7%D8%A8%D8%B3%D8%AA%D8%A7%D9%86%DB%8C-%D8%A8%D8%A7%D8%B2%D8%A7%D8%B1-%DA%A9%D8%A7%D8%B1-%D8%A7%DB%8C%D8%B1%D8%A7%D9%86-%D9%86%D8%B1%DB%8C%D8%AE-%D8%A8%DB%8C%DA%A9%D8%A7%D8%B1%DB%8C-%D8%A8%D8%A7%D9%84%D8%A7%D8%AA%D8%B1-%D8%B1%D9%81%D8%AA",
+   "published": "2026-12-04",
+   "first_seen": null,
+   "outlets": [
+    "همشهری آنلاین",
+    "عصر ایران",
+    "ایران‌جیب",
+    "نورنیوز",
+    "دنیای اقتصاد"
+   ],
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_sci_gdp",
+   "name": "رشد فصلی تولید، مرکز آمار",
+   "value": -11.3,
+   "unit": "درصد",
+   "period": "1405-Q2",
+   "previous": {
+    "period": "1405-Q1",
+    "value": -10.1
+   },
+   "source": "اکوایران",
+   "source_type": "secondary",
+   "url": "https://ecoiran.com/%D8%A8%D8%AE%D8%B4-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF-%DA%A9%D9%84%D8%A7%D9%86-186/160993-%D8%B1%D8%B4%D8%AF-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF%DB%8C-%D8%AF%D8%B1-%D8%AA%D8%A7%D8%A8%D8%B3%D8%AA%D8%A7%D9%86-%DA%86%D9%82%D8%AF%D8%B1-%D9%85%D9%86%D9%81%DB%8C-%D8%A8%D9%88%D8%AF",
+   "published": "2026-12-21",
+   "first_seen": null,
+   "outlets": [
+    "اکوایران",
+    "دنیای اقتصاد",
+    "صراف"
+   ],
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_sci_gdp_x",
+   "name": "رشد فصلی بدون نفت، مرکز آمار",
+   "value": -3.6,
+   "unit": "درصد",
+   "period": "1405-Q2",
+   "previous": {
+    "period": "1405-Q1",
+    "value": -4.6
+   },
+   "source": "اکوایران",
+   "source_type": "secondary",
+   "url": "https://ecoiran.com/%D8%A8%D8%AE%D8%B4-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF-%DA%A9%D9%84%D8%A7%D9%86-186/160993-%D8%B1%D8%B4%D8%AF-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF%DB%8C-%D8%AF%D8%B1-%D8%AA%D8%A7%D8%A8%D8%B3%D8%AA%D8%A7%D9%86-%DA%86%D9%82%D8%AF%D8%B1-%D9%85%D9%86%D9%81%DB%8C-%D8%A8%D9%88%D8%AF",
+   "published": "2026-12-21",
+   "first_seen": null,
+   "outlets": [
+    "اکوایران",
+    "دنیای اقتصاد",
+    "صراف"
+   ],
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_g_gdp_q",
+   "name": "رشد تولید ناخالص داخلی (فصلی)",
+   "value": -3.6,
+   "unit": "درصد",
+   "period": "1404-Q4",
+   "previous": {
+    "period": "1404-Q3",
+    "value": 2.5
+   },
+   "source": "بانک مرکزی ایران، نماگرهای اقتصادی ۱۲۰ و ۱۲۳ (حساب‌های ملی، قیمت ثابت ۱۴۰۰)",
+   "source_type": "official",
+   "url": "https://www.cbi.ir/category/EconomicTrends_fa.aspx",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": null,
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_usd",
+   "name": "دلار بازار آزاد (میانگین ماهانه)",
+   "value": 289215.6,
+   "unit": "تومان",
+   "period": "1405-09",
+   "previous": {
+    "period": "1405-08",
+    "value": 268141.2
+   },
+   "source": "TGJU (بازار آزاد)، از پروژهٔ Signal و وب‌سرویس TGJU",
+   "source_type": "market",
+   "url": "https://www.tgju.org/profile/price_dollar_rl",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_gold18",
+   "name": "طلای ۱۸ عیار (میانگین ماهانه)",
+   "value": 25589270,
+   "unit": "تومان بر گرم",
+   "period": "1405-09",
+   "previous": {
+    "period": "1405-08",
+    "value": 25343610
+   },
+   "source": "TGJU (بازار آزاد)، از پروژهٔ Signal و وب‌سرویس TGJU",
+   "source_type": "market",
+   "url": "https://www.tgju.org/profile/geram18",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ir_coin",
+   "name": "سکهٔ امامی (میانگین ماهانه)",
+   "value": 258814400,
+   "unit": "تومان",
+   "period": "1405-09",
+   "previous": {
+    "period": "1405-08",
+    "value": 257905800
+   },
+   "source": "TGJU (بازار آزاد)، از پروژهٔ Signal و وب‌سرویس TGJU",
+   "source_type": "market",
+   "url": "https://www.tgju.org/profile/sekee",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "w_brent",
+   "name": "نفت برنت",
+   "value": 95.3,
+   "unit": "دلار بر بشکه",
+   "period": "2026-11",
+   "previous": {
+    "period": "2026-10",
+    "value": 125
+   },
+   "source": "بانک جهانی، Pink Sheet، ۲ دسامبر ۲۰۲۶ (CC BY 4.0)",
+   "source_type": "official",
+   "url": "https://www.worldbank.org/en/research/commodity-markets",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "w_gold",
+   "name": "اونس طلا",
+   "value": 3821,
+   "unit": "دلار بر اونس",
+   "period": "2026-11",
+   "previous": {
+    "period": "2026-10",
+    "value": 4105
+   },
+   "source": "بانک جهانی، Pink Sheet، ۲ دسامبر ۲۰۲۶ (CC BY 4.0)",
+   "source_type": "official",
+   "url": "https://www.worldbank.org/en/research/commodity-markets",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ust10",
+   "name": "بازده اوراق ۱۰ سالهٔ آمریکا (میانگین ماهانه)",
+   "value": 4.983684,
+   "unit": "درصد",
+   "period": "2026-12",
+   "previous": {
+    "period": "2026-11",
+    "value": 4.966842
+   },
+   "source": "خزانه‌داری آمریکا، منحنی بازده روزانه",
+   "source_type": "official",
+   "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "effr",
+   "name": "نرخ مؤثر فدرال‌رزرو (میانگین ماهانه)",
+   "value": 4.042778,
+   "unit": "درصد",
+   "period": "2026-12",
+   "previous": {
+    "period": "2026-11",
+    "value": 3.880526
+   },
+   "source": "بانک فدرال‌رزرو نیویورک",
+   "source_type": "official",
+   "url": "https://www.newyorkfed.org/markets/reference-rates/effr",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "oe_USA",
+   "name": "تورم نقطه‌به‌نقطه، آمریکا",
+   "value": 3.677011,
+   "unit": "درصد",
+   "period": "2026-11",
+   "previous": {
+    "period": "2026-09",
+    "value": 3.737685
+   },
+   "source": "سازمان همکاری و توسعهٔ اقتصادی (OECD)، CC BY 4.0",
+   "source_type": "official",
+   "url": "https://data-explorer.oecd.org/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  },
+  {
+   "id": "ecb_hicp",
+   "name": "تورم نقطه‌به‌نقطه، منطقهٔ یورو",
+   "value": 3.7,
+   "unit": "درصد",
+   "period": "2026-11",
+   "previous": {
+    "period": "2026-10",
+    "value": 4
+   },
+   "source": "یورواستات (HICP)؛ تا ۲۰۲۵ از بانک مرکزی اروپا",
+   "source_type": "official",
+   "url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/",
+   "published": null,
+   "first_seen": null,
+   "last_successful_check": "2026-12-29T00:06Z",
+   "last_check_ok": true,
+   "overdue_days": 0
+  }
+ ]
+}
