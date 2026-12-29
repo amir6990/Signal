@@ -1,0 +1,40 @@
+# The list of Codal letters for Altis, from BrsApi, once an hour (scripts/codal/list.mjs says why). The list goes to the draft release
+# codal-private and nowhere else: BrsApi's rules forbid passing its service on, and this repository is public. The log holds counts only.
+name: codal-list
+run-name: "codal-list${{ inputs.via == 'pacer' && ' · paced' || '' }}"
+on:
+  schedule:
+    # one line: the pacer reads only the first cron line and dispatches the slots GitHub drops. Every hour except 02:52 to 05:52 Tehran
+    - cron: '22 3-22 * * *'
+  push:
+    branches: ['claude/iran-stock-signals-excel-guqwon']
+    paths: ['.github/workflows/codal-list.yml', 'scripts/codal/list.mjs']
+  workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+permissions:
+  contents: write
+concurrency:
+  group: codal-list
+  cancel-in-progress: false
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STORE: codal-private
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: read the new letters and store the list
+        env:
+          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+        run: |
+          [ -n "$BRSAPI_KEY" ] || { echo "no BRSAPI_KEY or MARKET_API_KEY secret: Altis reads the list from Codal itself, as before"; exit 0; }
+          D="$RUNNER_TEMP/codal"; mkdir -p "$D"; rc=0
+          bash scripts/market/store.sh get "$D" codal-list.json.gz || rc=$?
+          [ $rc = 0 ] || [ $rc = 4 ] || exit $rc     # 4 = not there yet: the first run
+          node scripts/codal/list.mjs "$D/codal-list.json.gz"
+          bash scripts/market/store.sh put "$D/codal-list.json.gz"

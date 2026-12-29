@@ -39,7 +39,7 @@ const fake = (url) => { const u = new URL(url);
   return res(PAGES[u.searchParams.get('LetterSerial')]);
 };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fh-'));
-const Cx = C.create({ fetch: fake, store: { get: (k, d) => d, set: () => true, flush: () => {} }, gap: 0 });
+const Cx = C.create({ fetch: fake, store: { get: (k, d) => d, set: () => true, flush: () => {} }, gap: 0, pace: { even: false } });
 const Hx = H.create({ req: Cx.req, fetch: fake, codal: Cx._codal, dir, version: 'test' });
 Hx._state().phase = 'list';
 for (let i = 0; i < 20 && Hx._state().phase !== 'done'; i++) await Hx._step();

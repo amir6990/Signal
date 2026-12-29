@@ -9,7 +9,7 @@
 #                                  the job: an older public copy is never taken silently in place of a newer private one
 #   store.sh put <path>...
 set -euo pipefail
-T=engine-private
+T=${STORE:-engine-private}     # codal-list.yml keeps its list in a draft of its own (codal-private)
 case "${1:-}" in
   get) D=$2; shift 2; mkdir -p "$D"
     names() { gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .assets[].name"; }
@@ -20,7 +20,7 @@ case "${1:-}" in
       echo "$f from $R" >&2
     done ;;
   put) shift
-    gh release view $T >/dev/null 2>&1 || gh release create $T --draft --target "${GITHUB_REF_NAME:-HEAD}" --title "$T" --notes "Price history of the Altis engine. Keep this release a draft: its files must not be public (scripts/market/store.sh)."
+    gh release view $T >/dev/null 2>&1 || gh release create $T --draft --target "${GITHUB_REF_NAME:-HEAD}" --title "$T" --notes "Private files of Altis. Keep this release a draft: its files must not be public (scripts/market/store.sh)."
     [ "$(gh release view $T --json isDraft --jq .isDraft)" = true ] || { echo "::error::the release $T is not a draft any more; nothing is stored in it"; exit 5; }
     gh release upload $T "$@" --clobber ;;
   *) echo "usage: store.sh get <dir> <file>... | put <path>..." >&2; exit 2 ;;
