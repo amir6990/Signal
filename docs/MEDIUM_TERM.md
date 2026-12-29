@@ -108,6 +108,32 @@ was drawn by the old model and only had the funds struck off; that variant passe
 `ridgePF` now passes for 10 sessions as well; `gbmPF` stays, by the plan's rule of the highest worst-day advantage (0.9 against 0.8 points). Holdings of 40 to 120 sessions were not repeated.
 The tables above this section are the test of 2026-12-26, with the funds in it.
 
+## The missing flow sessions filled, test repeated (2026-12-29)
+
+The flow store lacked the five sessions 1405/09/24 to 09/30 (15 to 21 December). They are filled from the smart-money store. The list of 1405/10/05 drawn again on the full data shares 60 of its
+81 names with the one drawn without them; the published list stays as it was published.
+
+**The test above, repeated on the filled data to 1405/10/07** (`desk/medfix.py`, fixed income out). Random lists came out "significant" at 5% in 7% of cases over 1390 to now and 7.5% since 1400, so the
+thresholds were tightened to 2.9% and 3.2%. `gbmPF` still passes on every buying day (0.1% and 0.02%).
+
+| Bought in session | Net since 1400 | Advantage since 1400 | Net, 12 months | Advantage, 12 months |
+|---|---|---|---|---|
+| 1 | 3.6% | 2.1 | 11.2% | 2.4 |
+| 4 | 2.6% | 1.6 | 8.3% | 1.8 |
+| 7 | 1.7% | 1.2 | 6.6% | 0.9 |
+
+This repeat cannot show what the filling itself is worth: no list drawn on those five sessions or after them has ended yet, so the change against the table before comes from newer sessions.
+What it is worth was measured by taking the five sessions before every weekly list day away, as happened to the list of 1405/10/05 (same models, 72% of the names stay):
+
+| Bought in session | Advantage since 1400, full → five missing | Advantage, 12 months |
+|---|---|---|
+| 1 | 2.1 → 1.9 | 2.3 → 1.7 |
+| 4 | 1.6 → 1.5 | 1.7 → 1.3 |
+| 7 | 1.2 → 1.2 | 0.8 → 1.0 |
+
+**Why nobody noticed.** `medlist.py` added a read when one came and said nothing when none did; only the list's own small print counted the missing sessions. Now a session its store lacks is taken from the
+smart-money store, which `market-flow.yml` refills from BrsApi the same evening; what is still missing is named in the job's warning, in `medium.json` (`gap`) and in red on the page.
+
 ## Checks
 
 - No look-ahead: cutting the data at two earlier dates gives the same lists. With shuffled targets the model finds nothing. Moving the refit days by 40
