@@ -1,0 +1,52 @@
+# IPO Desk: the day's figures of the offerings (ipo-desk/cloud/ipo-live.mjs) from BrsApi, after the close, with no device in Iran.
+# It publishes computed figures only (growth since the offering, market value, corporate events) in ipo-desk/data/ipo-live.json.
+# The pacer (scripts/ops) starts a slot that GitHub's own cron drops. On a pull request that changes the job it runs without publishing.
+name: ipo-live
+run-name: "ipo-live${{ inputs.via == 'pacer' && ' · paced' || '' }}"
+on:
+  schedule:
+    - cron: '50 9,11,14 * * 0-3,6'
+  workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+  pull_request:
+    paths: ['ipo-desk/cloud/**', '.github/workflows/ipo-live.yml']
+permissions:
+  contents: write
+concurrency:
+  group: ipo-live-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'claude/iran-stock-signals-excel-guqwon' }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node ipo-desk/cloud/ipo-live.mjs ipo-desk/data/ipo-live.json
+      - name: show the computed figures (pull request, nothing is published)
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "IPO-LIVE-BEGIN"; cat ipo-desk/data/ipo-live.json 2>/dev/null; echo; echo "IPO-LIVE-END"
+      - name: publish
+        if: github.event_name != 'pull_request'
+        run: |
+          BR=claude/iran-stock-signals-excel-guqwon
+          git config user.name "ipo-live"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ipo-desk/data/ipo-live.json 2>/dev/null || exit 0
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "data: IPO Desk figures $(node -p "JSON.parse(require('fs').readFileSync('ipo-desk/data/ipo-live.json')).jd") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q origin HEAD:"$BR" && exit 0 || sleep 7; done
+          echo "::warning::not pushed this round"
+      - name: probe, temporary (does BrsApi let a page opened from disk or from github.io read it?)
+        if: github.event_name == 'pull_request'
+        run: |
+          for o in null https://amir6990.github.io; do echo "== origin $o"
+            curl -s -o /dev/null -D - -H "Origin: $o" -H 'User-Agent: Mozilla/5.0' "https://Api.BrsApi.ir/Tsetmc/Index.php?type=1" | grep -i -E '^HTTP|access-control|content-type' ; done
+          curl -s -o /dev/null -D - -X OPTIONS -H "Origin: null" -H 'Access-Control-Request-Method: GET' -H 'User-Agent: Mozilla/5.0' "https://Api.BrsApi.ir/Tsetmc/AllSymbols.php?type=1" | grep -i -E '^HTTP|access-control'
+          code=$(curl -s -o /tmp/x -D /tmp/h -w '%{http_code}' -H "Origin: null" -H 'User-Agent: Mozilla/5.0' --get --data-urlencode "key=$BRSAPI_KEY" --data "type=1" "https://Api.BrsApi.ir/Tsetmc/Index.php"); echo "with key: $code"; grep -i -E 'access-control|content-type' /tmp/h || true
+          for h in amir6990.github.io/Signal/market/data/all.json; do curl -s -o /dev/null -D - -H "Origin: null" "https://$h" | grep -i -E '^HTTP|access-control|last-modified'; done
