@@ -104,3 +104,7 @@ python scripts/backtest_weights.py --costs usdt --asset brazil
 # همه‌چیز با هم
 python scripts/refresh_all.py --fetch --fetch-gold-fx
 ```
+
+## موتور زمان و احتمال — `timing/`
+
+آزمون خارج از نمونهٔ مدل‌های زمانی، احتمال و روند، و دفتر فقط‌افزودنی پیش‌بینی‌ها. شرح در `timing/README.md`. برخلاف بخش‌های قدیمی به numpy، pandas، scipy، scikit-learn و ephem نیاز دارد (`timing/requirements.txt`).
