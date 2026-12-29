@@ -1,0 +1,12 @@
+name: macro-probe
+on: { push: { branches: [claude/macro-autorefresh] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python scripts/macro/probe.py
