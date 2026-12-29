@@ -15,7 +15,8 @@ FEEDS = [('ایسنا', 'https://www.isna.ir/rss/tp/34'), ('ایرنا', 'https:
          ('اقتصادآنلاین', 'https://www.eghtesadonline.com/fa/rss/allnews'), ('تجارت‌نیوز', 'https://tejaratnews.com/feed'), ('عصر ایران', 'https://www.asriran.com/fa/rss/allnews'), ('باشگاه خبرنگاران', 'https://www.yjc.ir/fa/rss/allnews'),
          ('تابناک', 'https://www.tabnak.ir/fa/rss/allnews'), ('خبرگزاری صداوسیما', 'https://www.iribnews.ir/fa/rss/allnews')]
 TAGS = [('دنیای اقتصاد', 'https://donya-e-eqtesad.com/tags/%s', ['نرخ_تورم', 'نرخ_بیکاری', 'رشد_اقتصادی', 'نقدینگی', 'شامخ']), ('اکوایران', 'https://ecoiran.com/tags/%s', ['نرخ_تورم', 'نرخ_بیکاری', 'رشد_اقتصادی', 'نقدینگی', 'شامخ']),
-        ('تجارت‌نیوز', 'https://tejaratnews.com/tag/%s', ['نرخ-تورم', 'نرخ-بیکاری', 'رشد-اقتصادی', 'نقدینگی', 'شامخ'])]
+        ('تجارت‌نیوز', 'https://tejaratnews.com/tag/%s', ['نرخ-تورم', 'نرخ-بیکاری', 'رشد-اقتصادی', 'نقدینگی', 'شامخ']), ('اقتصادنیوز', 'https://www.eghtesadnews.com/tags/%s', ['نرخ_تورم', 'نرخ_بیکاری', 'رشد_اقتصادی', 'نقدینگی']),
+        ('مهر', 'https://www.mehrnews.com/rss?kw=%s', ['نرخ+تورم', 'نرخ+بیکاری', 'رشد+اقتصادی', 'نقدینگی'])]
 TITLE = re.compile('تورم|بیکاری|رشد اقتصاد|نقدینگی|شامخ|مدیران خرید|ناخالص داخلی')
 NOT_TITLE = re.compile('تولیدکننده|تولید کننده|وارداتی|ترکیه|آمریکا|امریکا|اروپا|جهانی|چین|ژاپن|آرژانتین|انگلیس|روسیه|عراق|افغانستان|یورو|فدرال')
 PROV = 'تهران|ایلام|کردستان|لرستان|هرمزگان|گلستان|بوشهر|زنجان|خوزستان|کهگیلویه|چهارمحال|خراسان|سمنان|اصفهان|(?<![آ-ی])قم(?![آ-ی])|قزوین|کرمان|(?<![آ-ی])یزد|فارس(?! )|گیلان|مازندران|مرکزی(?! ایران)(?<!بانک مرکزی)|همدان|اردبیل|سیستان|البرز'
@@ -118,8 +119,7 @@ def extract(title, text, pubday):
             if lab and i_ == 'cbi': cbi.add((lab, v))
             # unemployment, whole country, 15 and over
             u = max((L.rfind(w), w) for w in ('بیکاری', 'مشارکت', 'اشتغال', 'تورم', 'جمعیت فعال'))
-            if u[1] == 'بیکاری' and u[0] >= 0 and not YOUNG.search(re.sub('15 ساله و بیشتر|15 سال و بیشتر', '', L)) and not re.search('شهری|جوانان', aft) and not re.search(r'نسبت به[^،]*$', seg) and not re.search('واحد', R[:8]):
-                
+            if u[1] == 'بیکاری' and u[0] >= 0 and not YOUNG.search(re.sub('15 ساله و بیشتر|15 سال و بیشتر|به تفکیک .{3,45}?روستایی', '', L)) and not re.search('شهری|جوانان', aft) and not re.search(r'نسبت به[^،]*$', seg) and not re.search('واحد', R[:8]) and not re.match('\\s*(?:رشد|افزایش|کاهش|افت|بیشتر|کمتر)(?![آ-ی])', R):
                 if not re.search('سال جاری|سال گذشته به|در سال ', seg): vote('ir_unemp', season_of(L, pub) or near_q or (heads if 'بیکاری' in T else None), v)
             # quarterly output, statistical centre
             if re.search('رشد اقتصاد|ناخالص داخلی', L + seg if 'بدون نفت' not in seg else L + 'رشد اقتصاد') and i_ == 'sci' and '.' in m[1]:

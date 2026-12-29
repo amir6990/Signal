@@ -264,8 +264,8 @@ JUMP = {'ir_sci_yoy': 15, 'ir_sci_avg': 7, 'ir_sci_m': 9, 'ir_unemp': 4, 'ir_m2_
 def read_news(ctx, budget=240):
     """Look through the feeds and tag pages for new articles on the followed figures and keep what they state."""
     import concurrent.futures as cf, news
-    st = ctx['news']; seen = st.setdefault('seen', {}); cand = st.setdefault('cand', {}); t0 = time.time(); found = {}; health = {}; day = NOW.strftime('%Y-%m-%d')
-    jobs = [(o, u, 0) for o, u in news.FEEDS] + [(o, u % urllib.parse.quote(t), 1) for o, u, T in news.TAGS for t in T]
+    st = ctx['news']; seen = st.setdefault('seen', {}); cand = st.setdefault('cand', {}); t0 = time.time(); found = {}; health = {}; count = {}; day = NOW.strftime('%Y-%m-%d')
+    jobs = [(o, u, 0) for o, u in news.FEEDS] + [(o, u % urllib.parse.quote(t, safe='+'), 'rss' not in u) for o, u, T in news.TAGS for t in T]; old = (NOW - datetime.timedelta(days=130)).strftime('%Y-%m-%d')
     def listing(j):
         o, u, tag = j
         try:
@@ -279,10 +279,13 @@ def read_news(ctx, budget=240):
     with cf.ThreadPoolExecutor(8) as ex:
         for o, ok, L in ex.map(listing, jobs):
             health[o] = health.get(o, False) or ok
-            for h, a, d in L: found.setdefault(re.sub(r'[?#].*', '', h), (o, a, d))
-    todo = [(u, x) for u, x in found.items() if CHECK or seen.get(key_of(u), 0) != 1 and (not isinstance(seen.get(key_of(u)), list) or seen[key_of(u)][0] < 3)][:70]; known = ctx['known']
+            for i, (h, a, d) in enumerate(L):              # every list is newest first: the newest of each list are read before the rest
+                k = re.sub(r'[?#].*', '', h); found[k] = (o, a, d, min(i, found[k][3] if k in found else i))
+            count[o] = count.get(o, 0) + len(L)
+    todo = [(u, x) for u, x in sorted(found.items(), key=lambda z: z[1][3]) if CHECK or seen.get(key_of(u), 0) != 1 and (not isinstance(seen.get(key_of(u)), list) or seen[key_of(u)][0] < 3)][:110]; known = ctx['known']
+    if CHECK: print('  news lists', count, len(found), 'articles')
     def article(j):
-        u, (o, a, d) = j
+        u, (o, a, d, _i) = j
         if time.time() - t0 > budget: return u, o, None, None, None
         try:
             pg = get(u, tries=1, wait=25); t, b = news.body(pg); d_ = news.published(pg)
@@ -290,6 +293,7 @@ def read_news(ctx, budget=240):
                 import email.utils
                 d_ = email.utils.parsedate_to_datetime(d).strftime('%Y-%m-%d')
             if not d_: return u, o, 'no date', None, None
+            if d_ < old: return u, o, {}, d_, t or a
             r = news.extract(t or a, b, d_); ix = cpi_index(news.clean(b), known) if 'بانک مرکزی' in norm(b) and '1400' in norm(b) else None
             if ix: r[('ir_cpi_idx', ix[0])] = ix[1]
             return u, o, r, d_, t or a
@@ -374,7 +378,8 @@ def main():
     save(os.path.join(D, 'news.json'), ctx['news'])
     print('changed' if json.dumps([pts, meta], sort_keys=True) != before else 'no new numbers', sum(1 for x in src.values() if x['ok']), 'of', len(src), 'sources')
     if CHECK:
-        print('CPI reader check:', 'PASS' if known.get(drop) == want else 'FAIL', drop, want, known.get(drop)); print('CPI from the news:', 'PASS' if pts.get('ir_cpi_idx', {}).get(drop) == want else 'none', pts.get('ir_cpi_idx', {}).get(drop), (meta.get('ir_cpi_idx') or {}).get(drop))
+        print('CPI reader check:', 'PASS' if known.get(drop) == want else 'FAIL', drop, want, known.get(drop)); 
+        m = (meta.get('ir_cpi_idx') or {}).get(drop); print('CPI from the news:', 'not needed, the official release was read' if known.get(drop) == want else 'PASS' if m and pts['ir_cpi_idx'].get(drop) == want else 'FAIL', m)
     return 0 if any(x['ok'] for x in src.values()) else 1
 
 

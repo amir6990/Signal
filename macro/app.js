@@ -35,14 +35,7 @@
     Object.keys(S).forEach(function (k) { var o = state.pts[k]; if (!o) { S[k].data = S[k].base; return; } var m = {}; S[k].base.forEach(function (d) { m[d[0]] = d[1]; }); Object.keys(o).forEach(function (p) { m[p] = o[p].v; }); S[k].data = Object.keys(m).sort().map(function (p) { return [p, m[p]]; }); });
     derive();
   }
-  function derive() {                       // rates that follow from a newly entered index or stock
-    var ix = {}, l; S.ir_cpi_idx.data.forEach(function (d) { ix[d[0]] = d[1]; }); l = S.ir_cpi_m.base[S.ir_cpi_m.base.length - 1][0];
-    S.ir_cpi_idx.data.forEach(function (d) { var p = d[0]; if (p <= l) return; var a = ix[E.per(p, -1)], y = ix[E.per(p, -12)], s0 = 0, s1 = 0, ok = 1; for (var i = 0; i < 12; i++) { var u = ix[E.per(p, -i)], v = ix[E.per(p, -12 - i)]; if (u == null || v == null) ok = 0; s0 += u; s1 += v; }
-      if (a) push('ir_cpi_m', p, (d[1] / a - 1) * 100); if (y) push('ir_cpi_yoy', p, (d[1] / y - 1) * 100); if (ok) push('ir_cpi_avg', p, (s0 / s1 - 1) * 100); });
-    [['ir_m2', 'ir_m2_yoy'], ['ir_mb', 'ir_mb_yoy']].forEach(function (q) { var L = S[q[1]].base[S[q[1]].base.length - 1][0]; S[q[0]].data.forEach(function (d) { var y = at(q[0], E.per(d[0], -12)); if (d[0] > L && y) push(q[1], d[0], (d[1] / y - 1) * 100); }); });
-    var Lm = S.ir_mult.base[S.ir_mult.base.length - 1][0]; S.ir_m2.data.forEach(function (d) { var x = at('ir_mb', d[0]); if (d[0] > Lm && x) push('ir_mult', d[0], d[1] / x); });
-  }
-  function push(id, p, v) { var a = S[id].data === S[id].base ? S[id].base.slice() : S[id].data; a = a.filter(function (d) { return d[0] !== p; }); a.push([p, v]); a.sort(function (x, y) { return x[0] < y[0] ? -1 : 1; }); S[id].data = a; }
+  function derive() { E.derive(S); }   // rates that follow from a newly read index or stock
   /* ---------- chart ---------- */
   var CH = [];
   function xt(p) { var m = /^(\d{4})(?:-(Q?)(\d+))?(?:-(\d\d))?/.exec(p); return +m[1] + (m[3] ? (m[2] ? (m[3] - 1) / 4 : (m[3] - 1) / 12) : 0) + (m[4] ? (m[4] - 1) / 366 : 0); }
@@ -88,11 +81,7 @@
   function long(id) { return S[id].data.map(function (d) { return [S[id].name, d[0], d[1], S[id].unit, S[id].source, CF[S[id].confirm][0]]; }); }
   /* ---------- forecasts ---------- */
   var FC = [['ir_cpi', 'تورم نقطه‌به‌نقطهٔ ایران', 'ایران'], ['ir_usd', 'دلار بازار آزاد', 'ایران'], ['ir_gold18', 'طلای ۱۸ عیار', 'ایران'], ['ir_coin', 'سکهٔ امامی', 'ایران'], ['w_brent', 'نفت برنت', 'جهان'], ['w_gold', 'اونس طلا', 'جهان'], ['w_copper', 'مس', 'جهان'], ['ust10', 'بازده ۱۰ سالهٔ آمریکا', 'جهان'], ['effr', 'نرخ فدرال‌رزرو', 'جهان'], ['oe_USA', 'تورم آمریکا', 'جهان'], ['ecb_hicp', 'تورم منطقهٔ یورو', 'جهان'], ['oe_G20', 'تورم گروه ۲۰', 'جهان'], ['oe_IND', 'تورم هند', 'جهان'], ['ecb_eurusd', 'یورو به دلار', 'جهان']];
-  function fcView(id) {                    // the forecast in the unit people read: CPI as point-to-point inflation, the rest as levels
-    var m = D.models[id], f = E.forecast(id, S, m, gnow()), sid = id === 'ir_cpi' ? 'ir_cpi_yoy' : id, tr = function (v) { return v; };
-    if (id === 'ir_cpi') tr = function (v, p2) { return (v / at('ir_cpi_idx', E.per(p2, -12)) - 1) * 100; };
-    return { id: id, sid: sid, m: m, s: S[sid], last: f.last, now: id === 'ir_cpi' ? last('ir_cpi_yoy')[1] : f.level0, rows: f.rows.map(function (r) { var q = r.q.map(function (v) { return tr(v, r.p); }); return { h: r.h, p: r.p, c: tr(r.c, r.p), q: q, lo: q[1], a: q[2], md: q[3], z: q[4], hi: q[5] }; }) };
-  }
+  function fcView(id) { var m = D.models[id], v = E.view(id, S, m, gnow()); v.sid = id === 'ir_cpi' ? 'ir_cpi_yoy' : id; v.m = m; v.s = S[v.sid]; return v; }
   var QC = ['ok', 'bad'];
   function verdict(m) { return m.confirmed ? '<span class="tag ok">مدل از معیار ساده بهتر بود</span>' : '<span class="tag bad">مدلی تأیید نشد؛ فقط بازه</span>'; }
   function issue() {                       // write today's forecasts into the record once per new data month

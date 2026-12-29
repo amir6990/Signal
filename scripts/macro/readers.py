@@ -1,4 +1,4 @@
-"""Altis Macro · readers of the slower official sources: the Chamber's PMI report, the central bank's bulletin, World Bank, IMF, EIA, Turkey's CPI,
+"""Altis Macro · readers of the slower official sources: the Chamber's PMI report, the central bank's bulletin, World Bank, IMF, Turkey's CPI,
 treasury-bill yields already read from TSETMC by this repository. Each checks what it read against the source's own totals before returning it."""
 import datetime, io, json, os, re, urllib.parse, zipfile
 from collect import CHECK, MON, NOW, ROOT, cbi, get, links, norm, per
@@ -155,8 +155,8 @@ def src_bulletin(ctx):
     if not CHECK and ctx['marks'].get('cbi_bulletin') == n: return {}, 'شمارهٔ %d' % n
     b = get(cbi(h), True)
     if b[:4] != b'\xd0\xcf\x11\xe0' and b[:2] != b'PK':
-        page = b.decode('utf8', 'replace'); F = [x for x, a in links(page) if re.search(r'\.xls|/page/|file', x, re.I) and 'category' not in x.lower()]; b = None
-        for x in F[:25]:
+        menu = {x.lower() for x, _a in L}; F = [(x, a) for x, a in links(b.decode('utf8', 'replace')) if re.search(r'\.xls|/page/|file', x, re.I) and x.lower() not in menu]; b = None      # menu links repeat on every page
+        for x, _a in sorted(F, key=lambda z: not re.search('excel|xls|اکسل', ' '.join(z), re.I))[:6]:
             c = get(cbi(x), True)
             if c[:4] == b'\xd0\xcf\x11\xe0' or c[:2] == b'PK': b = c; break
         if not b: raise ValueError('workbook of bulletin %d not found' % n)
@@ -220,14 +220,6 @@ def src_imf(ctx):
     ctx['side']['imf'] = {'read': NOW.strftime('%Y-%m'), 'ed': ed, 'ind': x}; return {}, ed
 
 
-def eia_brent(page):
-    t = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' | ', page).replace('&nbsp;', ' ')); m = re.search(r'Release Date:[\s|]*([A-Z][a-z]+)[\s|]+(\d+),[\s|]*(\d{4})', t); h = re.search(r'Overview[\s|]*((?:20\d\d[\s|a-z]*){3,5})', t)
-    r = re.search(r'Brent crude oil[^\d]{0,60}(?:dollars per barrel\)?)[\s|]*((?:\d+(?:\.\d+)?[\s|]+){3,5})', t)
-    if not (m and h and r): return None
-    ys = re.findall(r'20\d\d', h[1]); vs = [float(x) for x in re.findall(r'\d+(?:\.\d+)?', r[1])][:len(ys)]; y0 = int(m[3])
-    return {'d': datetime.datetime.strptime(' '.join(m.groups()), '%B %d %Y').strftime('%Y-%m-%d'), 'v': {y: v for y, v in zip(ys, vs) if int(y) >= y0}} if len(ys) == len(vs) and all(10 < v < 300 for v in vs) else None
-
-
 def cmo_rows(text, year):
     """Annual price forecasts in the World Bank table: the columns are years, with the change columns ignored."""
     t = re.sub(r'\b(\d) (?=\d\.\d)', r'\1', re.sub(r'(?<=\d) ?\. ?(?=\d)', '.', text.replace(',', ''))); m = re.search(r'((?:20\d\df?\s+){4,8})', t)
@@ -244,11 +236,6 @@ def cmo_rows(text, year):
 def src_ext(ctx):
     ext = dict(ctx['side'].get('ext') or {}); err = []; last = ''
     try:
-        e = eia_brent(get('https://www.eia.gov/outlooks/steo/'))
-        if not e: raise ValueError('EIA table not recognised')
-        ext['eia'] = dict(e, u='https://www.eia.gov/outlooks/steo/'); last = e['d']
-    except Exception as x: err.append(str(x)[:60])
-    try:
         u = re.search(r'https://thedocs\.worldbank\.org/[^"\']*/CMO-([A-Z][a-z]+)-(20\d\d)-Forecasts\.pdf', get('https://www.worldbank.org/en/research/commodity-markets')); ed = datetime.datetime.strptime(u[1] + u[2], '%B%Y').strftime('%Y-%m')
         if CHECK or (ext.get('wb') or {}).get('d') != ed:
             txt = pdf_text(get(u[0], True)); r = cmo_rows(txt, int(u[2]))
@@ -257,7 +244,7 @@ def src_ext(ctx):
                 raise ValueError('World Bank table not recognised')
             ext['wb'] = {'d': ed, 'u': u[0], 'v': r}
     except Exception as x: err.append(str(x)[:60])
-    ctx['side']['ext'] = ext
+    ctx['side']['ext'] = ext; last = (ext.get('wb') or {}).get('d', '')
     if CHECK: print('  ext', ext, err)
     if err: raise ValueError('; '.join(err))
     return {}, last
@@ -272,4 +259,4 @@ def src_tcmb(_):
 
 
 READERS = [('pmi', 'اتاق ایران، گزارش شامخ', src_pmi), ('bulletin', 'بانک مرکزی، نماگرهای اقتصادی', src_bulletin), ('akhza', 'TSETMC، بازده اخزا', src_akhza), ('wb', 'بانک جهانی، شاخص‌های سالانه', src_wb), ('imf', 'صندوق بین‌المللی پول، چشم‌انداز اقتصاد جهانی', src_imf),
-           ('ext', 'EIA و بانک جهانی، پیش‌بینی قیمت‌ها', src_ext), ('tcmb', 'بانک مرکزی ترکیه، تورم', src_tcmb)]
+           ('ext', 'بانک جهانی، پیش‌بینی قیمت‌ها', src_ext), ('tcmb', 'بانک مرکزی ترکیه، تورم', src_tcmb)]

@@ -1,5 +1,5 @@
 /* Altis Macro · works offline; data/latest.json is always read from the network first. */
-const C = 'altis-macro-b7d66d58', SHELL = ["./", "index.html", "app.css?v=b7d66d58", "xlsx.js?v=b7d66d58", "engine.js?v=b7d66d58", "content.js?v=b7d66d58", "data.js?v=b7d66d58", "app.js?v=b7d66d58", "manifest.webmanifest", "icons/icon-192.png", "fonts/plex-arabic-400-arabic.woff2", "fonts/plex-arabic-400-latin.woff2", "fonts/plex-arabic-500-arabic.woff2", "fonts/plex-arabic-500-latin.woff2"];
+const C = 'altis-macro-8a675f8d', SHELL = ["./", "index.html", "app.css?v=8a675f8d", "xlsx.js?v=8a675f8d", "engine.js?v=8a675f8d", "content.js?v=8a675f8d", "data.js?v=8a675f8d", "app.js?v=8a675f8d", "manifest.webmanifest", "icons/icon-192.png", "fonts/plex-arabic-400-arabic.woff2", "fonts/plex-arabic-400-latin.woff2", "fonts/plex-arabic-500-arabic.woff2", "fonts/plex-arabic-500-latin.woff2"];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('altis-macro-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
