@@ -11,6 +11,11 @@ const base = E.iran(S, D.models.cpi_cond, 3.3), more = E.iran(S, D.models.cpi_co
 ok('extra money leaves 1405 alone', near(more.rows[i0].idx, base.rows[i0].idx, 1e-9)); ok('and lifts Aban 1406 by 8/12 of the yearly effect', near(Math.log(more.rows[i1].idx / base.rows[i1].idx), .04, 1e-9));
 const n = E.needed(S, 58.8); ok('monthly inflation needed for the IMF figure', n.n === 4 && near(Math.pow(1 + n.m / 100, 4) * 875.5, 575 * 1.588, 1e-9));
 ok('calendar', String(E.g2j(2026, 12, 27)) === '1405,10,6' && String(E.g2j(2025, 3, 20)) === '1403,12,30' && String(E.g2j(2025, 3, 21)) === '1404,1,1');
+// ---- the cloud file over the built-in data, and lateness
+const T = JSON.parse(JSON.stringify(S)), l0 = T.ir_cpi_idx.data.at(-1), nx = E.per(l0[0], 1); E.lay(T, { pts: { ir_cpi_idx: { [nx]: l0[1] * 1.05 }, ir_sci_yoy: { [E.per(T.ir_sci_yoy.data.at(-1)[0], 1)]: 90 } } });
+ok('a newer index brings its monthly, yearly and twelve-month rates', T.ir_cpi_m.data.at(-1)[0] === nx && near(T.ir_cpi_m.data.at(-1)[1], 5, 1e-6) && T.ir_cpi_yoy.data.at(-1)[0] === nx && T.ir_cpi_avg.data.at(-1)[0] === nx);
+ok('forecasts start from the newest month', E.view('ir_cpi', T, D.models.ir_cpi, '2027-01').last === nx);
+const d1 = Date.UTC(2026, 11, 29); ok('nothing late on the day it was built', ['ir_cpi_yoy', 'ir_sci_yoy', 'ir_pmi_econ', 'ir_m2_yoy', 'ir_ib', 'ir_usd'].every((k) => E.late(k, S, d1) <= 0)); ok('and late three months on', ['ir_cpi_yoy', 'ir_sci_yoy', 'ir_pmi_econ', 'ir_ib'].every((k) => E.late(k, S, d1 + 90 * 864e5) > 0));
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), refs = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u));
 ok('every file of the page exists', refs.every((u) => fs.existsSync(path.join(root, u.split('?')[0])))); ok('the offline list matches the page', refs.filter((u) => /\?v=/.test(u)).every((u) => sw.includes(JSON.stringify(u))));
 ok('no key, token or BrsApi address in the page', !/brsapi|api[_-]?key|token=/i.test(['app.js', 'engine.js', 'content.js', 'xlsx.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('')));

@@ -312,15 +312,23 @@ def read_news(ctx, budget=240):
     keep = sorted(cand, key=lambda x: x.split('|')[1])[-60:]; st['cand'] = {k: v[-12:] for k, v in cand.items() if k in keep}
     st['seen'] = dict(list(seen.items())[-1500:]); st['health'] = health
     if not any(health.values()): raise ValueError('no outlet answered')
-    out = {}
+    out = {}; built = baked()
     for k, rows in st['cand'].items():
         s, p = k.split('|'); r = news.pick([tuple(x) for x in rows]); off = ctx['official'].get(s, set())
         if not r or p in off or (s == 'ir_m2_yoy' and p in ctx['official'].get('ir_m2', set())): continue
         if 'hold' not in r and r['n'] < 2 and s in JUMP:
             q = (ctx['pts'].get(s) or {}).get(per(p, -1)) if '-Q' not in p else None
             if q is not None and abs(q - r['v']) > JUMP[s]: r = {'hold': [[r['v'], 1]], 'why': 'jump'}
+        b = built.get(s, {}).get(p)               # already in the page's checked data: only two outlets that agree on another figure change it, and the difference stays visible
+        if b is not None and not CHECK:
+            if 'hold' in r or r['n'] < 2 or abs(r['v'] - b) < .051: continue
+            r['alt'] = [[b, 'رقم پیشین برنامه', '', '']] + r['alt']
         out[(s, p)] = r
     return out, n, health
+
+
+def baked():
+    t = open(os.path.join(ROOT, 'macro', 'data.js'), encoding='utf8').read(); return {k: dict(map(tuple, s['data'])) for k, s in json.loads(t[t.index('{'):t.rindex('}') + 1])['series'].items()}
 
 
 def key_of(u):
@@ -378,7 +386,7 @@ def main():
     save(os.path.join(D, 'news.json'), ctx['news'])
     print('changed' if json.dumps([pts, meta], sort_keys=True) != before else 'no new numbers', sum(1 for x in src.values() if x['ok']), 'of', len(src), 'sources')
     if CHECK:
-        print('CPI reader check:', 'PASS' if known.get(drop) == want else 'FAIL', drop, want, known.get(drop)); 
+        print('CPI reader check:', 'PASS' if known.get(drop) == want else 'made to fail' if 'cbi_cpi' in FAIL else 'FAIL', drop, want, known.get(drop)); 
         m = (meta.get('ir_cpi_idx') or {}).get(drop); print('CPI from the news:', 'not needed, the official release was read' if known.get(drop) == want else 'PASS' if m and pts['ir_cpi_idx'].get(drop) == want else 'FAIL', m)
     return 0 if any(x['ok'] for x in src.values()) else 1
 

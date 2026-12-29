@@ -16,7 +16,7 @@ FEEDS = [('ایسنا', 'https://www.isna.ir/rss/tp/34'), ('ایرنا', 'https:
          ('تابناک', 'https://www.tabnak.ir/fa/rss/allnews'), ('خبرگزاری صداوسیما', 'https://www.iribnews.ir/fa/rss/allnews')]
 TAGS = [('دنیای اقتصاد', 'https://donya-e-eqtesad.com/tags/%s', ['نرخ_تورم', 'نرخ_بیکاری', 'رشد_اقتصادی', 'نقدینگی', 'شامخ']), ('اکوایران', 'https://ecoiran.com/tags/%s', ['نرخ_تورم', 'نرخ_بیکاری', 'رشد_اقتصادی', 'نقدینگی', 'شامخ']),
         ('تجارت‌نیوز', 'https://tejaratnews.com/tag/%s', ['نرخ-تورم', 'نرخ-بیکاری', 'رشد-اقتصادی', 'نقدینگی', 'شامخ']), ('اقتصادنیوز', 'https://www.eghtesadnews.com/tags/%s', ['نرخ_تورم', 'نرخ_بیکاری', 'رشد_اقتصادی', 'نقدینگی']),
-        ('مهر', 'https://www.mehrnews.com/rss?kw=%s', ['نرخ+تورم', 'نرخ+بیکاری', 'رشد+اقتصادی', 'نقدینگی'])]
+        ('مهر', 'https://www.mehrnews.com/rss?kw=%s', ['نرخ+تورم', 'نرخ+بیکاری', 'نقدینگی'])]
 TITLE = re.compile('تورم|بیکاری|رشد اقتصاد|نقدینگی|شامخ|مدیران خرید|ناخالص داخلی')
 NOT_TITLE = re.compile('تولیدکننده|تولید کننده|وارداتی|ترکیه|آمریکا|امریکا|اروپا|جهانی|چین|ژاپن|آرژانتین|انگلیس|روسیه|عراق|افغانستان|یورو|فدرال')
 PROV = 'تهران|ایلام|کردستان|لرستان|هرمزگان|گلستان|بوشهر|زنجان|خوزستان|کهگیلویه|چهارمحال|خراسان|سمنان|اصفهان|(?<![آ-ی])قم(?![آ-ی])|قزوین|کرمان|(?<![آ-ی])یزد|فارس(?! )|گیلان|مازندران|مرکزی(?! ایران)(?<!بانک مرکزی)|همدان|اردبیل|سیستان|البرز'
@@ -32,7 +32,7 @@ def clean(t):
     t = norm(html.unescape(t)).replace('\u200d', '').replace('\u200e', '').replace('\u200f', '').replace('\xad', '')
     t = re.sub(r'(?<=\d)\s?[٫/](?=\d{1,2}(?!\d))', '.', t); t = re.sub('٪|%', ' درصد ', t); t = re.sub('ماه ?های', 'ماههای', t)
     t = re.sub('نقطه ?(?:به|ی) ?نقطه(?: ?ای)?|نقطه ?ای(?![آ-ی])', 'نقطه‌ای', t).replace('\u200c', '')
-    t = re.sub('(%s) ?ماه(?![آ-ی])' % '|'.join(MON), r'\1', t); t = re.sub('دوازده ?ماهه|12 ?ماهه', '12ماهه', t); t = re.sub('آذربایجان|مهرماهی|شهریورماهی', ' ', t)
+    t = re.sub('(%s) ?ماه(?![آ-ی])' % '|'.join(MON), r'\1', t); t = re.sub('دوازده ?ماهه|12 ?ماهه', '12ماهه', t); t = re.sub('مهرماهی|شهریورماهی', ' ', t.replace('آذربایجان', 'استان'))
     t = re.sub('(?<![آ-ی])(%s) درصد' % '|'.join(WORDS), lambda m: '%d درصد' % WORDS[m[1]], t); t = re.sub(r'درصد(?=\d)', 'درصد ', re.sub(r'(?<=\d)درصد', ' درصد', t))
     return re.sub(r'[ \t\xa0]+', ' ', t)
 
@@ -41,7 +41,7 @@ def body(page):
     """Title, description and paragraphs of an article page, without menus, scripts and link lists."""
     page = re.sub(r'(?is)<(script|style|noscript|svg|nav|footer|header|aside|form|iframe)\b.*?</\1>', ' ', page)
     t = re.search(r'(?is)<h1[^>]*>(.*?)</h1>', page) or re.search(r'(?is)<title[^>]*>(.*?)</title>', page)
-    title = re.sub(r'<[^>]+>', ' ', t[1]) if t else ''; d = re.search(r'(?is)<meta[^>]+(?:name|property)=["\'](?:og:)?description["\'][^>]*?content=["\']([^"\']{20,})', page)
+    title = re.sub(r'<[^>]+>', ' ', t[1]).strip() if t else ''; d = re.search(r'(?is)<meta[^>]+(?:name|property)=["\'](?:og:)?description["\'][^>]*?content=["\']([^"\']{20,})', page)
     ps = [re.sub(r'<[^>]+>', ' ', x) for _k, x in re.findall(r'(?is)<(p|li|h2|h3|td)\b[^>]*>(.*?)</\1>', page) if len(re.sub(r'<a\b.*?</a>', '', x, flags=re.S | re.I)) > 25]
     return title, '\n'.join(([d[1]] if d else []) + ps)
 
@@ -120,7 +120,7 @@ def extract(title, text, pubday):
             # unemployment, whole country, 15 and over
             u = max((L.rfind(w), w) for w in ('بیکاری', 'مشارکت', 'اشتغال', 'تورم', 'جمعیت فعال'))
             if u[1] == 'بیکاری' and u[0] >= 0 and not YOUNG.search(re.sub('15 ساله و بیشتر|15 سال و بیشتر|به تفکیک .{3,45}?روستایی', '', L)) and not re.search('شهری|جوانان', aft) and not re.search(r'نسبت به[^،]*$', seg) and not re.search('واحد', R[:8]) and not re.match('\\s*(?:رشد|افزایش|کاهش|افت|بیشتر|کمتر)(?![آ-ی])', R):
-                if not re.search('سال جاری|سال گذشته به|در سال ', seg): vote('ir_unemp', season_of(L, pub) or near_q or (heads if 'بیکاری' in T else None), v)
+                if not re.search('سال جاری|سال گذشته به|در سال ', seg) and not re.search('استان|' + PROV, T): vote('ir_unemp', season_of(L, pub) or near_q or (heads if 'بیکاری' in T else None), v)
             # quarterly output, statistical centre
             if re.search('رشد اقتصاد|ناخالص داخلی', L + seg if 'بدون نفت' not in seg else L + 'رشد اقتصاد') and i_ == 'sci' and '.' in m[1]:
                 xoil = 'بدون (?:احتساب |در نظر گرفتن )?(?:بخش )?نفت|کنار (?:گذاشتن|بگذاریم)|گرفتن بخش نفت|غیرنفتی'
@@ -128,7 +128,7 @@ def extract(title, text, pubday):
                 near = seg + ' ' + R[:28]; neg = re.search(r'منفی\s*$', L) or re.search(r'\b(?:کاهش|افت|انقباض|کوچک)', near)
                 pos = re.search(r'مثبت\s*$|رشد\s*$', L) or re.search('افزایش', near)
                 if not SECTOR.search(scope) and p and (neg or pos):
-                    e = re.search(xoil, seg) or re.match(r'\s*(?:\S+\s){0,1}(?:%s)' % xoil, R)
+                    e = re.search(xoil, seg) or re.match(r'\s*(?!و\s)(?:\S+\s){0,1}(?:%s)' % xoil, R)
                     vote('ir_sci_gdp_x' if e else 'ir_sci_gdp', p, -v if neg else v)
             # liquidity on the year, central bank
             if re.search('رشد[^،]{0,25}نقدینگی|نقدینگی[^،]{0,25}رشد', L) and 'واحد' not in R[:8] and not re.search('پایه پولی|حجم پول|تورم|شبه ?پول|پایان سال|ابتدای سال|اسفند|از آغاز|ماهانه|هدف|کانال', seg) and '.' in m[1]:
