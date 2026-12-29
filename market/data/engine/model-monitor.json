@@ -1,58 +1,58 @@
 {
  "version": 1,
- "asOf": 20261228,
+ "asOf": 20261229,
  "champion": "c1-20261214",
  "window": {
-  "start": 20260926,
-  "end": 20261216,
+  "start": 20260927,
+  "end": 20261219,
   "sessions": 60
  },
  "age": {
-  "sinceRefit": 8,
-  "sinceMap": 8,
+  "sinceRefit": 9,
+  "sinceMap": 9,
   "lastRefit": 20261214,
   "lastMap": 20261214
  },
  "auc_up5": {
-  "recent": 0.6298,
+  "recent": 0.6291,
   "usualLow": 0.6753,
-  "median": 0.7429
+  "median": 0.7428
  },
  "auc_dn5": {
-  "recent": 0.6963,
+  "recent": 0.6977,
   "usualLow": 0.742,
   "median": 0.8223
  },
  "cal_up5": {
-  "n": 9125,
+  "n": 9232,
   "sessions": 60,
   "pred": 0.2561,
-  "obs": 0.4147,
-  "z": 8.88
+  "obs": 0.4088,
+  "z": 8.49
  },
  "cal_dn5": {
-  "n": 2590,
+  "n": 2421,
   "sessions": 44,
-  "pred": 0.1841,
-  "obs": 0.1251,
-  "z": -2.18
+  "pred": 0.1846,
+  "obs": 0.1334,
+  "z": -1.9
  },
  "bq10": {
   "days": 55,
-  "trades": 4143,
-  "meanPerDay": 0.066
+  "trades": 4194,
+  "meanPerDay": 0.0665
  },
  "orderEdge": {
-  "start": 20251118,
-  "end": 20261209,
-  "days": 149,
+  "start": 20251119,
+  "end": 20261212,
+  "days": 150,
   "firstK": 8,
-  "meanDiff": 0.0043,
-  "p_better": 0.1462,
-  "p_worse": 0.8538,
-  "shareDaysBetter": 0.544,
-  "fillFirstK": 0.723,
-  "fillAll": 0.821
+  "meanDiff": 0.0051,
+  "p_better": 0.092,
+  "p_worse": 0.908,
+  "shareDaysBetter": 0.547,
+  "fillFirstK": 0.722,
+  "fillAll": 0.82
  },
  "alerts": [],
  "ORDER_ALERT": {
@@ -68,15 +68,15 @@
  "triggers": [
   {
    "code": "auc-up5",
-   "why": "up5 ranking AUC 0.630 is below its usual low (0.675)"
+   "why": "up5 ranking AUC 0.629 is below its usual low (0.675)"
   },
   {
    "code": "auc-dn5",
-   "why": "dn5 ranking AUC 0.696 is below its usual low (0.742)"
+   "why": "dn5 ranking AUC 0.698 is below its usual low (0.742)"
   },
   {
    "code": "cal-up5",
-   "why": "up5 odds >= 20%: predicted 25.6%, observed 41.5% (z 8.88)"
+   "why": "up5 odds >= 20%: predicted 25.6%, observed 40.9% (z 8.49)"
   }
  ],
  "TRIG": {
