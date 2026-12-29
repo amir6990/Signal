@@ -1,13 +1,15 @@
 """Altis Macro · cloud collector. Reads official sources with no key and writes macro/data/latest.json for the page.
 
-    python scripts/macro/collect.py [OUT.json]
+    python scripts/macro/collect.py [OUT.json] [--check] [--fail=cbi_cpi,pmi]
 
-Rules: a source that fails keeps its earlier values and says so in "src"; a number is taken from the central bank's files only when it
-agrees with the growth rates printed beside it; nothing here is estimated. Standard library plus openpyxl and pypdf.
+Rules: a source that fails keeps its earlier values and says so in "src"; a number is taken from an official file only when it agrees with
+the totals or growth rates printed beside it; where an official site gives nothing, the figure is taken from the news that quotes it (news.py)
+and marked as such in "meta" until the official one can be read; nothing here is estimated. --check tries every reader and keeps nothing;
+--fail makes the named sources fail on purpose, to prove the fallback.
 """
-import time, csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, zipfile
+import csv, datetime, hashlib, io, json, os, re, sys, time, unicodedata, urllib.parse, urllib.request, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..')
-ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]; CHECK = '--check' in sys.argv   # --check: forget the newest index first, so the CPI reader proves itself on the live release
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]; FAIL = set(next((a[7:].split(',') for a in sys.argv if a.startswith('--fail=')), [])); CHECK = '--check' in sys.argv   # --check: forget the newest index first, so the CPI reader proves itself on the live release
 OUT = ARGS[0] if ARGS else os.path.join(ROOT, 'macro', 'data', 'latest.json')
 MON = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 NOW = datetime.datetime.now(datetime.timezone.utc)
@@ -18,12 +20,12 @@ def norm(s):
     return ''.join(str(unicodedata.digit(c)) if c.isdigit() and not c.isascii() else c for c in s)
 
 
-def get(url, binary=False, tries=3):
+def get(url, binary=False, tries=3, wait=60):
     last = None
     for n in range(tries):
         if n: time.sleep(6 * n)
         try:
-            r = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (macro-data)', 'Accept': '*/*'}), timeout=60)
+            r = urllib.request.urlopen(urllib.request.Request(urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]"), headers={'User-Agent': 'Mozilla/5.0 (macro-data)', 'Accept': '*/*'}), timeout=wait)
             b = r.read(); return b if binary else b.decode('utf-8', 'replace')
         except Exception as e: last = e
     raise last
@@ -31,6 +33,26 @@ def get(url, binary=False, tries=3):
 
 def per(p, i):
     t = int(p[:4]) * 12 + int(p[5:7]) - 1 + i; return '%d-%02d' % (t // 12, t % 12 + 1)
+
+
+def nowruz(jy):
+    """First day of an Iranian year (the arithmetic of the jalaali calendar)."""
+    br = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178]; gy = jy + 621; lj = -14; jp = br[0]
+    for jm in br[1:]:
+        jump = jm - jp
+        if jy < jm: break
+        lj += jump // 33 * 8 + (jump % 33) // 4; jp = jm
+    n = jy - jp; lj += n // 33 * 8 + (n % 33 + 3) // 4
+    if jump % 33 == 4 and jump - n == 4: lj += 1
+    return datetime.date(gy, 3, 20 + lj - (gy // 4 - (gy // 100 + 1) * 3 // 4 - 150))
+
+
+def jdate(iso):
+    """Gregorian ISO day -> Iranian ISO day."""
+    t = datetime.date.fromisoformat(iso[:10]); jy = t.year - 621
+    if t < nowruz(jy): jy -= 1
+    k = (t - nowruz(jy)).days
+    return '%d-%02d-%02d' % ((jy, k // 31 + 1, k % 31 + 1) if k < 186 else (jy, (k - 186) // 30 + 7, (k - 186) % 30 + 1))
 
 
 def mean_by(rows):
@@ -158,13 +180,16 @@ def src_policy(_):
 
 
 # ---- world ----
+CURVE = {}                                # the newest US yield curve, for the World page
+
+
 def src_ust(_):
     out = {'ust10': {}, 'ust2': {}, 'ust3m': {}}; last = ''
     y = NOW.year; txt = get('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/%d/all?type=daily_treasury_yield_curve&field_tdr_date_value=%d&page&_format=csv' % (y, y))
     R = list(csv.DictReader(io.StringIO(txt)))
     if not R: return {}, ''
     for c, k in (('10 Yr', 'ust10'), ('2 Yr', 'ust2'), ('3 Mo', 'ust3m')): out[k] = mean_by([(r['Date'][6:] + '-' + r['Date'][:2], float(r[c])) for r in R if r.get(c)])
-    d = R[0]['Date']; return out, '%s-%s-%s' % (d[6:], d[:2], d[3:5])
+    d = R[0]['Date']; CURVE.update(date='%s-%s-%s' % (d[6:], d[:2], d[3:5]), curve=[[c, float(R[0][c])] for c in R[0] if c != 'Date' and R[0][c]]); return out, '%s-%s-%s' % (d[6:], d[:2], d[3:5])
 
 
 def src_effr(_):
@@ -222,27 +247,136 @@ SRC = [('cbi_cpi', 'بانک مرکزی، شاخص قیمت', src_cpi), ('cbi_mo
        ('ust', 'خزانه‌داری آمریکا', src_ust), ('effr', 'فدرال‌رزرو نیویورک', src_effr), ('hicp', 'یورواستات', src_hicp), ('oecd', 'OECD', src_oecd), ('ecb', 'بانک مرکزی اروپا، یورو', src_ecb)]
 
 
-def main():
-    try: old = json.load(open(OUT, encoding='utf8'))
-    except (OSError, ValueError): old = {}
-    pts = old.get('pts') or {}; src = old.get('src') or {}; known = dict(json.load(open(os.path.join(HERE, 'cpi_index.json'), encoding='utf8')))
-    known.update(pts.get('ir_cpi_idx') or {}); drop = max(known); want = known[drop]; at = NOW.strftime('%Y-%m-%dT%H:%MZ'); before = json.dumps(pts, sort_keys=True)
-    if CHECK: known.pop(drop)
-    for k, name, f in SRC:
+def src_sci(ctx):
+    """The statistical centre's own site, asked first on every run. When it answers, its releases are read with the same rules as the news."""
+    import news
+    base = 'https://amar.org.ir'; L = [(h if h.startswith('http') else base + '/' + h.lstrip('/'), a) for h, a in links(get(base, tries=1, wait=25)) if news.TITLE.search(a) and not news.NOT_TITLE.search(a)]; out = {}
+    for u, a in L[:8]:
+        pg = get(u, tries=1, wait=25); t, b = news.body(pg)
+        for (k, p), v in news.extract(t or a, b, news.published(pg) or NOW.strftime('%Y-%m-%d')).items(): out.setdefault(k, {})[p] = v
+    if not out: raise ValueError('no figure on the front page')
+    return out, max(p for v in out.values() for p in v)
+
+
+JUMP = {'ir_sci_yoy': 15, 'ir_sci_avg': 7, 'ir_sci_m': 9, 'ir_unemp': 4, 'ir_m2_yoy': 8, 'ir_pmi_econ': 20, 'ir_pmi_ind': 25}      # a larger step than this needs a second outlet
+
+
+def read_news(ctx, budget=240):
+    """Look through the feeds and tag pages for new articles on the followed figures and keep what they state."""
+    import concurrent.futures as cf, news
+    st = ctx['news']; seen = st.setdefault('seen', {}); cand = st.setdefault('cand', {}); t0 = time.time(); found = {}; health = {}; day = NOW.strftime('%Y-%m-%d')
+    jobs = [(o, u, 0) for o, u in news.FEEDS] + [(o, u % urllib.parse.quote(t), 1) for o, u, T in news.TAGS for t in T]
+    def listing(j):
+        o, u, tag = j
         try:
-            got, last = f(known)
-            for s, v in got.items():
-                if v: pts.setdefault(s, {}).update({p: round(x, 6) for p, x in v.items()})
-            src[k] = {'n': name, 'ok': True, 'last': last, 'at': at}
+            pg = get(u, tries=2, wait=25)
+            if tag: host = '/'.join(u.split('/')[:3]); L = [(h if h.startswith('http') else host + h, a, None) for h, a in links(pg) if re.search(r'\d{4,}', h) and (h.startswith('/') or host.split('//')[1].replace('www.', '') in h)]
+            else: L = [(re.sub(r'<!\[CDATA\[|\]\]>', '', (re.search(r'(?is)<link>(.*?)</link>', x) or [0, ''])[1]).strip(), norm(re.sub(r'<!\[CDATA\[|\]\]>|<[^>]+>', '', (re.search(r'(?is)<title>(.*?)</title>', x) or [0, ''])[1])), (re.search(r'(?is)<pubDate>(.*?)</pubDate>', x) or [0, None])[1]) for x in re.findall(r'(?is)<item\b.*?</item>', pg)]
+            return o, True, [(h, a, d) for h, a, d in L if h.startswith('http') and news.TITLE.search(a) and not news.NOT_TITLE.search(a)]
         except Exception as e:
-            src[k] = dict(src.get(k) or {}, n=name, ok=False, err=('%s: %s' % (type(e).__name__, e))[:140], tried=at)
+            if CHECK: print('  news list', o, u[:70], type(e).__name__, str(e)[:60])
+            return o, False, []
+    with cf.ThreadPoolExecutor(8) as ex:
+        for o, ok, L in ex.map(listing, jobs):
+            health[o] = health.get(o, False) or ok
+            for h, a, d in L: found.setdefault(re.sub(r'[?#].*', '', h), (o, a, d))
+    todo = [(u, x) for u, x in found.items() if CHECK or seen.get(key_of(u), 0) != 1 and (not isinstance(seen.get(key_of(u)), list) or seen[key_of(u)][0] < 3)][:70]; known = ctx['known']
+    def article(j):
+        u, (o, a, d) = j
+        if time.time() - t0 > budget: return u, o, None, None, None
+        try:
+            pg = get(u, tries=1, wait=25); t, b = news.body(pg); d_ = news.published(pg)
+            if not d_ and d:
+                import email.utils
+                d_ = email.utils.parsedate_to_datetime(d).strftime('%Y-%m-%d')
+            if not d_: return u, o, 'no date', None, None
+            r = news.extract(t or a, b, d_); ix = cpi_index(news.clean(b), known) if 'بانک مرکزی' in norm(b) and '1400' in norm(b) else None
+            if ix: r[('ir_cpi_idx', ix[0])] = ix[1]
+            return u, o, r, d_, t or a
+        except Exception as e: return u, o, '%s %s' % (type(e).__name__, str(e)[:50]), None, None
+    n = 0
+    with cf.ThreadPoolExecutor(6) as ex:
+        for u, o, r, d, t in ex.map(article, todo):
+            k = key_of(u)
+            if r is None: continue
+            if isinstance(r, str): seen[k] = [seen[k][0] + 1 if isinstance(seen.get(k), list) else 1, day]; (print('  news page', o, u[-60:], r) if CHECK else None); continue
+            seen[k] = 1; n += 1
+            for (s, p), v in r.items():
+                C = cand.setdefault(s + '|' + p, [])
+                if not any(c[1] == u for c in C): C.append([o, u, d, v])
+            if CHECK and r: print('  news', o, d, {'%s %s' % x: v for x, v in r.items()}, norm(t)[:60])
+    keep = sorted(cand, key=lambda x: x.split('|')[1])[-60:]; st['cand'] = {k: v[-12:] for k, v in cand.items() if k in keep}
+    st['seen'] = dict(list(seen.items())[-1500:]); st['health'] = health
+    if not any(health.values()): raise ValueError('no outlet answered')
+    out = {}
+    for k, rows in st['cand'].items():
+        s, p = k.split('|'); r = news.pick([tuple(x) for x in rows]); off = ctx['official'].get(s, set())
+        if not r or p in off or (s == 'ir_m2_yoy' and p in ctx['official'].get('ir_m2', set())): continue
+        if 'hold' not in r and r['n'] < 2 and s in JUMP:
+            q = (ctx['pts'].get(s) or {}).get(per(p, -1)) if '-Q' not in p else None
+            if q is not None and abs(q - r['v']) > JUMP[s]: r = {'hold': [[r['v'], 1]], 'why': 'jump'}
+        out[(s, p)] = r
+    return out, n, health
+
+
+def key_of(u):
+    m = re.findall(r'\d{5,}', urllib.parse.unquote(u)); return u.split('/')[2].replace('www.', '') + ':' + (m[0] if m else hashlib.md5(u.encode()).hexdigest()[:10])
+
+
+def load(p, d):
+    try: return json.load(open(p, encoding='utf8'))
+    except (OSError, ValueError): return d
+
+
+def save(p, x):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf8') as f: json.dump(x, f, ensure_ascii=False, separators=(',', ':'))
+
+
+def main():
+    import readers
+    D = os.path.dirname(os.path.abspath(OUT)); old = load(OUT, {}); pts = old.get('pts') or {}; src = old.get('src') or {}; meta = old.get('meta') or {}
+    known = dict(json.load(open(os.path.join(HERE, 'cpi_index.json'), encoding='utf8'))); known.update({p: v for p, v in (pts.get('ir_cpi_idx') or {}).items()}); drop = max(known); want = known[drop]
+    at = NOW.strftime('%Y-%m-%dT%H:%MZ'); before = json.dumps([pts, meta], sort_keys=True)
+    if CHECK:
+        known.pop(drop); meta = {}
+        for s in ('ir_pmi_econ', 'ir_pmi_ind', 'ir_cpi_idx'): pts.pop(s, None)
+    ctx = {'known': known, 'pts': pts, 'src': src, 'marks': old.get('marks') or {}, 'extra': {}, 'side': {'imf': load(os.path.join(D, 'imf.json'), {}), 'ext': old.get('ext') or {}}, 'news': load(os.path.join(D, 'news.json'), {}),
+           'official': {s: set(v) - set(meta.get(s) or {}) for s, v in pts.items()}}
+    imf0 = json.dumps(ctx['side']['imf'], sort_keys=True); first = old.get('first') or {}
+    for k, name, f in SRC + [('sci', 'مرکز آمار ایران، سایت رسمی', src_sci)] + readers.READERS:
+        try:
+            if k in FAIL: raise RuntimeError('made to fail for the test')
+            got, last = f(known if (k, name, f) in SRC else ctx)
+            for s, v in got.items():
+                if v:
+                    pts.setdefault(s, {}).update({p: round(x, 6) for p, x in v.items()}); ctx['official'].setdefault(s, set()).update(v)
+                    for p in list(meta.get(s) or {}):
+                        if p in v: meta[s].pop(p)          # the official figure replaces the reported one
+            src[k] = {'n': name, 'ok': True, 'last': last, 'at': at}
+        except Exception as e: src[k] = {x: y for x, y in dict(src.get(k) or {}, n=name, ok=False, err=('%s: %s' % (type(e).__name__, e))[:140], tried=at).items()}
         print(k, src[k])
+    try:
+        if 'news' in FAIL: raise RuntimeError('made to fail for the test')
+        got, n, health = read_news(ctx)
+        for (s, p), r in got.items():
+            if 'hold' in r: meta.setdefault(s, {})[p] = {'t': 'hold', 'alt': r['hold']}; (pts.get(s) or {}).pop(p, None); continue
+            pts.setdefault(s, {})[p] = r['v']; meta.setdefault(s, {})[p] = {'t': 'news', 'o': r['o'], 'u': r['u'], 'd': r['d'], 'n': r['n'], 'by': r['by'], **({'alt': r['alt']} if r['alt'] else {})}
+        src['news'] = {'n': 'خبرگزاری‌ها و رسانه‌های اقتصادی', 'ok': True, 'last': max([m['d'] for v in meta.values() for m in v.values() if m.get('d')] or ['']), 'at': at, 'out': health}
+    except Exception as e: src['news'] = dict(src.get('news') or {}, n='خبرگزاری‌ها و رسانه‌های اقتصادی', ok=False, err=('%s: %s' % (type(e).__name__, e))[:140], tried=at)
+    print('news', src['news']); print('from the news:', {'%s %s' % (s, p): (pts.get(s, {}).get(p), m.get('n'), m.get('o'), len(m.get('alt') or [])) for s, v in meta.items() for p, m in v.items()})
     # keep only what adds to the page's built-in data: 30 months per monthly series, 60 days per daily one
-    pts = {s: dict(sorted(v.items())[-(60 if s.endswith('_d') else 30):]) for s, v in sorted(pts.items())}
-    os.makedirs(os.path.dirname(OUT), exist_ok=True); json.dump({'at': at, 'pts': pts, 'src': src}, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-    print('changed' if json.dumps(pts, sort_keys=True) != before else 'no new numbers', sum(1 for x in src.values() if x['ok']), 'of', len(SRC), 'sources')
-    if CHECK: print('CPI reader check:', 'PASS' if known.get(drop) == want else 'FAIL', drop, want, known.get(drop))
+    pts = {s: dict(sorted(v.items())[-(60 if s.endswith('_d') else 30):]) for s, v in sorted(pts.items())}; meta = {s: {p: m for p, m in sorted(v.items()) if p in pts.get(s, {}) or m['t'] == 'hold'} for s, v in sorted(meta.items()) if v}
+    for s, v in pts.items():               # the day each series' newest figure was first read here
+        if v and (first.get(s) or [''])[0] != max(v): first[s] = [max(v), at]
+    save(OUT, {'at': at, 'pts': pts, 'meta': {s: v for s, v in meta.items() if v}, 'first': first, 'src': src, 'marks': ctx['marks'], 'ext': ctx['side']['ext'], 'akhza': ctx['extra'].get('akhza') or old.get('akhza'), 'curve': ctx['extra'].get('curve') or CURVE or old.get('curve')})
+    if json.dumps(ctx['side']['imf'], sort_keys=True) != imf0: save(os.path.join(D, 'imf.json'), ctx['side']['imf'])
+    save(os.path.join(D, 'news.json'), ctx['news'])
+    print('changed' if json.dumps([pts, meta], sort_keys=True) != before else 'no new numbers', sum(1 for x in src.values() if x['ok']), 'of', len(src), 'sources')
+    if CHECK:
+        print('CPI reader check:', 'PASS' if known.get(drop) == want else 'FAIL', drop, want, known.get(drop)); print('CPI from the news:', 'PASS' if pts.get('ir_cpi_idx', {}).get(drop) == want else 'none', pts.get('ir_cpi_idx', {}).get(drop), (meta.get('ir_cpi_idx') or {}).get(drop))
     return 0 if any(x['ok'] for x in src.values()) else 1
 
 
-if __name__ == '__main__': sys.exit(main())
+if __name__ == '__main__':
+    sys.modules['collect'] = sys.modules['__main__']; sys.exit(main())

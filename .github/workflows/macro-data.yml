@@ -25,7 +25,10 @@ jobs:
       - run: pip install -q openpyxl==3.1.5 pypdf==5.1.0 pyxlsb==1.0.10 xlrd==2.0.1
       - name: Try the readers (pull request)
         if: github.event_name == 'pull_request'
-        run: python scripts/macro/collect.py --check "$RUNNER_TEMP/latest.json"
+        run: python scripts/macro/collect.py --check "$RUNNER_TEMP/a/latest.json"
+      - name: Try the news fallback with the official sources made to fail (pull request)
+        if: github.event_name == 'pull_request'
+        run: python scripts/macro/collect.py --check --fail=cbi_cpi,cbi_money,pmi,sci "$RUNNER_TEMP/b/latest.json"
       - name: Collect
         if: github.event_name != 'pull_request'
         run: python scripts/macro/collect.py
