@@ -26,4 +26,24 @@ v = {'prod': (50, 46, 47, 45), 'ord': (48, 44, 45, 43), 'spd': (52, 50, 49, 48),
 w = {'prod': .25, 'ord': .3, 'spd': .15, 'inv': .1, 'emp': .2}; head = [round(sum(v[k][i] * w[k] for k in w), 1) for i in range(4)]; N = {'prod': 'میزان تولید محصول', 'ord': 'میزان سفارشات جدید', 'spd': 'سرعت انجام و تحویل سفارش', 'inv': 'موجودی مواد اولیه', 'emp': 'میزان استخدام', 'pin': 'قیمت مواد اولیه', 'pout': 'قیمت محصولات'}
 T = lambda h: 'شاخص مدیران خرید کل اقتصاد در آذر %s شد\n' % h[3] + '\n'.join(['شامخ کل اقتصاد' + ' '.join('%.1f' % z for z in h)] + [N[k] + ' '.join('%.1f' % z for z in v[k]) for k in v])
 t = r.pmi_tables(T(head)); ok('PMI table', t.get('econ', {}).get('head') == head and r.pmi_order(t, T(head))['econ']['pin'][3] == 88, t); ok('PMI table whose headline does not fit its parts is refused', r.pmi_tables(T([z + 2 for z in head])) == {})
+# ---- the exchange's total index from the closing reports
+I = n.index_close
+A = 'شاخص کل بورس تهران در پایان معاملات امروز شنبه ۳۰ آذر با افت ۱۲ هزار و ۳۴۵ واحدی به کانال ۹ میلیون و ۸۷۶ هزار واحد عقب نشست.\nشاخص کل با کاهش ۱۲ هزار و ۳۴۵ واحدی معادل ۰.۱۲ درصد در ارتفاع ۹ میلیون و ۸۷۶ هزار و ۵۴۳ واحد ایستاد. شاخص کل هم‌وزن به رقم سه میلیون و ۲۱۰ هزار و ۹۸۷ واحد رسید. شاخص کل فرابورس به ۹۸ هزار و ۷۶۵ واحد رسید.'
+x = I('گزارش بورس امروز ۳۰ آذر ۱۴۰۵', A, '2026-12-21'); ok('closing index', x == ('1405-09-30', 9876543), x)
+x = I('گزارش بورس امروز ۳۰ آذر ۱۴۰۵', A + '\nشاخص کل بورس تهران تا ساعت ۹:۴۸ به سطح ۹ میلیون و ۷۰۰ هزار و ۱۲۳ واحد رسید.', '2026-12-21'); ok('a reading during the session on the same page is left out', x == ('1405-09-30', 9876543), x)
+x = I('ریزش شاخص کل بورس امروز ۳۰ آذر', 'شاخص کل بورس تهران در ساعت ۱۰:۰۳ به رقم ۹ میلیون و ۷۰۰ هزار و ۱۲۳ واحد رسید.', '2026-12-21'); ok('a mid-session report is not a close', x is None, x)
+x = I('رشد بورس', 'شاخص کل بورس امروز شنبه ۳۰ آذر به ارتفاع ۹ میلیون و ۷۰۰ هزار و ۱۲۳ واحد رسید.', '2026-12-21'); ok('nor one that does not say the session is over', x is None, x)
+x = I('پایان بورس امروز ۳۰ آذر ۱۴۰۵', 'شاخص کل بورس در پایان معاملات به ۹٬۸۷۶٬۵۴۳٫۲۱ واحد رسید، در حالی که شاخص کل هم‌وزن ۱۰٬۲۶۰٫۲۰ واحد افزایش یافت.', '2026-12-21'); ok('figure written with separators', x == ('1405-09-30', 9876543), x)
+x = I('پایان بورس امروز', 'شاخص کل در پایان معاملات چهارشنبه ۲۵ آذر به ۹ میلیون و ۸۷۶ هزار و ۵۴۳ واحد رسید.', '2026-12-28'); ok('an old day is not today\'s close', x is None, x)
+ok('one outlet is not enough', n.pick_close([('الف', 'u', '2026-12-21', 9876543)]) is None)
+p = n.pick_close([('الف', 'u1', '2026-12-21', 9876000), ('ب', 'u2', '2026-12-21', 9876543), ('پ', 'u3', '2026-12-21', 9812000)]); ok('two agree to the thousand; the third stays visible', p and p['v'] == 9876543 and p['n'] == 2 and p['alt'][0][0] == 9812000, p)
+import datetime
+page = lambda t, day: '<html><head><meta property="article:published_time" content="%sT10:00:00Z"></head><h1>%s</h1><p>%s</p></html>' % (day, 'پایان بورس امروز', t)
+def web(L): return lambda u, *a, **k: ('<a href="/news/1000001/a">پایان بورس امروز</a>' if 'tejarat' in u else '<a href="/news/1000002/b">پایان بورس امروز</a>') if '/tag' in u else L[u] if u in L else '<rss></rss>'
+T = lambda d, v: 'شاخص کل بورس در پایان معاملات امروز %s به %s واحد رسید.' % (d, v)
+def run(now, L, st, off=()):
+    c.NOW = datetime.datetime.fromisoformat(now + 'T12:00:00+00:00'); c.get = web(L); return c.read_index({'news': st, 'pts': {}, 'official': {'ir_tse': set(off)}})[0]
+E1, E2 = 'https://tejaratnews.com/news/1000001/a', 'https://donya-e-eqtesad.com/news/1000002/b'; st = {}
+r = run('2026-12-21', {E1: page(T('۳۰ آذر', '۹ میلیون و ۸۷۶ هزار و ۵۴۳'), '2026-12-21'), E2: page(T('۳۰ آذر', '۹ میلیون و ۸۷۶ هزار'), '2026-12-21')}, st); ok('nothing is entered while the month is running', r == {}, r)
+r = run('2026-12-23', {}, st); ok('at the turn of the month its last close becomes the month\'s figure', list(r) == [('ir_tse', '1405-09')] and r[('ir_tse', '1405-09')]['v'] == 9876543, r); ok('only one day is kept', list(st['idx']['days']) == ['1405-09-30'], st)
 print(bad, 'failed'); sys.exit(1 if bad else 0)

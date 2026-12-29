@@ -68,7 +68,7 @@
     derive(S); return S;
   }
   /* how long after the end of a period each family of series is normally out, in days: older than that counts as late */
-  var LAG = [[/^ir_cpi/, 25], [/^ir_sci_(yoy|m|avg)$/, 25], [/^ir_pmi/, 32], [/^ir_m2_yoy$/, 40], [/^ir_(m2|mb|m1|mult)/, 110], [/^ir_(ib|repo|ceil)$/, 25], [/^ir_(usd|gold18|coin)$/, 10], [/^ir_(usd|gold18)_d$/, 6], [/^ir_unemp$/, 100], [/^ir_sci_gdp/, 100], [/^ir_g_.*_q$/, 200], [/^ir_(g_|ca|xoil|xnon|imp|tb|usd_cbi|usd_off)/, 220], [/^ir_b_/, 600], [/^ir_tse$/, 200], [/^wb_/, 400], [/^w_/, 40], [/^oe_G20|^oe_OECD/, 80], [/^oe_|^ecb_hicp/, 55], [/^ecb_eurusd$/, 12], [/^ust|^effr/, 8]];
+  var LAG = [[/^ir_cpi/, 25], [/^ir_sci_(yoy|m|avg)$/, 25], [/^ir_pmi/, 32], [/^ir_m2_yoy$/, 40], [/^ir_(m2|mb|m1|mult)/, 110], [/^ir_(ib|repo|ceil)$/, 25], [/^ir_(usd|gold18|coin)$/, 10], [/^ir_(usd|gold18)_d$/, 6], [/^ir_unemp$/, 100], [/^ir_sci_gdp/, 100], [/^ir_g_.*_q$/, 200], [/^ir_(g_|ca|xoil|xnon|imp|tb|usd_cbi|usd_off)/, 220], [/^ir_b_/, 600], [/^ir_tse$/, 6], [/^wb_/, 400], [/^w_/, 40], [/^oe_G20|^oe_OECD/, 80], [/^oe_|^ecb_hicp/, 55], [/^ecb_eurusd$/, 12], [/^ust|^effr/, 8]];
   function endOf(p, freq) {            // last day of a period, as ms
     var j = freq ? freq[0] === 'j' : +p.slice(0, 4) < 1700, m = /^(\d{4})(?:-(Q?)(\d+))?(?:-(\d\d))?/.exec(p), y = +m[1], mo = m[3] ? (m[2] ? m[3] * 3 : +m[3]) : 12;
     if (!j) return m[4] ? Date.UTC(y, mo - 1, +m[4]) : Date.UTC(y, mo, 0);
