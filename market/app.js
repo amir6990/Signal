@@ -4,7 +4,7 @@
  * tables (day, month, best of each industry), individual money in and out, the day's buying and selling lines, the order
  * book line, and the industries.
  * Every number is a published TSETMC figure or plain arithmetic on published figures. Nothing is estimated: what TSETMC does
- * not publish while a session runs (individual money values) is shown for the last settled session, with its date.
+ * not publish while a session runs (individual money values) is shown for the last finished session, with its date.
  * Descriptive only: no buy or sell call, no forecast. */
 (function () {
   'use strict';
@@ -79,6 +79,7 @@
       '<p class="note">صف خرید ' + b(num(br.bq)) + ' نماد (' + toman(br.bqv) + ') · صف فروش ' + b(num(br.sq)) + ' نماد (' + toman(br.sqv) + ') · شمارش بین ' + b(num(br.n)) + ' سهمی که امروز معامله شد.</p></section>';
   }
 
+  function dayNo(k) { return Math.round(Date.UTC(Math.floor(k / 1e4), Math.floor(k / 100) % 100 - 1, k % 100) / 864e5); }
   function marketView(d) {
     var m = d.market || {}, mo = d.money, sh = mo && mo.shares, c = d.crowd, s = m.shares || {}, bo = m.bourse || {}, fr = m.fara || {};
     function st(t, v, sub) { return '<div class="stat"><div class="t">' + t + '</div><div class="v">' + v + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>'; }
@@ -93,12 +94,15 @@
       st('خرید حقیقی (حجم)', b(cnt(c.biv)) + ' سهم', 'فروش حقیقی ' + cnt(c.siv) + ' سهم') +
       st('سهم حقیقی از خرید', b(pct(c.vol ? c.biv / c.vol : null, 1, false)), 'از حجم کل معاملات سهام') +
       st('قدرت خریدار حقیقی، بر پایهٔ حجم', b(num(c.pwv, 2), tone(c.pwv - 1)), 'سرانهٔ حجم خرید به سرانهٔ حجم فروش') + '</div>';
-    if (sh) h += '<div class="grp">پول حقیقی، ارقام قطعی جلسهٔ ' + b(fa(mo.jdate)) + '</div><div class="stats">' +
+    if (sh) h += '<div class="grp">پول حقیقی، ' + (mo.est ? '' : 'ارقام قطعی ') + 'جلسهٔ ' + b(fa(mo.jdate)) + '</div><div class="stats">' +
       st('ورود پول حقیقی', b(toman(sh.net, true), tone(sh.net)), 'خرید ' + toman(sh.bi) + ' · فروش ' + toman(sh.si)) +
       st('سرانهٔ خرید حقیقی', b(toman(sh.pcb)), 'سرانهٔ فروش ' + toman(sh.pcs)) +
       st('قدرت خریدار حقیقی', b(num(sh.pw, 2), tone(sh.pw - 1)), 'سرانهٔ خرید به سرانهٔ فروش') +
       st('ارزش معاملات آن جلسه', b(toman(sh.val))) + '</div>';
-    h += '<p class="note">ارزش ریالی خرید و فروش حقیقی را TSETMC فقط پس از تسویهٔ هر جلسه منتشر می‌کند؛ برای امروز حجم و تعداد آمده است، نه برآورد ریالی.</p></section>';
+    // a figure that fell behind must say so: more than four days before the page's own session is no weekend
+    var late = mo && d.asOf && d.asOf.date ? dayNo(d.asOf.date) - dayNo(mo.date) : 0;
+    if (late > 4) h += '<p class="note"><b class="crit">پول حقیقی عقب است:</b> آخرین جلسه‌ای که رسیده ' + b(fa(late)) + ' روز پیش از دادهٔ این صفحه است.</p>';
+    h += '<p class="note">' + (mo && mo.est ? 'پول حقیقی پس از پایان هر جلسه خودکار به‌روز می‌شود: حجم خرید و فروش حقیقی هر نماد ضرب در میانگین قیمت همان جلسه. ' : 'ارزش ریالی خرید و فروش حقیقی را TSETMC فقط پس از تسویهٔ هر جلسه منتشر می‌کند؛ ') + 'برای امروز، تا پایان جلسه، حجم و تعداد آمده است.</p></section>';
     return h;
   }
 
@@ -137,7 +141,7 @@
     if (k === 'set') {
       if (!mo) h += '<div class="empty">ارقام قطعی هیچ جلسه‌ای هنوز کامل نیست.</div>';
       else h += '<div class="duo"><div><h3 class="good">ورود</h3>' + list(T.inflow, function (r) { return b(toman(r.net, true), 'good'); }) + '</div><div><h3 class="crit">خروج</h3>' + list(T.outflow, function (r) { return b(toman(r.net, true), 'crit'); }) + '</div></div>' +
-        '<p class="note">خالص خرید حقیقی به ریال، رقم قطعی TSETMC پس از تسویهٔ همان جلسه.</p>';
+        '<p class="note">خالص خرید حقیقی، ' + (mo.est ? 'حجم ضرب در میانگین قیمت همان جلسه.' : 'رقم قطعی TSETMC پس از تسویهٔ همان جلسه.') + '</p>';
     } else {
       h += '<div class="duo"><div><h3 class="good">خرید حقیقی بیشتر</h3>' + list(T.niIn, function (r) { return b(pct(r.ni, 1), 'good'); }) + '</div><div><h3 class="crit">فروش حقیقی بیشتر</h3>' + list(T.niOut, function (r) { return b(pct(r.ni, 1), 'crit'); }) + '</div></div>' +
         '<p class="note">حجم خرید حقیقی منهای حجم فروش حقیقی، تقسیم بر حجم کل معاملات نماد، تا این لحظه. نمادهای با دست‌کم یک میلیارد تومان معامله.</p>';

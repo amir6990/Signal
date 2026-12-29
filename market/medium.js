@@ -22,7 +22,7 @@
       out.push({ L: L, D: D, e: e, w: w, x: x, buy: buy, left: buy ? steps(C, from, w) + 1 : 0, sell: N.t === x, hold: N.t >= e, toSale: N.t < x ? steps(C, C.is(N.t) ? N.t : C.next(N.t), x) : 0 });
     });
     out.sort(function (a, b) { return b.D - a.D; });
-    return { rule: R, rec: med.rec || null, stop: med.stop || null, lists: out, open: out.filter(function (v) { return v.buy; }), ends: (med.lists || []).filter(function (L) { return L.end; }), next: nextDay(C, N) };
+    return { rule: R, rec: med.rec || null, stop: med.stop || null, gap: med.gap || [], lists: out, open: out.filter(function (v) { return v.buy; }), ends: (med.lists || []).filter(function (L) { return L.end; }), next: nextDay(C, N) };
   }
   // the next list comes after the close of the first session of the next week
   function nextDay(C, N) { var k = C.next(N.t), w = function (x) { return Math.floor((x - J.dow(x)) / 7); }, i = 0; while (w(k) === w(N.t) && i++ < 12) k = C.next(k); return k; }
@@ -40,6 +40,8 @@
       if (V.stop) out += '<p class="note"><b class="crit">این سیگنال متوقف شد.</b> ' + fa(V.stop.n) + ' فهرست آخرِ تمام‌شده به‌طور میانگین ' + pct(V.stop.adv, 1) + ' نسبت به سهم‌های دیگر بازده داشتند، پس فهرست تازه ساخته نمی‌شود.</p>';
       else if (!V.open.length) out += '<p class="note">فهرست بعدی پس از پایان معاملات ' + b(day(V.next)) + ' ساخته می‌شود؛ هر هفته یک فهرست.</p>';
       V.open.forEach(function (v, i) { out += i ? '<details class="fcwhy"' + (Object.keys(X.S.open).some(function (q) { return X.S.open[q] && q.indexOf('m' + i) === 0; }) ? ' open' : '') + '><summary>فهرست هفتهٔ قبل (' + day(v.D) + ')؛ خرید تا ' + day(v.w) + ' · ' + fa(v.L.items.length) + ' نماد</summary>' + list(v, X, 'm' + i) + '</details>' : list(v, X, 'm0'); });
+      // sessions whose individual / institutional figures reached neither store (medlist.py names them)
+      if (V.gap && V.gap.length) out += '<p class="note"><b class="crit">دادهٔ ناقص:</b> خرید و فروش حقیقی و حقوقی جلسهٔ ' + V.gap.map(function (d) { return fa(J.toJ(J.gd(d))); }).join('، ') + ' هنوز نرسیده است و خودکار دوباره خوانده می‌شود.</p>';
       if (r) out += record(V, X, a, z);
     }
     var S = V.lists.filter(function (v) { return v.hold && !v.buy || v.sell; });

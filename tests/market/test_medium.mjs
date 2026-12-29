@@ -41,6 +41,7 @@ ok(h.includes('سقف قیمت') && h.includes('هیچ شرط لغو یا حد �
   ok(g.includes('2 صندوق درآمد ثابت از این فهرست برداشته شد: صندوق‌الف، صندوق‌ب') && !h.includes('برداشته شد') && h.includes('صندوق‌های درآمد ثابت و اوراق نیستند'), 'fixed-income funds struck off a list are named under it, and only there');
   const live = JSON.parse(fs.readFileSync(path.join(ROOT, 'market/data/engine/medium.json'), 'utf8')), py = fs.readFileSync(path.join(ROOT, 'scripts/market/engine/desk/fixedinc.py'), 'utf8'), fixed = new Set((py.match(/'\d{10,}'/g) || []).map((q) => q.slice(1, -1)));
   ok(fixed.size === 36 && live.lists.every((L) => L.end || L.items.every((q) => !fixed.has(String(q.c)))), 'no fixed-income fund or bond on a published list that is still open'); }
+{ const g = MD.html(MD.view(Object.assign({}, med, { gap: [20261215, 20261216] }), { now: at(20261226, 18, 0), cal }), X, ''); ok(g.includes('دادهٔ ناقص') && g.includes('1405/09/24، 1405/09/25') && !h.includes('دادهٔ ناقص'), 'a session whose flows reached no store is named on the page, and only then'); }
 X.S.open = { m0all: true, m03: true }; h = MD.html(v, X, ''); ok((h.match(/data-k="m0\d+"/g) || []).length === 45 && h.includes('<svg/>'), 'all names and the chart of one row open on a tap'); X.S.open = {};
 ok(MD.html(V(at(20261226, 18, 0), { stop: { n: 13, adv: -0.012 }, lists: [] }), X, '').includes('متوقف شد'), 'a stopped signal says so');
 h = MD.html(V(at(wd, 13, 0)), X, 'sell'); ok(h.includes('فروش میان‌مدت') && !h.includes('خرید میان‌مدت ·'), 'the sell filter shows only the sale dates');
