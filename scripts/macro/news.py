@@ -167,7 +167,7 @@ MKT_FEEDS = FEEDS + [('دنیای اقتصاد', 'https://donya-e-eqtesad.com/ta
 MKT = re.compile('بورس|بازار سرمایه|بازار سهام|شاخص کل')
 MKT_NOT = re.compile('پیش ?بینی|فردا|بورس کالا|بورس انرژی|هفته|هفتگی|آغاز|ابتدا|دقایق|شروع|نیمه|جهانی|آمریکا|امریکا|وال ?استریت|آسیا|اروپا|لندن|دبی|عربستان|صندوق|عرضه اولیه|مجمع')
 MILL = dict(zip('یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست'.split(), range(1, 21)))
-LEVEL = re.compile(r'(?<![\d.])(?:(\d{1,3}|%s) میلیون(?: و (\d{1,3}) هزار(?: و (\d{1,3}))?)?|(\d{1,3}(?:[,،٬]\d{3}){2}|\d{7,8}))(?:[.]\d+)? ?واحد(?!ی)(?! ?(?:کاهش|افزایش|افت|رشد|ریزش))' % '|'.join(sorted(MILL, key=len, reverse=True)))
+LEVEL = re.compile(r'(?<![\d.])(?:(\d{1,3}|%s) میلیون(?: و (\d{1,3}) هزار(?: و (\d{1,3}))?)?|(\d{1,3}(?:[,،٬]\d{3}){2}|\d{7,8}))(?:[.]\d+)? ?واحد(?!ی(?! ?(?:نشست|ایستاد|رسید|قرار گرفت|دست یافت)))(?! ?(?:کاهش|افزایش|افت|رشد|ریزش))' % '|'.join(sorted(MILL, key=len, reverse=True)))
 
 
 def index_close(title, text, pubday):
@@ -183,9 +183,9 @@ def index_close(title, text, pubday):
     if gap > 4: return None
     votes = Counter(); closed = re.search(end, ' '.join([T] + sentences(clean(text))[:4]))
     for s in sentences(full):
-        if 'شاخص' not in s: continue
+        if not re.search('شاخص|نماگر', s): continue
         for m in LEVEL.finditer(s):
-            L = s[:m.start()]; i = max(L.rfind('شاخص کل'), L.rfind('شاخص بورس'), L.rfind('نماگر اصلی'))
+            L = s[:m.start()]; i = max(L.rfind('شاخص کل'), L.rfind('شاخص بورس'), L.rfind('نماگر اصلی'), L.rfind('نماگر تالار'))
             if i < 0: continue
             near = L[i:]
             if re.search(r'هم ?وزن|فرابورس|آیفکس|کانال|مرز|محدوده|حدود|حمایت|مقاومت|سقف|ساعت|دقایق|تاریخی|دیروز|روز قبل|روز گذشته|هفته|از (?:سطح|ارتفاع|رقم)?\s*$', near) or re.search(r'ساعت \d|دقایق|ابتدا|تا این لحظه|در جریان معاملات', s): continue
