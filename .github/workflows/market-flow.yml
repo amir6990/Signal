@@ -21,7 +21,9 @@ jobs:
       OUTD: market/data/engine
       TZ: UTC
     steps:
+      # the newest commit, not the one of the moment this run was queued: a run can wait behind another for half an hour
       - uses: actions/checkout@v5
+        with: { ref: "${{ github.ref_name }}" }
       - uses: actions/setup-python@v6
         with: { python-version: '3.13' }
       - uses: actions/setup-node@v5
@@ -65,4 +67,4 @@ jobs:
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$OUTD/smart.json" "$OUTD/smart-hist.json" "$OUTD/money.json" market/data/dash.json market/data/all.json $F; if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
           git commit -q -m "data: Altis money flow $(node -p "JSON.parse(require('fs').readFileSync('$OUTD/smart.json')).asOf") [skip ci]"
-          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          bash scripts/market/push.sh
