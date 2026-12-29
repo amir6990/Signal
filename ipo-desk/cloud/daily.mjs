@@ -9,7 +9,7 @@
  *
  * Requests: Index type=1 (the session's date), AllSymbols type=1 (closing prices and shares), then History type=0 for each offering (its
  * daily closes with the reference price, for capital increases and dividends since the last TSETMC read, source/adj_events.json).
- * Usage: BRSAPI_KEY=... node ipo-desk/cloud/ipo-live.mjs <out.json> [--any]     --any also while the market is open (tests of the job) */
+ * Usage: BRSAPI_KEY=... node ipo-desk/cloud/daily.mjs <out.json> [--any]     --any also while the market is open (tests of the job) */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { client, parseAllSymbols, parseIndex, parseJalali, latinDigits, tehran } from '../../scripts/market/engine/desk/brs-in.mjs';
 

@@ -1,4 +1,4 @@
-# IPO Desk: the day's figures of the offerings (ipo-desk/cloud/ipo-live.mjs) from BrsApi, after the close, with no device in Iran.
+# IPO Desk: the day's figures of the offerings (ipo-desk/cloud/daily.mjs) from BrsApi, after the close, with no device in Iran.
 # It publishes computed figures only (growth since the offering, market value, corporate events) in ipo-desk/data/ipo-live.json.
 # The pacer (scripts/ops) starts a slot that GitHub's own cron drops. On a pull request that changes the job it runs without publishing.
 name: ipo-live
@@ -27,11 +27,11 @@ jobs:
         with: { ref: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'claude/iran-stock-signals-excel-guqwon' }}" }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: node ipo-desk/cloud/ipo-live.mjs ipo-desk/data/ipo-live.json
+      - run: node ipo-desk/cloud/daily.mjs ipo-desk/data/ipo-live.json ${{ github.event_name == 'pull_request' && '--any' || '' }}
       - name: show the computed figures (pull request, nothing is published)
         if: github.event_name == 'pull_request'
         run: |
-          echo "IPO-LIVE-BEGIN"; cat ipo-desk/data/ipo-live.json 2>/dev/null; echo; echo "IPO-LIVE-END"
+          echo "IPO-LIVE-BEGIN"; cat ipo-desk/data/ipo-live.json 2>/dev/null || true; echo; echo "IPO-LIVE-END"
       - name: publish
         if: github.event_name != 'pull_request'
         run: |
