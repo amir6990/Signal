@@ -4,8 +4,11 @@
 Inputs, all in this folder:
   detail_deck.json  public figures taken from Amir's IPO 1405 report (31 offerings of 1405, data to 1405/09/23):
                     offering terms, valuation price, financial statement lines, major holders and performance.
+  adj_events.json   corporate events since each offering, from TSETMC's reference prices (adj_build.py).
   detail_src.py     offering facts read by hand from each notice or from a page that reprints it (SRC, V, CONFLICTS).
-Every value carries the id of its source; nothing is computed except unit changes (million rial -> billion rial).
+Every value carries the id of its source; nothing is computed except unit changes (million rial -> billion rial) and the offering price on
+today's shares: the report's «قیمت عرضه» (its field pAdj) is the price of the offering day itself, not adjusted, although its return is.
+So perf.pOff = that price, perf.pAdj = pOff x the factors in adj_events.json, and perf.pEq is put on the same shares through retEq.
 Usage: python3 detail_build.py ../data
 """
 import json, os, sys
@@ -64,6 +67,28 @@ for sym, d in deck['rows'].items():
     if perf:
         perf['asOf'] = deck['asOf']; perf['s'] = 'deck'
         rows[sym]['perf'] = perf
+
+# 3) corporate events: the adjustment factor of each symbol, and the performance prices on today's shares
+ADJ = json.load(open(os.path.join(HERE, 'adj_events.json'), encoding='utf-8'))
+DECK_G = 20261214   # deck asOf, 1405/09/23
+for sym, a in ADJ.items():
+    a = dict(a, s='tsehist'); r = rows.setdefault(sym, {'f': {}}); P = r.get('perf')
+    if P:
+        k = 1.0
+        for e in a['ev']:
+            k *= e['r'] / e['p']
+        P['pOff'] = P['pAdj']; P['pAdj'] = round(P['pOff'] * k); ret = round((P['pNow'] / (P['pOff'] * k) - 1) * 100, 1)
+        if abs(ret - P['ret']) > 0.15:   # the report counted a step that is not an event; listed under CONFLICTS
+            assert any(c[0] == sym and c[1] == 'ret' for c in CONFLICTS), (sym, ret, P['ret'])
+            P['retDeck'] = P['ret']; P['ret'] = ret
+        if P.get('pEq') and P.get('retEq') is not None and a['ev']:
+            P['pEq'] = round(P['pOff'] * k * (1 + P['retEq'] / 100))
+        if a['ev']:
+            P.pop('adj', None)           # the event list replaces the report's one-line note
+        if a['toG'] < DECK_G:            # the report's return agrees with these events, so there was none up to its own date
+            a.update(to=deck['asOf'], toG=DECK_G, last=P['pNow'])
+        a['sh'] = round(P['mcNow'] * 1e13 / P['pNow'])   # number of shares on that date, to notice a later capital increase
+    r['adj'] = a
 
 conf = {}
 for sym, key, text in CONFLICTS:
