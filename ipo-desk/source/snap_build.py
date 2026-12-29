@@ -36,6 +36,7 @@ idx[SES] = ov['indexLastValue']
 idays = sorted(idx)
 
 adj, snap, path = {}, {}, {}
+det = json.load(open(os.path.join(APP, 'data', 'ipo-detail.json'), encoding='utf-8'))['rows']
 for r in rows:
     s = r['sym']; k = nz(s); H = dict(hist.get(k, {})); w = watch.get(k); ins = str(w['insCode']) if w else codes.get(k)
     for x in R['px'].get(ins, []):
@@ -52,9 +53,13 @@ for r in rows:
         path[s] = AB.growth(H, r['d'], a['ev'])
     elif w:                                   # no history from the offering day: the session's price only
         sn.update(p=w['pcl'], d=AB.jal(SES), g=SES, halted=False)
+    if not sn.get('sh'):                      # a halted symbol is not in the watch: the total number of shares its offering notice gives
+        t0 = det.get(s, {}).get('f', {}).get('shTot', {}).get('v') or (None if r.get('totD') else r.get('tot'))
+        if t0: sn['sh'] = int(t0)
     snap[s] = sn
     g0 = [d for d in idays if AB.jal(d) <= r['d']][-1]
     sn['ix0'] = idx[g0]
+path = {'idx': [[d, idx[d]] for d in idays if d >= 20250320], 'p': path}      # the total index from 1404/01 on, for the comparison
 out = {'session': SES, 'jd': AB.jal(SES), 'src': 'TSETMC', 'index': idx[SES], 'rows': snap}
 for name, o in (('adj_events', adj), ('snap', out), ('path', path)):
     json.dump(o, open(os.path.join(APP, 'source', name + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':') if name == 'path' else (',', ': '), indent=None if name == 'path' else 0)

@@ -4,7 +4,7 @@
  * runners and answers no web page; BrsApi, whose plan he has, answers the runners.
  *
  * What is published, in ipo-desk/data/ipo-live.json: per offering the growth since the offering (price ÷ offering price on the same shares),
- * the market value, the number of shares and the corporate events (date and factor). BrsApi's own rows (prices, volumes, orders) are not
+ * the market value, the number of shares, the corporate events (date and factor) and the growth of the sessions since the page was built. BrsApi's own rows (prices, volumes, orders) are not
  * written, printed or kept: its rules forbid passing its service on, and this repository is public. The key is a repository secret.
  *
  * Requests: Index type=1 (the session's date), AllSymbols type=1 (closing prices and shares), then History type=0 for each offering (its
@@ -35,9 +35,9 @@ export function row({ base, off, H, snap, session }) {
   const S = H.filter((x) => x.g > base.toG); let prev = { g: base.toG, c: base.last }; const ev = [], p0 = H.find((x) => x.g === base.toG);
   if (p0 && Math.abs(p0.c / base.last - 1) > 0.002) throw new Error('the last known session does not agree');
   if (snap && snap.n > 0 && snap.pc > 0 && !S.some((x) => x.g === session)) S.push({ g: session, c: snap.pc, y: snap.py });
-  for (const x of S) { if (x.y > 0 && Math.abs(x.y / prev.c - 1) >= 5e-4 && halted(prev.g, x.g) > 0) ev.push({ g: x.g, f: +(x.y / prev.c).toFixed(6) }); prev = x; }
-  const k = base.ev.reduce((a, e) => a * e.r / e.p, 1) * ev.reduce((a, e) => a * e.f, 1);
-  const o = { g: prev.g, m: +(prev.c / (off * k)).toFixed(4) }; if (ev.length) o.ev = ev;
+  let k = base.ev.reduce((a, e) => a * e.r / e.p, 1); const path = [];
+  for (const x of S) { if (x.y > 0 && Math.abs(x.y / prev.c - 1) >= 5e-4 && halted(prev.g, x.g) > 0) { ev.push({ g: x.g, f: +(x.y / prev.c).toFixed(6) }); k *= x.y / prev.c; } prev = x; path.push([x.g, +(x.c / (off * k)).toFixed(4)]); }
+  const o = { g: prev.g, m: +(prev.c / (off * k)).toFixed(4) }; if (ev.length) o.ev = ev; if (path.length) o.t = path;
   const sh = snap && snap.z > 0 ? snap.z : base.sh; if (sh > 0) { o.sh = sh; o.mc = +(prev.c * sh / 1e13).toFixed(3); }
   if (prev.g < session) o.halt = 1;
   return o;
@@ -54,7 +54,7 @@ export async function run({ C, rows, adj, det, snapF, now = Date.now(), any = fa
     try {
       const H = daily(await C.get('History.php', { type: 0, l18: r.sym === 'نیرو ترانسفو' ? 'نیروترانسفو' : r.sym })); row0 = 0;
       const first = H.filter((h) => g2j(h.g) >= r.d);   // a new offering without a TSETMC history yet: its own list from the offering day
-      const base = a ? Object.assign({ sh: s.sh }, a) : first.length && g2j(first[0].g) === r.d ? { toG: first[0].g, last: first[0].c, ev: [], sh: s.sh } : null;
+      const sh0 = s.sh || det[r.sym] && det[r.sym].adj && det[r.sym].adj.sh, base = a ? Object.assign({ sh: sh0 }, a) : first.length && g2j(first[0].g) === r.d ? { toG: first[0].g, last: first[0].c, ev: [], sh: sh0 } : null;
       if (!base) { bad.push(r.sym + ': no history from the offering day'); continue; }
       out[r.sym] = row({ base, off, H, snap, session: ix.date });
     } catch (e) { bad.push(r.sym + ': ' + C.hide(e)); row0++; if (['key', 'plan', 'quota'].includes(e.fault) || row0 >= 6) { say('stopped: ' + (e.fault || 'six failures in a row')); break; } }
