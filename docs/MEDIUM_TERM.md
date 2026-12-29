@@ -86,6 +86,28 @@ Since 1400, 53% of purchases made money (other shares 47%), mean +2.4% (other sh
 −17%. The advantage belongs to the whole list. **It is small, and on the last buying day of the last 12 months it is close to nothing.** Most of
 the 12-month return came from the market, not from the choice of shares.
 
+## Fixed-income funds and bonds left out (Amir, 2026-12-29)
+
+The desk's liquid names include fixed-income funds; six of the 82 names of the list of 1405/10/05 were such funds. Buying them is not a share purchase, so 17 funds and 19 bonds
+(`desk/fixedinc.py`, names from TSETMC) are now left out of training, ranking, the list and the comparison. Equity, sector, leveraged, real-estate and multi-asset funds stay.
+The six were struck off that list (76 left, nothing added in their place); every later list is made without the class. 0.4% of the liquid cells were theirs, but a growing part of the lists of 2026.
+
+**The test was repeated for the holding of 20 sessions with the same lines** (`desk/medfix.py`, data to 1405/09/25; numpy version of the boosting, checked by repeating the old
+rule with it: +1.9 since 1400 as published, +1.1 over 12 months as published). Random lists came out "significant" 4% of the time at 5%, so nothing was tightened. `gbmPF` passes on every one
+of the 7 buying days (and up to day 10), corrected chance 0.1% over 1390 to now, 0.02% since 1400. Weekly lists:
+
+| Bought in session | Net since 1400, before → after | Advantage since 1400 | Net, 12 months | Advantage, 12 months |
+|---|---|---|---|---|
+| 1 | 3.3 → 3.5% | 1.9 → 2.1 | 8.0 → 9.4% | 1.1 → 2.5 |
+| 4 | 2.3 → 2.5% | 1.5 → 1.6 | 5.7 → 6.8% | 0.8 → 2.0 |
+| 7 | 1.6 → 1.7% | 1.1 → 1.2 | 4.4 → 5.1% | 0.4 → 1.1 |
+
+Read it with care. Most of the gain is in the last 12 months, when shares rose sharply and a fund that earns a deposit's return held the list back; in a falling market the same funds would
+have softened a loss. The share of purchases that made money fell from 53 to 52%, since those funds nearly always earn a little; 44% of lists still lose, the worst 17%. This week's list
+was drawn by the old model and only had the funds struck off; that variant passes too (+2.0 to +1.2 since 1400, daily lists).
+`ridgePF` now passes for 10 sessions as well; `gbmPF` stays, by the plan's rule of the highest worst-day advantage (0.9 against 0.8 points). Holdings of 40 to 120 sessions were not repeated.
+The tables above this section are the test of 2026-12-26, with the funds in it.
+
 ## Checks
 
 - No look-ahead: cutting the data at two earlier dates gives the same lists. With shuffled targets the model finds nothing. Moving the refit days by 40
@@ -103,5 +125,5 @@ price limit was tested and shortened the period, so no price limit is given.
 
 `scripts/market/engine/desk/medlist.py`, a step of `market-engine.yml` after the desk is published, so it can neither delay nor block it →
 `market/data/engine/medium.json` → `forecast.json` (`med`) → `market/medium.js` (page and Excel) and `hub-telegram/medium.js` (`/signals`, `/medium`). A
-published list never changes. Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
+published list never changes (apart from fixed-income names struck off it). Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
 average, no new list is made (in the test, stretches that bad came up 6% and 5% of the time).
