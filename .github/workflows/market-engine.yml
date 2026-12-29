@@ -269,7 +269,7 @@ jobs:
           git commit -q -m "data: Altis medium-term list $(date -u +%F) [skip ci]" || exit 0
           for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       # The 12-month trend of shares, indexes, gold and currencies (docs/TIME_SERIES_MOMENTUM.md): information for the page and the same test repeated with each
-      # session. No order is made from it, and it runs after everything else, so it never delays or blocks a list. About half a minute; percentages only, no price.
+      # session. No order is made from it, and it runs after everything else, so it never delays or blocks a list. About a minute; percentages only, no price.
       - name: the 12-month trend and its running test (information only, never blocks the desk)
         if: steps.data.outputs.skip != '1'
         continue-on-error: true

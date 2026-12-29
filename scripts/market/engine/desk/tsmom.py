@@ -4,7 +4,7 @@ Usage: python3 -I tsmom.py placebo panel.npz scores.npz out.json
        python3 -I tsmom.py shares  panel.npz scores.npz out.json [thresholds.json]     test 1 and the reading-only tables
        python3 -I tsmom.py assets  panel.npz scores.npz ref.json all.json out.json     test 2
        python3 -I tsmom.py add     panel.npz scores.npz calib.npz lists.npz out.json   test 3 (lists.npz from tsmom_lists.py; '-' = daily buys only)"""
-import sys, os, json, datetime as dt, importlib.util as iu, numpy as np
+import sys, os, re, json, datetime as dt, importlib.util as iu, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 def _lib():
     s = iu.spec_from_file_location('medium', os.path.join(HERE, 'medium.py')); m = iu.module_from_spec(s); s.loader.exec_module(m); return m
@@ -37,11 +37,16 @@ def clean_rows(tr):
     return keep
 
 
+def not_share(meta):
+    """The desk's liquid list also holds a few funds, housing-loan certificates and bonds; a fixed-income fund's low volatility would even give it several times a share's weight."""
+    return np.array([str(b) in ('بازار ابزارهای نوین مالی فرابورس', 'بازار ابزارهای نوین مالی') or (str(b) == "-'" and str(s) not in ('شتبریز', 'فساپ', 'سیمکات', 'شوش', 'سپرده')) or bool(re.match(r'تسه\d', str(s))) or str(s) in ('پتروما', 'مدیر', 'ومدکو2') for s, _, b in meta])
+
+
 def load(panel, scores):
     Z = np.load(panel, allow_pickle=True); S = np.load(scores); n = len(S['liq']); ret = Z['ret'][:n].astype(float); tr = np.isfinite(ret); k = clean_rows(tr)
     # the return of a dropped session is folded into the next kept one through the level, so nothing is lost
     TR = np.cumprod(1 + np.nan_to_num(ret), 0)[k]; tr = tr[k]
-    return dict(d=Z['dates'][:n][k], tr=tr, TR=TR, liq=S['liq'][k], UQ=S['UQ'][k], DQ=S['DQ'][k], keep=k, codes=Z['codes'], n=n)
+    return dict(d=Z['dates'][:n][k], tr=tr, TR=TR, liq=S['liq'][k] & ~not_share(Z['meta']), UQ=S['UQ'][k], DQ=S['DQ'][k], keep=k, codes=Z['codes'], n=n)
 
 
 def ewvol(TR, tr):
@@ -232,7 +237,7 @@ def add(panel, scores, calib, lists, out):
     P = load(panel, scores); d = P['d']; t0 = int(np.searchsorted(d, START)); rf = rf_index(d); x = signal(P, rf, 12); O = {}
     up = np.load(calib)['cup5'][:P['n']][P['keep']]; B = P['liq'] & np.isfinite(up) & (up >= 0.2); O['short'] = split(P, B, x, rf, 10, t0, 3); O['short30'] = split(P, P['liq'] & np.isfinite(up) & (up >= 0.3), x, rf, 10, t0, 2); print('short', json.dumps(O['short']), '\n30%', json.dumps(O['short30']), flush=True)
     if lists != '-':
-        Z = np.load(lists); L = {k: Z[k][:P['n']][P['keep']] for k in ('gbmPF', 'gbmPFT')}; O['weekly'] = split(P, L['gbmPF'], x, rf, 20, t0, 5); print('weekly', json.dumps(O['weekly']), flush=True); R = {k: lists_ret(P, v, None, rf, 20, t0=t0) for k, v in L.items()}
+        Z = np.load(lists); L = {k: Z[k][:P['n']][P['keep']] & P['liq'] for k in ('gbmPF', 'gbmPFT')}; O['weekly'] = split(P, L['gbmPF'], x, rf, 20, t0, 5); print('weekly', json.dumps(O['weekly']), flush=True); R = {k: lists_ret(P, v, None, rf, 20, t0=t0) for k, v in L.items()}
         D = adv(R['gbmPFT']) - adv(R['gbmPF']); o = {nm: dict(old=float(np.nanmean(adv(R['gbmPF'])[(d >= lo) & (d < hi)])), new=float(np.nanmean(adv(R['gbmPFT'])[(d >= lo) & (d < hi)])), diff=float(np.nanmean(D[(d >= lo) & (d < hi)]))) for nm, lo, hi in eras(d)}
         p = p_of(D[:, None], d, START, 60)[0][0]; O['feature'] = dict(eras=o, p=p, overlap=float(np.mean([(L['gbmPF'][t] & L['gbmPFT'][t]).sum() / max(1, L['gbmPF'][t].sum()) for t in range(t0, len(d) - 1)])), ok=bool(p <= 0.017 and all(v['diff'] > 0 for v in o.values()))); print('feature', json.dumps(O['feature']), flush=True)
     json.dump(O, open(out, 'w'))

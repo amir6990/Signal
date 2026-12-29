@@ -8,7 +8,7 @@ NAME = {'tedpix': 'شاخص کل', 'equal': 'میانگین هم‌وزن سهم
 SHOW = {'gold': ('gold18', 'g:sekee'), 'fx': ('usd', 'g:price_eur')}
 LINE = 0.015
 r4 = lambda x: round(float(x), 4) if np.isfinite(x) else None
-def watch(P, x, V, rf, step=25):
+def watch(P, x, V, rf, step=10):
     """Today's figures of test 1: the advantage in each period and the chance that the same signals, moved in time by a year or more, do as well."""
     d = P['d']; t0 = int(np.searchsorted(d, X.START)); T, N = P['tr'].shape; H = X.H; nxt = X.M.next_exit(P['tr'], P['DQ']); ix = np.arange(N); W = X.weight(V); w = np.zeros((T - t0, N)); r = np.zeros((T - t0, N))
     for t in range(t0, T - 1 - H): e = t + 1; w[t - t0] = np.where(P['liq'][t] & P['tr'][e] & ~P['UQ'][e] & np.isfinite(W[t]), W[t], 0); r[t - t0] = P['TR'][nxt[e + H], ix] / P['TR'][e] - 1 - X.COST

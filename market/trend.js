@@ -32,7 +32,7 @@
     var all = S.open.trall, L = T.shares, rows = all ? L : L.slice(0, 10).concat(L.slice(-10));
     h += '<h3 class="fch">سهم‌ها به ترتیب روند ۱۲ ماهه</h3><p class="dim">' + (all ? 'همهٔ سهم‌های نقدشونده.' : 'ده سهم با قوی‌ترین و ده سهم با ضعیف‌ترین روند.') + ' این ترتیب رتبهٔ خرید نیست.</p>' + X.tbl([{ h: 'نماد', f: function (r) { return X.symCell(r[0], r[1]); } }, { h: 'بازده ۱۲ ماه منهای سود سپرده', l: 1, f: function (r) { return b(pct(r[2], 0), X.tone(r[2])); } }, { h: 'نوسان سالانه', l: 1, f: function (r) { return b(pct(r[3], 0, false)); } }], rows) +
       (L.length > 20 ? '<button type="button" class="more" data-fc="open" data-k="trall">' + (all ? 'فقط بیست سهم' : 'همهٔ ' + fa(L.length) + ' سهم') + '</button>' : '') +
-      '<p class="dim">سود سپرده: بالاترین نرخ مجاز سپردهٔ یک‌ساله در هر تاریخ، الان ' + pct(T.rate / 100, 1, false) + '. بازده سهام با سود نقدی و افزایش سرمایه تعدیل شده است.' + (T.log && T.log.length ? ' آخرین تغییر نتیجه: ' + d(T.log[T.log.length - 1][0]) + '.' : '') + '</p>';
+      '<p class="dim">سود سپرده: بالاترین نرخ مجاز سپردهٔ یک‌ساله در هر تاریخ، الان ' + pct(T.rate / 100, 1, false) + '. بازده سهام با سود نقدی و افزایش سرمایه تعدیل شده است. صندوق‌ها، اوراق و امتیاز وام مسکن در این بخش و آزمونش نیستند.' + (T.log && T.log.length ? ' آخرین تغییر نتیجه: ' + d(T.log[T.log.length - 1][0]) + '.' : '') + '</p>';
     return h;
   }
   function rowsNow(T) { var o = []; ORDER.forEach(function (c) { (T.cls[c] || []).forEach(function (r) { o.push(r.slice(0, 3).concat(c)); }); }); return o; }

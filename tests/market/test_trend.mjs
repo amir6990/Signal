@@ -3,6 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -27,6 +28,15 @@ ok(h.includes('تصمیم جداگانه می‌خواهد') && h.includes('وز
 ok(!bad(TR.html(copy({ mon: [], log: [], pos: 10 }), X)) && TR.html(null, X).includes('ساخته نشده') && TR.html({ v: 1 }, X).includes('ساخته نشده'), 'without data the section says so');
 const SH = TR.sheets(T, X); ok(SH.length === 2 && SH.every((s) => s[2].length && s[2].every((r) => r.length === s[1].length)) && TR.sheets(null, X).length === 0, 'Excel: every row has as many cells as the header');
 ok(FC.build({ now: 0, trend: T }).tsm.shares.length === T.n && FC.build({ now: 0, trend: null }).tsm === undefined && FC.build({ now: 0, trend: { v: 1 } }).tsm === undefined, 'forecast.json: the whole file when it is good, nothing otherwise');
+
+/* the whole page with the section open */
+const J = require('../../market/jcal.js'), at = {}, W = { MK: { fa: X.fa, num: X.num, pct: X.pct, esc: X.esc, tone: X.tone, b: X.b, toman: String, get: () => Promise.resolve(JSON.parse(JSON.stringify(FC.build({ now: 0, trend: T })))) }, MKJ: J, location: { hash: '#/fc' }, addEventListener: () => {},
+  localStorage: { getItem: () => null, setItem: () => {} }, document: { addEventListener: () => {}, getElementById: () => null, activeElement: null, hidden: false }, fetch: () => Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve(null) }), Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent };
+W.window = W; vm.createContext(W); for (const f of ['trend.js', 'forecast.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', f), 'utf8'), W);
+at.innerHTML = ''; at.contains = () => true; const MF = W.MarketForecast; MF._s.tab = 'more'; MF._s.more = 'trend'; MF.render(['fc'], at, { asOf: () => null, bySym: () => null }); await new Promise((r) => setTimeout(r, 60));
+ok(at.innerHTML.includes('روند ۱۲ ماهه فقط برای اطلاع است') && !bad(at.innerHTML), 'the page: «بیشتر ← روند ۱۲ ماهه» draws the section');
+ok(MF._sheets().filter((q) => /روند ۱۲ ماهه/.test(q[0])).length === 2, 'the page: both sheets are in its Excel file');
+if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, at.innerHTML);
 
 /* the record says what the plan asked for */
 const zero = ['short', 'weekly', 'feature'].every((k) => rec.add[k].p > 0.017);

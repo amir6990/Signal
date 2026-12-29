@@ -82,40 +82,44 @@ information only (Amir's rule of 2026-12-27 for the money-flow indicators). No l
 
 **Verdict: nothing passes all of its lines, so the rule has zero weight in every signal and is shown as information only.** Numbers: `scripts/market/engine/desk/tsmom-record.json`.
 
-**Test 1, single shares: a small advantage, not proven by the plan's letter.**
+**Test 1, single shares: a small advantage, close to the line, not proven by the plan's letter.**
 
-| 20 sessions | since 1390, to 1399 | since 1400 | last 12 months |
+| 20 sessions | 1390 to 1399 | since 1400 | last 12 months |
 |---|---|---|---|
-| net return, positive trend | 3.4% | 1.9% | 6.1% |
-| deposit over the same days | 1.4% | 1.7% | 2.1% |
-| advantage over negative-trend shares (points) | +0.65 | +0.75 | +1.35 |
+| net return, positive trend | 3.5% | 2.1% | 8.6% |
+| deposit over the same days | 1.4% | 1.7% | 2.2% |
+| advantage over negative-trend shares (points) | +0.57 | +0.79 | +1.32 |
 
-Lines 1 and 2 hold. Line 3 does not. Block resampling gave a chance of 1.7% since 1390 and 1.4% since 1400, but on meaningless signals it called 8% and 15% "significant" at a
-limit of 5%, so, as the plan says, the limits were tightened: to 3.6% and 0.1%. The second is not met.
-As a portfolio since 1390 the rule made 40.9% a year with a largest fall of 33%, holding all liquid shares 42.4% with 38%; since 1400 it was 30.3% and 19% against 26.0% and 30%.
+Lines 1 and 2 hold. Line 3 does not. Block resampling gave a chance of 1.2% since 1390 and 1.3% since 1400, but on meaningless signals it called 8.5% and 16.5% "significant" at a
+limit of 5%, so, as the plan says, the limits were tightened: to 3.7% and 0.25%. The second is not met.
+As a portfolio since 1390 the rule made 41.2% a year with a largest fall of 33%, holding all liquid shares 43.5% with 38%; since 1400 it was 29.8% and 19% against 25.9% and 30%.
 
 **Test 2, the paper's own kinds of assets: all four classes fail** (yearly, after cost; hold = always holding the same basket).
 
 | class | rule / hold | since 1400 | last 12 months | largest fall | years up | chance | fails on |
 |---|---|---|---|---|---|---|---|
-| market | 36.4 / 39.6% | 32.8 / 36.7% | 138 / 146% | 40 / 46% | 12 of 23 | 8.1% | years, chance |
+| market | 36.2 / 39.6% | 32.0 / 36.1% | 131 / 141% | 40 / 46% | 12 of 23 | 8.2% | years, chance |
 | industries | 30.3 / 33.0% | 26.6 / 27.5% | 103 / 115% | 38 / 50% | 11 of 24 | 4.7% | years, chance |
 | gold, coins | 49.8 / 50.9% | 59.6 / 70.9% | 59 / 59% | 42 / 47% | 11 of 14 | 6.5% | chance |
 | currencies | 37.3 / 35.1% | 45.1 / 43.8% | 84 / 84% | 44 / 45% | 8 of 13 | 6.1% | chance |
 
 The falls are a little smaller; the return is lower in three of four.
 
-**Test 3, on top of the present signals: no.** Keeping only positive trends moved the daily buys' advantage since 1400 from 2.16 to 1.97 points (chance 12%) and the weekly
-list's from 1.85 to 1.88 while dropping half of its names (3.1%; limit 1.7%). As a new input of the weekly model it moved 1.86 to 1.90 (22%), with 84% of the names unchanged.
+**Test 3, on top of the present signals: no.** Keeping only positive trends moved the daily buys' advantage since 1400 from 2.11 to 1.91 points (chance 12%) and the weekly
+list's from 2.07 to 2.13 while dropping half of its names (3.2%; limit 1.7%). As a new input of the weekly model it moved 2.08 to 2.11 (13%), with 84% of the names unchanged.
 
-**For reading only.** The best of the 24 cells is 12 months back and 3 months held (+2.3 and +2.5 points a quarter); corrected for 24 choices its chance is 34%. The lag
-regression has the paper's shape: continuation to about 12 months, reversal at 14 to 18. With a risk-free rate of 0 or 10 points more every verdict is the same.
+**For reading only.** No cell of the 24 stands after correction for the choice (best 11% or more). The lag regression has the paper's shape: continuation to about 12 months,
+reversal at 14 to 18. With 10 points more on the risk-free rate the verdicts are the same. With a rate of zero (a positive *nominal* 12-month return) test 1 meets its lines; that is
+one of four variants, was not the plan's rule, and test 3 decides what enters a signal.
 
 **Departures from the plan.**
-- Because the block test proved too generous, two direct tests were added *after* the first results were seen: against noise signals of the same slowness the
-  chance is 0.1% in both periods; against the real signals moved to other dates it is 0.8% since 1390 and 3.8% since 1400. The effect in single shares is therefore probably real, and small. These cannot turn a fail into a pass.
+- **Funds taken out.** The first run used the desk's whole liquid list, which also holds a few funds, housing-loan certificates and bonds (1.4% of the cells, but 18 of today's 408 names, and
+  a fixed-income fund's low volatility gave it a multiple of a share's weight). Seen when the page was read before publishing; everything was repeated without them. Verdicts did not
+  change; before: advantage +0.65 / +0.75 / +1.35, chance 1.7% / 1.4%. The model of test 3 (c) was not refitted, the funds were taken out of its lists.
+- **Direct tests.** Because the block test proved too generous, two more were added *after* the first results: against noise signals of the same slowness the chance is 0.4% and 0.2%;
+  against the real signals moved to other dates 0.6% since 1390 and 2.2% since 1400 (every 10 sessions). The effect in single shares is therefore probably real, and small. These cannot turn a fail into a pass.
 - The repeated test on the page uses the second of these with a limit of 1.5%, since it is looked at after each session (`ASSET_SIGNALS.md`).
-- Test 3 (c) uses a small boosting model written in numpy, not the engine's library; its list since 1400 has the published list's advantage (1.86 against 1.9 points).
+- Test 3 (c) uses a small boosting model written in numpy, not the engine's library; before the funds were taken out its list had the published list's advantage since 1400 (1.86 against 1.9 points).
 
 **Published work on Tehran does not agree with itself.** Read as abstracts, except the one marked: momentum at 3 to 12 months, 1997 to 2002 (Foster and Kharazi 2006); profitable at 3, 6 and 12
 months, 1383 to 1387 (Ghalibaf Asl and others 2010); negative in all periods, 2001 to 2010 (Mansouri and others 2012); positive at 9 to 10 months but without an excess after risk, 1383 to
