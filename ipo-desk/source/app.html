@@ -22,7 +22,7 @@
 body{background:var(--bg);color:var(--fg);font:13.5px/1.6 var(--f);-webkit-text-size-adjust:100%}
 a{color:var(--acc)}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line2)}
-.brand{font-weight:700;letter-spacing:.2px;white-space:nowrap}.brand b{color:var(--acc2);font-family:var(--fn);margin-left:6px}
+.brand{font-weight:700;letter-spacing:.2px;white-space:nowrap}.brand b{color:var(--acc2);font-family:var(--fn);margin-inline:6px}
 .tabs{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 #stchip,.top .ib{flex:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;padding:6px 11px;cursor:pointer;white-space:nowrap}
@@ -88,7 +88,7 @@ main.w{max-width:1560px}#bk:placeholder-shown{direction:rtl!important}.grid+.pan
  <div class="brand">عرضه اولیه<b>IPO</b></div>
  <nav class="tabs" role="tablist" id="tabs"></nav>
  <a class="ib" id="stchip" href="#data" style="text-decoration:none;font-size:12px;white-space:nowrap">به‌روزرسانی</a>
- <a class="ib" id="present" href="present.html" style="text-decoration:none;font-size:12px;white-space:nowrap">نمای ارائه</a><button class="ib" id="theme" title="روشن/تیره">◐</button>
+ <button class="ib" id="theme" title="روشن/تیره">◐</button>
 </header>
 <main id="view"></main>
 <div class="drawer" id="dr"><div class="b" id="drb"></div></div>
@@ -525,7 +525,7 @@ function vVis(r){var P=r.det&&r.det.perf,T=(LV.rows[r.sym]||{}).tse,tot=raw(r,'s
  else if(isF(r.pct)&&r.pct>0)cards.push(donut([['سهام عرضه‌شده',r.pct],['سهام عرضه‌نشده',1-r.pct]],'سهم عرضه از کل سهام','تعداد سهام عرضه‌شده پیدا نشد؛ از درصد عرضه'));
  else why.push('سهم عرضه: درصد و تعداد سهام عرضه‌شده پیدا نشد');
  // holders
- if(r.det&&r.det.holders){var hv=r.det.holders.v.map(function(x){return [x[1].replace(/^BFM/,'').replace(/\s+/g,' ').trim(),x[0]/100]}),hs=sum(hv.map(function(x){return x[1]}));if(hs<1)hv.push(['سایر سهامداران',1-hs]);cards.push(donut(hv,'سهامداران عمده',r.det.holders.note+'، '+esc(srcLabel(r,'d:'+r.det.holders.s))))}
+ if(r.det&&r.det.holders){var hv=r.det.holders.v.map(function(x){return [x[1].replace(/^BFM/,'').replace(/\s+/g,' ').trim(),x[0]/100]}),hs=sum(hv.map(function(x){return x[1]}));if(hs<1)hv.push(['سایر سهامداران',1-hs]);cards.push(donut(hv,'سهامداران عمده',r.det.holders.note+'، '+fa(esc(srcLabel(r,'d:'+r.det.holders.s)))))}
  else why.push('سهامداران عمده: فقط برای عرضه‌های گزارش ۱۴۰۵ که سهامدارانشان آمده بود در داده هست');
  // value at three points
  var v3=[['گزارش ارزش‌گذاری',raw(r,'valMc')],['روز عرضه',isF(raw(r,'mcIpo'))?raw(r,'mcIpo'):r.mc0],['امروز',r.mc1,'var(--good)']];if(v3.filter(function(x){return isF(x[1])}).length>=2)cards.push(hbars(v3,'ارزش شرکت در سه نقطه (همت)',function(v){return f(v,2)},'امروز: '+mcLab(r)));
