@@ -765,7 +765,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
 
   /* ---------- tab: more (method, validation, reasons, history, options) ---------- */
   function more() {
-    var t = '<div class="tabs" data-fcm>' + [['val', 'اعتبار مدل‌ها'], ['hub', 'حکم مرکزی و سلامت مدل'], ['no', 'نمادهای بدون سیگنال'], ['log', 'سابقه'], ['opt', 'اختیار معامله'], ['ast', 'طلا، ارز و رمزارز'], ['src', 'منبع و روش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.more === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var t = '<div class="tabs" data-fcm>' + [['val', 'اعتبار مدل‌ها'], ['hub', 'حکم مرکزی و سلامت مدل'], ['no', 'نمادهای بدون سیگنال'], ['log', 'سابقه'], ['opt', 'اختیار معامله'], ['ast', 'طلا، ارز و رمزارز'], ['trend', 'روند ۱۲ ماهه'], ['src', 'منبع و روش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.more === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     var body = '';
     if (S.more === 'val') {
       var era = { pre: 'پیش از ۱۴۰۰', y1400: 'از ۱۴۰۰', m12: '۱۲ ماه اخیر' };
@@ -789,6 +789,8 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       body = optMore();
     } else if (S.more === 'ast') {
       body = astMore();
+    } else if (S.more === 'trend') {
+      body = window.AltisTrend ? window.AltisTrend.html(F.tsm, medX()) : '';
     } else {
       var d = F.src || {};
       body = '<p><b>میز اقدام:</b> ' + esc((d.desk && d.desk.method) || '—') + '</p>' + (d.desk && d.desk.methodBuy ? '<p>' + esc(d.desk.methodBuy) + '</p>' : '') +
@@ -857,6 +859,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
         Object.keys(F.assets.cls).reduce(function (o, k) { var g = F.assets.cls[k]; return o.concat((g.rows || []).map(function (x) { return [g.fa, F.assets.rules[x.r] || x.r, r(x.n), r(x.hit), r(x.avg), r(x.c2), r(x.dd), r(x.p)]; })); }, []), [4, 5, 6, 7, 8]] : null,
       F.assets ? ['پایش طلا، ارز و رمزارز', ['گروه', 'تاریخ', 'احتمال شانسی بودن', 'شرط‌های قبول از ۷', 'وضعیت'],
         Object.keys(F.assets.cls).reduce(function (o, k) { var g = F.assets.cls[k]; return o.concat((g.mon || []).slice().reverse().map(function (m) { return [g.fa, jdt(m[0]), r(m[1]), r(m[2]), m[3] == null ? 'پیش از شروع پایش' : m[3] ? 'قبول' : 'رد']; })); }, []), [2]] : null,
+      ]).concat(window.AltisTrend ? window.AltisTrend.sheets(F.tsm, medX()) : [], [
       ['صف خرید', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.bq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['صف فروش', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.sq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['پیش‌بینی‌ها', ['دارایی', 'گروه', 'افق (جلسه)', 'تاریخ داده', 'قیمت پایه', 'احتمال رشد', 'احتمال افت', 'قیمت ۱۰٪', 'قیمت میانه', 'قیمت ۹۰٪', 'سقف محتمل', 'کف محتمل', 'احتمال کف', 'احتمال سقف', 'احتمال هدف پیش از ضرر', 'پایهٔ همین احتمال', 'هدف', 'حد ضرر', 'ارزش مورد انتظار مدل (آزموده نشده)', 'احتمال افت شدید', 'پایهٔ افت شدید'],
