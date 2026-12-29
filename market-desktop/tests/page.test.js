@@ -57,7 +57,7 @@ function page(app) {
   // 3. the list page shows the app's reader: last successful read and the «read Codal now» button
   P.win.location.hash = '#/fa';
   P.win.MarketFundamental.render(['fa'], P.el, P.api); await tick(80);
-  ok(/آخرین خواندن موفق کدال/.test(P.el.innerHTML) && /data-fa="codalnow"/.test(P.el.innerHTML) && /توکن GitHub لازم ندارد/.test(P.el.innerHTML), 'list page: the app status card with «read Codal now»');
+  ok(/آخرین خواندن موفق کدال/.test(P.el.innerHTML) && /data-fa="codalnow"/.test(P.el.innerHTML) && /کدال فقط از IP ایران/.test(P.el.innerHTML), 'list page: the app status card with «read Codal now»');
 
   // 4. Codal not answering in the app: the reason is shown, no number
   const app2 = Object.assign({}, app, { codal: () => Promise.resolve({ store: { cv: 'codal1', at: 0, data: {} }, status: { by: 'app', at: new Date().toISOString(), reach: 'no', why: 'کدال جواب نداد (فیلترشکن روشن است)', lastTry: new Date().toISOString(), symbols: 0 } }),

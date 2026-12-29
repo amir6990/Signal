@@ -408,6 +408,22 @@ function create(opt) {
     return busy;
   }
   // ---- one file in the repository, with the same token (Contents API); only the Codal files the platform reads ----
+  // a file of a DRAFT release: only an account that may write to the repository sees it. Used for the list of Codal letters (codal.js), whose
+  // source may not be passed on. GitHub answers with a short-lived address of its file store; the token is not sent there (opt.redirect, main.js).
+  // Returns the bytes, or null while there is no such file
+  const FILE_HOST = /(^|\.)githubusercontent\.com$/, REL = {};
+  async function privateFile(tag, name) {
+    if (!hasToken()) throw new Error('توکن GitHub ثبت نشده است');
+    const api = 'https://api.github.com/repos/' + REPO + '/releases', ask = async (u) => { const r = await gh('GET', u); if (r.status === 401) throw authFail(r.status); if (r.status === 404) return null; if (!r.ok) throw new Error('GitHub جواب نداد: HTTP ' + r.status); return r.json(); };
+    let rel = REL[tag] ? await ask(api + '/' + REL[tag]) : null;
+    for (let p = 1; !rel && p <= 5; p++) { const L = await ask(api + '?per_page=100&page=' + p) || []; rel = L.find((x) => x.tag_name === tag) || null; if (L.length < 100) break; }
+    if (!rel) return null; REL[tag] = rel.id;
+    const a = (rel.assets || []).find((x) => x.name === name && x.state !== 'starter'); if (!a) return null;
+    const to = await opt.redirect(api + '/assets/' + Number(a.id), { Authorization: 'Bearer ' + token(), Accept: 'application/octet-stream', 'X-GitHub-Api-Version': '2022-11-28' });
+    const u = new URL(to); if (u.protocol !== 'https:' || !FILE_HOST.test(u.hostname)) throw new Error('نشانی فایل خصوصی ناشناخته بود: ' + u.hostname);
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 120e3);
+    try { const r = await fetchFn(u.href, { signal: ac.signal }); if (!r.ok) throw new Error('فایل خصوصی گرفته نشد: HTTP ' + r.status); return Buffer.from(await r.arrayBuffer()); } finally { clearTimeout(t); }
+  }
   async function putFile(repoPath, text, msg) {
     if (!PUT_PATHS.has(repoPath)) throw new Error('این فایل منتشر نمی‌شود: ' + repoPath);
     if (!hasToken()) throw new Error('توکن GitHub ثبت نشده است');
@@ -423,7 +439,7 @@ function create(opt) {
     }
     throw new Error('انتشار ' + repoPath + ' پس از سه تلاش انجام نشد');
   }
-  return { start, stop, wake, quick, nextQuick, brief, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, putFile, _codes: codes };
+  return { start, stop, wake, quick, nextQuick, brief, cycle, readNow: readMarket, sendNow: send, backNow, setToken, clearToken, hasToken, status, putFile, privateFile, _codes: codes };
 }
 
 module.exports = { create, PUT_PATHS, parseDaily, parseIndex, parseTgju, trimOpt, OPT_K, tehran, TGJU_KEYS, K, TAG, REPO, BRANCH, depthFor, daysBetween };
