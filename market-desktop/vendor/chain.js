@@ -90,7 +90,9 @@
     if (bad.length) add('row', bad.length + ' ردیف خرید قیمت، افق یا بازده ندارد: ' + bad.slice(0, 5).map(function (x) { return x.sym || '؟'; }).join('، '));
     if (new Set(B.map(function (x) { return x.sym; })).size !== B.length) add('twice', 'یک نماد دو بار در فهرست خرید است');
     var A = f.desk && f.desk.stores && f.desk.stores['hub.actiondesk.v1'];
-    if (A && Array.isArray(A.items)) { var n = A.items.filter(function (x) { return x.kind === 'buy'; }).length; if (n !== B.length) add('count', 'موتور ' + n + ' خرید ساخت ولی ' + B.length + ' خرید منتشر شد'); }
+    // the smart-money index leaves some of the desk's buys out, by name (docs/SMART_MONEY.md); every other buy must be there
+    var SM = F.smart && F.smart.on && J.gd(ymd(F.smart.asOf)) === K && Array.isArray(F.smart.drop) ? F.smart.drop.map(function (x) { return x.sym; }) : [];
+    if (A && Array.isArray(A.items)) { var n = A.items.filter(function (x) { return x.kind === 'buy' && SM.indexOf(x.sym) < 0; }).length; if (n !== B.length) add('count', 'موتور ' + n + ' خرید ساخت ولی ' + B.length + ' خرید منتشر شد'); }
     if (B.length && !(F.opens || []).some(function (x) { return J.jd(x.date) === D; })) add('sales', 'خریدهای این فهرست در پیگیری فروش ثبت نشده است');
     var L = f.L; if (o.options !== false && !(L && ymd(L.asOf) === ymd(s))) add('options', 'دستورهای اختیار معامله هنوز برای ' + jfa(L && J.gd(ymd(L.asOf))) + ' است');
     return P;

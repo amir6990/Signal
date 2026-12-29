@@ -73,6 +73,9 @@ ok('a new, valid, complete list passes', chk(F()) === '', C.check({ F: F(), L: {
 ok('an old list, a missing file, a half row, a name twice, lost buys, lost sales, old options: each is named',
   chk(F({ src: { desk: { dataThrough: '1405/09/30' } } })) === 'old-list' && chk(null) === 'no-file' && chk(F({ orders: [row('الف'), row('ب', { entry: { lo: 0, hi: 0 } })] })) === 'row' && chk(F({ orders: [row('الف'), row('الف')] })) === 'twice' &&
   chk(F({ orders: [row('الف')] })) === 'count' && chk(F({ opens: [] })) === 'sales' && chk(F(), { asOf: D0 }) === 'options');
+{ const DS = { stores: { 'hub.actiondesk.v1': { items: [{ kind: 'buy', sym: 'الف' }, { kind: 'buy', sym: 'ب' }, { kind: 'buy', sym: 'پ' }] } } }, sm = (o) => ({ smart: Object.assign({ on: true, asOf: D1, drop: [{ sym: 'پ' }] }, o) });
+  ok('buys left out by the smart-money index are not lost buys; one that is missing without being named there is, and so is any when the index is off or of another day',
+    chk(F(sm()), null, DS) === '' && chk(F(Object.assign({ orders: [row('الف')] }, sm())), null, DS) === 'count' && chk(F(sm({ on: false })), null, DS) === 'count' && chk(F(sm({ asOf: D0 })), null, DS) === 'count' && chk(F(sm({ drop: [{ sym: 'ت' }] })), null, DS) === 'count'); }
 ok('a true zero passes: no buy qualified, and nothing is invented to fill it', chk(F({ orders: [], opens: [] }), null, { stores: { 'hub.actiondesk.v1': { items: [] } } }) === '');
 
 /* ---- days that were no session ---- */
