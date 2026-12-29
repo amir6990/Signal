@@ -1,17 +1,22 @@
-# Altis Macro: about every three hours (GitHub skips many slots, so there are two an hour and a run ends at once when the last one is newer) reads the official sources (and, where one gives nothing, the news that quotes it), re-fits the forecast models when a
+# Altis Macro: about every three hours reads the official sources (and, where one gives nothing, the news that quotes it), re-fits the forecast models when a
 # newer month is out, adds the month's forecasts to the record and writes the short file of key figures. Writes only macro/data/*.json. No secrets, no
 # paid source. On a pull request it tries everything in a temporary copy, once normally and once with main sources made to fail, and commits nothing.
+# GitHub starts only a few of a workflow's own scheduled slots a day in this repository, so this one also looks each time one of the frequent jobs below ends,
+# and stops at once while the last reading is younger than 2 h 40 min. It only follows them: it uses nothing they produce and always runs this branch's code.
 name: macro-data
 on:
   schedule:
     - cron: '17,47 * * * *'
+  workflow_run:
+    workflows: [push-alerts, market-chain, market-engine, cloud-engine, telegram-bot, intel-collect, market-forecast, desk-daily]
+    types: [completed]
   workflow_dispatch:
   pull_request:
     paths: ['scripts/macro/**', '.github/workflows/macro-data.yml']
 permissions:
   contents: read
 concurrency:
-  group: macro-data-${{ github.event_name }}
+  group: macro-data-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   collect:
@@ -29,7 +34,7 @@ jobs:
           try: at = datetime.datetime.strptime(json.load(open('macro/data/latest.json'))['at'], '%Y-%m-%dT%H:%MZ')
           except Exception: at = datetime.datetime(2000, 1, 1)
           old = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - at
-          print('go=' + str(os.environ['GITHUB_EVENT_NAME'] != 'schedule' or old > datetime.timedelta(hours=2, minutes=40)).lower())
+          print('go=' + str(os.environ['GITHUB_EVENT_NAME'] not in ('schedule', 'workflow_run') or old > datetime.timedelta(hours=2, minutes=40)).lower())
           PY
       - uses: actions/setup-python@v6
         if: steps.due.outputs.go == 'true'
