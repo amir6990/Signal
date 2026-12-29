@@ -98,6 +98,8 @@ jobs:
         run: pip install -q pandas scipy && python tests/desk/test_smart.py && node tests/market/test_smart.mjs
       - name: Individual money of the Altis home page (money.mjs over dash.json and all.json)
         run: node tests/market/test_money.mjs
+      - name: The push of every market data job (push.sh; an older run never brings an old list back)
+        run: node tests/market/test_push.mjs
       - name: The 12-month trend, information only (desk/tsmom.py, desk/tsmday.py, market/trend.js)
         run: python tests/desk/test_tsmom.py && node tests/market/test_trend.mjs
       - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)

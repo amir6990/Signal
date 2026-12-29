@@ -33,5 +33,4 @@ jobs:
           git config user.name "market-forecast"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "data: market forecasts $(date -u +%H:%MZ) [skip ci]"
-          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q && exit 0 || sleep 7; done
-          echo "::warning::forecast not pushed"
+          bash scripts/market/push.sh "$BR"

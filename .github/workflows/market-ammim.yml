@@ -42,7 +42,9 @@ jobs:
     outputs:
       refit: ${{ steps.due.outputs.refit }}
     steps:
+      # the newest commit, not the one of the moment this run was queued: a run can wait behind another for half an hour
       - uses: actions/checkout@v5
+        with: { ref: "${{ github.ref_name }}" }
       - uses: actions/setup-python@v6
         with: { python-version: '3.13' }
       - uses: actions/setup-node@v5
@@ -103,7 +105,9 @@ jobs:
       matrix:
         fam: [gold, fx, crypto, cmdty, world, index, cfund, eqfund, stock]
     steps:
+      # the newest commit, not the one of the moment this run was queued: a run can wait behind another for half an hour
       - uses: actions/checkout@v5
+        with: { ref: "${{ github.ref_name }}" }
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
@@ -122,7 +126,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      # the newest commit, not the one of the moment this run was queued: a run can wait behind another for half an hour
       - uses: actions/checkout@v5
+        with: { ref: "${{ github.ref_name }}" }
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
@@ -149,4 +155,4 @@ jobs:
           git add market/data/engine/ammim.json market/data/forecast.json market/data/fchist.json
           node "$ENG/desk/status.mjs" guard-ammim
           git commit -q -m "data: Altis AMMIM $([ '${{ needs.data.outputs.refit }}' = true ] && echo refit || echo forecasts) $(date -u +%F) [skip ci]" || { echo "nothing changed"; exit 0; }
-          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          bash scripts/market/push.sh
