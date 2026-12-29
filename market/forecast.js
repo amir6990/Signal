@@ -597,8 +597,8 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     };
     var buy = '', sell = '', opt = '';
     if (!B.length && !AL.length && d && !deskLive()) buy = '<h3 class="fch">خرید · ' + (wait ? 'فهرست تازه در راه' : '۰') + '</h3><p class="note">' + deskGone() + '</p>';
-    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + (wait && !nb ? 'فهرست تازه در راه' : fa(nb)) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + (B.some(isDesk) ? dlNote() : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
-    if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; });
+    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + (wait && !nb ? 'فهرست تازه در راه' : fa(nb)) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + (B.some(isDesk) ? dlNote() + smNote() : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
+    if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; }) + smWarn(); else if (deskLive()) sell = smWarn() && '<h3 class="fch">فروش</h3>' + smWarn();
     if (!OP.length && LG && optPassed().length && optEntry() && !optEntry().ok) opt = '<h3 class="fch">اختیار معامله · فهرست تازه در راه</h3><p class="note">' + gone(optEntry(), jdt(LG.asOf), 'دستورهای اختیار') + '</p>';
     if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
     var ast = '';
@@ -625,6 +625,17 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
   function oldPx() { var a = M.dash && M.dash() && M.dash().asOf, d = F.src && F.src.desk; try { return !!(a && a.date && d && J.gd(a.date) < J.jd(d.dataThrough)); } catch (e) { return false; } }
   function nowPx(o) { if (!offTse(o) && oldPx()) return NA; var r = offTse(o) ? { p: o.px } : row(o.sym); if (!r || !r.p || !o.entry) return NA; var p = r.p, w = p < o.entry.lo ? '<span class="good"> زیر بازه</span>' : p > o.entry.hi ? '<span class="crit"> بالاتر از سقف؛ نخرید</span>' : '<span class="muted"> در بازه</span>'; return b(num(p)) + w; }
   function sellAt(o) { var D = isDesk(o) && dl(o); return (D ? 'پایانی ' + b(dayFa(D.x)) + '<br><span class="dim">' : '<span>') + 'جلسهٔ ' + fa(o.horizon) + ' پس از ورود</span>'; }
+  // the smart-money filter of the short buys: how many it left out, which ones, and the warning for holders (forecast.json smart)
+  function smNote() {
+    var s = F.smart; if (!s) return ''; var link = '<a class="accent" href="#/mf">پول هوشمند</a>';
+    if (!s.on) return '<p class="dim">فیلتر ' + link + ' روی این فهرست اعمال نشد: ' + (s.why === 'off' ? 'اثرش در ۲۵۰ جلسهٔ اخیر مثبت نبوده و خودش خاموش شده است.' : 'دادهٔ حقیقی و حقوقی این جلسه هنوز نرسیده است.') + '</p>';
+    if (!s.drop.length) return '<p class="dim">همهٔ نمادهای این فهرست در نیمهٔ بالای ' + link + ' هستند.</p>';
+    return '<details class="fcwhy"><summary>' + fa(s.drop.length) + ' نماد از ' + fa(s.n) + ' با فیلتر پول هوشمند کنار رفت</summary><p>قاعدهٔ خرید این نمادها را هم پیدا کرده بود، ولی امتیاز ' + link + ' آن‌ها در نیمهٔ پایین بازار است. در آزمون، کنار گذاشتن چنین نمادهایی بازده خالص فهرست را در هر سه دوره بهتر کرد.</p><p class="fcw">' + s.drop.map(function (o) { return '<a class="symlink" style="display:inline" href="#/mf/' + esc(o.ins || '') + '">' + esc(o.sym) + '</a>'; }).join('، ') + '</p></details>';
+  }
+  function smWarn() {
+    var s = F.smart, L = (s && s.warn) || []; if (!L.length) return '';
+    return '<details class="fcwhy"><summary>هشدار برای سهام‌داران: توزیع یا خروج پول هوشمند در ' + fa(L.length) + ' نماد</summary><p>این سهم‌ها امروز در یک‌پنجم پایین امتیاز <a class="accent" href="#/mf">پول هوشمند</a> هستند. در آزمون، چنین سهم‌هایی در ۲۰ جلسهٔ بعد از بقیه عقب ماندند. این هشدار است، نه دستور فروش.</p><p class="fcw">' + L.map(function (o) { return '<a class="symlink" style="display:inline" href="#/mf/' + esc(o.ins || '') + '">' + esc(o.sym) + '</a>'; }).join('، ') + '</p></details>';
+  }
   function dlNote() {
     var E = deskEntry(); if (!E) return '';
     return '<p class="note"><b>مهلت این خریدها تا ساعت ۱۲:۳۰ ' + dayFa(E.e) + ' است؛ ' + leftFa(E.e - J.gd(today())) + (E.sure ? '' : ' (از روی تقویم؛ اگر آن روز تعطیل رسمی باشد، اولین جلسهٔ پس از آن)') + '.</b> در قیمت پایانی بخرید و فقط اگر صف خرید نشد. نمادی که بعد از آن هنوز شرط قاعده را داشته باشد، در فهرست بعدی با مهلت تازه می‌آید. هر تعطیلی رسمیِ پیش رو تاریخ فروش را عقب می‌برد.</p>' +
@@ -658,7 +669,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
         (isDesk(o) && dl(o) ? '<p><b>مهلت:</b> تا ساعت ۱۲:۳۰ ' + dayFa(dl(o).e) + '، حداکثر با قیمت ' + (o.entry ? num(o.entry.hi) : '—') + '؛ فروش در پایانی ' + dayFa(dl(o).x) + '. ' + winWhy() + (o.again ? ' این نماد در فهرست ' + esc(o.again) + ' هم بود؛ اگر با آن خریده‌اید، تاریخ فروش همان خرید عوض نمی‌شود.' : '') + '</p>' : '') +
         (o.confirm ? '<p><b>تأیید:</b> ' + esc(o.confirm) + '</p>' : '') + (o.invalid ? '<p><b>ابطال:</b> ' + esc(o.invalid) + '</p>' : '') +
         (o.risks && o.risks.length ? '<p><b>ریسک‌ها:</b></p>' + list(o.risks) : '') + cc + (o.kind === 'alloc' ? '' : taLine(o.sym)) +
-        '<p class="dim">اعتبارسنجی: ' + esc(o.validation || '—') + (o.prob != null ? ' · احتمال صف خرید ۵ جلسه ' + pct(o.prob, 0, false) : '') + (o.liq ? ' · نقدشوندگی روزانه ' + toman(o.liq) : '') + '</p></td></tr>';
+        '<p class="dim">اعتبارسنجی: ' + esc(o.validation || '—') + (o.prob != null ? ' · احتمال صف خرید ۵ جلسه ' + pct(o.prob, 0, false) : '') + (o.liq ? ' · نقدشوندگی روزانه ' + toman(o.liq) : '') + (o.smi ? ' · احتمال پول هوشمند ' + pct(o.smi.p, 0, false) : '') + '</p></td></tr>';
     };
   }
   function orders() {
@@ -754,7 +765,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
 
   /* ---------- tab: more (method, validation, reasons, history, options) ---------- */
   function more() {
-    var t = '<div class="tabs" data-fcm>' + [['val', 'اعتبار مدل‌ها'], ['hub', 'حکم مرکزی و سلامت مدل'], ['no', 'نمادهای بدون سیگنال'], ['log', 'سابقه'], ['opt', 'اختیار معامله'], ['ast', 'طلا، ارز و رمزارز'], ['src', 'منبع و روش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.more === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var t = '<div class="tabs" data-fcm>' + [['val', 'اعتبار مدل‌ها'], ['hub', 'حکم مرکزی و سلامت مدل'], ['no', 'نمادهای بدون سیگنال'], ['log', 'سابقه'], ['opt', 'اختیار معامله'], ['ast', 'طلا، ارز و رمزارز'], ['trend', 'روند ۱۲ ماهه'], ['src', 'منبع و روش']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (S.more === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     var body = '';
     if (S.more === 'val') {
       var era = { pre: 'پیش از ۱۴۰۰', y1400: 'از ۱۴۰۰', m12: '۱۲ ماه اخیر' };
@@ -778,6 +789,8 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       body = optMore();
     } else if (S.more === 'ast') {
       body = astMore();
+    } else if (S.more === 'trend') {
+      body = window.AltisTrend ? window.AltisTrend.html(F.tsm, medX()) : '';
     } else {
       var d = F.src || {};
       body = '<p><b>میز اقدام:</b> ' + esc((d.desk && d.desk.method) || '—') + '</p>' + (d.desk && d.desk.methodBuy ? '<p>' + esc(d.desk.methodBuy) + '</p>' : '') +
@@ -846,6 +859,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
         Object.keys(F.assets.cls).reduce(function (o, k) { var g = F.assets.cls[k]; return o.concat((g.rows || []).map(function (x) { return [g.fa, F.assets.rules[x.r] || x.r, r(x.n), r(x.hit), r(x.avg), r(x.c2), r(x.dd), r(x.p)]; })); }, []), [4, 5, 6, 7, 8]] : null,
       F.assets ? ['پایش طلا، ارز و رمزارز', ['گروه', 'تاریخ', 'احتمال شانسی بودن', 'شرط‌های قبول از ۷', 'وضعیت'],
         Object.keys(F.assets.cls).reduce(function (o, k) { var g = F.assets.cls[k]; return o.concat((g.mon || []).slice().reverse().map(function (m) { return [g.fa, jdt(m[0]), r(m[1]), r(m[2]), m[3] == null ? 'پیش از شروع پایش' : m[3] ? 'قبول' : 'رد']; })); }, []), [2]] : null,
+      ]).concat(window.AltisTrend ? window.AltisTrend.sheets(F.tsm, medX()) : [], [
       ['صف خرید', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.bq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['صف فروش', ['نماد', 'نام', 'گروه', 'احتمال ۵ جلسه', 'احتمال جلسهٔ بعد', 'نقدشوندگی روزانه (ریال)'], (F.queue.sq || []).map(function (o) { return [o.sym, o.n || '', o.ind || '', r(o.prob), r(o.prob1), r(o.liq)]; }), [4, 5]],
       ['پیش‌بینی‌ها', ['دارایی', 'گروه', 'افق (جلسه)', 'تاریخ داده', 'قیمت پایه', 'احتمال رشد', 'احتمال افت', 'قیمت ۱۰٪', 'قیمت میانه', 'قیمت ۹۰٪', 'سقف محتمل', 'کف محتمل', 'احتمال کف', 'احتمال سقف', 'احتمال هدف پیش از ضرر', 'پایهٔ همین احتمال', 'هدف', 'حد ضرر', 'ارزش مورد انتظار مدل (آزموده نشده)', 'احتمال افت شدید', 'پایهٔ افت شدید'],

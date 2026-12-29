@@ -1,58 +1,58 @@
 {
  "version": 1,
- "asOf": 20261227,
+ "asOf": 20261228,
  "champion": "c1-20261214",
  "window": {
-  "start": 20260923,
-  "end": 20261215,
+  "start": 20260926,
+  "end": 20261216,
   "sessions": 60
  },
  "age": {
-  "sinceRefit": 7,
-  "sinceMap": 7,
+  "sinceRefit": 8,
+  "sinceMap": 8,
   "lastRefit": 20261214,
   "lastMap": 20261214
  },
  "auc_up5": {
-  "recent": 0.629,
-  "usualLow": 0.6754,
+  "recent": 0.6298,
+  "usualLow": 0.6753,
   "median": 0.7429
  },
  "auc_dn5": {
-  "recent": 0.6971,
+  "recent": 0.6963,
   "usualLow": 0.742,
   "median": 0.8223
  },
  "cal_up5": {
-  "n": 8973,
+  "n": 9125,
   "sessions": 60,
-  "pred": 0.2554,
-  "obs": 0.4171,
-  "z": 8.94
+  "pred": 0.2561,
+  "obs": 0.4147,
+  "z": 8.88
  },
  "cal_dn5": {
-  "n": 2732,
-  "sessions": 45,
-  "pred": 0.1839,
-  "obs": 0.1215,
-  "z": -2.33
+  "n": 2590,
+  "sessions": 44,
+  "pred": 0.1841,
+  "obs": 0.1251,
+  "z": -2.18
  },
  "bq10": {
   "days": 55,
-  "trades": 4135,
-  "meanPerDay": 0.0659
+  "trades": 4143,
+  "meanPerDay": 0.066
  },
  "orderEdge": {
-  "start": 20251117,
-  "end": 20261208,
+  "start": 20251118,
+  "end": 20261209,
   "days": 149,
   "firstK": 8,
-  "meanDiff": 0.0046,
-  "p_better": 0.1138,
-  "p_worse": 0.8862,
-  "shareDaysBetter": 0.55,
-  "fillFirstK": 0.721,
-  "fillAll": 0.819
+  "meanDiff": 0.0043,
+  "p_better": 0.1462,
+  "p_worse": 0.8538,
+  "shareDaysBetter": 0.544,
+  "fillFirstK": 0.723,
+  "fillAll": 0.821
  },
  "alerts": [],
  "ORDER_ALERT": {
@@ -68,15 +68,15 @@
  "triggers": [
   {
    "code": "auc-up5",
-   "why": "up5 ranking AUC 0.629 is below its usual low (0.675)"
+   "why": "up5 ranking AUC 0.630 is below its usual low (0.675)"
   },
   {
    "code": "auc-dn5",
-   "why": "dn5 ranking AUC 0.697 is below its usual low (0.742)"
+   "why": "dn5 ranking AUC 0.696 is below its usual low (0.742)"
   },
   {
    "code": "cal-up5",
-   "why": "up5 odds >= 20%: predicted 25.5%, observed 41.7% (z 8.94)"
+   "why": "up5 odds >= 20%: predicted 25.6%, observed 41.5% (z 8.88)"
   }
  ],
  "TRIG": {

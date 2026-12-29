@@ -13,8 +13,10 @@ export function stateOf(pub, seed, names) {
   const S = { v: 1, holdings: {}, isin: {}, reports: {}, events: (pub.events || []).slice(), status: Object.assign({}, pub.status) }, by = {}; for (const n of names) by[n.s] = n;
   for (const t of seed.targets) {
     const h = pub.holdings && pub.holdings[t.id]; if (!h) continue; const rows = {};
-    for (const r of h.rows || []) { rows[r.cIsin] = { s: r.s, n: r.n, shares: r.shares, pct: r.pct }; const m = by[r.s]; if (m) S.isin[r.cIsin] = { ins: m.ins, s: m.s, n: m.n }; }
-    S.holdings[t.id] = { asOf: h.asOf, at: h.at, rows, baseline: h.baseline, sig: JSON.stringify([t.all || [], t.not || []]) };
+    // rows are kept by the company's TSETMC code since 2026-12-28; a file still keyed by ISIN is not carried over (the next full read starts it)
+    if ((h.rows || []).some((r) => !/^\d{5,25}$/.test(String(r.cIsin)))) continue;
+    for (const r of h.rows || []) { rows[r.cIsin] = { s: r.s, n: r.n, shares: r.shares, pct: r.pct }; const m = by[r.s]; S.isin[r.cIsin] = { ins: r.cIsin, s: r.s, n: (m && m.n) || r.n }; }
+    S.holdings[t.id] = { asOf: h.asOf, at: h.at, rows, baseline: h.baseline, sig: FW.sigFor(t) };
     const rp = pub.reports && pub.reports[t.id]; if (rp) S.reports[t.id] = { ids: [rp.id], latest: rp, at: h.at };
   }
   return S;

@@ -1,20 +1,21 @@
 """medlist.py: the weekly medium-term buy list of Altis (docs/MEDIUM_TERM.md): the one rule that passed the test of 2026-12-26 (medium.py, gbmPF, 20 sessions).
 Once a week, at the close of the week's first session, the fifth of the liquid shares with the highest model rank is listed. A name may be bought at the
-close of any of the next 7 sessions (not in a buy queue); all of them are sold at the close of the 21st session after the list. A published list never changes.
+close of any of the next 7 sessions (not in a buy queue); all of them are sold at the close of the 21st session after the list. A published list never changes,
+except that fixed-income funds and bonds (fixedinc.py) are struck off; they are left out of training, ranking and comparison too (Amir, 2026-12-29).
 The individual / institutional flows it needs are kept in a store of their own (release market-state, medium-flows.npz), built once from the two
 history releases and extended with every client-type read that reaches the cloud; a session nobody read stays empty (tested: 8 missing sessions leave the advantage
 at 1.6 to 1.0 points instead of 1.9 to 1.1).
 Stop: when the published lists that have ended trail the other liquid shares by STOP1 on average over the last 13, or by STOP2 over the last 26, no new list is made.
 Usage: python3 -I medlist.py panel.npz scores.npz medium.json --flows medium-flows.npz --hist dir --relay f1,f2 --archive archive/flows"""
-import sys, os, glob, gzip, json, datetime as dt, numpy as np
+import sys, os, glob, gzip, json, tempfile, datetime as dt, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS = ('buy_I_Value', 'buy_N_Value', 'sell_I_Value', 'sell_N_Value', 'buy_CountI', 'sell_CountI'); ALIAS = {'buy_CountI': 'buy_I_Count', 'sell_CountI': 'sell_I_Count'}
 H, WIN, LATEST, KEEP, STOP1, STOP2 = 20, 7, 5, 60, -0.01, -0.005
 
 
-def lib():
+def lib(name='medium'):
     import importlib.util as u   # by path: this folder holds a queue.py, so it must not be on sys.path
-    s = u.spec_from_file_location('medium', os.path.join(HERE, 'medium.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
+    s = u.spec_from_file_location(name, os.path.join(HERE, name + '.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
 
 
 # ---------------- the flow store ----------------
@@ -88,6 +89,20 @@ def fill(A, dates, codes, close, val, R, back=40):
 
 
 # ---------------- lists ----------------
+def shares_only(scores, codes, meta, ret):
+    """The scores with the fixed-income names taken off the liquid list (a file of its own, because the features read it too), and which names those are."""
+    f = lib('fixedinc').mask(codes, meta, ret); S = dict(np.load(scores)); S['liq'] = S['liq'] & ~f; p = os.path.join(tempfile.mkdtemp(), 'scores.npz'); np.savez(p, **S); return p, f
+
+
+def strike(lists, codes, fixed, today):
+    """Fixed-income names on a published list that has not ended are taken off it; the list keeps what was struck off and when."""
+    bad = {str(c) for c, x in zip(codes, fixed) if x}
+    for L in lists:
+        out = [x['s'] for x in L['items'] if x['c'] in bad]
+        if out and not L.get('end'): L['items'] = [x for x in L['items'] if x['c'] not in bad]; L['cut'] = dict(d=int(today), s=(L.get('cut') or {}).get('s', []) + out)
+    return lists
+
+
 def week(x): x = int(x); return (dt.date(x // 10000, x // 100 % 100, x % 100).toordinal() + 1) // 7   # Saturday to Friday
 
 
@@ -124,11 +139,11 @@ def stopped(lists):
 
 def main():
     a = sys.argv[1:]; opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith('--')}; panel, scores, out = a[:3]; M = lib()
-    Z = np.load(panel, allow_pickle=True); dates, codes, meta = Z['dates'], Z['codes'], Z['meta']; close = Z['close'].astype(float); val = Z['val'].astype(float); _, tr, TR, S = M.load(panel, scores)
+    Z = np.load(panel, allow_pickle=True); dates, codes, meta = Z['dates'], Z['codes'], Z['meta']; close = Z['close'].astype(float); val = Z['val'].astype(float); scores, fixed = shares_only(scores, codes, meta, Z['ret']); _, tr, TR, S = M.load(panel, scores)
     if len(S['liq']) != len(dates): raise SystemExit('scores and panel differ in length')
     try: J = json.load(open(out))
     except Exception: J = {}
-    lists = J.get('lists') or []
+    lists = strike(J.get('lists') or [], codes, fixed, dates[-1])
     f = opt.get('flows'); store = np.load(f, allow_pickle=True) if f and os.path.exists(f) else None
     A = align(store, dates, codes) if store is not None else from_history(opt['hist'], dates, codes)
     if np.isfinite(A['buy_I_Value']).sum() < 5e5: raise SystemExit('the flow store is empty or damaged')

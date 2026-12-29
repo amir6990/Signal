@@ -417,7 +417,7 @@
    * if it still does not come up, the actual reason is shown, with a button to try again. */
   var PG = { ta: ['MarketTA', 'ta.js', 'تحلیل تکنیکال'], opt: ['MarketOptions', 'options.js', 'اختیار معامله'], fa: ['MarketFundamental', 'fundamental.js', 'تحلیل بنیادی'],
     funds: ['MarketFunds', 'funds.js', 'صندوق‌ها'], fc: ['MarketForecast', 'forecast.js', 'پیش‌بینی'], bond: ['MarketBonds', 'bonds.js', 'اوراق'], com: ['MarketCommodity', 'commodity.js', 'کالا و آتی'],
-    relay: ['MarketRelay', 'relay.js', 'فرستادن داده'], fw: ['MarketFundWatch', 'fundwatch.js', 'پیگیری صندوق‌ها'] };
+    relay: ['MarketRelay', 'relay.js', 'فرستادن داده'], fw: ['MarketFundWatch', 'fundwatch.js', 'پیگیری صندوق‌ها'], mf: ['AltisFlow', 'flow.js', 'جریان پول'] };
   var SERR = {}, RETRY = {};
   function scriptName(u) { return String(u || '').split('#')[0].split('?')[0].split('/').pop(); }
   window.addEventListener('error', function (e) {

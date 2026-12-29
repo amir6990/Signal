@@ -13,6 +13,10 @@ ok(who(AHROM) === 'ahrom' && who(MOJ) === 'moj' && who(PRX) === 'prx63048', 'the
 ok(who('صندوق اختصاصي بازارگرداني توسعه فيروزه موج') === null && who('شخص حقيقي') === null && who('PRXسبد-شرك63048--شرك11111-') === null, 'a market maker, a person and another PRX account are not taken for them');
 ok(FW.norm('۱۴۰۵/۰۹/۱۰') === '1405/09/10', 'Persian digits become Latin');
 ok(who('صندوق سرمايه گذاري سهامي اهرمي موج فيروز') === 'moj', 'Moj as TSETMC writes it, cut at 40 characters («...موج فيروز»), is recognised');
+ok(who('صندوق سرمايه گذاري بخشي گستره فيروزه -ذژنمك') === 'namak' && who('صندوق سرمایه گذاری بخشی گستره فیروزه -ذژنمک') === 'namak', 'نمک as TSETMC and BrsApi write it');
+ok(who('شركت سرمايه گذاري سبحان') === 'sobhan' && who('شرکت سرمایه گذاری سبحان -سهامی عام-') === 'sobhan', 'Sobhan Investment Company as TSETMC and BrsApi write it');
+ok(who('شركت گروه دارويي سبحان') === null && who('شركت سرمايه گذاري دارويي سبحان') === null && who('صندوق سرمايه گذاري سبحان') === null && who('صندوق سرمايه گذاري بخشي گستره فيروزه -ذژسورنا') === null,
+  'Sobhan pharma, a Sobhan fund and another گستره فیروزه sector fund are not taken for them');
 
 const D = FW.diff({ A: { s: 'a', shares: 100, pct: 1.1 }, B: { s: 'b', shares: 50, pct: 1 }, C: { s: 'c', shares: 70, pct: 1.2 }, X: { s: 'x', shares: 10, pct: 1 } },
   { A: { s: 'a', shares: 150, pct: 1.6 }, B: { s: 'b', shares: 40, pct: 0.9 }, N: { s: 'n', shares: 5, pct: 1 } }, (c) => c !== 'X');
@@ -47,7 +51,7 @@ const W = FW.create({ fetch, file: path.join(dir, 'state.json'), gap: 0, now: ()
 (async () => {
   await W.scan(); await W.reports();
   let S = W.state();
-  ok(S.holdings.ahrom.baseline && S.holdings.ahrom.rows['IRO1MSMI0007'].s === 'فملی' && S.holdings.moj.rows['IRO1KHAZ0007'].shares === 3.5e9 && S.events.length === 0, 'first scan and first site read only learn: holdings kept, no event');
+  ok(S.holdings.ahrom.baseline && S.holdings.ahrom.rows['35425587644337450'].s === 'فملی' && S.holdings.moj.rows['41935584690956944'].shares === 3.5e9 && S.events.length === 0, 'first scan and first site read only learn: holdings kept, no event');
   // next day: Ahrom buys more فملی, Moj enters شستا, Moj's خوارزمی list cannot be read
   clock += 864e5; session = 20261223;
   holders['35425587644337450'][0] = row(AHROM, 'IRO1MSMI0007', 5e8, 2.6); holders['23214828924506640'] = [row(MOJ, 'IRO1SSTA0007', 2e9, 1.1)]; fail.add('41935584690956944');
@@ -73,7 +77,7 @@ const W = FW.create({ fetch, file: path.join(dir, 'state.json'), gap: 0, now: ()
   // a half-read market is not used
   for (const c of ['35425587644337450', '41935584690956944', '23214828924506640', '11111111111111111']) fail.add(c);
   const bad = await W.scan();
-  ok(bad.err && W.state().holdings.ahrom.rows['IRO1MSMI0007'].shares === 5e8, 'a scan that could not read most names changes nothing');
+  ok(bad.err && W.state().holdings.ahrom.rows['35425587644337450'].shares === 5e8, 'a scan that could not read most names changes nothing');
   // the 30-minute watch scan: only the companies where a holder is listed; a mid-day sale and a capital increase
   fail.clear(); holders['41935584690956944'] = [row(MOJ, 'IRO1KHAZ0007', 2.6e9, 3.3)]; holders['35425587644337450'][0] = row(AHROM, 'IRO1MSMI0007', 6e8, 2.6);
   const L = W.watchList();
@@ -81,12 +85,12 @@ const W = FW.create({ fetch, file: path.join(dir, 'state.json'), gap: 0, now: ()
   const n0 = W.state().events.length; await W.scan(L);
   const sale = W.state().events.slice(n0).find((e) => e.kind === 'cut' && e.s === 'وخارزم');
   ok(sale && sale.pctPrev === 3.9 && sale.pct === 3.3 && sale.src === 'watch' && W.state().events.slice(n0).length === 1, 'watch scan: Moj\'s % in وخارزم fell = one sale event; Ahrom\'s capital increase in فملی is no event');
-  ok(W.state().holdings.ahrom.rows['IRO1MSMI0007'].shares === 6e8 && W.state().holdings.moj.rows['IRO1SSTA0007'], 'the snapshot follows the capital increase and keeps the names not in the list');
+  ok(W.state().holdings.ahrom.rows['35425587644337450'].shares === 6e8 && W.state().holdings.moj.rows['23214828924506640'], 'the snapshot follows the capital increase and keeps the names not in the list');
   // the quick check reports a holder that left the list
   changes = [row(MOJ, 'IRO1SSTA0007', 0, 0, { dEven: 20261225, change: 3 })];
   const n1 = W.state().events.length; await W.quick();
   const ex = W.state().events.slice(n1)[0];
-  ok(ex && ex.kind === 'exit' && ex.s === 'شستا' && ex.pctPrev === 1.1 && !W.state().holdings.moj.rows['IRO1SSTA0007'], 'quick check: a holder that left the list is a sale (exit), with the % it had');
+  ok(ex && ex.kind === 'exit' && ex.s === 'شستا' && ex.pctPrev === 1.1 && !W.state().holdings.moj.rows['23214828924506640'], 'quick check: a holder that left the list is a sale (exit), with the % it had');
   // the schedule: at 10:00 Tehran on a trading day one tick runs the quick check and the watch scan, not the full scan
   fail.clear(); changes = []; clock = Date.parse('2026-12-27T06:30:00Z');   // Sunday 10:00 Tehran
   const fullBefore = W.state().status.scan.at; await W.tick();
@@ -94,7 +98,7 @@ const W = FW.create({ fetch, file: path.join(dir, 'state.json'), gap: 0, now: ()
   // the published file
   await W.publish(true);
   const P = pubs[pubs.length - 1];
-  ok(P.p === 'hub/data/fundwatch.json' && P.j.targets.length === 3 && P.j.holdings.ahrom.rows[0].s === 'فملی' && P.j.monthly.moj.rows.length === 24 && P.j.events.length >= 6 && !/token/i.test(JSON.stringify(P.j)), 'published file: targets, holdings, monthly lists, events; nothing secret');
+  ok(P.p === 'hub/data/fundwatch.json' && P.j.targets.length === 5 && P.j.holdings.ahrom.rows[0].s === 'فملی' && P.j.monthly.moj.rows.length === 24 && P.j.events.length >= 6 && !/token/i.test(JSON.stringify(P.j)), 'published file: targets, holdings, monthly lists, events; nothing secret');
   ok(!(await W.publish(false)), 'an unchanged file is not published again');
   ok(P.j.src === 'server', 'the server marks its file as the server\'s');
 

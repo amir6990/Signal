@@ -217,6 +217,23 @@ jobs:
           python3 -I "$ENG/ta/bars.py" "$W/new.npz" "$OUTD/actiondesk.json" "$W/bars.json"
           node "$ENG/ta/flows.mjs" "$W/bars.json" "$W/flows-new.json" "$W/flows.json" && mv "$W/flows-new.json" "$W/flows.json"
           node "$ENG/ta/symta.mjs" "$W/bars.json" "$W/flows.json" "$OUTD/actiondesk.json" "$OUTD/symta.json"
+      # Money flow and smart money (docs/SMART_MONEY.md, desk/smartday.py): the day's individual / institutional read is added to its private store, the
+      # index is walked forward and the page's files are written, before the lists are published, because the short buys keep only the upper half
+      # by it. It never blocks the desk: without it the list is published whole and says so. A store that does not exist yet, or a session
+      # that no read brought, is left to market-flow.yml, started at the end of this run.
+      - name: money flow and smart money (never blocks the desk)
+        id: smart
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          rc=0; bash scripts/market/store.sh get "$W" smart-flows.npz || rc=$?
+          if [ "$rc" = 4 ]; then echo "no store yet"; echo "fill=1" >> "$GITHUB_OUTPUT"; exit 0; fi; [ "$rc" = 0 ] || exit 1
+          pip install -q -r "$ENG/desk/requirements-medium.txt"
+          python3 -I "$ENG/desk/smartday.py" build "$W/new.npz" "$W/scores.npz" "$W/smart.json" "$OUTD/smart-hist.json" --store "$W/smart-flows.npz" --relay "${BRS:-},${RELAY:-},${RELAYW:-}" --archive archive/flows --calib "$W/calib.npz"
+          node tests/market/test_smart.mjs "$W/smart.json"
+          cp "$W/smart.json" "$OUTD/smart.json"; bash scripts/market/store.sh put "$W/smart-flows.npz"
+          node -e "const J=JSON.parse(require('fs').readFileSync(process.argv[1]));if(J.mk.slice(-4).some(r=>J.miss.includes(r[0])))console.log('fill=1')" "$W/smart.json" | tee -a "$GITHUB_OUTPUT"
       - name: rebuild the forecast page data and run its tests
         if: steps.data.outputs.skip != '1'
         run: |
@@ -268,6 +285,24 @@ jobs:
           node "$ENG/desk/status.mjs" guard
           git commit -q -m "data: Altis medium-term list $(date -u +%F) [skip ci]" || exit 0
           for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+      # The 12-month trend of shares, indexes, gold and currencies (docs/TIME_SERIES_MOMENTUM.md): information for the page and the same test repeated with each
+      # session. No order is made from it, and it runs after everything else, so it never delays or blocks a list. About a minute; percentages only, no price.
+      - name: the 12-month trend and its running test (information only, never blocks the desk)
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          python3 -I "$ENG/desk/tsmday.py" "$W/new.npz" "$W/scores.npz" "$OUTD/ref.json" market/data/all.json "$OUTD/trend.json"
+          node scripts/market/forecast.mjs
+          node tests/market/test_market_forecast.mjs
+          node tests/market/test_trend.mjs
+          git add "$OUTD/trend.json" market/data/forecast.json
+          node "$ENG/desk/status.mjs" guard
+          git commit -q -m "data: Altis 12-month trend $(date -u +%F) [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+      - name: fill the flow store when a session is missing or the step failed (market-flow.yml)
+        if: steps.data.outputs.skip != '1' && (steps.smart.outputs.fill == '1' || steps.smart.outcome == 'failure')
+        continue-on-error: true
+        run: gh workflow run market-flow.yml --ref "$GITHUB_REF_NAME"
       - name: start a model retest when the monitor asks for one (market-learn.yml)
         if: steps.data.outputs.skip != '1' && steps.monitor.outputs.start == '1'
         continue-on-error: true

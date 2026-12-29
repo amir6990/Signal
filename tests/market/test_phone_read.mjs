@@ -138,7 +138,7 @@ ok(!JSON.stringify(o).includes(SECRET) && !JSON.stringify(o).includes('push.appl
 
 // ---- 6. the fund watch from the phone's lists
 const seed = { targets: [{ id: 'ahrom', label: 'اهرم', title: 'اهرم', all: ['اهرمی', 'کاریزما'], not: [] }] };
-const fpub = { v: 1, at: '2026-12-14T10:00:00Z', holdings: { ahrom: { asOf: D0, at: '2026-12-14T10:00:00Z', baseline: true, rows: [{ cIsin: 'IR' + code(1), s: 'ن1', n: 'نماد 1', shares: 100, pct: 1.2 }] } }, events: [], reports: {}, status: { lastOk: '2026-12-14T10:00:00Z' } };
+const fpub = { v: 1, at: '2026-12-14T10:00:00Z', holdings: { ahrom: { asOf: D0, at: '2026-12-14T10:00:00Z', baseline: true, rows: [{ cIsin: code(1), s: 'ن1', n: 'نماد 1', shares: 100, pct: 1.2 }] } }, events: [], reports: {}, status: { lastOk: '2026-12-14T10:00:00Z' } };
 G = github({}); const fr = await P.funds({ fetch: both(tse(), G), token: TOKEN, now: () => NOW, gzip: gz, names: P.fundNames(fpub, all(D1)), session: D1 });
 const FB = JSON.parse(zlib.gunzipSync(Buffer.from(G.store[Object.keys(G.store).find((k) => /funds-/.test(k))], 'base64')));
 let fo = await apply(fpub, seed, FB, NOW + 6e4);
