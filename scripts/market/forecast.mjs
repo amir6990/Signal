@@ -16,6 +16,7 @@
 //   hub/data/model-monitor.json the hub's own health check of its ranking model (AUC and calibration against their usual range)
 //   hub/data/symta.json        descriptive technical levels per symbol (Fibonacci, Ichimoku, floor / ceiling, money flow); context only
 //   market/data/engine/entry-window.json  how late a buy could still be entered (scripts/market/engine/desk/entrywin.py, docs/ENTRY_WINDOW.md); copied as it is
+//   market/data/engine/smart.json    money flow and the smart-money index (scripts/market/engine/desk/smartday.py, docs/SMART_MONEY.md)
 //   market/data/engine/trend.json    the 12-month trend and its running test, information only (scripts/market/engine/desk/tsmday.py, docs/TIME_SERIES_MOMENTUM.md)
 //   market/data/engine/medium.json   the weekly medium-term buy lists and their record (scripts/market/engine/desk/medlist.py, docs/MEDIUM_TERM.md)
 //   market/data/engine/index-risk.json  probability of an index fall of x % within h sessions (engine only, fc/corrisk.mjs); only cells
@@ -57,7 +58,22 @@ const NAMES = { 'g:silver_999': 'نقرهٔ ۹۹۹' };
 const MAXAGE = 7 * 864e5; // a forecast made on data older than a week is not shown as today's
 const HUBAGE = 3 * 864e5; // a central verdict snapshot older than three days is not treated as today's
 
-export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk, win, med, trend }) {
+// smart: engine/smart.json (smartday.py). It acts only when it is of the desk's own session and its own running check (gate) is on.
+export function smartOf(smart, orders, m, hist = {}) {
+  const day = m.dataThrough, asOf = Number(String(m.asOf || '').replace(/-/g, '')), out = { asOf: null, on: false, why: null, drop: [], hist: {} };
+  Object.keys(hist || {}).slice(-14).forEach((k) => { out.hist[k] = hist[k]; });
+  if (!smart || smart.v !== 1 || !Array.isArray(smart.r)) { out.why = 'missing'; return out; }
+  const K = {}; smart.k.forEach((k, i) => { K[k] = i; }); const by = {}; smart.r.forEach((r) => { by[r[K.s]] = r; });
+  out.asOf = smart.asOf; out.gate = smart.gate || null; if (smart.asOf !== asOf) { out.why = 'other-day'; return out; }
+  // a warning for holders, not an order: the lowest fifth (test 5c)
+  out.warn = smart.r.filter((r) => r[K.lab] === 2 || r[K.lab] === 3).sort((a, b) => a[K.p] - b[K.p] || b[K.v20] - a[K.v20]).map((r) => ({ sym: r[K.s], ins: r[K.ins], p: r[K.p], lab: r[K.lab] }));
+  const B = orders.filter((o) => o.kind === 'buy'), q = (o) => { const r = by[o.sym]; return r && isF(r[K.q]) ? r[K.q] : null; };
+  B.forEach((o) => { const r = by[o.sym]; if (r && isF(r[K.p])) o.smi = { p: r[K.p], lab: r[K.lab] }; });
+  if (!out.hist[day]) { if (!(smart.gate && smart.gate.on)) { out.why = 'off'; return out; } out.hist[day] = B.filter((o) => q(o) != null && q(o) <= 0.5).map((o) => o.sym); }
+  out.on = true; out.n = B.length; out.drop = B.filter((o) => out.hist[day].includes(o.sym)).map((o) => ({ sym: o.sym, ins: o.ins || null, p: o.smi ? o.smi.p : null })); return out;
+}
+
+export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk, win, med, trend, smart, smartHist }) {
   const out = { v: 1, builtAt: new Date(now).toISOString(), src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [] };
   const ins = {}; if (all && Array.isArray(all.r)) { const k = all.k; all.r.forEach((r) => { const o = {}; k.forEach((x, i) => { o[x] = r[i]; }); ins[o.s] = { ins: o.ins, ind: o.ind, n: o.n, mk: o.mk }; }); }
   const link = (sym) => (ins[sym] ? { ins: ins[sym].ins, ind: ins[sym].ind, n: ins[sym].n } : {});
@@ -83,9 +99,13 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
     });
     out.noSig = (D.noSig || []).map((x) => Object.assign({ sym: x.sym, why: x.why }, link(x.sym)));
     out.log = (D.log || []).slice(-300);
+    // the short buys keep only the shares in the upper half of the day by smart-money index (docs/SMART_MONEY.md, test 5a). What was left out of a
+    // list is written down once with the list and never decided again, so the sell list and «listed before» speak of the list that was shown
+    const SM = smartOf(smart, out.orders, m, smartHist), left = (r) => (SM.hist[r.date] || []).includes(r.sym); out.smart = SM; if (SM.warn && Object.keys(ins).length) SM.warn = SM.warn.filter((w) => ins[w.sym]); // shares only: a fund's price follows its assets
+    out.orders = out.orders.filter((o) => o.kind !== 'buy' || !(SM.hist[m.dataThrough] || []).includes(o.sym));
     // the buy lists of the last twelve desk dates: the page works out which of their positions the rule still holds and
     // when it sells them (time exit after the rule's horizon); the cumulative log holds every list in date order
-    const buys = (D.log || []).filter((r) => r.kind === 'buy');
+    const buys = (D.log || []).filter((r) => r.kind === 'buy' && !left(r));
     const ds = [...new Set(buys.map((r) => r.date))].slice(-12);
     out.opens = buys.filter((r) => ds.includes(r.date)).map((r) => Object.assign({ date: r.date, sym: r.sym, horizon: r.horizon, exp: r.exp }, link(r.sym)));
     // a name that was also on the list before this one: the same signal came again and has a new deadline
@@ -232,7 +252,8 @@ function main() {
   const body = build({
     desk: eng('actiondesk.json', 'actiondesk.json', 'desk'), deskStatus: eng('desk-status.json', 'desk-status.json', 'deskStatus'), am: eng('ammim.json', 'ammim.json', 'ammim'),
     fc: eng('fc-latest.json', 'fc-latest.json', 'fc'), bt: eng('fc-backtest.json', 'fcledger/backtest.json', 'bt'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW,
-    central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta'), risk: eng('index-risk.json', null, 'risk'), win: rd('market/data/engine/entry-window.json'), med: rd('market/data/engine/medium.json'), trend: rd('market/data/engine/trend.json')
+    central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta'), risk: eng('index-risk.json', null, 'risk'), win: rd('market/data/engine/entry-window.json'), med: rd('market/data/engine/medium.json'), trend: rd('market/data/engine/trend.json'),
+    smart: rd('market/data/engine/smart.json'), smartHist: (((rd(path.relative(ROOT, OUT)) || {}).smart) || {}).hist
   });
   body.src.from = from;
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { /* first build */ }
