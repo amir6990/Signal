@@ -160,3 +160,51 @@ def consistent(series, p, v, yoy_prev, m_year_ago, m=None):
     """The three published rates must fit: yoy now = yoy before × this month / same month last year. None when it can't be tested."""
     if None in (yoy_prev, m_year_ago, m): return None
     return abs(((1 + yoy_prev / 100) * (1 + m / 100) / (1 + m_year_ago / 100) - 1) * 100 - v) < 1.2
+
+
+# ---- the total index of the Tehran exchange, from the closing reports ----
+MKT_FEEDS = FEEDS + [('دنیای اقتصاد', 'https://donya-e-eqtesad.com/tags/شاخص_کل_بورس'), ('تجارت‌نیوز', 'https://tejaratnews.com/tag/شاخص-کل-بورس'), ('اقتصادنیوز', 'https://www.eghtesadnews.com/tags/شاخص_کل_بورس'), ('مهر', 'https://www.mehrnews.com/rss?kw=بورس')]
+MKT = re.compile('بورس|بازار سرمایه|بازار سهام|شاخص کل')
+MKT_NOT = re.compile('پیش ?بینی|فردا|بورس کالا|بورس انرژی|هفته|هفتگی|آغاز|ابتدا|دقایق|شروع|نیمه|جهانی|آمریکا|امریکا|وال ?استریت|آسیا|اروپا|لندن|دبی|عربستان|صندوق|عرضه اولیه|مجمع')
+MILL = dict(zip('یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست'.split(), range(1, 21)))
+LEVEL = re.compile(r'(?<![\d.])(?:(\d{1,3}|%s) میلیون(?: و (\d{1,3}) هزار(?: و (\d{1,3}))?)?|(\d{1,3}(?:[,،٬]\d{3}){2}|\d{7,8}))(?:[.]\d+)? ?واحد(?!ی(?! ?(?:نشست|ایستاد|رسید|قرار گرفت|دست یافت)))(?! ?(?:کاهش|افزایش|افت|رشد|ریزش))' % '|'.join(sorted(MILL, key=len, reverse=True)))
+
+
+def index_close(title, text, pubday):
+    """(day, closing value) of the total index as one closing report states it, or None. Readings during the session, the equal-weighted index and the other market are left out."""
+    pub = jdate(pubday); T = clean(title); full = T + '\n' + clean(text); day = None; end = r'پایان (?:معاملات|دادوستد|داد و ستد|کار|بازار|بورس|جلسه)|به پایان|پایان (?:داد|رساند|رسید)|ایستاد|بسته شد|آرام گرفت'
+    for s in sentences(full)[:6]:                                            # the trading day the report names
+        m = re.search(r'(?<!\d)(\d{1,2}) (%s)(?![آ-ی])' % '|'.join(MON), s)
+        if m:
+            k = MON.index(m[2]) + 1; day = '%d-%02d-%02d' % (int(pub[:4]) - (k > int(pub[5:7])), k, int(m[1])); break
+    if not day and re.search('امروز', full[:900]): day = pub
+    if not day or not (day <= pub): return None
+    gap = (datetime.date.fromisoformat(pubday) - next((d for d in (datetime.date.fromisoformat(pubday) - datetime.timedelta(i) for i in range(5)) if jdate(d.isoformat()) == day), datetime.date(1900, 1, 1))).days
+    if gap > 4: return None
+    votes = Counter(); closed = re.search(end, ' '.join([T] + sentences(clean(text))[:4]))
+    for s in sentences(full):
+        if not re.search('شاخص|نماگر', s): continue
+        for m in LEVEL.finditer(s):
+            L = s[:m.start()]; i = max(L.rfind('شاخص کل'), L.rfind('شاخص بورس'), L.rfind('نماگر اصلی'), L.rfind('نماگر تالار'))
+            if i < 0: continue
+            near = L[i:]
+            if re.search(r'هم ?وزن|فرابورس|آیفکس|کانال|مرز|محدوده|حدود|حمایت|مقاومت|سقف|ساعت|دقایق|تاریخی|دیروز|روز قبل|روز گذشته|هفته|از (?:سطح|ارتفاع|رقم)?\s*$', near) or re.search(r'ساعت \d|دقایق|ابتدا|تا این لحظه|در جریان معاملات', s): continue
+            if not (closed or re.search(end, s)): continue
+            v = int(re.sub(r'\D', '', m[4])) if m[4] else ((MILL.get(m[1]) or int(m[1])) * 1000000 + int(m[2] or 0) * 1000 + int(m[3] or 0))
+            if 1e6 <= v < 1e8: votes[v] += 1
+    if not votes: return None
+    k = Counter()
+    for v, n in votes.items(): k[v // 1000] += n
+    top = k.most_common(2)
+    if len(top) > 1 and top[0][1] == top[1][1]: return None                    # two levels in one report: neither is taken
+    return day, max(v for v in votes if v // 1000 == top[0][0])
+
+
+def pick_close(rows):
+    """One closing value from the reports of a day: at least two outlets must agree to the thousand. rows [(outlet, url, day, value)]"""
+    g = {}
+    for o, u, d, v in sorted(rows, key=lambda r: r[2]): g.setdefault(int(v) // 1000, {}).setdefault(o, (u, d, v))
+    G = sorted(g.items(), key=lambda x: -len(x[1]))
+    if not G or len(G[0][1]) < 2 or len(G) > 1 and len(G[1][1]) == len(G[0][1]): return None
+    A = G[0][1]; full = {o: r for o, r in A.items() if r[2] % 1000}; v = Counter(r[2] for r in (full or A).values()).most_common(1)[0][0]; o = next(o for o, r in A.items() if r[2] == v)
+    return {'v': v, 'o': o, 'u': A[o][0], 'd': A[o][1], 'n': len(A), 'by': list(A)[:6], 'alt': [[r[2], oo, r[0], r[1]] for _k, B in G[1:3] for oo, r in list(B.items())[:1]]}

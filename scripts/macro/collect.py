@@ -327,6 +327,53 @@ def read_news(ctx, budget=240):
     return out, n, health
 
 
+def read_index(ctx, budget=150):
+    """The total index at the end of each month, from the closing reports of the news outlets. Only the last trading day read is kept; at the turn of the month it becomes that month's figure."""
+    import concurrent.futures as cf, email.utils, news
+    st = ctx['news']; I = st.setdefault('idx', {}); seen = I.setdefault('seen', []); t0 = time.time(); today = jdate(NOW.strftime('%Y-%m-%d')); found = {}; alive = 0
+    def listing(j):
+        o, u = j; tag = '/tag' in u
+        try: pg = get(urllib.parse.quote(u, safe=':/?=&+%'), tries=2, wait=25)
+        except Exception as e:
+            if CHECK: print('  index list', o, u[:60], type(e).__name__, str(e)[:60])
+            return o, None
+        host = '/'.join(u.split('/')[:3])
+        if tag: L = [(h if h.startswith('http') else host + h, a) for h, a in links(pg) if re.search(r'\d{4,}', h) and (h.startswith('/') or host.split('//')[1].replace('www.', '') in h)]
+        else: L = [(re.sub(r'<!\[CDATA\[|\]\]>', '', (re.search(r'(?is)<link>(.*?)</link>', x) or [0, ''])[1]).strip(), norm(re.sub(r'<!\[CDATA\[|\]\]>|<[^>]+>', '', (re.search(r'(?is)<title>(.*?)</title>', x) or [0, ''])[1]))) for x in re.findall(r'(?is)<item\b.*?</item>', pg)]
+        return o, [(h, a) for h, a in L if h.startswith('http') and news.MKT.search(a) and not news.MKT_NOT.search(a)]
+    with cf.ThreadPoolExecutor(8) as ex:
+        for o, L in ex.map(listing, news.MKT_FEEDS):
+            alive += L is not None
+            for i, (h, a) in enumerate((L or [])[:8]): found.setdefault(re.sub(r'[?#].*', '', h), (o, a, i))
+    if not alive: raise ValueError('no outlet answered')
+    todo = [(u, x) for u, x in sorted(found.items(), key=lambda z: z[1][2]) if CHECK or key_of(u) not in seen][:36]
+    def article(j):
+        u, (o, a, _i) = j
+        if time.time() - t0 > budget: return u, o, None, ''
+        try: pg = get(u, tries=1, wait=25); t, b = news.body(pg); d = news.published(pg); return u, o, (news.index_close(t or a, b, d) if d else False), d
+        except Exception: return u, o, None, ''
+    days = {d: R for d, R in I.get('days', {}).items()}
+    with cf.ThreadPoolExecutor(6) as ex:
+        for u, o, r, d in ex.map(article, todo):
+            if r is None: continue
+            seen.append(key_of(u))
+            if r:
+                if not any(x[1] == u for x in days.setdefault(r[0], [])): days[r[0]].append([o, u, d, r[1]])
+                if CHECK: print('  index', o, r, norm(found[u][1])[:60])
+    I['seen'] = seen[-400:]; out = {}; best = {}
+    for d in sorted(days):
+        r = news.pick_close([tuple(x) for x in days[d]]); m = d[:7]
+        if CHECK: print('  index day', d, r and (r['v'], r['n'], r['by']), len(days[d]))
+        if r: best[m] = (d, r)
+    for m, (d, r) in best.items():
+        end = (6 * 31 + (int(m[5:]) - 6) * 30 if int(m[5:]) > 6 else int(m[5:]) * 31) - ((int(d[5:7]) - 1) * 31 if int(m[5:]) <= 7 else 186 + (int(m[5:]) - 7) * 30)       # days in that month
+        last = max(x for x in days if x[:7] == m)
+        if m < today[:7] and end - int(d[8:]) <= 8 and last == d: out[('ir_tse', m)] = r             # the month is over and its last trading day was read by two outlets
+    keep = sorted(d for d in days if d[:7] >= today[:7])[-1:] + sorted(d for d in days if d[:7] < today[:7])[-1:]
+    I['days'] = {d: days[d][-10:] for d in keep if d[:7] >= per(today[:7], -1)}
+    L = sorted((d, r['v'], r['n']) for d, r in best.values()); return out, (L[-1] if L else None)
+
+
 def baked():
     t = open(os.path.join(ROOT, 'macro', 'data.js'), encoding='utf8').read(); return {k: dict(map(tuple, s['data'])) for k, s in json.loads(t[t.index('{'):t.rindex('}') + 1])['series'].items()}
 
@@ -376,6 +423,19 @@ def main():
             pts.setdefault(s, {})[p] = r['v']; meta.setdefault(s, {})[p] = {'t': 'news', 'o': r['o'], 'u': r['u'], 'd': r['d'], 'n': r['n'], 'by': r['by'], **({'alt': r['alt']} if r['alt'] else {})}
         src['news'] = {'n': 'خبرگزاری‌ها و رسانه‌های اقتصادی', 'ok': True, 'last': max([m['d'] for v in meta.values() for m in v.values() if m.get('d')] or ['']), 'at': at, 'out': health}
     except Exception as e: src['news'] = dict(src.get('news') or {}, n='خبرگزاری‌ها و رسانه‌های اقتصادی', ok=False, err=('%s: %s' % (type(e).__name__, e))[:140], tried=at)
+    try:                                       # the exchange's own site does not answer the cloud either: the closing reports stand in for it
+        if 'index' in FAIL: raise RuntimeError('made to fail for the test')
+        got, top = read_index(ctx); have = baked().get('ir_tse', {})
+        for (s, p), r in got.items():
+            if p in ctx['official'].get(s, set()): continue
+            q = {**have, **(pts.get(s) or {})}.get(per(p, -1))
+            if q and not .6 < r['v'] / q < 1.7: print('index step too large', p, q, r['v']); continue
+            if have.get(p) and abs(have[p] / r['v'] - 1) < 1e-4: continue
+            pts.setdefault(s, {})[p] = r['v']; meta.setdefault(s, {})[p] = {'t': 'news', 'o': r['o'], 'u': r['u'], 'd': r['d'], 'n': r['n'], 'by': r['by'], **({'alt': r['alt']} if r['alt'] else {})}
+        if CHECK: print('index newest close:', top)
+        src['index'] = {'n': 'خبرگزاری‌ها، پایان معاملات بورس', 'ok': True, 'last': top[0] if top else (src.get('index') or {}).get('last', ''), 'at': at}
+    except Exception as e: src['index'] = dict(src.get('index') or {}, n='خبرگزاری‌ها، پایان معاملات بورس', ok=False, err=('%s: %s' % (type(e).__name__, e))[:140], tried=at)
+    print('index', src['index'])
     print('news', src['news']); print('from the news:', {'%s %s' % (s, p): (pts.get(s, {}).get(p), m.get('n'), m.get('o'), len(m.get('alt') or [])) for s, v in meta.items() for p, m in v.items()})
     # keep only what adds to the page's built-in data: 30 months per monthly series, 60 days per daily one
     pts = {s: dict(sorted(v.items())[-(60 if s.endswith('_d') else 30):]) for s, v in sorted(pts.items())}; meta = {s: {p: m for p, m in sorted(v.items()) if p in pts.get(s, {}) or m['t'] == 'hold'} for s, v in sorted(meta.items()) if v}
