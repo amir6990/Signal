@@ -22,13 +22,18 @@ ok(P.filter(([, r]) => r.perf.retDeck != null).map(([s]) => s).join() === 'لب�
 const sh = C.retOf(row('شیفته', { p: 22460, jd: '1405/09/23' })); ok(near(sh.v, 2.048, 0.001) && sh.ev.length === 2 && sh.base === 15514, 'شیفته: 204.8%, not 44.8% (bonus shares 2x and a dividend)');
 const ra = C.retOf(row('رهیاب', { p: 9660, jd: '1405/09/23' })); ok(near(ra.v, 1.221, 0.001) && Math.round(ra.adj) === 4350, 'رهیاب: 122.1%; shares sold for cash do not count as bonus');
 for (const [s, r] of Object.entries(det.rows)) if (r.adj) { ok(det.src[r.adj.s] && /^1\d{3}\/\d\d\/\d\d$/.test(r.adj.to) || false, s + ' events have a source and an end date'); for (const e of r.adj.ev) if (!(e.p > 0 && e.r > 0 && e.r < e.p && e.d > base.rows.find((x) => x.sym === s).d && e.d <= r.adj.to)) ok(false, s + ' event ' + JSON.stringify(e)); }
-ok(C.retOf(row('نیرو ترانسفو', { p: 9000, jd: '1405/09/23' })) === null, 'no price history: no return, instead of an unadjusted one');
+ok(C.retOf(row('سلیمان', { p: 20000, g: 20261227, jd: '1405/10/06' })) === null, 'no price history: no return, instead of an unadjusted one');
 // a price before an event uses only the events up to its own date
 ok(near(C.retOf(row('شیفته', { p: 20500, jd: '1405/04/01' })).v, 20500 / 15514 - 1, 1e-9), 'an older price is not adjusted for a later event');
 // something newer than the last known session: the number stays at that session and is marked
-const later = C.retOf(row('شیفته', { p: 11500, d: 20261216 })); ok(later.warn && later.d === '1405/09/23' && near(later.v, 2.048, 0.001), 'a halved price right after is not shown as a loss');
-C.LV.rows['شیفته'] = { tse: { sh: 4.8e9 } }; ok(C.retOf(row('شیفته', { p: 21000, d: 20261220 })).warn, 'a new share count is noticed'); C.LV.rows = {};
-ok(!C.retOf(row('شیفته', { p: 23000, d: 20261220 })).warn, 'an ordinary later price is used');
+const S9 = det.rows['شیفته'].adj, v9 = S9.last / (15514 * S9.ev.reduce((k, e) => k * e.r / e.p, 1)) - 1;
+const later = C.retOf(row('شیفته', { p: S9.last / 2, g: 20261230, jd: '1405/10/09' })); ok(later.warn && later.d === S9.to && near(later.v, v9, 1e-9), 'a halved price right after is not shown as a loss');
+ok(C.retOf(row('شیفته', { p: S9.last, g: 20261230, jd: '1405/10/09', sh: S9.sh * 2 })).warn, 'a new share count is noticed');
+const nx = C.retOf(row('شیفته', { p: S9.last * 1.03, g: 20261230, jd: '1405/10/09' })); ok(!nx.warn && nx.d === '1405/10/09', 'an ordinary later price is used');
+// the daily computed file: its growth is the return, and its newer events are applied once
+C.LV.rows['شیفته'] = { cloud: { g: 20261230, m: 4.5, ev: [{ g: 20261230, f: 0.5 }], sh: S9.sh * 2 } };
+const cl = C.adjOf(row('شیفته')), pc9 = cl.last, r9 = C.retOf(row('شیفته', { p: pc9, g: 20261230, jd: '1405/10/09' }));
+ok(near(r9.v, 3.5, 1e-9) && r9.ev.length === S9.ev.length + 1 && !r9.warn, 'the daily file: 4.5 times is a 350% return, with its own event counted once'); C.LV.rows = {};
 // TSETMC's daily list, read on the device
 const day = (g, c, y, t) => ({ dEven: g, pClosing: c, priceYesterday: y, zTotTran: t == null ? 9 : t });
 let o = C.adjFrom([day(20261220, 5200, 5000), day(20260530, 10000, 9000), day(20260531, 10300, 10000), day(20260601, 10300, 10300, 0), day(20260602, 5150, 5150, 0), day(20260603, 5300, 5150), day(20260606, 5300, 5290)], '1405/03/09');

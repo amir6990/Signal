@@ -23,7 +23,7 @@ var IPOLIVE=(function(){
  function bases(){var a=PUBS.slice();try{if(/^https?:$/.test(location.protocol)){var i=location.pathname.indexOf('/ipo-desk/');if(i>=0)a.unshift(location.origin+location.pathname.slice(0,i+1))}}catch(e){}return a.filter(function(x,i){return a.indexOf(x)===i})}
  function pub(path){var B=bases(),i=0;function next(e){if(i>=B.length)return Promise.reject(e&&e.code==='shape'?e:er('net'));var u=B[i++]+path+'?t='+Math.floor(Date.now()/6e4);return get(u,15000).then(json).catch(next)}return next()}
  function cloud(){return pub('ipo-desk/data/ipo-live.json').then(cloudOf)}
- function cloudOf(j){if(!j||!j.rows||!j.session)throw er('shape');return {src:'cloud',g:j.session,at:Date.parse(j.at)||null,index:j.index||null,rows:j.rows}}
+ function cloudOf(j){if(!j||!j.rows||!j.session)throw er('shape');return {src:'cloud',g:j.session,at:Date.parse(j.at)||null,index:j.index||null,ix:j.ix||null,rows:j.rows}}
  function altis(){return pub('market/data/all.json').then(function(j){if(!j||!j.k||!j.r||!j.asOf||!j.asOf.date)throw er('shape');var ix={},o={};j.k.forEach(function(k,i){ix[k]=i});
   j.r.forEach(function(r){var p=r[ix.cl],m=r[ix.mcap],s=nz(r[ix.s]);if(!(p>0)||o[s])return;o[s]={g:j.asOf.date,p:p,sh:m>0?Math.round(m/p):null}});return {src:'altis',g:j.asOf.date,at:Date.parse(j.asOf.read)||null,index:null,rows:o,by:'nz'}})}
  function brs(key){key=key||keyGet();if(!key)return Promise.reject(er('nokey'));var K='key='+encodeURIComponent(key),ix;

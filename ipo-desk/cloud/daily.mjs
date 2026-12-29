@@ -37,6 +37,7 @@ export function row({ base, off, H, snap, session }) {
   if (snap && snap.n > 0 && snap.pc > 0 && !S.some((x) => x.g === session)) S.push({ g: session, c: snap.pc, y: snap.py });
   let k = base.ev.reduce((a, e) => a * e.r / e.p, 1); const path = [];
   for (const x of S) { if (x.y > 0 && Math.abs(x.y / prev.c - 1) >= 5e-4 && halted(prev.g, x.g) > 0) { ev.push({ g: x.g, f: +(x.y / prev.c).toFixed(6) }); k *= x.y / prev.c; } prev = x; path.push([x.g, +(x.c / (off * k)).toFixed(4)]); }
+  if (base.fresh) path.unshift([base.toG, +(base.last / off).toFixed(4)]);
   const o = { g: prev.g, m: +(prev.c / (off * k)).toFixed(4) }; if (ev.length) o.ev = ev; if (path.length) o.t = path;
   const sh = snap && snap.z > 0 ? snap.z : base.sh; if (sh > 0) { o.sh = sh; o.mc = +(prev.c * sh / 1e13).toFixed(3); }
   if (prev.g < session) o.halt = 1;
@@ -50,11 +51,11 @@ export async function run({ C, rows, adj, det, snapF, now = Date.now(), any = fa
   const out = {}, bad = []; let row0 = 0;
   for (const r of rows) {
     const a = adj[r.sym], s = snapF.rows[r.sym] || {}, x = by[nz(r.sym)], P = det[r.sym] && det[r.sym].perf, snap = x ? { pc: num(x.pc), py: num(x.py), n: num(x.tno), z: num(x.z) } : null;
-    const off = P && P.pOff || r.pf || (a && a.c0); if (!off) { bad.push(r.sym + ': no offering price'); continue; }
+    const F = det[r.sym] && det[r.sym].f, off = P && P.pOff || r.pf || F && F.pf && F.pf.v || (a && a.c0); if (!off) { bad.push(r.sym + ': no offering price'); continue; }
     try {
       const H = daily(await C.get('History.php', { type: 0, l18: r.sym === 'نیرو ترانسفو' ? 'نیروترانسفو' : r.sym })); row0 = 0;
       const first = H.filter((h) => g2j(h.g) >= r.d);   // a new offering without a TSETMC history yet: its own list from the offering day
-      const sh0 = s.sh || det[r.sym] && det[r.sym].adj && det[r.sym].adj.sh, base = a ? Object.assign({ sh: sh0 }, a) : first.length && g2j(first[0].g) === r.d ? { toG: first[0].g, last: first[0].c, ev: [], sh: sh0 } : null;
+      const sh0 = s.sh || det[r.sym] && det[r.sym].adj && det[r.sym].adj.sh, base = a ? Object.assign({ sh: sh0 }, a) : first.length && g2j(first[0].g) === r.d ? { toG: first[0].g, last: first[0].c, ev: [], sh: sh0, fresh: true } : null;
       if (!base) { bad.push(r.sym + ': no history from the offering day'); continue; }
       out[r.sym] = row({ base, off, H, snap, session: ix.date });
     } catch (e) { bad.push(r.sym + ': ' + C.hide(e)); row0++; if (['key', 'plan', 'quota'].includes(e.fault) || row0 >= 6) { say('stopped: ' + (e.fault || 'six failures in a row')); break; } }
@@ -72,6 +73,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!r.ok) { console.log('not published: ' + r.why); process.exit(0); }
     let old = null; try { old = JSON.parse(fs.readFileSync(outF, 'utf8')); } catch { /* first run */ }
     if (old && old.session > r.data.session) { console.log('the published file is newer'); process.exit(0); }
+    const pts = new Map((old && old.ix || []).concat(old && old.index ? [[old.session, old.index]] : [], [[r.data.session, r.data.index]])); r.data.ix = [...pts].filter((x) => x[1] > 0).sort((a, b) => a[0] - b[0]).slice(-90);
     if (old && old.session === r.data.session && JSON.stringify(old.rows) === JSON.stringify(r.data.rows)) { console.log('unchanged'); process.exit(0); }
     fs.writeFileSync(outF, JSON.stringify(r.data)); console.log('session ' + r.data.jd + ', ' + Object.keys(r.data.rows).length + ' offerings, ' + C.count() + ' requests');
   } catch (e) { console.log('not published: ' + C.hide(e)); }

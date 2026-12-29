@@ -48,7 +48,7 @@ def main(app):
                      {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}]}
     open(os.path.join(app, "manifest.webmanifest"), "w", encoding="utf-8").write(json.dumps(man, ensure_ascii=False, indent=1))
     sw = """/* offline cache for IPO Desk; data/ipo-live.* and the Signal repo's published data files are always fetched fresh when online */
-const C='ipo-desk-%s';const CORE=['./','index.html','manifest.webmanifest','data/ipo-data.js?v=%s','data/ipo-guide.js?v=%s','data/ipo-repo.js?v=%s','data/ipo-detail.js?v=%s','data/ipo-path.js?v=%s','present.html','vendor/vazirmatn-var-arabic.woff2','vendor/vazirmatn-var-latin.woff2','vendor/exceljs.min.js?v=%s','icons/icon-180.png','icons/icon-192.png'];
+const C='ipo-desk-%s';const CORE=['./','index.html','manifest.webmanifest','data/ipo-data.js?v=%s','data/ipo-guide.js?v=%s','data/ipo-repo.js?v=%s','data/ipo-detail.js?v=%s','data/ipo-path.js?v=%s','vendor/vazirmatn-var-arabic.woff2','vendor/vazirmatn-var-latin.woff2','vendor/exceljs.min.js?v=%s','icons/icon-180.png','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

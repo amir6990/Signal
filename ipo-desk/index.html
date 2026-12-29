@@ -38,7 +38,7 @@ h1{font-size:17px;margin:0 0 2px}h2{font-size:13px;margin:0 0 10px;color:var(--a
 .grid{display:grid;gap:12px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
 @media(max-width:860px){.g2,.g3{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
 .kpi{background:var(--panel);border:1px solid var(--line);padding:10px 12px}.kpi .l{color:var(--muted);font-size:11.5px}.kpi .v{font:600 19px/1.4 var(--fn)}.kpi .s{color:var(--muted);font-size:11px}
-.num,td.n,.kpi .v{font-variant-numeric:tabular-nums}.num{font-family:var(--fn);direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.num{font-family:var(--fn);direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
 th{color:var(--muted);font-weight:500;position:sticky;top:0;background:var(--panel);cursor:pointer;white-space:nowrap}
 tbody tr:hover{background:var(--sel)}td.n{font-family:var(--fn);direction:ltr;text-align:left;white-space:nowrap}
@@ -82,7 +82,7 @@ details{border-bottom:1px solid var(--line);padding:6px 0}summary{cursor:pointer
 .learn p{margin:6px 0}.learn h3{font-size:13.5px;margin:14px 0 4px}
 @media print{.top,.flt,.btn{display:none}body{background:#fff;color:#000}}
 #lt{font-size:13px}#lt th{white-space:normal;vertical-align:bottom;line-height:1.35}#lt td{vertical-align:middle;line-height:1.45}#lt tbody tr{cursor:pointer}#lt td.n{text-align:right;direction:rtl}#lt .s2{display:block;font-size:11px;color:var(--muted);font-weight:400}#lt .x{font-weight:700;font-size:14px}
-main.w{max-width:1560px}
+main.w{max-width:1560px}#bk:placeholder-shown{direction:rtl!important}.grid+.panel{margin-top:12px}.panel .grid+.panel{margin-top:0}
 </style>
 </head>
 <body>
@@ -128,12 +128,12 @@ function save(name,text,type){try{var a=document.createElement('a');a.href=URL.c
 var EXN={TSE:'بورس تهران',IFB:'فرابورس',ALL:'همه عرضه‌ها'},MN={BB:'ثبت سفارش',HYB:'ترکیبی'};
 function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
 /* IPO Desk: the readers of the day's figures, shared by the page (app.html) and the presentation (present.html); build_html.py puts this text in both.
- * Three sources that a web page can read, also one opened from disk (they answer with Access-Control-Allow-Origin: *, checked 2026-12-29):
+ * The sources, the first three readable by any web page, also one opened from disk (they answer with Access-Control-Allow-Origin: *, checked 2026-12-29):
  *   brs    BrsApi with the person's own key. The key is typed on this device, kept in this browser's storage only, and sent only to Api.BrsApi.ir;
  *          it is never put into a saved file, an export, a message on screen or the address bar
  *   cloud  ipo-desk/data/ipo-live.json, computed once after every session by .github/workflows/ipo-live.yml
  *   altis  market/data/all.json, TSETMC's closing prices as Altis last published them
- * TSETMC itself answers no web page; it is read in the IPO Desk app for Windows (app.html runMW).
+ *   tse    TSETMC's own market watch. It answers no web page; only the IPO Desk app for Windows can read it
  * Every reader answers {src, g: yyyymmdd of the session, at, index, rows: {symbol: {...}}} or fails with .code: key, plan, quota, net, shape. */
 var IPOLIVE=(function(){
  var KEY='ipo.brs.key',BRS='https://Api.BrsApi.ir/Tsetmc/',PUBS=['https://amir6990.github.io/Signal/','https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/'];
@@ -152,7 +152,7 @@ var IPOLIVE=(function(){
  function bases(){var a=PUBS.slice();try{if(/^https?:$/.test(location.protocol)){var i=location.pathname.indexOf('/ipo-desk/');if(i>=0)a.unshift(location.origin+location.pathname.slice(0,i+1))}}catch(e){}return a.filter(function(x,i){return a.indexOf(x)===i})}
  function pub(path){var B=bases(),i=0;function next(e){if(i>=B.length)return Promise.reject(e&&e.code==='shape'?e:er('net'));var u=B[i++]+path+'?t='+Math.floor(Date.now()/6e4);return get(u,15000).then(json).catch(next)}return next()}
  function cloud(){return pub('ipo-desk/data/ipo-live.json').then(cloudOf)}
- function cloudOf(j){if(!j||!j.rows||!j.session)throw er('shape');return {src:'cloud',g:j.session,at:Date.parse(j.at)||null,index:j.index||null,rows:j.rows}}
+ function cloudOf(j){if(!j||!j.rows||!j.session)throw er('shape');return {src:'cloud',g:j.session,at:Date.parse(j.at)||null,index:j.index||null,ix:j.ix||null,rows:j.rows}}
  function altis(){return pub('market/data/all.json').then(function(j){if(!j||!j.k||!j.r||!j.asOf||!j.asOf.date)throw er('shape');var ix={},o={};j.k.forEach(function(k,i){ix[k]=i});
   j.r.forEach(function(r){var p=r[ix.cl],m=r[ix.mcap],s=nz(r[ix.s]);if(!(p>0)||o[s])return;o[s]={g:j.asOf.date,p:p,sh:m>0?Math.round(m/p):null}});return {src:'altis',g:j.asOf.date,at:Date.parse(j.asOf.read)||null,index:null,rows:o,by:'nz'}})}
  function brs(key){key=key||keyGet();if(!key)return Promise.reject(er('nokey'));var K='key='+encodeURIComponent(key),ix;
@@ -160,11 +160,14 @@ var IPOLIVE=(function(){
    .then(function(){return new Promise(function(ok){setTimeout(ok,1100)})}).then(function(){return get(BRS+'AllSymbols.php?'+K+'&type=1',45000)})
    .then(function(t){var a=json(t.replace(/("(?:base_)?id"\s*:\s*)(-?\d+)/g,'$1"$2"'));if(a&&!Array.isArray(a))a=a.data;if(!Array.isArray(a)||a.length<100)throw er('shape');var o={};
     a.forEach(function(x){var s=nz(x.l18),p=n(x.pc);if(!s||o[s]||!(p>0)||!(n(x.tno)>0))return;o[s]={g:ix.g,p:p,py:n(x.py),sh:n(x.z)}});return {src:'brs',g:ix.g,at:Date.now(),open:ix.open,index:ix.v,rows:o,by:'nz'}})}
+ function tse(){var C='https://cdn.tsetmc.com/api/',d=null;return get(C+'MarketData/GetMarketOverview/1',9000).then(function(t){var m=json(t).marketOverview||{};d=n(m.marketActivityDEven)||n(m.lastDataDEven);d={g:d,ix:n(m.indexLastValue),open:m.marketState==='O'};if(!d.g)throw er('shape')})
+   .then(function(){return get(C+'ClosingPrice/GetMarketWatch?market=0&paperTypes[0]=1&paperTypes[1]=2&showTraded=false&withBestLimits=false&hEven=0&RefID=0',25000)}).then(function(t){var a=json(t).marketwatch,o={};if(!Array.isArray(a)||a.length<100)throw er('shape');
+    a.forEach(function(x){var s=nz(x.lva),p=n(x.pcl);if(!s||o[s]||!(p>0)||!(n(x.ztt)>0))return;o[s]={g:d.g,p:p,py:n(x.py),sh:n(x.ztd)}});return {src:'tse',g:d.g,at:Date.now(),open:d.open,index:d.ix,rows:o,by:'nz'}})}
  function keyGet(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
  function keySet(v){try{v=String(v||'').trim();if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);return (localStorage.getItem(KEY)||'')===v}catch(e){return false}}
  var MSG={nokey:'کلیدی وارد نشده است.',key:'BrsApi این کلید را نپذیرفت. کلید را از پنل BrsApi دوباره کپی کنید.',plan:'اشتراک BrsApi تمام شده یا این سرویس در پلن شما نیست.',quota:'سهمیه درخواست BrsApi پر شده است؛ کمی بعد دوباره امتحان کنید.',net:'به این منبع وصل نشد. اینترنت را بررسی کنید.',shape:'پاسخ آمد ولی خوانا نبود.'};
  function say(e){return MSG[e&&e.code]||MSG.net}
- return {cloud:cloud,cloudOf:cloudOf,altis:altis,brs:brs,keyGet:keyGet,keySet:keySet,say:say,nz:nz,j2g:j2g};
+ return {tse:tse,cloud:cloud,cloudOf:cloudOf,altis:altis,brs:brs,keyGet:keyGet,keySet:keySet,say:say,nz:nz,j2g:j2g};
 })();
 
 /* ============ data model ============ */
@@ -407,7 +410,7 @@ function rows(withNew){var R=D.rows.map(baseRow);if(withNew)R=R.concat((LV.cands
  var L=LIVE&&LIVE.rows&&LIVE.rows[r.sym];r.live=L||null;var P=REP&&REP.rows&&REP.rows[r.sym];r.rep=P||null;r.ind=P&&P.ind||null;var V2=LV.rows[r.sym]||{},T=V2.tse;
  r.ov=isF(r.shOff)&&isF(r.pf)?r.shOff*r.pf/HAMT:null;             // offering value همت
  r.mc0=isF(r.mcI)?r.mcI:(isF(r.tot)&&isF(r.pf)?r.tot*r.pf/HAMT:null);
- var px=priceNow(r);r.px=px;var shNow=px&&isF(px.sh)?px.sh:(r.det&&r.det.snap&&isF(r.det.snap.sh)?r.det.snap.sh:null);
+ var px=priceNow(r);r.px=px;var shNow=px&&isF(px.sh)?px.sh:(r.det&&r.det.snap&&isF(r.det.snap.sh)?r.det.snap.sh:r.det&&r.det.adj&&r.det.adj.sh||null);
  r.mc1=px&&isF(px.mc)?px.mc:px&&isF(shNow)?px.p*shNow/HAMT:(L&&isF(L.mcap)?L.mcap/HAMT:(r.det&&r.det.perf&&isF(r.det.perf.mcNow)?r.det.perf.mcNow:r.mcN));r.mc1Src=px&&(isF(px.mc)||isF(shNow))?px.src:'src';r.halted=!!(px&&px.halted);
  r.ord=0;r.chg=isF(r.mc0)&&isF(r.mc1)&&r.mc0>0?r.mc1/r.mc0-1:null;
  r.disc=isF(r.pf)&&isF(r.pv)?r.pf/r.pv-1:null;                    // discovered vs valuation/base

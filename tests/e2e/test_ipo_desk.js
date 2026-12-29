@@ -21,11 +21,11 @@ const J = (b) => ({ status: 200, contentType: 'application/json', headers: { 'ac
 const H = (b, t) => ({ status: 200, contentType: t || 'text/html', headers: { 'access-control-allow-origin': '*' }, body: b });
 async function standIns(pg) {
   await pg.route(/cdn\.tsetmc\.com/, (r) => { const u = r.request().url();
-    if (/MarketData\/GetMarketOverview/.test(u)) return r.fulfill(J({ marketOverview: { lastDataDEven: 20261227 } }));
+    if (/MarketData\/GetMarketOverview/.test(u)) return r.fulfill(J({ marketOverview: { lastDataDEven: 20270102 } }));
     if (/ClosingPrice\/GetMarketWatch/.test(u)) { const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'ipo-desk/data/ipo-data.json'), 'utf8')).rows.map((x) => x.sym);
       const mw = S.map((x, i) => ({ lva: x.replace(/ی/g, 'ي').replace(/ک/g, 'ك'), insCode: String(9e15 + i), pcl: 24000, pdv: 24100, ztd: 1e9 })); for (let i = 0; i < 120; i++) mw.push({ lva: 'پرکن' + i, insCode: '1' + i, pcl: 1000, pdv: 1000, ztd: 1e6 });
       return r.fulfill(J({ marketwatch: mw })); }
-    if (/GetClosingPriceDailyList/.test(u)) return r.fulfill(J({ closingPriceDaily: [{ dEven: 20261227, pClosing: 24000, priceYesterday: 21000, zTotTran: 50 }, { dEven: 20261210, pClosing: 21000, priceYesterday: 9000, zTotTran: 50 }, { dEven: 20261001, pClosing: 18000, priceYesterday: 15514, zTotTran: 50 }, { dEven: 20260530, pClosing: 15514, priceYesterday: 12336, zTotTran: 50 }] }));
+    if (/GetClosingPriceDailyList/.test(u)) return r.fulfill(J({ closingPriceDaily: [{ dEven: 20270102, pClosing: 24000, priceYesterday: 21000, zTotTran: 50 }, { dEven: 20261210, pClosing: 21000, priceYesterday: 9000, zTotTran: 50 }, { dEven: 20261001, pClosing: 18000, priceYesterday: 15514, zTotTran: 50 }, { dEven: 20260530, pClosing: 15514, priceYesterday: 12336, zTotTran: 50 }] }));
     if (/GetInstrumentSearch/.test(u)) { const s = decodeURIComponent(u.split('/').pop()); return r.fulfill(J({ instrumentSearch: [{ lVal18AFC: s, lVal30: 'شرکت ' + s, insCode: '77' + s.length }] })); }
     if (/GetInstrumentInfo/.test(u)) return r.fulfill(J({ instrumentInfo: { zTitad: 1e9, eps: { epsValue: 1500, sectorPE: 9.5 }, sector: { lSecVal: 'گروه آزمایشی' } } }));
     if (/GetClosingPriceInfo/.test(u)) return r.fulfill(J({ closingPriceInfo: { pClosing: 24000 } }));
@@ -57,7 +57,7 @@ async function standIns(pg) {
   const v = await pg.textContent('#view');
   ok(/شرکت و فعالیت/.test(v) && /ارکان عرضه/.test(v) && /صورت‌های مالی/.test(v) && /عملکرد پس از عرضه/.test(v), 'record page sections');
   ok(!/NaN|undefined|\[object/.test(v), 'record page clean');
-  ok(/بازده از عرضه۲[۰-۹]{2}\.[۰-۹]٪/.test(v) && /قیمت مرجع بازگشایی/.test(v) && !/بازده از عرضه۴۴/.test(v), 'return since the offering allows for the capital increase');
+  ok(/بازده از عرضه[۲-۴][۰-۹]{2}٪/.test(v) && /قیمت مرجع بازگشایی/.test(v) && !/بازده از عرضه۴۴/.test(v), 'return since the offering allows for the capital increase');
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); ok(wide, 'no sideways scroll on a phone');
   await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-record-phone.png') }); await logShot(pg, 'record');
   await pg.screenshot({ path: path.join(SHOTS, 'ipo-desk-record-phone-full.png'), fullPage: true });

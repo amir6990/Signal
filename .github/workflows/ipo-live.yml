@@ -42,11 +42,3 @@ jobs:
           git commit -q -m "data: IPO Desk figures $(node -p "JSON.parse(require('fs').readFileSync('ipo-desk/data/ipo-live.json')).jd") [skip ci]"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BR" && git push -q origin HEAD:"$BR" && exit 0 || sleep 7; done
           echo "::warning::not pushed this round"
-      - name: probe, temporary (does BrsApi let a page opened from disk or from github.io read it?)
-        if: github.event_name == 'pull_request'
-        run: |
-          for o in null https://amir6990.github.io; do echo "== origin $o"
-            curl -s -o /dev/null -D - -H "Origin: $o" -H 'User-Agent: Mozilla/5.0' "https://Api.BrsApi.ir/Tsetmc/Index.php?type=1" | grep -i -E '^HTTP|access-control|content-type' ; done
-          curl -s -o /dev/null -D - -X OPTIONS -H "Origin: null" -H 'Access-Control-Request-Method: GET' -H 'User-Agent: Mozilla/5.0' "https://Api.BrsApi.ir/Tsetmc/AllSymbols.php?type=1" | grep -i -E '^HTTP|access-control'
-          code=$(curl -s -o /tmp/x -D /tmp/h -w '%{http_code}' -H "Origin: null" -H 'User-Agent: Mozilla/5.0' --get --data-urlencode "key=$BRSAPI_KEY" --data "type=1" "https://Api.BrsApi.ir/Tsetmc/Index.php"); echo "with key: $code"; grep -i -E 'access-control|content-type' /tmp/h || true
-          for h in amir6990.github.io/Signal/market/data/all.json; do curl -s -o /dev/null -D - -H "Origin: null" "https://$h" | grep -i -E '^HTTP|access-control|last-modified'; done

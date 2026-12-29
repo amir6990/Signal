@@ -111,7 +111,7 @@ with open(os.path.join(OUT, 'ipo-detail.js'), 'w', encoding='utf-8') as fh:
 base = {r['sym']: r for r in json.load(open(os.path.join(OUT, 'ipo-data.json'), encoding='utf-8'))['rows']}
 PATH = json.load(open(os.path.join(HERE, 'path.json'), encoding='utf-8'))
 for sym, s in PATH['p'].items():
-    c0 = ADJ[sym]['c0']; b = (rows[sym].get('perf') or {}).get('pOff') or base[sym].get('pf') or c0
+    c0 = ADJ[sym]['c0']; b = (rows[sym].get('perf') or {}).get('pOff') or base[sym].get('pf') or (rows[sym]['f'].get('pf') or {}).get('v') or c0
     PATH['p'][sym] = [[g, round(m * c0 / b, 4)] for g, m in s]
 with open(os.path.join(OUT, 'ipo-path.js'), 'w', encoding='utf-8') as fh:
     fh.write('/* built by source/detail_build.py: closes since each offering ÷ offering price on the same shares (TSETMC), and the total index */\nwindow.IPO_PATH=' + json.dumps(PATH, ensure_ascii=False, separators=(',', ':')) + ';\n')
