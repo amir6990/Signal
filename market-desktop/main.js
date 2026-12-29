@@ -290,12 +290,11 @@ function setupFunds() {
     file: path.join(app.getPath('userData'), 'fundwatch-state.json'),
     version: 'Altis ' + app.getVersion(), source: 'altis', catchUp: 20,
     publish: (p, text, msg) => (relay && relay.hasToken() ? relay.putFile(p, text, msg) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ نتیجه فقط در اعلان‌های همین رایانه دیده می‌شود'))),
-    defer: async () => {
+    // the cloud run (BrsApi, fund-watch.yml, four times a trading day) publishes the same file: while it is newer than this copy's
+    // last read, the app takes it over first, then goes on reading every 30 minutes and publishes what it finds after it
+    remote: async () => {
       const r = await net.fetch(FW_RAW + '?t=' + Date.now(), { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(20000) });
-      if (!r.ok) return null;
-      const j = await r.json(), at = Date.parse((j.status && j.status.pubAt) || j.at || '');
-      // the cloud run (BrsApi, fund-watch.yml) publishes four times a trading day; Altis steps aside while its file is less than 26 hours old
-      return j.src === 'server' && j.by !== 'seed' && at && Date.now() - at < 26 * 36e5 ? 'پیگیری ابری (BrsApi) همین فایل را به‌روز نگه می‌دارد' : null;
+      return r.ok ? r.json() : null;
     },
     onEvents: fundsNotify
   });
@@ -333,7 +332,7 @@ function fundsText(S) {
   if (wt) L.push('آخرین بررسی شرکت‌های زیر نظر: ' + wt.at + ' · ' + wt.ok + ' از ' + wt.asked + (wt.err ? ' · خطا: ' + wt.err : ' · ' + (wt.events || 0) + ' تغییر'));
   if (q) L.push('آخرین بررسی فهرست تغییرات بازار: ' + q.at + (q.err ? ' · خطا: ' + q.err : ' · ' + q.events + ' تغییر'));
   if (st.pubAt) L.push('آخرین انتشار برای صفحه و ربات: ' + st.pubAt);
-  if (st.deferred) L.push('انتشار با سرور داخل ایران است: ' + st.deferred.why);
+  if (st.adopted) L.push('آخرین دادهٔ گرفته‌شده از پیگیری ابری (BrsApi): ' + st.adopted.lastOk + (st.adopted.events ? ' · ' + st.adopted.events + ' تغییر تازه' : ''));
   if (st.pubErr) L.push('خطای انتشار: ' + st.pubErr + (/401|403|نپذیرفت|اجازه نداد/.test(st.pubErr) ? ' (از منو «فرستادن دادهٔ بازار به Altis» ← «ثبت توکن GitHub…»)' : ''));
   L.push('', 'وقتی Altis باز است هر ۳۰ دقیقه بررسی می‌کند. فهرست سهامداران TSETMC فقط دارندگان حدود یک درصد و بیشتر را نشان می‌دهد و مدتی بعد از معامله به‌روز می‌شود.');
   return L.join('\n');
