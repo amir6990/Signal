@@ -1,0 +1,27 @@
+# One-off: the shareholder lists of the IPO companies, for the owner's own file. The answer goes only to a DRAFT release (ipo-private);
+# BrsApi's rules forbid passing its service on and this repository is public. The log holds counts only. The branch is removed afterwards.
+name: ipo-holders-once
+on:
+  push:
+    branches: ['claude/ipo-holders-once']
+    paths: ['.github/workflows/ipo-holders-once.yml', 'scripts/ipo-holders-once.mjs']
+permissions:
+  contents: write
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STORE: ipo-private
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: read and store
+        env:
+          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+        run: |
+          [ -n "$BRSAPI_KEY" ] || { echo "no key"; exit 1; }
+          node scripts/ipo-holders-once.mjs "$RUNNER_TEMP/ipo-holders.json.gz"
+          bash scripts/market/store.sh put "$RUNNER_TEMP/ipo-holders.json.gz"
