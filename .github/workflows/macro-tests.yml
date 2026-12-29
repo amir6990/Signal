@@ -16,3 +16,5 @@ jobs:
         with: { node-version: '22' }
       - run: node tests/macro/test_engine.mjs
       - run: python3 tests/macro/test_collect.py
+      - run: python3 tests/macro/test_news.py
+      - run: node tests/macro/check_data.mjs

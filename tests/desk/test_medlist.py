@@ -25,4 +25,11 @@ ok(L.stopped(mk(-.011, 12)) is None and L.stopped(mk(-.011, 13))['n'] == 13 and 
 T2 = 40; tr3 = np.ones((T2, N), bool); TR = np.ones((T2, N)); TR[22:, :30] = 1.1; F0 = np.zeros((T2, N), bool); S = dict(liq=np.ones((T2, N), bool), UQ=F0, DQ=F0); ds = np.arange(20260101, 20260101 + T2)
 P = [dict(d=int(ds[5]), items=[dict(c=c) for c in codes[:30]]), dict(d=int(ds[30]), items=[dict(c=c) for c in codes[:30]])]; L.close_out(M, P, ds, codes, tr3, TR, S)
 ok(P[0]['end'][0] == [1, round(.1 - M.COST, 4), .1] and 'end' not in P[1], 'the outcome of an ended list is net of the cost and beside the other shares; an open list has none')
+FI = L.lib('fixedinc'); meta = np.array([['s', 'active', FI.BOARD + ' فرابورس'] if j < 4 else ['s', 'active', ''] for j in range(N)]); ret = rng.normal(0, .02, (80, N)); ret[:, 0] = rng.normal(.0013, .0004, 80); ret[:, 5] = .0013; ret[:77, 1] = np.nan; ret[:, 1] *= .01
+cd = codes.astype("U20"); cd[9] = next(iter(FI.FUNDS)); cd[10] = next(iter(FI.DEBT)); mk_ = FI.mask(cd, meta, ret)
+ok(list(np.where(mk_)[0]) == [0, 9, 10], 'fixed income: the named funds and bonds, and an unnamed one on the board of new instruments whose days hardly move; not a calm share elsewhere, nor one with three trades')
+ok(len(FI.FUNDS) == 17 and len(FI.DEBT) == 19 and not set(FI.FUNDS) & set(FI.DEBT) and not {'خوشه', 'امین شهر', 'مدیر', 'موج', 'تسه1404'} & set({**FI.FUNDS, **FI.DEBT}.values()), 'equity, sector, real-estate and leveraged funds stay')
+import tempfile; q = os.path.join(tempfile.mkdtemp(), 's.npz'); np.savez(q, liq=np.ones((80, N), bool), UQ=np.zeros(3)); p2, fx = L.shares_only(q, cd, meta, ret); ok(not np.load(p2)['liq'][:, [0, 9, 10]].any() and np.load(p2)['liq'].sum() == 80 * (N - 3) and np.load(q)['liq'].all(), 'they leave the liquid list the model is trained, ranked and compared on; the scores file itself is untouched')
+P = [dict(d=1, items=[dict(c=cd[9], s='a'), dict(c=cd[11], s='b')]), dict(d=0, end=[1], items=[dict(c=cd[9], s='a')])]; L.strike(P, cd, fx, 20261229); L.strike(P, cd, fx, 20261230)
+ok(P[0] == dict(d=1, items=[dict(c=cd[11], s='b')], cut=dict(d=20261229, s=['a'])) and len(P[1]['items']) == 1 and 'cut' not in P[1], 'struck off an open list once, with the date; an ended list keeps its names')
 print(n, 'checks passed')

@@ -44,6 +44,40 @@
     }
     return { id: id, last: last, level0: x.level0, rows: rows, sd: sd };
   }
+  /* the inflation and money rates that follow from a newer index or stock. S[id].base = the built-in points, S[id].data = points in use */
+  function atp(a, p) { for (var i = a.length - 1; i >= 0; i--) if (a[i][0] === p) return a[i][1]; return null; }
+  function derive(S) {
+    function push(id, p, v) { var s = S[id], a = (s.data || s.base).filter(function (d) { return d[0] !== p; }); a.push([p, v]); a.sort(function (x, y) { return x[0] < y[0] ? -1 : 1; }); s.data = a; (s.calc = s.calc || {})[p] = 1; }
+    function lastOf(id) { var b = S[id].base || S[id].data; return b[b.length - 1][0]; }
+    var ix = {}, l = lastOf('ir_cpi_m'); S.ir_cpi_idx.data.forEach(function (d) { ix[d[0]] = d[1]; });
+    S.ir_cpi_idx.data.forEach(function (d) { var p = d[0]; if (p <= l) return; var a = ix[per(p, -1)], y = ix[per(p, -12)], s0 = 0, s1 = 0, ok = 1; for (var i = 0; i < 12; i++) { var u = ix[per(p, -i)], v = ix[per(p, -12 - i)]; if (u == null || v == null) ok = 0; s0 += u; s1 += v; }
+      if (a) push('ir_cpi_m', p, (d[1] / a - 1) * 100); if (y) push('ir_cpi_yoy', p, (d[1] / y - 1) * 100); if (ok) push('ir_cpi_avg', p, (s0 / s1 - 1) * 100); });
+    // money growth from the central bank's own stocks always replaces the figure quoted in the news
+    [['ir_m2', 'ir_m2_yoy'], ['ir_mb', 'ir_mb_yoy']].forEach(function (q) { var B = S[q[0]].base || S[q[0]].data, L = B[B.length - 1][0]; S[q[0]].data.forEach(function (d) { var y = atp(S[q[0]].data, per(d[0], -12)); if (d[0] > L && y) push(q[1], d[0], (d[1] / y - 1) * 100); }); });
+    var Lm = lastOf('ir_mult'); S.ir_m2.data.forEach(function (d) { var x = atp(S.ir_mb.data, d[0]); if (d[0] > Lm && x) push('ir_mult', d[0], d[1] / x); });
+  }
+  /* a forecast in the unit people read: CPI as point-to-point inflation, the rest as levels */
+  function view(id, S, m, now) {
+    var f = forecast(id, S, m, now), cpi = id === 'ir_cpi', ix = S.ir_cpi_idx.data, tr = cpi ? function (v, p2) { return (v / atp(ix, per(p2, -12)) - 1) * 100; } : function (v) { return v; }, yy = S.ir_cpi_yoy.data;
+    return { id: id, last: f.last, now: cpi ? yy[yy.length - 1][1] : f.level0, rows: f.rows.map(function (r) { var q = r.q.map(function (v) { return tr(v, r.p); }); return { h: r.h, p: r.p, c: tr(r.c, r.p), q: q, lo: q[1], a: q[2], md: q[3], z: q[4], hi: q[5] }; }) };
+  }
+  /* put the cloud file's points over the built-in ones (used by the cloud run itself; the page keeps its own store on the device) */
+  function lay(S, L) {
+    Object.keys(S).forEach(function (k) { S[k].base = S[k].data; });
+    Object.keys((L && L.pts) || {}).forEach(function (k) { if (!S[k] || !S[k].base.length) return; var m = {}, l = /^ir_(usd|gold18|coin)$/.test(k) ? S[k].base[S[k].base.length - 1][0] : ''; S[k].base.forEach(function (d) { m[d[0]] = d[1]; }); Object.keys(L.pts[k]).forEach(function (p) { if (p > l) m[p] = L.pts[k][p]; }); S[k].data = Object.keys(m).sort().map(function (p) { return [p, m[p]]; }); });
+    derive(S); return S;
+  }
+  /* how long after the end of a period each family of series is normally out, in days: older than that counts as late */
+  var LAG = [[/^ir_cpi/, 25], [/^ir_sci_(yoy|m|avg)$/, 25], [/^ir_pmi/, 32], [/^ir_m2_yoy$/, 40], [/^ir_(m2|mb|m1|mult)/, 110], [/^ir_(ib|repo|ceil)$/, 25], [/^ir_(usd|gold18|coin)$/, 10], [/^ir_(usd|gold18)_d$/, 6], [/^ir_unemp$/, 100], [/^ir_sci_gdp/, 100], [/^ir_g_.*_q$/, 200], [/^ir_(g_|ca|xoil|xnon|imp|tb|usd_cbi|usd_off)/, 220], [/^ir_b_/, 600], [/^ir_tse$/, 6], [/^wb_/, 400], [/^w_/, 40], [/^oe_G20|^oe_OECD/, 80], [/^oe_|^ecb_hicp/, 55], [/^ecb_eurusd$/, 12], [/^ust|^effr/, 8]];
+  function endOf(p, freq) {            // last day of a period, as ms
+    var j = freq ? freq[0] === 'j' : +p.slice(0, 4) < 1700, m = /^(\d{4})(?:-(Q?)(\d+))?(?:-(\d\d))?/.exec(p), y = +m[1], mo = m[3] ? (m[2] ? m[3] * 3 : +m[3]) : 12;
+    if (!j) return m[4] ? Date.UTC(y, mo - 1, +m[4]) : Date.UTC(y, mo, 0);
+    var c = jcal(y), s = Date.UTC(c.gy, 2, c.mar), off = function (mm) { return mm <= 6 ? mm * 31 : 186 + (mm - 6) * 30; }; if (m[4]) return s + (off(mo - 1) + +m[4] - 1) * 864e5; if (mo === 12) { var n = jcal(y + 1); return Date.UTC(n.gy, 2, n.mar) - 864e5; } return s + (off(mo) - 1) * 864e5;
+  }
+  function late(id, S, nowMs) {        // days past the usual release of the next period; 0 or less = not late
+    var a = S[id].data, l = a.length && a[a.length - 1][0], g = LAG.filter(function (x) { return x[0].test(id); })[0]; if (!l || !g) return 0;
+    var step = /-Q/.test(l) ? 92 : /^\d{4}$/.test(l) ? 366 : /-\d\d-\d\d$/.test(l) ? 7 : 31; return Math.floor((nowMs - endOf(l, S[id].freq)) / 864e5) - step - g[1];
+  }
   /* inflation given a path of the dollar (coefficients estimated in Python) */
   function condPath(b, g, x, fut) {
     var G = g.slice(), X = x.concat(fut), o = [], m = function (a, i, j) { return mean(a.slice(i, j)); };
@@ -77,6 +111,6 @@
   /* dates */
   function jcal(jy) { var B = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178], d = function (a, b) { return ~~(a / b); }, gy = jy + 621, lj = -14, jp = B[0], jm, j, n, i; for (i = 1; i < B.length; i++) { jm = B[i]; j = jm - jp; if (jy < jm) break; lj += d(j, 33) * 8 + d(j % 33, 4); jp = jm; } n = jy - jp; lj += d(n, 33) * 8 + d(n % 33 + 3, 4); if (j % 33 === 4 && j - n === 4) lj++; return { gy: gy, mar: 20 + lj - (d(gy, 4) - d((d(gy, 100) + 1) * 3, 4) - 150) }; }
   function g2j(y, m, dd) { var t = Date.UTC(y, m - 1, dd) / 864e5, jy = y - 621, c = jcal(jy), s = Date.UTC(c.gy, 2, c.mar) / 864e5; if (t < s) { jy--; c = jcal(jy); s = Date.UTC(c.gy, 2, c.mar) / 864e5; } var k = t - s; return k < 186 ? [jy, Math.floor(k / 31) + 1, k % 31 + 1] : [jy, Math.floor((k - 186) / 30) + 7, (k - 186) % 30 + 1]; }
-  var E = { H: H, mean: mean, sdp: sdp, quant: quant, per: per, gapM: gapM, ols: ols, input: input, forecast: forecast, iran: iran, needed: needed, fisher: fisher, regime: regime, score: score, g2j: g2j, condPath: condPath };
+  var E = { H: H, mean: mean, sdp: sdp, quant: quant, per: per, gapM: gapM, ols: ols, input: input, forecast: forecast, iran: iran, needed: needed, fisher: fisher, regime: regime, score: score, g2j: g2j, condPath: condPath, derive: derive, view: view, lay: lay, endOf: endOf, late: late, FC: ['ir_cpi', 'ir_usd', 'ir_gold18', 'ir_coin', 'w_brent', 'w_gold', 'w_copper', 'ust10', 'effr', 'oe_USA', 'ecb_hicp', 'oe_G20', 'oe_IND', 'ecb_eurusd'] };
   if (typeof module === 'object' && module.exports) module.exports = E; else root.ME = E;
 })(typeof window !== 'undefined' ? window : this);
