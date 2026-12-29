@@ -28,14 +28,16 @@ crit_js = []
 for c in CRIT:
     conds = [f'B(v.{n})' for n in c["need"]] + ([js(c["miss"])] if c["miss"] else [])
     miss = "||".join(conds) if conds else "false"
-    crit_js.append("{id:%s,mk:%s,name:%s,req:%s,gap:%s,ref:%s,act:%s,fmt:%s,val:%s,miss:v=>(%s),ok:v=>(%s),jdg:v=>(%s),dist:%s}" % (
+    crit_js.append("{id:%s,mk:%s,name:%s,req:%s,cls:%s,alt:%s,altc:%s,note:%s,jnote:%s,basis:%s,ref:%s,act:%s,fmt:%s,val:%s,miss:v=>(%s),ok:v=>(%s),jdg:v=>(%s),dist:%s}" % (
         json.dumps(c["id"]), json.dumps(c["mk"]), json.dumps(c["name"], ensure_ascii=False), json.dumps(c["req"], ensure_ascii=False),
-        json.dumps(c["gap"], ensure_ascii=False), json.dumps(c["ref"], ensure_ascii=False), json.dumps(c["act"]), json.dumps(c["fmt"]),
+        json.dumps(c["cls"]), "null" if not c["alt"] else "v=>(%s)" % js(c["alt"][0]), json.dumps(c["alt"][1] if c["alt"] else None),
+        json.dumps(c["note"], ensure_ascii=False), json.dumps(c["jnote"], ensure_ascii=False), json.dumps(c["basis"]), json.dumps(c["ref"], ensure_ascii=False), json.dumps(c["act"]), json.dumps(c["fmt"]),
         "null" if c["val"] == "—" else "v=>(%s)" % js(c["val"]), miss, js(c["ok"]), js(c["jdg"]),
         "null" if not c["dist"] else "v=>(%s)" % js(c["dist"])))
 DATA = dict(info=info, fs=fs, fsq=fsq, periods=PERIODS, mkt=MKT, act=[dict(id=a, ph=PH[p], t=t, d=d, o=o, pre=pre, ref=r) for a, p, t, d, o, pre, r in ACT],
             always=sorted(ALWAYS), gov=[dict(id=g, t=t, ref=r, act=a, s=s) for g, t, r, a, s in GOV], docs=[dict(t=t, s=s) for t, s in DOCS], docst=DOCST,
-            src=SRC, GF=GF, GO=GO, GS=GS, CGD=CGD, TSE=TSE)
+            src=SRC, st=STATUS, cls=CLS, dline=DLINE, dls=[DL_A, DL_L, DL_O], dlreq=DL_REQ, dlg=DL_G, v=[V_BAR, V_NA, V_PRE, V_COND, V_OK],
+            basis=BASIS, prealways=sorted(PRE_ALWAYS), gst=GUIDE_ST, gv=GUIDE_V, gnote=GUIDE_NOTE, ver=VERSION, CGD=CGD, TSE=TSE)
 html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "template.html"), encoding="utf-8").read()
 html = html.replace("/*DATA*/", "const D=" + json.dumps(DATA, ensure_ascii=False) + ";\nconst DER=[\n" + der_js + "];\nconst CRIT=[\n" + ",\n".join(crit_js) + "];")
 open(sys.argv[1], "w", encoding="utf-8").write(html)
