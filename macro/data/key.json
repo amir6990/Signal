@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-29T16:17Z",
+ "updated": "2026-12-29T19:05Z",
  "about": "Latest value of each key series. source_type: official, market or secondary (quoted by news outlets because the official site gave nothing). Periods of ir_ series are Iranian months (YYYY-MM) or quarters (YYYY-Qn).",
  "items": [
   {
@@ -18,7 +18,7 @@
    "url": "https://www.cbi.ir/page/37334.aspx",
    "published": null,
    "first_seen": null,
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -37,7 +37,7 @@
    "url": "https://www.cbi.ir/page/37334.aspx",
    "published": null,
    "first_seen": null,
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -56,7 +56,7 @@
    "url": "https://www.cbi.ir/page/37334.aspx",
    "published": null,
    "first_seen": null,
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -75,7 +75,7 @@
    "url": "https://www.cbi.ir/page/37334.aspx",
    "published": null,
    "first_seen": null,
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -97,11 +97,21 @@
    "outlets": [
     "اقتصادآنلاین",
     "اقتصادنیوز",
+    "اکوایران",
     "تابناک",
+    "تجارت‌نیوز",
     "دنیای اقتصاد",
     "عصر ایران"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "disagreement": [
+    {
+     "value": 251.9,
+     "outlet": "اکوایران",
+     "url": "https://ecoiran.com/بخش-%D8%A7%D8%AE%D8%A8%D8%A7%D8%B1-2/161710-%DA%AF%D8%B1%D8%A7%D9%86-%D8%AA%D8%B1%DB%8C%D9%86-%D8%AE%D9%88%D8%B1%D8%A7%DA%A9%DB%8C-%D8%A8%D8%A7-%D8%AA%D9%88%D8%B1%D9%85-251%D8%AF%D8%B1%D8%B5%D8%AF-%DA%86%DB%8C%D8%B3%D8%AA",
+     "published": "2026-12-29"
+    }
+   ],
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -123,11 +133,20 @@
    "outlets": [
     "اقتصادنیوز",
     "تابناک",
+    "تجارت‌نیوز",
     "دنیای اقتصاد",
     "عصر ایران",
     "مهر"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "disagreement": [
+    {
+     "value": 8.4,
+     "outlet": "اقتصادنیوز",
+     "url": "https://www.eghtesadnews.com/بخش-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF%DB%8C-67/824701-%D8%A7%D8%B1%D9%82%D8%A7%D9%85-%D8%AA%D9%88%D8%B1%D9%85-%D8%A2%D8%B0%D8%B1-%D9%85%D8%A7%D9%87-%D8%AF%D8%AE%D8%A7%D9%86%DB%8C%D8%A7%D8%AA-165-%D8%AF%D8%B1%D8%B5%D8%AF-%D8%AD%D9%85%D9%84-%D9%88%D9%86%D9%82%D9%84-147-%D8%AF%D8%B1%D8%B5%D8%AF-%D9%87%D8%AA%D9%84-%D9%88-%D8%B1%D8%B3%D8%AA%D9%88%D8%B1%D8%A7%D9%86-115-%D8%AF%D8%B1%D8%B5%D8%AF",
+     "published": "2026-12-29"
+    }
+   ],
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -148,12 +167,15 @@
    "first_seen": "2026-12-29T13:30Z",
    "outlets": [
     "اقتصادآنلاین",
+    "اقتصادنیوز",
+    "اکوایران",
     "تابناک",
+    "تجارت‌نیوز",
     "دنیای اقتصاد",
     "عصر ایران",
     "مهر"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -172,7 +194,7 @@
    "url": "https://iccima.ir/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -191,7 +213,7 @@
    "url": "https://iccima.ir/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -210,7 +232,7 @@
    "url": "https://iccima.ir/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -229,7 +251,7 @@
    "url": "https://iccima.ir/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -248,7 +270,7 @@
    "url": "https://iccima.ir/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -267,7 +289,7 @@
    "url": "https://iccima.ir/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -292,7 +314,7 @@
     "TGJU",
     "آخرین خبر"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -311,7 +333,7 @@
    "url": "https://www.cbi.ir/simplelist/36726.aspx",
    "published": null,
    "first_seen": null,
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -330,7 +352,7 @@
    "url": "https://www.cbi.ir/simplelist/36726.aspx",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -349,7 +371,7 @@
    "url": "https://www.cbi.ir/simplelist/36726.aspx",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -368,7 +390,7 @@
    "url": "https://www.cbi.ir/PolicyRates/policyrates_fa.aspx",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -394,7 +416,7 @@
     "نورنیوز",
     "دنیای اقتصاد"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -418,7 +440,7 @@
     "دنیای اقتصاد",
     "صراف"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -442,7 +464,7 @@
     "دنیای اقتصاد",
     "صراف"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -461,7 +483,7 @@
    "url": "https://www.cbi.ir/category/EconomicTrends_fa.aspx",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -480,7 +502,7 @@
    "url": "https://www.tgju.org/profile/price_dollar_rl",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -499,7 +521,7 @@
    "url": "https://www.tgju.org/profile/geram18",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -518,7 +540,7 @@
    "url": "https://www.tgju.org/profile/sekee",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -542,7 +564,7 @@
     "خبرآنلاین",
     "بازار"
    ],
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -561,7 +583,7 @@
    "url": "https://www.worldbank.org/en/research/commodity-markets",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -580,7 +602,7 @@
    "url": "https://www.worldbank.org/en/research/commodity-markets",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -599,7 +621,7 @@
    "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -618,7 +640,7 @@
    "url": "https://www.newyorkfed.org/markets/reference-rates/effr",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -637,7 +659,7 @@
    "url": "https://data-explorer.oecd.org/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -656,7 +678,7 @@
    "url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2026-12-29T16:17Z",
+   "last_successful_check": "2026-12-29T19:05Z",
    "last_check_ok": true,
    "overdue_days": 0
   }
