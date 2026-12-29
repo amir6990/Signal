@@ -35,7 +35,8 @@
  *   market value  of a share: shares outstanding × closing price; of the market: TSETMC's own figure.
  *   money         individual money values exist only per instrument after the session settles (GetClientTypeHistory).
  *                 While a session runs TSETMC publishes individual volumes and counts only, so the money section shows the
- *                 latest session whose values are settled for at least 90% of the shares that traded, and says which.
+ *                 latest session whose values are settled for at least 90% of the shares that traded, and says which. The snapshot that
+ *                 carries them stopped on 2026-12-15; since then the engine's own read of each session stands in (money.mjs).
  *
  *   node scripts/market/build.mjs [--hist hist.json.gz] [--data hub/data] [--live /tmp/marketlive.json] [--flows archive/flows] [--out market/data/dash.json]
  * ===================================================================== */
@@ -45,6 +46,8 @@ import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 // the counts, sums, sectors and ranked lists: market/livecore.js, the one copy the page uses too when it reads TSETMC itself
 const LC = createRequire(import.meta.url)('../../market/livecore.js');
+// individual money of the newest session the engine read (engine/money.json), when the snapshot has none as new
+import { overlay as moneyOver } from './money.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
@@ -367,6 +370,8 @@ if (process.argv[1] && process.argv[1].endsWith('build.mjs')) {
   let ref = null; try { ref = JSON.parse(fs.readFileSync(path.join(path.dirname(OUT), 'engine/ref.json'), 'utf8')); } catch { /* the index keeps the snapshot's dates */ }
   try { out = build(live, hist, ref); } catch (e) { console.error('market platform file not built: ' + (e.message || e) + ' (the previous file is kept)'); process.exit(0); }
   const allOut = out.all; delete out.all;
+  let money = null; try { money = JSON.parse(fs.readFileSync(path.join(path.dirname(OUT), 'engine/money.json'), 'utf8')); } catch { /* the snapshot's settled session stays */ }
+  if (money) moneyOver(out, allOut, money);
   const s = JSON.stringify(out);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, s);

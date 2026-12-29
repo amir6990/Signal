@@ -3,10 +3,11 @@ Once a week, at the close of the week's first session, the fifth of the liquid s
 close of any of the next 7 sessions (not in a buy queue); all of them are sold at the close of the 21st session after the list. A published list never changes,
 except that fixed-income funds and bonds (fixedinc.py) are struck off; they are left out of training, ranking and comparison too (Amir, 2026-12-29).
 The individual / institutional flows it needs are kept in a store of their own (release market-state, medium-flows.npz), built once from the two
-history releases and extended with every client-type read that reaches the cloud; a session nobody read stays empty (tested: 8 missing sessions leave the advantage
-at 1.6 to 1.0 points instead of 1.9 to 1.1).
+history releases and extended with every client-type read that reaches the cloud. A session without a read is taken from the smart-money store (smart-flows.npz),
+whose own gaps market-flow.yml refills from BrsApi the same evening; one that neither store has is named in the job's warning and in medium.json (gap), and the page
+says so (tested: 8 missing sessions leave the advantage at 1.6 to 1.0 points instead of 1.9 to 1.1).
 Stop: when the published lists that have ended trail the other liquid shares by STOP1 on average over the last 13, or by STOP2 over the last 26, no new list is made.
-Usage: python3 -I medlist.py panel.npz scores.npz medium.json --flows medium-flows.npz --hist dir --relay f1,f2 --archive archive/flows"""
+Usage: python3 -I medlist.py panel.npz scores.npz medium.json --flows medium-flows.npz --hist dir --relay f1,f2 --archive archive/flows --smart smart-flows.npz"""
 import sys, os, glob, gzip, json, tempfile, datetime as dt, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS = ('buy_I_Value', 'buy_N_Value', 'sell_I_Value', 'sell_N_Value', 'buy_CountI', 'sell_CountI'); ALIAS = {'buy_CountI': 'buy_I_Count', 'sell_CountI': 'sell_I_Count'}
@@ -88,6 +89,25 @@ def fill(A, dates, codes, close, val, R, back=40):
     return n
 
 
+def gaps(A, tr, dates, back=60):
+    """Sessions of the last `back` with flows for less than half of the names that traded."""
+    return [i for i in range(max(0, len(dates) - back), len(dates)) if tr[i].sum() >= 100 and np.isfinite(A['buy_I_Value'][i][tr[i]]).mean() < 0.5]
+
+
+def borrow(A, tr, dates, codes, store):
+    """Sessions this store lacks, copied from the smart-money store where that one has them. Stored figures are kept. Returns {session: names added}."""
+    g = gaps(A, tr, dates, len(dates) if len(dates) < 300 else 300); n = {}
+    if not g: return n
+    di = {int(x): i for i, x in enumerate(store['dates'])}; g = [i for i in g if int(dates[i]) in di]
+    if not g: return n
+    B = align({k: store[k] for k in KEYS} | {'dates': store['dates'], 'codes': store['codes']}, dates, codes)
+    for i in g:
+        if np.isfinite(B['buy_I_Value'][i][tr[i]]).mean() < 0.5: continue
+        for k in KEYS: A[k][i] = np.where(np.isfinite(A[k][i]), A[k][i], B[k][i])
+        n[int(dates[i])] = int(np.isfinite(A['buy_I_Value'][i]).sum())
+    return n
+
+
 # ---------------- lists ----------------
 def shares_only(scores, codes, meta, ret):
     """The scores with the fixed-income names taken off the liquid list (a file of its own, because the features read it too), and which names those are."""
@@ -148,6 +168,10 @@ def main():
     A = align(store, dates, codes) if store is not None else from_history(opt['hist'], dates, codes)
     if np.isfinite(A['buy_I_Value']).sum() < 5e5: raise SystemExit('the flow store is empty or damaged')
     new = fill(A, dates, codes, close, val, reads([x for x in opt.get('relay', '').split(',') if x and os.path.exists(x)], opt.get('archive'))); print('flows added', new)
+    f2 = opt.get('smart')
+    if f2 and os.path.exists(f2): print('taken from the smart-money store', borrow(A, tr, dates, codes, np.load(f2, allow_pickle=True)))
+    gap = [int(dates[t]) for t in gaps(A, tr, dates)]
+    if gap: print('::warning::the medium-term list has no individual / institutional flows for', gap)
     if f: tmp = f + '.new.npz'; np.savez_compressed(tmp, dates=dates, codes=codes, **A); os.replace(tmp, f)
     close_out(M, lists, dates, codes, tr, TR, S); halt = stopped(lists); T = len(dates); i = list_day(dates, tr); why = None
     if i is None: why = 'no session'
@@ -161,7 +185,7 @@ def main():
         have = [bool(np.isfinite(A['buy_I_Value'][t][S['liq'][t]]).mean() >= 0.5) for t in range(max(0, i - 19), i + 1)]
         items = sorted((dict(s=str(meta[j, 0]), c=str(codes[j]), p=round(float(close[i, j])), v=round(float(v20[j]))) for j in s), key=lambda x: -x['v'])
         lists.append(dict(d=int(dates[i]), of=n, fit=fit, miss=have.count(False), items=items)); print('list', dates[i], len(items), 'of', n, 'model fitted', fit, 'rows', rows, 'flow sessions missing in the last 20:', have.count(False))
-    J = dict(v=1, rule=dict(H=H, win=WIN, share=M.TOP, cost=M.COST), rec=json.load(open(os.path.join(HERE, 'medium-record.json'))), stop=halt, lists=lists[-KEEP:])
+    J = dict(v=1, rule=dict(H=H, win=WIN, share=M.TOP, cost=M.COST), rec=json.load(open(os.path.join(HERE, 'medium-record.json'))), stop=halt, gap=gap, lists=lists[-KEEP:])
     json.dump(J, open(out + '.tmp', 'w'), ensure_ascii=False, separators=(',', ':'), allow_nan=False); os.replace(out + '.tmp', out)
 
 

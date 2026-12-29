@@ -113,7 +113,7 @@ The tables above this section are the test of 2026-12-26, with the funds in it.
 - No look-ahead: cutting the data at two earlier dates gives the same lists. With shuffled targets the model finds nothing. Moving the refit days by 40
   sessions, or matching the comparison by liquidity, changes little.
 - Price features or flow features alone are weaker.
-- **Missing flows.** The individual / institutional reads of the five sessions of 15 to 21 December did not reach the cloud. With 8 of the last sessions missing in every list of the
+- **Missing flows.** The individual / institutional reads of the five sessions of 15 to 21 December did not reach the cloud (filled on 2026-12-29, see below). With 8 of the last sessions missing in every list of the
   test, 69% of the names stay the same and the advantage since 1400 is +1.6 (day 1) to +1.0 (day 7), over the last 12 months +0.55 to +0.02.
 
 ## Not tested, so not claimed

@@ -18,6 +18,9 @@ ok(L.fill(A, dates, codes, close, val, [(None, rows(6))]) == {}, 'a session alre
 B = L.align(dict(dates=dates[:7], codes=codes[::-1], **{k: v[:7, ::-1] for k, v in A.items()}), dates, codes)
 ok(all(np.array_equal(B[k], A[k], equal_nan=True) for k in L.KEYS), 'the store follows the panel when names change places and sessions are added')
 tr = np.ones((T, N), bool); tr[7, 5:] = False
+A2 = {k: v.copy() for k, v in A.items()}; st = {k: np.full((T, N), 7.0, np.float32) for k in L.KEYS}; st['buy_I_Value'][4] = np.nan; store = dict(dates=dates[1:], codes=codes[::-1], **{k: v[1:, ::-1] for k, v in st.items()})
+ok([int(dates[i]) for i in L.gaps(A2, tr, dates)] == [int(x) for i, x in enumerate(dates) if i not in (6, 7)], 'every session without flows is found; a day on which only a few funds traded is none')
+ok(L.borrow(A2, tr, dates, codes, store) == {int(dates[i]): N for i in (1, 2, 3, 5, 8)} and np.array_equal(A2['buy_I_Value'][6], A['buy_I_Value'][6]) and (A2['sell_CountI'][3] == 7).all() and [int(dates[i]) for i in L.gaps(A2, tr, dates)] == [int(dates[0]), int(dates[4])], 'a missing session comes from the smart-money store, stored figures stay, and what neither store has is still named')
 ok(dates[L.list_day(dates, tr)] == 20261226 and dates[L.list_day(dates[:7], tr[:7])] == 20261219, 'the list day is the first session of the week, Saturday to Friday')
 tr2 = tr.copy(); tr2[8, 5:] = False; ok(dates[L.list_day(dates, tr2)] == 20261219, 'a day on which only a few funds traded is not a session')
 mk = lambda a, k: [dict(d=i, end=[[1, 0.0, a], [7, 0.0, a]]) for i in range(k)]

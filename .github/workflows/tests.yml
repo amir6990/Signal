@@ -96,6 +96,8 @@ jobs:
         run: python tests/desk/test_medlist.py && node tests/market/test_medium.mjs
       - name: Money flow and smart money (desk/smart.py, desk/smartday.py, desk/brs-hist.mjs, the filter in forecast.mjs)
         run: pip install -q pandas scipy && python tests/desk/test_smart.py && node tests/market/test_smart.mjs
+      - name: Individual money of the Altis home page (money.mjs over dash.json and all.json)
+        run: node tests/market/test_money.mjs
       - name: The 12-month trend, information only (desk/tsmom.py, desk/tsmday.py, market/trend.js)
         run: python tests/desk/test_tsmom.py && node tests/market/test_trend.mjs
       - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)
