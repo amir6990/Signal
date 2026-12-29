@@ -1,6 +1,7 @@
 """smartday.py: the money-flow and smart-money file of the page, after every session (docs/SMART_MONEY.md).
 The flow store (smart-flows.npz, private draft release) holds TSETMC's individual / institutional volumes, values and account counts per share and session. It is built
 once from the two history releases and only grows: the day's read is added, a session nobody read is filled when a source has it, and nothing stored is replaced.
+Only shares are scored: a fund, a housing-loan paper or a bond follows its assets and its legal side is mostly the market maker (docs/SMART_MONEY.md).
 Scores are walked forward from 1390 every time with the code of the test, so the figures shown are the tested ones; those already published are never rewritten.
 What is written for the public page is computed here (net flows, ratios, ranks, probabilities). The rows read from BrsApi (each group's bought and sold volumes,
 prices) stay in the store.
@@ -9,7 +10,7 @@ Usage: python3 -I smartday.py need  panel.npz need.json --store f --hist dir    
 import sys, os, glob, gzip, json, datetime as dt, numpy as np, importlib.util as u
 HERE = os.path.dirname(os.path.abspath(__file__))
 def lib(n): s = u.spec_from_file_location(n, os.path.join(HERE, n + '.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
-M = lib('smart'); FROM, KEEP, WIN = 20071201, 60, (1, 5, 20, 60)
+M = lib('smart'); NOT = lib('tsmom').not_share; FROM, KEEP, WIN = 20071201, 60, (1, 5, 20, 60)
 ALIAS = {'buy_CountI': 'buy_I_Count', 'buy_CountN': 'buy_N_Count', 'sell_CountI': 'sell_I_Count', 'sell_CountN': 'sell_N_Count'}
 VOL = M.KEYS[:4]
 
@@ -121,7 +122,7 @@ def build(panel, scores, out, hist, opt):
     P, A = load(panel, opt); d, tr, TR = P['dates'], P['tr'], P['TR']; T, N = tr.shape; S = np.load(scores); S = {k: S[k][P['k0']:] for k in ('liq', 'UQ', 'DQ', 'rank20')}; f = opt.get('store')
     if len(S['liq']) != T: raise SystemExit('scores and panel differ in length')
     if f: tmp = f + '.new.npz'; np.savez_compressed(tmp, dates=d, codes=P['codes'], **A); os.replace(tmp, f)
-    F, ok = M.clean({k: A[k] for k in M.KEYS}, P['close'], P['val']); liq = S['liq']; mc = np.where(tr, A['shares'] * P['close'], np.nan)
+    F, ok = M.clean({k: A[k] for k in M.KEYS}, P['close'], P['val']); liq = S['liq'] & ~NOT(P['meta'])[None]; mc = np.where(tr, A['shares'] * P['close'], np.nan)
     show = M.indicators(F, P['close'], P['hi'], P['lo'], P['val'], tr, TR, liq, mc, show=True); X = {k: np.where(liq, v, np.nan) for k, v in show.items()}; R = {k: M.rank(X[k], liq) for k in M.IND}
     t0 = int(np.searchsorted(d, M.START)); raw = M.fwd(tr, TR, S['UQ'], S['DQ'], M.H0); y = M.rank(raw, liq); beta = M.beyond(R, M.controls(tr, TR, liq, P['val'], X['vs5'], S['rank20']), y, 300, M.H0)
     SC, coef = M.walk(R, y, liq, t0, dict(SMI=M.IND, SMI_I=M.SET_I, SMI_N=M.SET_N), beta); beat = M.beats(raw, liq); PB = {k: M.probability(SC[k], beat, t0, M.H0) for k in SC}; lab, q = M.label(SC['SMI'], X['r20'], liq)

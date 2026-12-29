@@ -114,43 +114,44 @@ Labels on the page (`SMI` probability, day ranks): highest fifth and 20-session 
 
 # Results
 
-Run 2026-12-28 on sessions to 1405/09/25. Every figure below is in `scripts/market/engine/desk/smart-record.json` (built by `smarttest.py`), which is what the page shows.
-"Advantage" is the return against the day's other liquid shares, in points.
+Run 2026-12-27 and, for shares only, 2026-12-29, on sessions to 1405/10/06. Every figure below is in `scripts/market/engine/desk/smart-record.json` (built by `smarttest.py`), which is what
+the page shows. "Advantage" is the return against the day's other liquid shares, in points.
 
 ## In short
 
 - **Net money flow did not pass.** None of its five measures says anything about later returns once price is known. Weight zero, shown as information.
 - **Who presses harder, how steadily, and how many legal buyers there are did pass**, in all three periods, beyond price.
-- **The index passes at 10 and 20 sessions, not at 60.** Its advantage is small and has shrunk: +1.55 points over 20 sessions since 1400, +0.60 in the last 12 months, −0.34 in 1405 so far.
+- **The index passes at 10, 20 and 60 sessions.** Highest fifth over 20 sessions: +1.84 points since 1400, +2.21 in the last 12 months; lowest fifth −2.19 and −2.55. The sign was right in every year from 1391.
+  With funds and bonds left in, as in the first run, the last 12 months were only +0.60 (see "Departures").
 - **In the signals:** the short buys keep only the upper half by index. The weekly list is unchanged. The lowest fifth is a warning for holders.
 
 ## Tests 1 and 2: the indicators, 20 sessions ahead
 
-Rank correlation (IC) and coefficient beyond price, ×100, as 1390-99 / since 1400 / last 12 months.
+Rank correlation (IC) and coefficient beyond price, ×100, as 1390-99 / since 1400 / last 12 months. The ten marked "yes" are the ten that have a weight today.
 
 | Indicator | Alone | Beyond price | Counts beyond price |
 |---|---|---|---|
-| `pw5` | 3.8 / 2.9 / 4.0 | 5.8 / 4.5 / 6.7 | yes |
-| `pw20` | 3.3 / 2.3 / 2.8 | 5.8 / 4.5 / 7.4 | yes |
-| `pw60` | 2.7 / 3.4 / 2.6 | 4.1 / 4.2 / 5.2 | yes |
-| `pwz5` | 3.5 / 0.7 / 0.7 | 4.9 / 2.8 / 2.0 | yes |
-| `tk5` | 0.9 / −0.7 / −1.2 | 6.2 / 4.7 / 2.7 | yes |
-| `per20` | 3.7 / 3.1 / 1.8 | 6.5 / 4.5 / 6.7 | yes |
-| `abI20` | 5.2 / 3.8 / 4.6 | 5.4 / 4.3 / 6.9 | yes |
-| `cnN20` | 4.2 / 4.8 / 2.4 | 3.0 / 3.6 / 3.0 | yes |
-| `ip20` | 4.2 / 7.8 / 1.5 | 3.4 / 5.3 / 1.8 | yes |
-| `perN20` | 3.0 / 5.5 / 3.3 | 2.3 / 1.5 / 0.9 | yes |
-| `cmf20` | −4.7 / −6.6 / −3.1 | −3.9 / −3.5 / +2.7 | no, the sign turned in the last 12 months |
-| `px20` | 0.6 / 0.5 / 0.5 | 1.7 / 1.4 / −0.5 | no |
-| `nf5` | −2.3 / −2.9 / +0.4 | −0.9 / −0.3 / +1.0 | no |
-| `nf20` | −2.8 / −3.1 / +0.9 | −0.9 / +0.6 / +2.5 | no |
-| `nf60` | −3.2 / −3.1 / +1.5 | −1.3 / +0.4 / +2.7 | no |
-| `nfmc20` | −3.8 / −2.3 / +1.5 | −2.0 / +0.2 / +2.3 | no |
-| `nfz5` | −0.5 / −0.9 / +1.0 | −0.1 / +0.3 / −0.1 | no |
-| `pwN20` | 1.3 / −0.2 / −2.0 | −0.2 / −2.2 / −3.9 | no |
-| `abN20` | 2.5 / 2.9 / −1.5 | 0.8 / −0.5 / −2.4 | no |
+| `pw5` | 4.7 / 3.0 / 5.5 | 6.8 / 4.6 / 8.1 | yes |
+| `pw20` | 4.3 / 2.5 / 4.8 | 7.0 / 4.6 / 9.2 | yes |
+| `pw60` | 3.8 / 3.7 / 5.1 | 5.2 / 4.5 / 7.9 | yes |
+| `pwz5` | 3.5 / 0.7 / 1.8 | 5.0 / 2.8 / 2.4 | yes |
+| `tk5` | 1.1 / −0.7 / −1.6 | 6.7 / 4.7 / 0.7 | yes |
+| `per20` | 4.8 / 3.1 / 2.4 | 7.6 / 4.5 / 8.0 | yes |
+| `abI20` | 6.2 / 4.1 / 7.5 | 6.2 / 4.4 / 8.6 | yes |
+| `cnN20` | 3.4 / 4.8 / 1.5 | 2.3 / 3.6 / 2.1 | yes |
+| `ip20` | 3.7 / 8.1 / 3.2 | 2.9 / 5.5 / 3.4 | yes |
+| `cmf20` | −4.8 / −7.0 / −5.8 | −4.1 / −4.0 / −0.2 | yes, a high value is bad; nearly gone in the last 12 months |
+| `perN20` | 2.1 / 5.6 / 2.9 | 1.5 / 1.4 / −0.2 | no, the sign turned in the last 12 months |
+| `px20` | 1.0 / 0.5 / −0.1 | 2.1 / 1.4 / −0.6 | no |
+| `nf5` | −1.8 / −2.9 / +1.1 | −0.4 / −0.3 / +1.4 | no |
+| `nf20` | −2.1 / −3.1 / +2.0 | −0.2 / +0.6 / +3.8 | no |
+| `nf60` | −2.5 / −3.2 / +1.1 | −0.7 / +0.4 / +2.9 | no |
+| `nfmc20` | −3.2 / −2.3 / +1.9 | −1.5 / +0.2 / +2.3 | no |
+| `nfz5` | −0.6 / −0.9 / +1.3 | −0.2 / +0.2 / −0.6 | no |
+| `pwN20` | 1.1 / −0.1 / −1.8 | −0.4 / −2.2 / −3.7 | no |
+| `abN20` | 1.8 / 2.9 / −3.0 | 0.1 / −0.6 / −3.7 | no |
 
-`vs5` predicts alone (−4.4 / −4.3 / −3.1) and is one of the price-side controls.
+`vs5` predicts alone (−4.5 / −4.4 / −5.3) and is one of the price-side controls.
 
 ## Test 3: the index
 
@@ -158,69 +159,73 @@ The indicators that enter are chosen again at every refit, on past outcomes only
 
 | Score, sessions | Side | 1390-99 | Since 1400 | Last 12 months | Passes |
 |---|---|---|---|---|---|
-| Combined, 10 | highest | +1.19 | +0.99 | +0.34 | yes |
-| | lowest | −1.03 | −1.19 | −1.10 | yes |
-| **Combined, 20** | highest | +1.71 | +1.55 | +0.60 | **yes** |
-| | lowest | −1.68 | −1.95 | −1.88 | **yes** |
-| Combined, 60 | highest | +2.72 | +2.86 | −2.71 | no |
-| | lowest | −3.28 | −4.13 | −1.72 | yes |
-| Individuals, 20 | highest | +1.66 | +1.40 | +1.12 | yes |
-| | lowest | −1.72 | −1.66 | −2.23 | yes |
-| Legal entities, 20 | highest | +0.70 | +1.31 | +0.12 | yes |
-| | lowest | −1.23 | −1.12 | +0.13 | no |
+| Combined, 10 | highest | +1.50 | +1.12 | +1.14 | yes |
+| | lowest | −1.28 | −1.25 | −1.46 | yes |
+| **Combined, 20** | highest | +2.28 | +1.84 | +2.21 | **yes** |
+| | lowest | −2.15 | −2.19 | −2.55 | **yes** |
+| Combined, 60 | highest | +4.30 | +3.30 | +1.63 | yes |
+| | lowest | −4.44 | −4.78 | −3.30 | yes |
+| Individuals, 20 | highest | +2.33 | +1.53 | +2.76 | yes |
+| | lowest | −2.18 | −1.80 | −2.86 | yes |
+| Legal entities, 20 | highest | +0.63 | +1.48 | +1.31 | yes |
+| | lowest | −1.19 | −1.52 | −0.18 | yes |
+| Legal entities, 60 | highest | +0.76 | +2.16 | −1.07 | no |
+| | lowest | −2.14 | −3.13 | +1.13 | no |
 
-The probabilities are honest but modest: since 1400 the groups given 44.7% to 55.2% came out at 43.3% to 56.7%. About 46% of the purchases in the highest fifth lose money after cost.
+The probabilities are honest but modest: since 1400 the groups given 44.8% to 55.6% came out at 44.3% to 56.3%. About 46% of the purchases in the highest fifth lose money after cost.
 
 ## Test 4: when it works and when it is false (20 sessions, since 1400 / last 12 months)
 
 | | Highest fifth | Lowest fifth | Highest fifth that lost |
 |---|---|---|---|
-| Market up over 60 sessions | +1.54 / +0.62 | −1.93 / −1.89 | 46% |
-| Market down over 60 sessions | +1.57 / +0.01 | −1.98 / −1.41 | 47% |
-| Most traded third | +0.93 / **−1.22** | −2.14 / −2.68 | 45% |
-| Least traded third | +2.11 / +4.08 | −1.48 / −1.17 | 47% |
-| Price already in the top third | +1.28 / −0.33 | −2.13 / −2.53 | 47% |
-| Price in the bottom third | +1.72 / +2.24 | −1.94 / −0.73 | 47% |
-| A full buy queue in the last 5 sessions | +1.92 / +0.34 | −0.91 / −2.24 | 41% |
-| About one legal buyer a day | +0.74 / **−2.59** | −2.28 / −2.53 | 50% |
+| Market up over 60 sessions | +2.01 / +2.34 | −2.33 / −2.62 | 46% |
+| Market down over 60 sessions | +1.67 / +0.39 | −2.03 / −1.52 | 47% |
+| Most traded third | +1.24 / +0.93 | −2.29 / −4.07 | 47% |
+| Least traded third | +2.29 / +4.71 | −1.88 / −1.60 | 46% |
+| Price already in the top third | +1.25 / **−0.04** | −2.28 / −3.11 | 47% |
+| Price in the bottom third | +2.04 / +3.22 | −2.51 / −1.75 | 46% |
+| A full buy queue in the last 5 sessions | +2.21 / +0.80 | −1.35 / −2.45 | 41% |
+| About one legal buyer a day | +2.13 / +7.98 | −2.76 / −2.76 | 49% |
 
-It is weakest in the most traded shares and where one legal buyer (often the market maker) is behind the flow.
+It is weakest in the most traded shares and where the price has already run ahead.
 
-Price against buyer strength, 20 sessions, since 1400 / last 12 months: low price with strong buyers +1.37 / +1.91 (chance 0.05%); high price with weak buyers −1.13 / −3.17 (7%); net
-outflow with strong buyers +0.43 / +0.38 (9%); net inflow with weak buyers −0.97 / −0.95 (7%). Only the first is beyond chance since 1400, and the page says so.
+Price against buyer strength, 20 sessions, since 1400 / last 12 months: price behind with strong buyers +1.48 / +2.91 (chance 0.02%); price ahead with weak buyers −1.20 / −3.75 (7%); net
+outflow with strong buyers +0.42 / +0.15 (10%); net inflow with weak buyers −1.01 / −1.29 (6%). Only the first is beyond chance since 1400, and the page says so.
 
 ## Test 5: in the signals
 
 | | 1390-99 | Since 1400 | Last 12 months | Chance since 1400 | |
 |---|---|---|---|---|---|
-| (a) short buys as they were, net a purchase | 4.79% | 3.32% | 3.70% | | |
-| keep the highest half | 5.77% | 4.34% | 3.87% | 0.05% | **adopted** |
-| drop the lowest fifth | 4.84% | 3.75% | 4.00% | 2.7% | passes, smaller |
-| drop the lowest third | 5.48% | 4.00% | 3.99% | 5.1% | fails |
+| (a) short buys as they were, net a purchase | 4.80% | 3.31% | 3.71% | | |
+| keep the highest half | 5.46% | 4.31% | 3.99% | 0.35% | **adopted** |
+| drop the lowest fifth | 4.88% | 3.66% | 4.05% | 0.17% | passes, smaller since 1400 |
+| drop the lowest third | 5.41% | 3.78% | 4.03% | 0.9% | passes, smaller since 1400 |
 
-The filter keeps about 42% of the names, and leaves the list empty on about one signal day in five. It does not repair the short buys' weak last 12 months: against the shares not listed they
-stay at about zero (−0.10 before, −0.06 after).
+The filter keeps about 44% of the names, and leaves the list empty on about one signal day in five. It does not repair the short buys' weak last 12 months: against the shares not listed they
+stay at about zero (−0.33 before, −0.16 after).
 
-(b) The weekly list given the 20 indicators as well: +0.13, +0.09 and +0.06 points since 1400, chance 9% to 27%. **Not adopted.** Its model already reads 14 flow features.
+(b) The weekly list given the 20 indicators as well (first run, funds left in): +0.13, +0.09 and +0.06 points since 1400, chance 9% to 27%. **Not adopted.** Its model already reads 14 flow features.
 
-(c) The lowest fifth against shares with the same sell-queue odds: −0.54 / −0.55 / −0.40 over 5 sessions, −0.92 / −0.99 / −0.88 over 10, −1.53 / −1.67 / −1.64 over 20. **Passes**: a warning
+(c) The lowest fifth against shares with the same sell-queue odds: −0.68 / −0.60 / −0.54 over 5 sessions, −1.21 / −1.08 / −1.09 over 10, −2.02 / −1.94 / −2.02 over 20. **Passes**: a warning
 for holders. It is not a sell order, because no selling rule was tested against what the holder would have earned elsewhere.
 
 ## Test 6: robustness
 
-Cost doubled, buying two sessions after the list, and leaving out the closures of 2025 and 2026: the 20-session index still passes. In the more traded half the highest fifth is at −0.11 in the last 12 months.
-The placebo gave false passes on 4.5% of meaningless scores over the whole span and 9 to 10% since 1400, above the 7% allowed, so the limit since 1400 was tightened to 2.8%, 1.75% and 2.5%
-(10, 20, 60 sessions). Everything marked as passing also passes the tighter limit. Cutting the data at an earlier date gives the same indicators and scores up to that date.
+Cost doubled, the more traded half (+1.54 / +1.48), buying two sessions after the list (+1.72 / +2.09) and leaving out the closures of 2025 and 2026 (+1.82 / +1.93): the 20-session index still passes.
+The placebo gave false passes on 3.5 to 4.5% of meaningless scores over the whole span and 8.5 to 9% since 1400, above the 7% allowed, so the limit since 1400 was tightened to 2.0%, 3.0% and 3.1%
+(10, 20, 60 sessions). Everything marked as passing also passes the tighter limit.
+Cutting the data at an earlier date gives the same indicators and scores up to that date.
 
 ## Departures from the plan, and why
 
+- **Shares only (2026-12-29, after the first results).** The desk's liquid list also holds funds, housing-loan papers and bonds: 1.5% of the share-days since 1386, 17 of 403 names at the end. The page's own list showed
+  them at the top of the ranking, and the trend test (docs/TIME_SERIES_MOMENTUM.md) had taken them out for the same reason: their price follows their assets and their legal side is mostly the market maker, so neither "flow" nor
+  "accumulation" means what it means in a share. Everything except 5b was run again without them. It helped: the first run gave +1.71 / +1.55 / +0.60 for the highest fifth over 20 sessions, −1.68 / −1.95 / −1.88 for the lowest, a
+  failure at 60 sessions (−2.71 in the last 12 months), and 0.90 / 0.57 / 0.24 points gained in the short buys against 0.64 / 0.48 / 0.36 now. A correction made after seeing a result deserves less trust than one planned before it.
 - **Selection inside the walk.** After the plan was committed and the audit seen, Amir decided (2026-12-27) that a measure that fails gets weight zero. A choice made on the whole history would look ahead, so
   `proved()` repeats test 2 at every refit on outcomes that had ended. The index with all 20 indicators and the boosted trees were run too and are not used.
-- **`cmf20` is in the index although test 2 marks it "no".** The walk selects on the whole past, and its sign turned only in the last 12 months. Asking in addition that the last 250 sessions agree in sign was run as
-  a check: the 20-session index moves to +1.71 / +1.63 / +0.60 and −1.60 / −2.05 / −1.88, the short buys gain 0.85 / 0.49 / 0.24 points instead of 0.90 / 0.57 / 0.24, and `cmf20` still enters the last refit. Nothing depends
-  on it, so the rule was not changed after the fact; the page marks the indicator.
 - **The pairs of price and strength**, "buying two sessions later" and the running check below were added after the plan.
-- **The running check.** Over any 250 past sessions the filter's gain was below zero on 1.3% of days. `short_gate()` measures it again every day; while it is not above zero the filter is off and the page says so.
+- **The running check.** Over any 250 past sessions the filter's gain was below zero on 1.3% of days (first run). `short_gate()` measures it again every day; while it is not above zero the filter is off and the page says so.
 
 ## Daily run
 
