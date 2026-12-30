@@ -103,7 +103,7 @@ jobs:
       - name: The 12-month trend, information only (desk/tsmom.py, desk/tsmday.py, market/trend.js)
         run: python tests/desk/test_tsmom.py && node tests/market/test_trend.mjs
       - name: Buys that get stuck (desk/lockrisk.py, desk/lockday.py; docs/LOCK_RISK.md)
-        run: python tests/desk/test_lockrisk.py
+        run: python tests/desk/test_lockrisk.py && python tests/desk/test_runup.py
       - name: Altis relay in the engine (desk/relay-in.mjs with the real extend.py and check.py)
         run: node tests/market/test_engine_relay.mjs
       - name: BrsApi as the engine's first source (desk/brs-in.mjs, then relay-in.mjs, extend.py and check.py)

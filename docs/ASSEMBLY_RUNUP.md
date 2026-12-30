@@ -79,3 +79,36 @@ passes, that work is not worth starting.
 From the test of LOCK_RISK.md: names of the buy lists with an open assembly were closed before the planned sale in 96 of 100 cases; on the short list their mean net return was 3.2% against 2.9% for all since
 1400, and 6.2% against 3.2% in the last 12 months; on the one-month list 3.0% against 2.6%, and 10.5% against 8.9%. So a small plus for names with an open assembly is expected; how much of it can be
 bought and sold before the closing is not known.
+
+## Result (2026-12-30, data to 1405/10/08)
+
+Letters: 15,079 around capital increases and annual assemblies (`scripts/codal/capital.mjs`) and 39,765 on assemblies. The last 12 months hold 190 sessions, because the market was closed from
+2026-02-25 to 2026-05-19, so that period has fewer events than a usual year.
+
+**No case passes. No weight, no signal.** Net return after costs, and advantage over similar shares, of the best-known exits (all 25 cases and the 12 of the last days are in `runup-record.json`):
+
+| Bought after | Sold | Since 1400: trades, net, advantage | 12 months: trades, net, advantage | Closed before the sale (similar shares) | Corrected p |
+|---|---|---|---|---|---|
+| invitation to the annual assembly | 3 sessions later | 1,577, −1.51%, +0.14 | 48, −1.75%, +0.38 | 15% (5%) | 0.84 |
+| invitation, capital increase | 3 sessions later | 721, −1.35%, −0.09 | 69, −0.27%, +0.14 | 13% (5%) | 1.00 |
+| invitation, capital increase | 5 sessions later | 721, −0.32%, +0.80 | 69, +1.65%, +1.23 | 57% (9%) | 0.063 |
+| the board's proposal | 10 sessions later | 790, −0.83%, −0.49 | 82, +1.25%, −0.52 | 17% (16%) | 1.00 |
+| the auditor's opinion | 10 sessions later | 792, +0.02%, +0.31 | 81, +3.17%, +0.45 | 19% (17%) | 0.87 |
+| the request for the permit | 20 sessions later | 696, +3.18%, +2.09 | 48, +13.29%, +1.11 | 86% (30%) | 0.002 |
+
+**The last days before the closing** (the claim itself): bought three sessions before the last open one and sold at its close, 34 of 100 trades before annual assemblies and 33 of 100 before capital-increase
+assemblies made a profit after costs; net −1.80% and −1.92%, advantage −0.15 and −0.40 points. Two of the 12 cases
+(ten sessions, annual and other extraordinary assemblies) are above zero in every period, on 170 and 50 trades with two each in the last 12 months, at a chance of 68% and 94%. So reading the assembly's
+date from the notices is not worth starting.
+
+**Before the notice**: from 20 sessions before to the day it is known, a share rose 0.1 points more than similar ones before the notice of an annual assembly, 0.3 before that of a capital-increase assembly
+and 0.3 before the board's proposal. On average nothing was missed there.
+
+**What does rise is the reopening, not the days before.** The one case with a small chance, the request for the permit held 20 sessions, fails line 5: 86 of 100 were closed for the assembly, half of those
+for six sessions or more. Its advantage until the closing is −0.9 points and the rest, +2.5, comes at and after the reopening. Half of the trades (50 of 100) made a profit and the median net return is
+zero. The figure is a total return: it counts the new shares or rights at once, though they can be sold only after the registration, a median of 63 days after the permit documents (a quarter took
+130 days or more). So it could not have been cashed at that sale, and it is the opposite of what this work is for, money that cannot be got out.
+
+**The one-month list**: its names with a capital-increase letter in the last 60 days did 0.3 points better than its others since 1400 (chance 17%) and 0.7 points worse in the last 12 months. No weight.
+
+The rule of LOCK_RISK.md stays: a name with an open assembly is not bought. The page says on such a name that the rise before the assembly was tested and did not hold.

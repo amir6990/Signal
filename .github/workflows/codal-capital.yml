@@ -1,8 +1,7 @@
-# Once: the letters around capital increases and annual assemblies since 1400 from BrsApi, for the test of docs/ASSEMBLY_RUNUP.md (scripts/codal/capital.mjs). The rows
+# By hand: the letters around capital increases and annual assemblies since 1400 from BrsApi, for the test of docs/ASSEMBLY_RUNUP.md (scripts/codal/capital.mjs). The rows
 # go to the draft release codal-private and nowhere else; the log holds counts only.
 name: codal-capital
 on:
-  push: { branches: ['claude/assembly-runup'], paths: ['.github/workflows/codal-capital.yml'] }   # taken out again before the merge
   workflow_dispatch:
 permissions:
   contents: write
