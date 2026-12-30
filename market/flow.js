@@ -115,15 +115,15 @@
   function sum() {
     var K = D.mk, last = K[K.length - 1], A = side(1), Z = side(-1), s = function (n) { var t = 0; K.slice(-n).forEach(function (r) { if (r[1] != null) t += r[1]; }); return t; }, hi = rec(20, 'hi'), lo = rec(20, 'lo');
     var st = function (t, v, d) { return '<div class="stat"><div class="t">' + t + '</div><div class="v">' + v + '</div><div class="s">' + d + '</div></div>'; };
-    var h = card('در یک نگاه', 'جلسهٔ ' + b(wk(D.asOf)), '<div class="stats">' + st('پول حقیقی امروز', m(last[1]), last[1] > 0 ? 'حقیقی‌ها در کل بازار خریدار بودند' : 'حقیقی‌ها در کل بازار فروشنده بودند') + st('پول حقیقی، ۵ جلسه', m(s(5)), 'جمع همهٔ نمادها') + st('پول حقیقی، ۲۰ جلسه', m(s(20)), 'جمع همهٔ نمادها') +
-      st('انباشت و ورود', b(fa(A.length), 'good') + ' نماد', 'یک‌پنجم بالای امتیاز پول هوشمند') + st('توزیع و خروج', b(fa(Z.length), 'crit') + ' نماد', 'یک‌پنجم پایین امتیاز پول هوشمند') + '</div>' +
+    var h = card('در یک نگاه', 'جلسهٔ ' + b(wk(D.asOf)), '<div class="stats">' + st('پول حقیقی امروز', m(last[1]), last[1] > 0 ? 'حقیقی‌ها در کل سهام خریدار بودند' : 'حقیقی‌ها در کل سهام فروشنده بودند') + st('پول حقیقی، ۵ جلسه', m(s(5)), 'جمع همهٔ سهام') + st('پول حقیقی، ۲۰ جلسه', m(s(20)), 'جمع همهٔ سهام') +
+      st('انباشت و ورود', b(fa(A.length), 'good') + ' نماد', 'یک‌پنجم بالای امتیاز پول هوشمند') + st('توزیع و خروج', b(fa(Z.length), 'crit') + ' نماد', 'یک‌پنجم پایین امتیاز پول هوشمند') + '</div><p class="note">' + M.moneyNote(D) + '</p>' +
       '<div class="formula" style="margin-top:12px"><p><b>سه چیز را قاطی نکنید:</b></p><ul class="notes"><li><b>جریان پول (Money Flow):</b> چقدر پول بین حقیقی و حقوقی جابه‌جا شد.</li><li><b>قدرت (Strength):</b> خریدارها درشت‌ترند یا فروشنده‌ها.</li><li><b>پول هوشمند (Smart Money):</b> آیا این الگو در گذشته، بعدش بازده بهتری داشته است؟ این یک احتمال است، نه نام یک گروه.</li></ul></div>' +
       (D.miss && D.miss.length ? '<p class="note">برای ' + D.miss.map(jd).join('، ') + ' دادهٔ حقیقی و حقوقی نرسیده و جای آن خالی مانده است.</p>' : ''));
     var li = function (L) { return tbl([{ h: 'نماد', f: cell }, { h: 'وضعیت', f: lab }, { h: 'احتمال', l: 1, f: function (o) { return p0(o.p); } }, { h: 'قدرت خریدار', l: 1, f: function (o) { return x(o.pw20); } }], L.slice(0, 12), function (o) { return o.ins; }); };
     h += card('احتمال بهتر از بازار', 'مرتب با احتمال', li(A) + '<p class="note">در آزمون از ۱۴۰۰، این گروه در ۲۰ جلسه ' + (hi ? pct(hi.y1400.adv, 1) + ' نسبت به بقیه جلوتر بود و در ۱۲ ماه اخیر ' + pct(hi.m12.adv, 1) : '—') + '.</p>', 'span6') +
       card('احتمال ضعیف‌تر از بازار', 'مرتب با احتمال', li(Z) + '<p class="note">در آزمون از ۱۴۰۰، این گروه در ۲۰ جلسه ' + (lo ? pct(lo.y1400.adv, 1) + ' نسبت به بقیه عقب ماند و در ۱۲ ماه اخیر ' + pct(lo.m12.adv, 1) : '—') + '.</p>', 'span6');
     var T = K.slice(-120), d = T.map(function (r) { return r[0]; });
-    h += '<section class="card span12 chart"><div class="hd"><h2>پول حقیقی در کل بازار</h2><span class="sub">۱۲۰ جلسهٔ اخیر، هر ستون یک جلسه</span></div>' + bars(T.map(function (r) { return r[1]; }), d, wide(1100), 190, fmtM) + '<div class="legend"><span><i style="background:var(--good)"></i>حقیقی خریدار خالص</span><span><i style="background:var(--crit)"></i>حقیقی فروشندهٔ خالص</span></div></section>';
+    h += '<section class="card span12 chart"><div class="hd"><h2>پول حقیقی در کل سهام</h2><span class="sub">بدون صندوق‌ها، ۱۲۰ جلسهٔ اخیر، هر ستون یک جلسه</span></div>' + bars(T.map(function (r) { return r[1]; }), d, wide(1100), 190, fmtM) + '<div class="legend"><span><i style="background:var(--good)"></i>حقیقی خریدار خالص</span><span><i style="background:var(--crit)"></i>حقیقی فروشندهٔ خالص</span></div></section>';
     return h;
   }
   var COLS = {

@@ -108,6 +108,18 @@ def borrow(A, tr, dates, codes, store):
     return n
 
 
+def follow(A, tr, dates, codes, store, back=60):
+    """The read of a session made right after the close lacks part of the split into individuals and institutions; the smart-money store gets a later, complete
+    read of the same session (market-flow.yml). Its figures replace this store's for the last `back` sessions, name by name. Returns {session: names changed}."""
+    di = {int(x): i for i, x in enumerate(store['dates'])}; B = align({k: store[k] for k in KEYS} | {'dates': store['dates'], 'codes': store['codes']}, dates, codes); n = {}
+    for i in range(max(0, len(dates) - back), len(dates)):
+        if int(dates[i]) not in di or np.isfinite(B['buy_I_Value'][i][tr[i]]).mean() < 0.5: continue
+        b = np.all([np.isfinite(B[k][i]) for k in KEYS], 0); d = b & np.any([~(np.abs(A[k][i] - B[k][i]) <= 1e-3 * np.abs(B[k][i])) for k in KEYS], 0)
+        for k in KEYS: A[k][i] = np.where(d, B[k][i], A[k][i])
+        if d.any(): n[int(dates[i])] = int(d.sum())
+    return n
+
+
 # ---------------- lists ----------------
 def shares_only(scores, codes, meta, ret):
     """The scores with the fixed-income names taken off the liquid list (a file of its own, because the features read it too), and which names those are."""
@@ -169,7 +181,8 @@ def main():
     if np.isfinite(A['buy_I_Value']).sum() < 5e5: raise SystemExit('the flow store is empty or damaged')
     new = fill(A, dates, codes, close, val, reads([x for x in opt.get('relay', '').split(',') if x and os.path.exists(x)], opt.get('archive'))); print('flows added', new)
     f2 = opt.get('smart')
-    if f2 and os.path.exists(f2): print('taken from the smart-money store', borrow(A, tr, dates, codes, np.load(f2, allow_pickle=True)))
+    if f2 and os.path.exists(f2):
+        S2 = np.load(f2, allow_pickle=True); S2 = {k: S2[k] for k in KEYS + ('dates', 'codes')}; print('taken from the smart-money store', borrow(A, tr, dates, codes, S2)); print('corrected by its later reads', follow(A, tr, dates, codes, S2))
     gap = [int(dates[t]) for t in gaps(A, tr, dates)]
     if gap: print('::warning::the medium-term list has no individual / institutional flows for', gap)
     if f: tmp = f + '.new.npz'; np.savez_compressed(tmp, dates=dates, codes=codes, **A); os.replace(tmp, f)

@@ -44,20 +44,23 @@ def align(S, dates, codes):
     return A
 
 
-def add_day(A, i, rows, codes, close, val):
+def add_day(A, i, rows, codes, close, val, better=False):
     """One read of session i. The volumes must fit the session's own traded value (median within 2%), so a read of another day is refused whatever date it carries.
-    A read without rial values gets them from the share's average price of the day. Stored figures are kept. Returns the names added."""
+    A read without rial values gets them from the share's average price of the day. Stored figures are kept. Returns the names added.
+    better: a later read of the same session. BrsApi and TSETMC settle the split into individuals and institutions some time after the close (at 13:03 on
+    1405/10/09 a third of the names still lacked part of it), so a stored name is replaced when the new read covers at least as many of its shares."""
     ci = {str(c): j for j, c in enumerate(codes)}; got = []
     for r in rows:
         j = ci.get(str(r.get('insCode'))); v = {k: get(r, k) for k in M.KEYS} if j is not None else None
         if v is None or any(v[k] is None for k in VOL) or not (close[i, j] > 0 and val[i, j] > 0): continue
         n = float(v['buy_I_Volume']) + float(v['buy_N_Volume'])
-        if n > 0 and np.isnan(A['buy_I_Volume'][i, j]): got.append((j, v, n))
+        o = A['buy_I_Volume'][i, j] + A['buy_N_Volume'][i, j]
+        if n > 0 and (np.isnan(o) or better): got.append((j, v, n, o))
     if len(got) < 100: return 0
-    if not np.median([abs(n * close[i, j] / val[i, j] - 1) for j, v, n in got]) < 0.02: return 0
+    if not np.median([abs(n * close[i, j] / val[i, j] - 1) for j, v, n, o in got]) < 0.02: return 0
     c = 0
-    for j, v, n in got:
-        if abs(n * close[i, j] / val[i, j] - 1) > 0.15: continue
+    for j, v, n, o in got:
+        if abs(n * close[i, j] / val[i, j] - 1) > 0.15 or n < o * (1 - 1e-6) or (n <= o * (1 + 1e-6) and all(abs(float(v[k]) - A[k][i, j]) <= 1e-6 * o for k in VOL)): continue   # the store holds 32-bit figures
         for k in M.KEYS:
             x = v[k]
             if x is None and k.endswith('Value'): x = float(v[k.replace('Value', 'Volume')]) * val[i, j] / n
@@ -106,7 +109,33 @@ def load(panel, opt):
     if f and os.path.exists(f): S = np.load(f, allow_pickle=True); A = align({k: S[k] for k in S.files}, P['dates'], P['codes'])
     else: A = from_history(opt['hist'], P['dates'], P['codes'])
     if np.isfinite(A['buy_I_Volume']).sum() < 5e5: raise SystemExit('the flow store is empty or damaged')
-    n = fill(A, P['dates'], P['codes'], P['close'], P['val'], reads([x for x in opt.get('relay', '').split(',') if x and os.path.exists(x)], opt.get('archive'), opt.get('refill'))); print('flows added', n); return P, A
+    n = fill(A, P['dates'], P['codes'], P['close'], P['val'], reads([x for x in opt.get('relay', '').split(',') if x and os.path.exists(x)], opt.get('archive'), opt.get('refill'))); print('flows added', n)
+    n = settle(A, P['dates'], P['codes'], P['close'], P['val'], [x for x in opt.get('settle', '').split(',') if x and os.path.exists(x)])
+    if n: print('settled by a later read', n)
+    P['settled'] = n; return P, A
+
+
+def settle(A, dates, codes, close, val, files):
+    """Later and complete reads of sessions already stored: a market read made in the afternoon (brs-in.mjs --page) or BrsApi's history (brs-hist.mjs)."""
+    n = {}
+    for f in files:
+        J = json.load(gzip.open(f)); R = [(None, (J['live'].get('ct') or {}).get('clientTypeAllDto') or [])] if 'live' in J else [(int(d), rows) for d, rows in J.items()]
+        for day, rows in R:
+            for i in range(len(dates) - 1, max(-1, len(dates) - 1 - (3 if day is None else 60)), -1):
+                if day is not None and int(dates[i]) != day: continue
+                k = add_day(A, i, rows, codes, close, val, better=True)
+                if k: n[int(dates[i])] = n.get(int(dates[i]), 0) + k
+                if k or day is not None: break
+    return n
+
+
+def partial(P, A, back=20, lim=.05):
+    """Sessions whose read was made before the split into individuals and institutions was complete: more than `lim` of the shares have it for less than 98% of their trades."""
+    out = []; sh = ~NOT(P['meta'])
+    for i in range(max(0, len(P['dates']) - back), len(P['dates'])):
+        t = P['tr'][i] & sh & (P['val'][i] > 0); b = A['buy_I_Volume'][i].astype(float) + A['buy_N_Volume'][i]
+        if t.sum() >= 100 and 1 - (b[t] * P['close'][i, t] / P['val'][i, t] >= .98).mean() > lim: out.append(int(P['dates'][i]))
+    return out
 
 
 def missing(P, A, back=60):
@@ -147,13 +176,14 @@ def build(panel, scores, out, hist, opt):
         rows.append([str(P['codes'][j]), str(P['meta'][j, 0]), int(liq[t, j]), int(lab[t, j]), p('SMI'), p('SMI_I'), p('SMI_N'), n(q[t, j], 3), p('SMI', t - 5), ml(a20[t, j])] + [ml(NF[w][t, j]) for w in WIN] + [n(nr[w][t, j], 3) for w in WIN] +
                     [n(g('nfmc20', j), 5), n(g('nfz5', j), 1), ex(pw1[t, j]), ex(g('pw5', j)), ex(g('pw20', j)), ex(pn5[j]), ex(g('pwN20', j)), n(g('ip20', j), 3), n(g('per20', j), 2), n(g('perN20', j), 2), ex(g('vs5', j)), n(g('cmf20', j), 2), n(r1[t, j], 4), n(r5[t, j], 4), n(np.expm1(g('r20', j)), 4), turn(j)])
     w = coef['SMI'][-1]; last = lambda k: {'at': int(d[coef[k][-1][0]]), 'w': coef[k][-1][1]}
-    s250 = range(max(0, T - 250), T); mk = [[int(d[i]), ml(np.nansum(net[i])), n(np.nansum(net[i]) / max(np.nansum(np.where(np.isfinite(net[i]), P['val'][i], np.nan)), 1), 4), int((lab[i] == 0).sum() + (lab[i] == 1).sum()), int((lab[i] == 2).sum() + (lab[i] == 3).sum())] if int(d[i]) not in miss else [int(d[i]), None, None, None, None] for i in s250]
+    # the market line counts shares only, like the home page; scripts/market/money.mjs then puts the home page's own figure on the sessions it has, so both pages say one number
+    mnet = np.where(NOT(P['meta'])[None], np.nan, net); s250 = range(max(0, T - 250), T); mk = [[int(d[i]), ml(np.nansum(mnet[i])), n(np.nansum(mnet[i]) / max(np.nansum(np.where(np.isfinite(mnet[i]), P['val'][i], np.nan)), 1), 4), int((lab[i] == 0).sum() + (lab[i] == 1).sum()), int((lab[i] == 2).sum() + (lab[i] == 3).sum())] if int(d[i]) not in miss else [int(d[i]), None, None, None, None] for i in s250]
     rec = json.load(open(os.path.join(HERE, 'smart-record.json')))
     gate = None
     if opt.get('calib'): C = np.load(opt['calib'])['cup5'][P['k0']:]; NB, NS = lib('lockrisk').fills(np.load(panel, allow_pickle=True), np.load(scores)); gate = M.short_gate(C, q, liq, tr, TR, NB[P['k0']:], NS[P['k0']:]) if len(C) == T else None
     J = dict(v=1, asOf=int(d[t]), at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), H=M.H0, labels=list(M.LABELS), miss=miss, gate=gate, unit='million toman', k=list(K), r=rows, mk=mk, weights={k: last(k) for k in coef}, ind=list(M.IND), sets=dict(SMI_I=list(M.SET_I), SMI_N=list(M.SET_N)), rec=rec)
     dump(J, out)
-    # history of the page: a session once published keeps its probability and label; only sessions that were missing are added
+    # history of the page: a session keeps the probability published at its close (the newest one follows a later read of the same day); the net money is always the best read of each session
     try: O = json.load(open(hist))
     except Exception: O = {}
     D = [int(x) for x in d[max(0, T - KEEP):]]; old = {x: i for i, x in enumerate(O.get('d') or [])}; H = dict(v=1, asOf=int(d[t]), d=D, s={}); base = T - len(D)
@@ -161,7 +191,7 @@ def build(panel, scores, out, hist, opt):
         c = r[0]; j = int(np.where(P['codes'] == c)[0][0]); o = (O.get('s') or {}).get(c); nf, pr = [], []
         for i, x in enumerate(D):
             z = old.get(x); keep = o is not None and z is not None and o['n'][z] is not None
-            nf.append(o['n'][z] if keep else ml(net[base + i, j])); pr.append(o['p'][z] if keep else (None if not np.isfinite(PB['SMI'][base + i, j]) else int(round(1000 * float(PB['SMI'][base + i, j])))))
+            q1 = ml(net[base + i, j]); nf.append(o['n'][z] if q1 is None and keep else q1); pr.append(o['p'][z] if keep and i < len(D) - 1 else (None if not np.isfinite(PB['SMI'][base + i, j]) else int(round(1000 * float(PB['SMI'][base + i, j])))))
         H['s'][c] = dict(n=nf, p=pr)
     dump(H, hist); C = np.bincount(lab[t][lab[t] >= 0], minlength=5); print(int(d[t]), len(rows), 'names;', dict(zip(M.LABELS, C.tolist())), 'missing', miss, 'weights', last('SMI'), 'gate', gate)
 
@@ -172,8 +202,14 @@ def dump(J, f): json.dump(J, open(f + '.tmp', 'w'), ensure_ascii=False, separato
 def main():
     a = sys.argv[1:]; opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith('--')}
     if a[0] == 'need':
-        P, A = load(a[1], opt); m = missing(P, A); i = len(P['dates']) - 1; names = [[str(P['codes'][j]), str(P['meta'][j, 0])] for j in range(len(P['codes'])) if P['tr'][max(0, i - 60):, j].any()] if m else []
-        dump(dict(days=m, names=names), a[2]); print('missing sessions', m, 'names', len(names))
+        # days: sessions to ask the history service for: missing ones, incomplete ones and those named by hand. Today's session is not in it yet: `late` asks for a market read instead
+        P, A = load(a[1], opt); i = len(P['dates']) - 1; now = int((dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=210)).strftime('%Y%m%d')); hand = [int(x) for x in opt.get('days', '').split(',') if x]
+        w = sorted(set(missing(P, A)) | set(partial(P, A)) | (set(hand) & {int(x) for x in P['dates']})); mo = json.load(open(opt['money'])) if os.path.exists(opt.get('money', '')) else {}
+        late = int(P['dates'][i]) in w or (mo.get('date') == int(P['dates'][i]) and mo.get('early') == 1 and not P['settled']); m = [x for x in w if x != now]; names = [[str(P['codes'][j]), str(P['meta'][j, 0])] for j in range(len(P['codes'])) if P['tr'][max(0, i - 60):, j].any()] if m else []
+        if m and opt.get('watch'):   # the home page also counts shares and funds the engine's panel does not hold
+            W = [x for x in json.load(open(opt['watch']))['stores']['hub.sigstocks.v1']['watch'] if x and x.get('symbol') and x.get('insCode')]; have = {x[0] for x in names}; sy = {x['symbol'] for x in W}
+            names += [[str(x['insCode']), x['symbol']] for x in W if str(x['insCode']) not in have and not (x['symbol'][-1].isdigit() and x['symbol'].rstrip('0123456789') in sy)]   # not the block boards
+        dump(dict(days=m, names=names, late=late, settled=P['settled']), a[2]); print('sessions to ask for', m, 'names', len(names), 'the last session is incomplete' if late else 'the last session is complete')
         if opt.get('store'): np.savez_compressed(opt['store'] + '.new.npz', dates=P['dates'], codes=P['codes'], **A); os.replace(opt['store'] + '.new.npz', opt['store'])
     else: build(a[1], a[2], a[3], a[4], opt)
 

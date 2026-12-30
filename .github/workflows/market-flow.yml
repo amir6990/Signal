@@ -1,10 +1,19 @@
-# Money flow and smart money (docs/SMART_MONEY.md): builds the flow store once, fills sessions no read has brought, and publishes the page's files.
-# The daily run is a step of market-engine.yml, before the lists are published; that step starts this workflow when the store does not exist
-# yet or a session is missing. BrsApi's history service is asked only for missing sessions, one request a name; its rows stay in the job and in the
-# private draft release (scripts/market/store.sh), never in the repository, an artifact or the log.
+# Money flow and smart money (docs/SMART_MONEY.md): the second read of the day, and sessions no read has brought or that were read too early.
+# The first run is a step of market-engine.yml right after the close, before the lists are published. At that hour part of the trades is not split into
+# individuals and institutions yet (1405/10/09 at 13:03: a third of the names), so this workflow reads the same session again in the afternoon and in the
+# evening, replaces the early figures and publishes the page's files once more. With nothing to correct it ends after a minute. BrsApi's history service is
+# asked only for earlier sessions that are missing or incomplete, one request a name; its rows stay in the job and in the private draft release
+# (scripts/market/store.sh), never in the repository, an artifact or the log. No list, model or weight is changed here: a list's decision is made once.
 name: market-flow
+run-name: "market-flow${{ inputs.via == 'pacer' && ' · paced' || '' }}"
 on:
+  schedule:
+    # one line: the pacer reads only the first cron line and dispatches the slots GitHub drops. 15:20 and 19:50 Tehran, Saturday to Wednesday
+    - cron: '50 11,16 * * 0-3,6'
   workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+      days: { description: 'sessions to ask the history service for again, yyyymmdd separated by commas', required: false, default: '', type: string }
 permissions:
   contents: write
 concurrency:
@@ -13,7 +22,7 @@ concurrency:
 jobs:
   flow:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       W: /tmp/flow
@@ -30,8 +39,10 @@ jobs:
         with: { node-version: '22' }
       - run: pip install -q -r scripts/market/engine/desk/requirements.txt -r scripts/market/engine/desk/requirements-medium.txt
       # the refill comes first and is stored at once: its rows cost a day's requests, the scores below only time
-      - name: the flow store, and the sessions it lacks
+      - name: the flow store, the later read of the last session, and the sessions it lacks
+        id: store
         env:
+          DAYS: ${{ inputs.days }}
           BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
         run: |
           mkdir -p "$W"; bash scripts/market/store.sh get "$W" panel.npz
@@ -41,27 +52,43 @@ jobs:
             gh release download flows-history-20261208 -p flows-history.jsonl.gz -D "$W/fh"
             gh release download universe-history-20261209 -p flows-extra.jsonl.gz -p universe.json.gz -D "$W/fh"
           fi
-          flow() { python3 -I "$ENG/desk/smartday.py" need "$W/panel.npz" "$W/need.json" --store "$W/smart-flows.npz" --hist "$W/fh" --archive archive/flows "$@"; }
-          flow; node "$ENG/desk/brs-hist.mjs" "$W/need.json" "$W/refill.json.gz"
-          if [ -f "$W/refill.json.gz" ]; then flow --refill "$W/refill.json.gz"; fi
-          bash scripts/market/store.sh put "$W/smart-flows.npz"
+          # one look at the market, taken only when the last session is still missing or incomplete
+          flow() { python3 -I "$ENG/desk/smartday.py" need "$W/panel.npz" "$W/need.json" --store "$W/smart-flows.npz" --hist "$W/fh" --archive archive/flows --watch hub/data/stocks.json --money "$OUTD/money.json" "$@"; }
+          is() { jq -e "$1" "$W/need.json" > /dev/null; }
+          flow --days "$DAYS"; GO="$DAYS"
+          if is .late; then
+            node "$ENG/desk/brs-in.mjs" --page "$W/page.json.gz"
+            if [ -f "$W/page.json.gz" ]; then flow --days "$DAYS" --settle "$W/page.json.gz"; GO=1; fi
+          fi
+          if is '.days | length > 0'; then
+            node "$ENG/desk/brs-hist.mjs" "$W/need.json" "$W/refill.json.gz" 1500
+            if [ -f "$W/refill.json.gz" ]; then flow --refill "$W/refill.json.gz" --settle "$W/refill.json.gz"; GO=1; fi
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "${{ inputs.via }}" != pacer ]; then GO=1; fi
+          if [ -z "$GO" ]; then echo "every session is complete: nothing to publish"; exit 0; fi
+          echo "go=1" >> "$GITHUB_OUTPUT"; bash scripts/market/store.sh put "$W/smart-flows.npz"
       - name: the engine's scores
+        if: steps.store.outputs.go == '1'
         run: |
           cd "$W"; SCORES_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/scores.py" panel.npz scores.npz | tail -1
           CALIB_LOCK="$GITHUB_WORKSPACE/$ENG/desk/lock.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/calib.py" panel.npz scores.npz calib.npz calib.json | tail -1
       - name: the page's files
+        if: steps.store.outputs.go == '1'
         run: |
           python3 -I "$ENG/desk/smartday.py" build "$W/panel.npz" "$W/scores.npz" "$OUTD/smart.json" "$OUTD/smart-hist.json" --store "$W/smart-flows.npz" --calib "$W/calib.npz"
           node tests/market/test_smart.mjs
       # the individual money of the home page: the sessions just filled close its gaps (scripts/market/money.mjs)
       - name: individual money of the Altis home page
+        if: steps.store.outputs.go == '1'
         run: |
           python3 -I "$ENG/desk/run/moneyrows.py" "$W/panel.npz" "$W/smart-flows.npz" "$W/money-rows.json.gz"
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull -q --rebase --autostash origin "$GITHUB_REF_NAME"
-          node scripts/market/money.mjs day --rows "$W/money-rows.json.gz"
+          LIVE=(); if [ -f "$W/page.json.gz" ]; then node scripts/market/live.mjs --relay "$W/page.json.gz" --out "$W/money-live.json"; if [ -f "$W/money-live.json" ]; then LIVE=(--live "$W/money-live.json"); fi; fi
+          node scripts/market/money.mjs day --rows "$W/money-rows.json.gz" "${LIVE[@]}" --settle "$W/refill.json.gz" --smart "$OUTD/smart.json"
           node tests/market/test_money.mjs
       - name: publish (computed figures only)
+        if: steps.store.outputs.go == '1'
         run: |
           F=""; if [ "$GITHUB_REF_NAME" = "${{ github.event.repository.default_branch }}" ]; then node scripts/market/forecast.mjs && node tests/market/test_market_forecast.mjs; F=market/data/forecast.json; fi
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

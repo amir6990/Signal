@@ -19,20 +19,23 @@ export function rowsOf(text, id, days) {
   }
   return out;
 }
-export async function refill({ need, get, most = 900, minutes = 25, say = console.log, now = Date.now }) {
+export async function refill({ need, get, most = 900, minutes = 25, lanes = 1, say = console.log, now = Date.now }) {
   const out = {}; const t0 = now(); let n = 0, bad = 0, row = 0, err = null; for (const d of need.days) out[d] = [];
   if (!need.days.length) return { out, n, bad };
-  for (const [id, sym] of need.names.slice(0, most)) {
-    if (now() - t0 > minutes * 6e4) { say('stopped after ' + minutes + ' minutes; the rest is asked next time'); break; }
+  // an answer takes two seconds or more, so a few are awaited side by side (3 lanes stay far under BrsApi's 1000 requests in 5 minutes)
+  const L = need.names.slice(0, most); let at = 0, end = false;
+  await Promise.all(Array.from({ length: lanes }, async () => { while (at < L.length && !end) {
+    const [id, sym] = L[at++];
+    if (now() - t0 > minutes * 6e4) { end = true; say('stopped after ' + minutes + ' minutes; the rest is asked next time'); break; }
     if (n && n % 100 === 0) say(n + ' of ' + need.names.length + ' names, ' + Math.round((now() - t0) / 1000) + ' s');
     try { n++; const r = rowsOf(await get('History.php', { type: 1, l18: sym }), id, need.days); for (const d of Object.keys(r)) out[d].push(r[d]); row = 0; } catch (e) {
-      bad++; row++; err = e; if (e.fault === 'key' || e.fault === 'plan' || e.fault === 'quota' || row >= 8) { say('stopped: ' + (e.fault || String(e.message).slice(0, 80))); break; }
+      bad++; row++; err = e; if (e.fault === 'key' || e.fault === 'plan' || e.fault === 'quota' || row >= 8) { if (!end) say('stopped: ' + (e.fault || String(e.message).slice(0, 80))); end = true; break; }
     }
-  }
+  } }));
   say('requests ' + n + ', failed ' + bad + ', rows ' + need.days.map((d) => d + ':' + out[d].length).join(' ')); return { out, n, bad, err };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , nf, of, most] = process.argv, need = JSON.parse(fs.readFileSync(nf, 'utf8')), key = process.env.BRSAPI_KEY;
   if (!need.days.length) console.log('no missing session'); else if (!key) console.log('no BrsApi key: the missing sessions stay missing');
-  else { const C = client(key, { gap: 400 }); try { const r = await refill({ need, get: C.get, most: Number(most) || 900 }); fs.writeFileSync(of, zlib.gzipSync(JSON.stringify(r.out))); } catch (e) { console.log('not filled: ' + C.hide(e)); } }
+  else { const C = client(key, { gap: 400 }); try { const r = await refill({ need, get: C.get, most: Number(most) || 900, minutes: 40, lanes: 3 }); fs.writeFileSync(of, zlib.gzipSync(JSON.stringify(r.out))); } catch (e) { console.log('not filled: ' + C.hide(e)); } }
 }
