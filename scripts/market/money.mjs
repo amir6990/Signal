@@ -13,7 +13,7 @@
  *                 traded value or count of a single share is written (BrsApi's rules forbid passing its service on, and this repository is public).
  *
  *   two reads     right after the close part of the trades is not split into individuals and institutions yet (1405/10/09 at 13:03: a third of the names; the net was
- *                 −0.75 instead of about −1), so that figure is marked `early`; market-flow.yml reads the same session again in the afternoon and replaces it.
+ *                 −0.75 instead of −0.89 thousand billion toman), so that figure is marked `early`; market-flow.yml reads the same session again in the afternoon and replaces it.
  *   one figure    the smart-money page shows the market's line of this file (`--smart smart.json`), so the two pages cannot differ.
  *
  *   node scripts/market/money.mjs day --rows money-rows.json.gz [--live marketlive.json]... [--settle hist.json.gz] [--smart smart.json]    computes the newest session and writes the files
