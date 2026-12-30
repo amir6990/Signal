@@ -165,3 +165,10 @@ the page, the Excel file and the bot show them as information. Buys of earlier l
 on again by itself.
 
 To repeat: `scores.py`, `calib.py`, `locktest.py`, `wordtest.py`, then `locktest.py record`; every day `lockday.py`.
+
+## The highest price is part of the verdict (2026-12-30, after the first look at the live page)
+
+The one-month list was tested with a highest price, 10% above the close of the list's day. The page showed that price beside each name, but counted a name above it among the buys, and compared it with the
+prices of the page's own market read, which was three sessions old that day. On the closes of 1405/10/09, 23 of the 46 names shown as «بخر» were above their highest price. Since then `lockday.py` writes the close of the
+names on the open weekly lists (`px`), and `market/verdict.js` gives «نخر» to a name above it, on the page, in the Excel file and in the bot. Prices read by the device itself decide when they are at least as new as the
+list, so a name that comes back below its highest price within the buying period is «بخر» again.

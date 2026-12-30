@@ -118,11 +118,13 @@
   function medV() { var K = window.AltisMedium, V = window.AltisLive; return K && F && F.med && J ? K.view(F.med, { now: nowMs(), cal: F.cal, quiet: V && V.quiet ? V.quiet() : [] }) : null; }
   // one verdict per symbol (verdict.js): what may be bought now, what a list held and may not, and the word for the likelier queue
   var VD = window.AltisVerdict;
-  function vx() { var v = medV(); return VD.lists(F, v && !v.stop ? v : null, deskLive()); }
+  // the price of a symbol now, when this device's prices are at least as new as the list; undefined otherwise, and the close of the list's session decides (verdict.js priceOf)
+  function pxNow(sym) { var a = asOf(), d = F && F.lock && F.lock.asOf, r = a && a.jdate && d && J.jd(a.jdate) >= J.gd(d) ? row(sym) : null; return r && r.p > 0 ? r.p : undefined; }
+  function vx() { var v = medV(); return VD.lists(F, v && !v.stop ? v : null, deskLive(), pxNow); }
   // the desk's sell-queue warning stands beside a one-month buy only while its test allows it (rec.warn, docs/LOCK_RISK.md)
   function warnOf(s) { var R = VD.rec(F), o = F.lock && F.lock.r.filter(function (r) { return r[0] === s; })[0]; return !!(R && R.warn && R.warn.M && R.warn.M.indexOf('SQ') >= 0 && o && o[F.lock.k.indexOf('sq')]); }
   function qCell(s) { var q = VD.queue(F, s); return '<b class="' + (q.c === 'buy' ? 'good' : q.c === 'sell' ? 'crit' : 'muted') + '">' + q.t + '</b>'; }
-  function medX() { return { b: b, fa: fa, num: num, pct: pct, esc: esc, tone: tone, tbl: tbl, symCell: symCell, row: row, panel: panel, toman: toman, S: S, F: F, q: qCell, warn: warnOf, vx: vx(), score: scoreP, out: outP }; }
+  function medX() { return { b: b, fa: fa, num: num, pct: pct, esc: esc, tone: tone, tbl: tbl, symCell: symCell, row: row, panel: panel, toman: toman, S: S, F: F, q: qCell, warn: warnOf, px: function (s) { return VD.priceOf(F, s, pxNow); }, vx: vx(), score: scoreP, out: outP }; }
   // keep: the names of each open list whose verdict is «بخر» with that list (a name on two open lists stands in the newest one only)
   function medK() { var v = medV(), X = v && vx(); if (v) v.open.forEach(function (q) { q.keep = q.L.items.filter(function (o) { var y = X.buy[VD.key(o.s)]; return y && y.v && y.v.D === q.D; }); }); return v; }
   function medHtml(part) { var v = medK(); return v ? window.AltisMedium.html(v, medX(), part) : ''; }
@@ -625,7 +627,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
   /* ---------- one verdict per symbol ---------- */
   // «بخرم یا نه؟»: the verdict on any symbol, in one word, with its reason, dates, highest price and the likelier queue; also what a holder can do
   function vdHtml(sym) {
-    var r = row(sym), v = VD.of(F, vx(), sym, r && r.p); if (!v) return '<p class="note">نماد «' + esc(sym) + '» در داده‌های Altis نیست. نام را همان‌طور که در بورس است بنویسید؛ مثلاً فملی.</p>';
+    var v = VD.of(F, vx(), sym, pxNow(sym)); if (!v) return '<p class="note">نماد «' + esc(sym) + '» در داده‌های Altis نیست. نام را همان‌طور که در بورس است بنویسید؛ مثلاً فملی.</p>';
     var L = [], b0 = v.b, v0 = b0 && b0.v, D = b0 && !v0 ? dl(b0.o) : null;
     if (v.v === 'buy') {
       L.push('<b>چرا:</b> ' + esc(v.why) + '.');
@@ -647,7 +649,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
   }
   // the short rule since VD.OFF: its names of the session, as information
   function infoP() {
-    var A = VD.lists(F, medV(), deskLive()).info; A = Object.keys(A).map(function (k) { return A[k]; });
+    var A = VD.lists(F, medV(), deskLive(), pxNow).info; A = Object.keys(A).map(function (k) { return A[k]; });
     return '<details class="fcwhy"><summary>قاعدهٔ کوتاه‌مدت از ' + VD.OFF.day + ' سیگنال خرید نیست</summary>' + scoreP('S1') + '<p class="dim">برای اطلاع نگه داشته می‌شود و سابقه‌اش همچنان اندازه گرفته می‌شود. خریدهای فهرست‌های قبلی آن تا موعد فروششان در بخش فروش می‌مانند.</p>' +
       (A.length ? '<p>' + fa(A.length) + ' نماد این جلسه: ' + A.map(function (o) { return esc(o.sym); }).join('، ') + '</p>' : '') + '</details>';
   }
@@ -759,7 +761,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var cols = [
       { h: 'نماد', f: function (o) { return symCell(o.sym, o.ins, o.n); } },
       { h: 'گروه', f: function (o) { return '<span class="dim">' + esc(o.ind || '') + '</span>'; } },
-      { h: 'حکم', f: function (o) { var r = row(o.sym), v = VD.of(F, X, o.sym, r && r.p); return v ? v.v === 'buy' ? '<b class="good">بخر</b>' : '<b class="crit">نخر</b>' : NA; } },
+      { h: 'حکم', f: function (o) { var v = VD.of(F, X, o.sym, pxNow(o.sym)); return v ? v.v === 'buy' ? '<b class="good">بخر</b>' : '<b class="crit">نخر</b>' : NA; } },
       { h: 'صف محتمل', f: function (o) { return qCell(o.sym); } },
       { h: 'نقدشوندگی روزانه', l: 1, f: function (o) { return o.liq ? b(toman(o.liq)) : NA; } },
       { h: 'هشدار', f: function (o) { return '<span class="dim">' + esc((o.risks && o.risks[0]) || (up ? 'هشدار است، دستور خرید نیست' : 'اگر دارید، ممکن است چند جلسه نتوانید بفروشید')) + '</span>'; } }];
@@ -898,14 +900,14 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var O = liveOrders();
     var c = function (sym) { var x = row(sym); return cx(sym, x && x.p) || {}; };
     var VX = vx(), vs = !VD.ready(F) ? null : ['حکم نمادها', ['نماد', 'حکم', 'برای', 'چرا', 'صف محتمل', 'مهلت خرید تا', 'حداکثر قیمت خرید', 'فروش در پایانی', 'اگر آن را دارید'],
-      F.lock.r.map(function (x) { var q = row(x[0]), v = VD.of(F, VX, x[0], q && q.p), y = v.b, w = y && y.v, D = y && !w ? dl(y.o) : null, buy = v.v === 'buy';
+      F.lock.r.map(function (x) { var v = VD.of(F, VX, x[0], pxNow(x[0])), y = v.b, w = y && y.v, D = y && !w ? dl(y.o) : null, buy = v.v === 'buy';
         return [x[0], buy ? 'بخر' : 'نخر', buy ? (w ? 'حدود یک ماه' : '۱۰ جلسه') : '', v.why, v.q.t, buy ? sessFa(w ? w.w : D.e) + ' ۱۲:۳۰' : '', buy ? r(v.cap) : null, buy ? sessFa(w ? w.x : D.x) : '', v.h ? v.h.t + '. ' + v.h.d : '']; }).sort(function (a, c) { return a[1] === c[1] ? (a[0] < c[0] ? -1 : 1) : a[1] === 'بخر' ? -1 : 1; }), []];
     return [vs,
       ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'حداکثر قیمت خرید', 'زمان ورود', 'مهلت خرید تا', 'فروش در پایانی', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'چرا همین مهلت', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
         O.map(function (o) { var x = offTse(o) ? (o.px ? { p: o.px } : null) : row(o.sym), k = o.kind === 'alloc' || offTse(o) ? {} : c(o.sym), D = isDesk(o) ? dl(o) : null; return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی)' : o.src === 'ast' ? ' (قاعدهٔ روند)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), D ? sessFa(D.e) + ' ۱۲:۳۰' : o.until ? jdt(o.until) : '', D ? sessFa(D.x) : '', x ? r(x.p) : null, o.src === 'hub' || o.src === 'ast' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),
           o.exp ? r(o.exp.m) : null, o.exp ? r(o.exp.lo) : null, o.exp ? r(o.exp.hi) : null, r(o.rr), r(o.fill), (o.why || []).join(' | '), o.confirm || '', o.invalid || '', D ? winWhy() : '', (o.risks || []).join(' | '), o.validation || '', r(k.ttm), r(k.pe)]; }), [13, 14, 15, 17]],
       ].concat(medV() ? window.AltisMedium.sheets(medK(), medX()) : [], [
-      F.info ? ['کوتاه‌مدت (فقط اطلاع)', ['نماد', 'نام', 'حکم', 'صف محتمل', 'چرا'], F.info.short.map(function (o) { var q = row(o.sym), v = VD.of(F, VX, o.sym, q && q.p); return [o.sym, o.n || '', v && v.v === 'buy' ? 'بخر' : 'نخر', VD.queue(F, o.sym).t, v ? v.why : '']; }), []] : null,
+      F.info ? ['کوتاه‌مدت (فقط اطلاع)', ['نماد', 'نام', 'حکم', 'صف محتمل', 'چرا'], F.info.short.map(function (o) { var v = VD.of(F, VX, o.sym, pxNow(o.sym)); return [o.sym, o.n || '', v && v.v === 'buy' ? 'بخر' : 'نخر', VD.queue(F, o.sym).t, v ? v.why : '']; }), []] : null,
       F.win ? ['آزمون مهلت خرید', ['احتمال صف خرید', 'خرید در جلسهٔ', 'معامله از ۱۴۰۰', 'میانگین خالص', 'برتری بر سهم‌های بدون سیگنال', 'همین برتری در ۱۲ ماه اخیر', 'احتمال شانس', 'نتیجه'],
         F.win.rows.map(function (x) { return [x.band === 'hi' ? '۳۰٪ یا بیشتر' : '۲۰ تا ۳۰٪', x.d, r(x.n), r(x.net), r(x.exc), r(x.exc12), r(x.p), x.ok ? 'قبول' : 'رد']; }), [4, 5, 6, 7]] : null,
       ['فروش (موعد خروج)', ['نماد', 'نام', 'حکم', 'فروش در پایانی (تقریبی)', 'از فهرست خرید', 'ورود در پایانی', 'جلسه‌های گذشته', 'افق (جلسه)', 'بازده خالص مورد انتظار هنگام خرید'],

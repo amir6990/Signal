@@ -54,7 +54,7 @@
   }
   function list(v, X, k, V) {
     var b = X.b, fa = X.fa, S = X.S, day = function (d) { return J.day(d) + ' ' + fa(J.toJ(d)); }, all = S.open[k + 'all'], A = v.keep || v.L.items, rows = all ? A : A.slice(0, 20), cap = V.rule.cap;
-    var chg = function (o) { var q = X.row(o.s), p = q && q.p; return p > 0 ? { p: p, c: p / o.p - 1 } : null; };
+    var chg = function (o) { var q = X.row(o.s), p = X.px ? X.px(o.s) : q && q.p; return p > 0 ? { p: p, c: p / o.p - 1 } : null; };
     var h = '<p><b>از ' + day(v.e) + ' تا ۱۲:۳۰ ' + day(v.w) + '</b> در قیمت پایانیِ هر جلسه‌ای که خواستید بخرید؛ ' + (v.left === 1 ? 'یک جلسه مانده' : fa(v.left) + ' جلسه مانده') + '. همه را در پایانی <b>' + day(v.x) + '</b> بفروشید، هر روزی که خریده باشید. در صف خرید نخرید' + (cap ? ' و از سقف قیمت بالاتر نروید' : '') + '. تعطیلی رسمیِ پیش رو این تاریخ‌ها را عقب می‌برد.</p>';
     h += X.tbl([{ h: 'نماد', f: function (o) { return X.symCell(o.s, o.c); } },
       { h: 'بازهٔ خرید', f: function () { return '<b class="good">بخر</b> ' + fa(J.toJ(v.e)) + ' تا <b>' + fa(J.toJ(v.w)) + '</b><span class="mob"><br><span class="dim">فروش ' + fa(J.toJ(v.x)) + '</span></span>'; } },
