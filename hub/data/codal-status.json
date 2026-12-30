@@ -1,21 +1,21 @@
 {
  "version": 1,
  "by": "app",
- "at": "2026-12-30T06:11:12.134Z",
+ "at": "2026-12-30T07:14:06.776Z",
  "app": "1.0.74",
  "reach": "no",
- "why": "کدال برای این رایانه کد امنیتی خواست. مشکل از اینترنت یا فیلترشکن نیست؛ برنامه به کد جواب نمی‌دهد، صبر می‌کند و بعد آهسته‌تر ادامه می‌دهد.",
+ "why": "نه کدال وصل شد (net::ERR_TIMED_OUT) و نه TSETMC. اینترنت قطع است یا فیلترشکن روشن است؛ فیلترشکن را خاموش کنید. برنامه چند دقیقه بعد خودش دوباره تلاش می‌کند.",
  "lastOk": "2026-12-29T06:19:14.997Z",
- "lastTry": "2026-12-30T06:10:21.927Z",
- "codalAt": "2026-12-30T06:10:21.899Z",
- "codalPublishedAt": "2026-12-29T06:12:31.776Z",
+ "lastTry": "2026-12-30T07:10:24.715Z",
+ "codalAt": "2026-12-30T07:10:24.689Z",
+ "codalPublishedAt": "2026-12-30T07:11:02.467Z",
  "symbols": 183,
- "letters": 6035,
+ "letters": 6056,
  "withEps": 183,
- "newestLetter": "1405/10/09 08:42:57",
+ "newestLetter": "1405/10/09 09:48:17",
  "readTotal": 301,
- "next": "2026-12-30T07:10:22.050Z",
- "publishWhy": "انتشار codal.json ناموفق: انتشار hub/data/codal.json انجام نشد: HTTP 400",
+ "next": "2026-12-30T07:17:06.751Z",
+ "publishWhy": null,
  "coverage": {
   "universe": 800,
   "read": 183,
@@ -23,12 +23,12 @@
   "noEps": 0,
   "waiting": 627,
   "pages": 621,
-  "feedAt": "2026-12-30T05:23:26.443Z",
+  "feedAt": "2026-12-30T06:23:24.366Z",
   "feedOpen": false,
   "list": {
-   "at": "2026-12-30T05:23:26.443Z",
+   "at": "2026-12-30T06:23:24.366Z",
    "on": true,
-   "letters": 8210,
+   "letters": 8235,
    "shares": 795
   },
   "missing": []
@@ -37,12 +37,52 @@
  "pace": {
   "perHour": 14,
   "lastHour": 1,
-  "blocks24h": 2,
+  "blocks24h": 1,
   "lastBlock": "2026-12-30T06:10:22.050Z",
   "kind": "captcha",
   "retryAfterSec": null
  },
+ "tse": {
+  "v": 1,
+  "at": 1798611074726,
+  "s": "فملی",
+  "r": [
+   {
+    "p": "Codal/GetStatementContentByInsCode/6/6/0/35425587644337450",
+    "code": 200,
+    "len": 111003,
+    "head": "{\"statemetnContent\":[{\"title\":\"اطلاعات و صورت‌های مالی میاندوره‌ای  دوره 6 ماهه منتهی به  1405/06/31 (حسابرسی شده) (شرکت صنایع و معادن مس کرمان زمین)\",\"sentDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_DEven\":20261121,\"reportSubType\":6,\"pageID\":0,\"content\":\"<Root><Type Code=\\\"6\\\" ReportName=\\\"\\\" /><YearEndToDate>1405/12/29</YearEndToDate><Period>6</Period><IsAudited>حسابرسی شده</IsAudited><PeriodEndToDate>1405/06/31</PeriodEndToDate>"
+   },
+   {
+    "p": "Codal/GetStatementContentByInsCode/6/6/1/35425587644337450",
+    "code": 200,
+    "len": 57142,
+    "head": "{\"statemetnContent\":[{\"title\":\"اطلاعات و صورت‌های مالی میاندوره‌ای  دوره 6 ماهه منتهی به  1405/06/31 (حسابرسی شده) (شرکت صنایع و معادن مس کرمان زمین)\",\"sentDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_DEven\":20261121,\"reportSubType\":6,\"pageID\":1,\"content\":\"<Root><Type Code=\\\"6\\\" ReportName=\\\"\\\" /><YearEndToDate>1405/12/29</YearEndToDate><Period>6</Period><IsAudited>حسابرسی شده</IsAudited><PeriodEndToDate>1405/06/31</PeriodEndToDate>",
+    "eps": "Id=\\\"69\\\">0</td></tr><tr><td Id=\\\"70\\\">سود (زیان) خالص عملیات متوقف شده</td><td /><td Id=\\\"71\\\">0</td><td Id=\\\"72\\\">0</td><td Id=\\\"73\\\">0</td><td Id=\\\"74\\\">0</td></tr><tr><td Id=\\\"75\\\">سود(زیان) پایه هر سهم</td><td /><td Id=\\\"76\\\">0</td><td Id=\\\"77\\\">0</td><td Id=\\\"78\\\">0</td><td Id=\\\"79\\\">0</td></tr><tr><td Id=\\\"80\\\">سود (زیان) خالص هر سهم – ریال</td><td /><td Id=\\\"81\\\">2674340</td><td Id=\\\"82\\\">487292</td><td Id=\\\"83\\\">1926448</td><td Id=\\\"84\\\">449</td></tr><tr><td Id=\\\"85\\\">سرمایه</td><td /><td Id=\\\"86\\\">1000</td><td Id=\\\"87\\\">1000</td><td Id=\\\"88\\\">1000</td><td Id=\\\"89\\\">0</td></tr><tr><td"
+   },
+   {
+    "p": "Codal/GetStatementContentByInsCode/6/8/-1/35425587644337450",
+    "code": 200,
+    "len": 2051,
+    "head": "{\"statemetnContent\":[{\"title\":\"صورت‌های مالی  سال مالی منتهی به 1401/12/29 (حسابرسی شده) (شرکت سرمایه گذاری گروه مالی کیمیا مس ایرانیان)\",\"sentDateTime_Gregorian\":\"2023-07-08T17:10:51\",\"publishDateTime_Gregorian\":\"2023-07-08T17:10:51\",\"publishDateTime_DEven\":20230708,\"reportSubType\":8,\"pageID\":0,\"content\":\"<Root><Type Code=\\\"8\\\" ReportName=\\\"صورت وضعیت پورتفوی\\\" /><YearEndToDate>1401/12/29</YearEndToDate><Period>12 ماهه</Period><IsAudited>(حسابرسی شده)</IsAudited><PeriodEndToDate>1401/12/29</Per"
+   },
+   {
+    "p": "Codal/GetPreparedDataByInsCode/9/35425587644337450",
+    "code": 200,
+    "len": 4303,
+    "head": "{\"preparedData\":[{\"id\":785911,\"symbol\":\"فملي\",\"name\":\"ملی صنایع مس ایران\",\"title\":\"گزارش فعالیت ماهانه دوره 1 ماهه منتهی به  1405/09/30\",\"sentDateTime_Gregorian\":\"2026-12-29T12:36:18\",\"publishDateTime_Gregorian\":\"2026-12-29T12:36:18\",\"publishDateTime_DEven\":20261229,\"mainTableRowID\":789306,\"hasHtmlReport\":2,\"hasExcelReport\":1,\"hasPDFReport\":2,\"hasXMLReport\":0,\"attachmentID\":0,\"contentType\":0,\"fileName\":null,\"fileExtension\":null,\"tracingNo\":\"1661170\"},{\"id\":785039,\"symbol\":\"فملي\",\"name\":\"ملی صنای"
+   }
+  ]
+ },
  "journal": [
+  {
+   "net": 1,
+   "t": 1798614624719,
+   "k": "page",
+   "s": "دی",
+   "code": "net::ERR_TIMED_OUT",
+   "ms": 30014
+  },
   {
    "t": 1798611021929,
    "k": "page",
@@ -138,14 +178,6 @@
    "k": "feed",
    "code": "net::ERR_CONNECTION_TIMED_OUT",
    "ms": 20876
-  },
-  {
-   "t": 1798438259714,
-   "k": "search",
-   "s": "نیرو ترانسفو",
-   "code": "net::ERR_CONNECTION_TIMED_OUT",
-   "ms": 21029
   }
- ],
- "holdUntil": "2026-12-30T07:10:22.050Z"
+ ]
 }
