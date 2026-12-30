@@ -217,7 +217,7 @@ jobs:
       - name: closed, queued and near the 50% rule (never blocks the desk)
         if: steps.data.outputs.skip != '1'
         continue-on-error: true
-        run: python3 -I "$ENG/desk/lockday.py" "$W/new.npz" "$W/scores.npz" "$W/calib.npz" "$OUTD/lock.json"
+        run: python3 -I "$ENG/desk/lockday.py" "$W/new.npz" "$W/scores.npz" "$W/calib.npz" "$OUTD/lock.json" "$OUTD/medium.json"
       - name: technical-analysis pack (engine bars + TSETMC flows; descriptive)
         if: steps.data.outputs.skip != '1'
         continue-on-error: true

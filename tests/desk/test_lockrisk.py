@@ -29,4 +29,5 @@ ok(not f[30, 8] and f[31, 8] and k[31, 8] == 'e' and f[:, 8].sum() < 46 and not 
 ok(L.words([.6, .1, .3, .05, .2], [.1, .6, .1, .2, .15]).tolist() == ['BUY', 'SELL', 'buy', 'sell', 'none'], 'the words')
 j = D.build(Z, S, C, at='x'); by = {r[0]: dict(zip(j['k'], r)) for r in j['r']}; e = by['نماد1']; ok(j['asOf'] == int(dates[-1]) and e['near'] == 1 and e['q'] == 1 and e['run'] == 8, 'the daily row: near the rule, in a buy queue for eight sessions')
 ok(by['نماد4']['gone'] == 3 and by['نماد4']['q'] == 0 and j['last']['نماد4'] == int(dates[-4]) and by['نماد2']['q'] == -1, 'a closed symbol with the day of its last trade; a sell queue'); ok(by['نماد10']['w'] == 'buy' and by['نماد11']['sq'] == 1 and by['نماد11']['w'] == 'sell' and by['نماد12']['w'] == 'none', 'the word and the warning')
+Z2 = dict(Z, close=np.full_like(np.asarray(Z['ret'], float), 1234.4)); q = D.build(Z2, S, C, at='x', med=dict(lists=[dict(items=[dict(s='نماد1'), dict(s='نماد4')])])); ok(q['px'] == {'نماد1': 1234} and j['px'] == {}, 'the close of the names on the weekly lists only, and none for a closed one')
 json.dumps(j, allow_nan=False); print(n, 'checks passed')
