@@ -61,7 +61,7 @@ function liveOrders(F, now) { const k = new Set(deskLive(F, now) ? verdicts(F, n
 // «بخر» or «نخر» in the first line, then the reason, the likelier queue and what a holder can do
 function verdictText(F, q, now) {
   const X = verdicts(F, now), v = VD.of(F || {}, X, q); if (!v) return []; const b = v.b, D = b && b.frame === 'short' ? deadline(F, now) : null, L = [];
-  if (v.v === 'buy') L.push('🟢 <b>' + esc(q) + ': بخر</b> — برای ' + (b.v ? 'حدود یک ماه' : '۱۰ جلسه'), 'مهلت: تا ۱۲:۳۰ ' + dayFa(b.v ? b.v.w : D.e) + (v.cap ? ' · حداکثر <b>' + num(v.cap) + '</b> ریال' : '') + ' · فروش: پایانی ' + dayFa(b.v ? b.v.x : D.exit(b.o.horizon || 10)), 'در صف خرید نخرید؛ آن روز بگذرد.');
+  if (v.v === 'buy') L.push('🟢 <b>' + esc(q) + ': بخر</b> — برای ' + (b.v ? 'حدود یک ماه' : '۱۰ جلسه'), 'مهلت: تا ۱۲:۳۰ ' + dayFa(b.v ? b.v.w : D.e) + (v.cap ? ' · حداکثر <b>' + num(v.cap) + '</b> ریال' : '') + ' · فروش: پایانی ' + dayFa(b.v ? b.v.x : D.exit(b.o.horizon || 10)), 'چرا: ' + esc(v.why) + '.', 'در صف خرید نخرید؛ آن روز بگذرد.');
   else L.push('🔴 <b>' + esc(q) + ': نخر</b> — ' + esc(v.why));
   L.push('صف محتمل: ' + esc(v.q.long)); if (v.h) L.push('اگر آن را دارید: ' + esc(v.h.t) + '. ' + esc(v.h.d)); return L.concat('');
 }

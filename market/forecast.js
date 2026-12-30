@@ -628,6 +628,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var r = row(sym), v = VD.of(F, vx(), sym, r && r.p); if (!v) return '<p class="note">نماد «' + esc(sym) + '» در داده‌های Altis نیست. نام را همان‌طور که در بورس است بنویسید؛ مثلاً فملی.</p>';
     var L = [], b0 = v.b, v0 = b0 && b0.v, D = b0 && !v0 ? dl(b0.o) : null;
     if (v.v === 'buy') {
+      L.push('<b>چرا:</b> ' + esc(v.why) + '.');
       L.push('<b>برای:</b> ' + (v0 ? 'حدود یک ماه' : '۱۰ جلسه')); L.push('<b>مهلت خرید:</b> تا ۱۲:۳۰ ' + dayFa(v0 ? v0.w : D.e) + (v0 ? '؛ هر جلسه‌ای تا آن روز' : '')); if (v.cap) L.push('<b>حداکثر قیمت:</b> ' + num(v.cap) + ' ریال');
       L.push('<b>فروش:</b> پایانی ' + dayFa(v0 ? v0.x : D.x)); L.push('در صف خرید نخرید؛ آن روز بگذرد.');
     } else L.push('<b>چرا:</b> ' + esc(v.why) + '.');
@@ -891,7 +892,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var c = function (sym) { var x = row(sym); return cx(sym, x && x.p) || {}; };
     var VX = vx(), vs = !VD.ready(F) ? null : ['حکم نمادها', ['نماد', 'حکم', 'برای', 'چرا', 'صف محتمل', 'مهلت خرید تا', 'حداکثر قیمت خرید', 'فروش در پایانی', 'اگر آن را دارید'],
       F.lock.r.map(function (x) { var q = row(x[0]), v = VD.of(F, VX, x[0], q && q.p), y = v.b, w = y && y.v, D = y && !w ? dl(y.o) : null, buy = v.v === 'buy';
-        return [x[0], buy ? 'بخر' : 'نخر', buy ? (w ? 'حدود یک ماه' : '۱۰ جلسه') : '', buy ? 'در فهرست خرید آزموده‌شده است' : v.why, v.q.t, buy ? sessFa(w ? w.w : D.e) + ' ۱۲:۳۰' : '', buy ? r(v.cap) : null, buy ? sessFa(w ? w.x : D.x) : '', v.h ? v.h.t + '. ' + v.h.d : '']; }).sort(function (a, c) { return a[1] === c[1] ? (a[0] < c[0] ? -1 : 1) : a[1] === 'بخر' ? -1 : 1; }), []];
+        return [x[0], buy ? 'بخر' : 'نخر', buy ? (w ? 'حدود یک ماه' : '۱۰ جلسه') : '', v.why, v.q.t, buy ? sessFa(w ? w.w : D.e) + ' ۱۲:۳۰' : '', buy ? r(v.cap) : null, buy ? sessFa(w ? w.x : D.x) : '', v.h ? v.h.t + '. ' + v.h.d : '']; }).sort(function (a, c) { return a[1] === c[1] ? (a[0] < c[0] ? -1 : 1) : a[1] === 'بخر' ? -1 : 1; }), []];
     return [vs,
       ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'حداکثر قیمت خرید', 'زمان ورود', 'مهلت خرید تا', 'فروش در پایانی', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'چرا همین مهلت', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
         O.map(function (o) { var x = offTse(o) ? (o.px ? { p: o.px } : null) : row(o.sym), k = o.kind === 'alloc' || offTse(o) ? {} : c(o.sym), D = isDesk(o) ? dl(o) : null; return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی)' : o.src === 'ast' ? ' (قاعدهٔ روند)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), D ? sessFa(D.e) + ' ۱۲:۳۰' : o.until ? jdt(o.until) : '', D ? sessFa(D.x) : '', x ? r(x.p) : null, o.src === 'hub' || o.src === 'ast' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),

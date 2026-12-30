@@ -64,9 +64,14 @@
   function of(F, X, sym, price) {
     var k = key(sym), b = X.buy[k], B = base(F), known = !!(B.by[k] || b); if (!known) return null;
     var x = block(F, sym), q = queue(F, sym), h = holder(F, sym);
-    if (b && !x) { var cap = capOf(F, b); if (cap && price > cap) return { v: 'no', c: 'cap', why: 'قیمت از سقف خرید (' + fa(cap.toLocaleString('en-US')) + ' ریال) گذشته است', q: q, h: h }; return { v: 'buy', frame: b.frame, b: b, cap: cap, q: q, h: h }; }
+    if (b && !x) { var cap = capOf(F, b); if (cap && price > cap) return { v: 'no', c: 'cap', why: 'قیمت از سقف خرید (' + fa(cap.toLocaleString('en-US')) + ' ریال) گذشته است', q: q, h: h }; return { v: 'buy', frame: b.frame, b: b, cap: cap, why: whyBuy(F, b, B.by[k]), q: q, h: h }; }
     var d = X.out.filter(function (o) { return key(o.s) === k; })[0], o = B.by[k];
     return { v: 'no', c: x ? x.c : d ? d.code : 'none', why: x ? x.t : d ? d.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h };
+  }
+  // why «بخر», in one line, with the sell-queue warning where the list's test allows it
+  function whyBuy(F, b, o) {
+    var r = base(F).rec, w = b.frame === 'month' && o && o.sq && r && r.warn && r.warn.M && r.warn.M.indexOf('SQ') >= 0;
+    return (b.frame === 'month' ? 'در فهرست یک‌ماههٔ ' + fa(b.v.L.d ? J.toJ(J.gd(b.v.L.d)) : '') + ' است' : 'در فهرست کوتاه‌مدت امروز است') + ' و مانعی ندارد: نه بسته است، نه مجمع اعلام‌شده دارد، نه نزدیک مرز ۵۰٪ است، نه در صف فروش' + (w ? '. مدل خطر صف فروش را بیشتر از معمول می‌بیند؛ در آزمون، کنار گذاشتن چنین نمادهایی بازده فهرست را کم کرد' : '');
   }
   function capOf(F, b) { if (b.frame === 'short') return b.o.entry ? b.o.entry.hi : null; var r = F.med && F.med.rule; return r && r.cap && b.o.p ? Math.floor(b.o.p * (1 + r.cap)) : null; }
   // of 100 buys of a list: how many ended with a profit after costs, how many met a sell queue or a closed symbol on the way (era: 'y1400' | 'm12')
