@@ -39,20 +39,20 @@
  },
  "bq10": {
   "days": 55,
-  "trades": 4253,
-  "meanPerDay": 0.068
+  "trades": 3325,
+  "meanPerDay": 0.0604
  },
  "orderEdge": {
   "start": 20251122,
   "end": 20261213,
-  "days": 150,
+  "days": 143,
   "firstK": 8,
-  "meanDiff": 0.0053,
-  "p_better": 0.0932,
-  "p_worse": 0.9067,
-  "shareDaysBetter": 0.547,
-  "fillFirstK": 0.719,
-  "fillAll": 0.819
+  "meanDiff": 0.0073,
+  "p_better": 0.1037,
+  "p_worse": 0.8962,
+  "shareDaysBetter": 0.497,
+  "fillFirstK": 0.565,
+  "fillAll": 0.656
  },
  "alerts": [],
  "ORDER_ALERT": {
