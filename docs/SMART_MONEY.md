@@ -231,3 +231,9 @@ Cutting the data at an earlier date gives the same indicators and scores up to t
 
 `smartday.py`, a step of `market-engine.yml`, before the lists are published. If it fails, or its file is of another session, the short list is published whole with a note. Sessions
 no read brought are asked from BrsApi's history service (`market-flow.yml`). The flow rows stay in the private store; the public files hold computed figures. A session once published is not rewritten.
+
+## Test 5a measured again with stricter fills (2026-12-30, docs/LOCK_RISK.md, data through 1405/10/08)
+
+A close at the day's limit no longer counts as a purchase (upper) or a sale (lower). All short buys, net a purchase, 1390-99 / since 1400 / last 12 months: 4.58% / 2.88% / 3.16%. The highest
+half: 5.43% / 3.96% / 3.60%, chance 0.17% since 1400, so the filter stays. Against the shares not listed: all −0.69 and the highest half −0.42 in the last 12 months. The filter does
+not give the short list an advantage in that period, and the page now says so.

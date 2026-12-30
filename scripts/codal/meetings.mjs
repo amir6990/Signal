@@ -30,10 +30,10 @@ export function flags(rows, now = Date.now()) {
   return o;
 }
 const load = (f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(f))), save = (f, r) => fs.writeFileSync(f, zlib.gzipSync(JSON.stringify({ v: 1, at: Date.now(), r }), { level: 9 }));
-async function history(out, from, most = 1800) {
-  const read = reader(process.env.BRSAPI_KEY, { gap: 250 }), all = []; let used = 0;
+async function history(out, from, most = 1800, end = Date.now() + (Number(process.env.MINUTES) || 80) * 6e4) {
+  const read = reader(process.env.BRSAPI_KEY, { gap: 250 }), all = []; let used = 0;   // newest letters first, so what is read when the time is up is the latest part
   for (const title of TITLES) {
-    let m = 1, p = 1; for (; p <= m && used < most; p++) { const a = await read({ title, date_start: from, page: p }); used++; m = a.pages; for (const x of a.rows) { const k = kindOf(x.title); if (k && x.l18) all.push([norm(x.l18), k, (lat(x.date_publish || x.date_send) + ' ' + (lat(x.time_publish || x.time_send) || '00:00:00')).replace(/-/g, '/'), String(x.tracing_no || '')]); } }
+    let m = 1, p = 1; for (; p <= m && used < most && Date.now() < end; p++) { const a = await read({ title, date_start: from, page: p }); used++; m = a.pages; for (const x of a.rows) { const k = kindOf(x.title); if (k && x.l18) all.push([norm(x.l18), k, (lat(x.date_publish || x.date_send) + ' ' + (lat(x.time_publish || x.time_send) || '00:00:00')).replace(/-/g, '/'), String(x.tracing_no || '')]); } }
     const c = {}; all.forEach((r) => { c[r[1]] = (c[r[1]] || 0) + 1; }); console.log(TITLES.indexOf(title) + 1, 'pages', p - 1, 'of', m, 'requests', used, JSON.stringify(c)); save(out, pack(all));
   }
 }
