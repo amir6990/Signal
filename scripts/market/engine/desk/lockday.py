@@ -12,7 +12,7 @@ def build(Z, S, C, at=None, med=None):
     upper / lower limit, run: for how many sessions in a row · rise: the rise within the window of the 50% rule · near: 1 two closes at the upper limit in a row would close the
     symbol, -1 the same for 30% down · w: the word of lockrisk.words · sq: the desk's sell-queue warning · u, v: the odds behind the word"""
     T = len(S['UQ']); d = Z['dates'][:T]; ret = Z['ret'][:T].astype(float); tr = np.isfinite(ret); TR = np.cumprod(1 + np.nan_to_num(ret), 0); mk = L.sessions(tr); t = int(np.where(mk)[0][-1]); days = np.where(mk)[0]
-    NB, NS = L.fills(Z, S); up, dn, g = L.r50(TR, tr, mk, S['limU'], S['limD']); f = lambda k: np.nan_to_num(C[k][t].astype(float)); p, v, v1 = f('cup5'), f('cdn5'), f('cdn1'); W = L.words(p, v); rows = []; last = {}
+    NB, NS = L.fills(Z, S); up, dn, g = L.r50(TR, tr, mk, S['limU'], S['limD']); f = lambda k: np.nan_to_num(C[k][t].astype(float)); p, v, v1 = f('cup5'), f('cdn5'), f('cdn1'); W = L.words(p, v); rows = []
     lately = tr[days[-BACK:]].sum(0) >= BACK // 3
     def run(A, j):
         n = 0
@@ -22,7 +22,6 @@ def build(Z, S, C, at=None, med=None):
         return n
     for j in np.where(lately)[0]:
         sym = str(Z['meta'][j, 0]); gone = run(~tr, j); q = 0 if gone else 1 if NB[t, j] else -1 if NS[t, j] else 0
-        if gone: last[sym] = int(d[np.where(tr[:, j])[0][-1]])
         gl = g[t if not gone else np.where(tr[:, j])[0][-1], j]   # of a closed symbol: the rise when it was closed
         k = np.isfinite(C['cup5'][t, j]) and bool(S['liq'][t, j]); near = 0 if gone else 1 if up[t, j] else -1 if dn[t, j] else 0
         rows.append([sym, int(S['liq'][t, j]), gone, q, run(NB if q > 0 else NS, j) if q else 0, None if not np.isfinite(gl) else round(float(gl), 3), near, str(W[j]) if k else None,
@@ -30,6 +29,11 @@ def build(Z, S, C, at=None, med=None):
     names = {i['s'] for l in (med or {}).get('lists', [])[-2:] for i in l['items']}; px = {}
     for j in np.where(tr[t])[0]:
         if str(Z['meta'][j, 0]) in names and Z['close'][t, j] > 0: px[str(Z['meta'][j, 0])] = int(round(float(Z['close'][t, j])))
+    # two instruments can carry one name (an old code beside the one that trades now, 2026-12-30: کاریز, شکبیر): the page knows names only, so the one that traded last stays
+    seen = {}
+    for r in rows:
+        if r[0] not in seen or r[2] < seen[r[0]][2]: seen[r[0]] = r
+    rows = list(seen.values()); last = {r[0]: int(d[days[-1 - r[2]]]) for r in rows if r[2]}
     rows.sort(key=lambda r: r[0]); rec = os.path.join(HERE, 'lock-record.json')
     return dict(v=1, asOf=int(d[t]), at=at or dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), k=list(K), r=rows, last=last, px=px, rec=json.load(open(rec)) if os.path.exists(rec) else None)
 
