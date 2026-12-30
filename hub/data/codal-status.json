@@ -1,40 +1,70 @@
 {
  "version": 1,
  "by": "app",
- "at": "2026-12-29T06:12:31.776Z",
- "app": "1.0.60",
- "reach": "ok",
- "why": null,
- "lastOk": "2026-12-29T06:12:25.964Z",
- "lastTry": "2026-12-29T06:11:30.733Z",
- "codalAt": "2026-12-29T06:12:25.964Z",
+ "at": "2026-12-30T06:11:12.134Z",
+ "app": "1.0.74",
+ "reach": "no",
+ "why": "کدال برای این رایانه کد امنیتی خواست. مشکل از اینترنت یا فیلترشکن نیست؛ برنامه به کد جواب نمی‌دهد، صبر می‌کند و بعد آهسته‌تر ادامه می‌دهد.",
+ "lastOk": "2026-12-29T06:19:14.997Z",
+ "lastTry": "2026-12-30T06:10:21.927Z",
+ "codalAt": "2026-12-30T06:10:21.899Z",
  "codalPublishedAt": "2026-12-29T06:12:31.776Z",
- "symbols": 193,
- "letters": 2314,
- "withEps": 182,
- "newestLetter": "1405/10/08 09:22:15",
- "readTotal": 300,
- "next": "2026-12-29T06:22:25.991Z",
- "publishWhy": null,
+ "symbols": 183,
+ "letters": 6035,
+ "withEps": 183,
+ "newestLetter": "1405/10/09 08:42:57",
+ "readTotal": 301,
+ "next": "2026-12-30T07:10:22.050Z",
+ "publishWhy": "انتشار codal.json ناموفق: انتشار hub/data/codal.json انجام نشد: HTTP 400",
  "coverage": {
   "universe": 800,
-  "read": 193,
-  "withEps": 182,
+  "read": 183,
+  "withEps": 183,
   "noEps": 0,
-  "waiting": 800,
-  "feedAt": "2026-12-29T06:12:08.128Z",
-  "feedOpen": true,
+  "waiting": 627,
+  "pages": 621,
+  "feedAt": "2026-12-30T05:23:26.443Z",
+  "feedOpen": false,
+  "list": {
+   "at": "2026-12-30T05:23:26.443Z",
+   "on": true,
+   "letters": 8210,
+   "shares": 795
+  },
   "missing": []
  },
+ "listWhy": null,
  "pace": {
-  "perHour": 20,
-  "lastHour": 8,
-  "blocks24h": 1,
-  "lastBlock": "2026-12-28T06:18:17.296Z",
-  "kind": "HTTP 429",
+  "perHour": 14,
+  "lastHour": 1,
+  "blocks24h": 2,
+  "lastBlock": "2026-12-30T06:10:22.050Z",
+  "kind": "captcha",
   "retryAfterSec": null
  },
  "journal": [
+  {
+   "t": 1798611021929,
+   "k": "page",
+   "s": "دی",
+   "code": "captcha",
+   "ms": 121
+  },
+  {
+   "t": 1798525330965,
+   "k": "page",
+   "s": "دی",
+   "code": "captcha",
+   "ms": 538
+  },
+  {
+   "t": 1798525150894,
+   "k": "page",
+   "s": "وپترو",
+   "code": "HTTP 200",
+   "ms": 4098,
+   "n": 1
+  },
   {
    "t": 1798524743197,
    "k": "feed",
@@ -115,24 +145,7 @@
    "s": "نیرو ترانسفو",
    "code": "net::ERR_CONNECTION_TIMED_OUT",
    "ms": 21029
-  },
-  {
-   "t": 1798438219732,
-   "k": "feed",
-   "code": "net::ERR_CONNECTION_TIMED_OUT",
-   "ms": 22108
-  },
-  {
-   "t": 1798438093093,
-   "k": "feed",
-   "code": "net::ERR_CONNECTION_TIMED_OUT",
-   "ms": 21164
-  },
-  {
-   "t": 1798376284417,
-   "k": "feed",
-   "code": "HTTP 429",
-   "ms": 42
   }
- ]
+ ],
+ "holdUntil": "2026-12-30T07:10:22.050Z"
 }
