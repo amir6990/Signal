@@ -57,7 +57,7 @@ assembly may be "buy until day X" by this rule, never both.
 
 **A case that fails** gets no weight. The page says what was found.
 
-## The last days before the closing (added 09:27Z, before any result)
+## The last days before the closing (added 09:26Z, before any result)
 
 Amir's words are about the days before the assembly itself, not the days after the notice. The date of the assembly is printed in the notice, so whoever reads it can buy a fixed number of sessions before
 it. Our source does not give that date, but the closing of the symbol shows it afterwards. So this part takes the closings that belong to an assembly: an open invitation, and the assembly's decisions

@@ -96,6 +96,43 @@ def run(M, ev, every):
     return dict(asOf=int(d[-1]), events={k: v[0] for k, v in fun.items()}, rows=rows, path=pa, stay=sy)
 
 
+def before(M, ev, every, meet):
+    """The last days before a closing that belongs to an assembly (known afterwards only): bought 3, 5 or 10 sessions before the last open session, sold at its close."""
+    busy = np.zeros((M.T, M.N), bool); o = np.array([L.dt.date(int(x) // 10000, int(x) // 100 % 100, int(x) % 100).toordinal() for x in M.d])
+    for t, j in every: busy[t:np.searchsorted(o, o[t] + 46), j] = True
+    dec = {}; R = {(k, h): [] for k in 'YOCE' for h in (3, 5, 10)}; seen = {k: 0 for k in 'YOCE'}; P = {}; end = o[-1]
+    for r in meet:
+        if r[1] == 'd': dec.setdefault(L.norm(r[0]), []).append(L.j2g(*L.day(r[2])).toordinal())
+    for t, j, k in ev:
+        if k not in 'YOCE' or not M.tr[t, j]: continue
+        z = np.where(~M.tr[t + 1:, j])[0]
+        if not len(z): continue
+        c = t + 1 + z[0]
+        if o[c] - o[t] > 45 or not any(o[c] <= g <= o[c] + 10 for g in dec.get(L.norm(M.sym[j]), [])): continue
+        x = c - 1
+        if M.up[x, j]: continue
+        seen[k] += 1
+        for h in (3, 5, 10):
+            e = x - h
+            if e - 1 < t: continue
+            b, free = P.setdefault(e - 1, M.pool(e - 1, busy[e - 1]))
+            if b[j] < 0 or not M.tr[e, j] or M.NB[e, j]: continue
+            ix = np.arange(M.N); y = M.nx[x]; net = M.TR[y, ix] / M.TR[e] - 1 - COST; q = free & (b == b[j]) & M.tr[e] & ~M.NB[e]
+            if q.sum() >= 5: R[k, h].append((e, net[j], net[j] - net[q].mean(), M.NS[x, j]))
+    d = M.d; E = dict(y1400=d >= 20210321, a=(d >= 20210321) & (d < 20240320), b=d >= 20240320, m12=d >= int(d[-1]) - 10000); X = []; rows = []; y = int(np.searchsorted(d, 20210321))
+    for c, v in R.items():
+        A = np.array(v, float).reshape(-1, 4); t = A[:, 0].astype(int); q = np.bincount(t, minlength=M.T); S = np.full(M.T, np.nan); S[q > 0] = np.bincount(t, A[:, 2], minlength=M.T)[q > 0] / q[q > 0]; X.append(S); r = dict(k=c[0], h=c[1])
+        for e, m in E.items():
+            g = m[t]
+            if g.any(): r[e] = dict(n=int(g.sum()), net=A[g, 1].mean(), adv=float(np.nanmean(S[m])), hit=(A[g, 1] > 0).mean(), lock=A[g, 3].mean())
+        rows.append(r)
+    W = np.column_stack(X)[y:]; keep = np.isfinite(W).sum(0) >= 30; i = 0; f = ST.boot(W[:, keep], 20) if keep.any() else None
+    for r, k in zip(rows, keep):
+        r['p'] = float(f['f1'][i]) if k else None; i += int(k); w, z = r.get('y1400'), r.get('m12'); full = all(r.get(e) for e in E)
+        r['lines'] = [bool(full and w['n'] >= 100 and z['n'] >= 30), bool(full and w['net'] > 0 and z['net'] > 0), bool(full and all(r[e]['adv'] > 0 for e in ('a', 'b', 'm12'))), bool(k and r['p'] <= .05)]; r['ok'] = all(r['lines'])
+    return dict(closings=seen, rows=rows)
+
+
 def month(a, ev, M):
     """The one-month list: its names with a P, A or M letter in the last 60 days against its other names."""
     X = LT.load(*a); T, N = X['tr'].shape; f = np.zeros((T, N), bool); d = X['d']; o = np.array([L.dt.date(int(x) // 10000, int(x) // 100 % 100, int(x) % 100).toordinal() for x in d]); pos = np.searchsorted(d, M.d)
@@ -109,9 +146,11 @@ def month(a, ev, M):
 
 
 if __name__ == '__main__':
-    a = sys.argv[1:]; J = lambda f: json.load(gzip.open(f))['r']; M = Mkt(a[0], a[1]); ev, every = events(J(a[5]), J(a[6]), M.d, M.sym); O = run(M, ev, every); O['month'] = month(a[:6], ev, M); json.dump(O, open(a[7], 'w'), default=float, indent=0); p = lambda x: f'{x * 100:6.2f}'
+    a = sys.argv[1:]; J = lambda f: json.load(gzip.open(f))['r']; M = Mkt(a[0], a[1]); ev, every = events(J(a[5]), J(a[6]), M.d, M.sym); O = run(M, ev, every); O['before'] = before(M, ev, every, J(a[5])); O['month'] = month(a[:6], ev, M); json.dump(O, open(a[7], 'w'), default=float, indent=0); p = lambda x: f'{x * 100:6.2f}'
     print(O['asOf'], O['events'])
     for r in O['rows']: print(r['k'], r['h'], 'p', r['p'], ''.join('+' if x else '-' for x in r['lines']), *(f"| {e} n{r[e]['n']} net{p(r[e]['net'])} adv{p(r[e]['adv'])} lock{p(r[e]['lock'])}/{p(r[e]['lock0'])}" for e in ('y1400', 'a', 'b', 'm12') if e in r))
     for k, v in O['path'].items(): print('path', k, v['n'], v['off'], [p(x) for x in v['y1400']], '12m', [p(x) for x in v['m12']])
     for k, v in O['stay'].items(): print('stay', k, {e: {a: round(b, 4) for a, b in x.items()} for e, x in v.items()})
+    print('before', O['before']['closings'])
+    for r in O['before']['rows']: print(r['k'], r['h'], 'p', r['p'], ''.join('+' if x else '-' for x in r['lines']), *(f"| {e} n{r[e]['n']} net{p(r[e]['net'])} adv{p(r[e]['adv'])} hit{p(r[e]['hit'])} sq{p(r[e]['lock'])}" for e in ('y1400', 'a', 'b', 'm12') if e in r))
     print('month', O['month'])
