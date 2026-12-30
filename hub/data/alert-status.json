@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "channel": "telegram",
- "at": 1798643157914,
+ "at": 1798665164399,
  "configured": {
   "token": true,
   "owner": true,
@@ -9,7 +9,7 @@
  },
  "content": "signals",
  "lastDigestDay": "2026-12-30",
- "lastCycleAt": 1798643157912,
+ "lastCycleAt": 1798663354802,
  "lastSentAt": 1798626586954,
  "lastAckAt": 1798627533194,
  "sent24h": 5,
