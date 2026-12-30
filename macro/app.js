@@ -529,7 +529,7 @@
   try { var mj = JSON.parse(localStorage.getItem(KEY + '.models')); if (mj) models(mj); } catch (e) { localStorage.removeItem(KEY + '.models'); } if (state.ak) D.akhza = state.ak; delete state.cloud;
   if (state.imf) D.imf.ind = state.imf; if (state.ust && state.ust.date > D.ust.date) D.ust = state.ust;
   merge(); issue(); render(); tick(); setInterval(tick, 20000); document.getElementById('asof').textContent = jnow().t;
-  if (state.at) bar('آخرین خواندن: ' + jstamp(state.at)); if (!/[?&]offline/.test(location.search) && (!state.at || Date.now() - state.at > 3 * 36e5)) setTimeout(refresh, 800);
-  function again() { if (document.visibilityState !== 'hidden' && !/[?&]offline/.test(location.search) && Date.now() - (state.at || 0) > 36e5) refresh(); } document.addEventListener('visibilitychange', again); window.addEventListener('online', again); setInterval(again, 6e5);
+  if (state.at) bar('آخرین خواندن: ' + jstamp(state.at)); if (!/[?&]offline/.test(location.search) && (!state.at || Date.now() - state.at > 6e5)) setTimeout(refresh, 800);
+  function again() { if (document.visibilityState !== 'hidden' && !/[?&]offline/.test(location.search) && Date.now() - (state.at || 0) > 18e5) refresh(); } document.addEventListener('visibilitychange', again); window.addEventListener('online', again); setInterval(again, 6e5);
   window.AltisMacro = { state: function () { return state; }, series: S, xl: function () { return XL && XL(); }, fc: fcView, refresh: refresh };
 })();
