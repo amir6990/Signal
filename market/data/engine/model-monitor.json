@@ -1,58 +1,58 @@
 {
  "version": 1,
- "asOf": 20261229,
+ "asOf": 20261230,
  "champion": "c1-20261214",
  "window": {
-  "start": 20260927,
-  "end": 20261219,
+  "start": 20260928,
+  "end": 20261220,
   "sessions": 60
  },
  "age": {
-  "sinceRefit": 9,
-  "sinceMap": 9,
+  "sinceRefit": 10,
+  "sinceMap": 10,
   "lastRefit": 20261214,
   "lastMap": 20261214
  },
  "auc_up5": {
-  "recent": 0.6291,
-  "usualLow": 0.6753,
+  "recent": 0.6293,
+  "usualLow": 0.6752,
   "median": 0.7428
  },
  "auc_dn5": {
-  "recent": 0.6977,
+  "recent": 0.6982,
   "usualLow": 0.742,
   "median": 0.8223
  },
  "cal_up5": {
-  "n": 9232,
+  "n": 9262,
   "sessions": 60,
-  "pred": 0.2561,
-  "obs": 0.4088,
-  "z": 8.49
+  "pred": 0.2562,
+  "obs": 0.4121,
+  "z": 8.92
  },
  "cal_dn5": {
-  "n": 2421,
+  "n": 2411,
   "sessions": 44,
   "pred": 0.1846,
-  "obs": 0.1334,
-  "z": -1.9
+  "obs": 0.1336,
+  "z": -1.95
  },
  "bq10": {
   "days": 55,
-  "trades": 4194,
-  "meanPerDay": 0.0665
+  "trades": 4253,
+  "meanPerDay": 0.068
  },
  "orderEdge": {
-  "start": 20251119,
-  "end": 20261212,
+  "start": 20251122,
+  "end": 20261213,
   "days": 150,
   "firstK": 8,
-  "meanDiff": 0.0051,
-  "p_better": 0.092,
-  "p_worse": 0.908,
+  "meanDiff": 0.0053,
+  "p_better": 0.0932,
+  "p_worse": 0.9067,
   "shareDaysBetter": 0.547,
-  "fillFirstK": 0.722,
-  "fillAll": 0.82
+  "fillFirstK": 0.719,
+  "fillAll": 0.819
  },
  "alerts": [],
  "ORDER_ALERT": {
@@ -76,7 +76,7 @@
   },
   {
    "code": "cal-up5",
-   "why": "up5 odds >= 20%: predicted 25.6%, observed 40.9% (z 8.49)"
+   "why": "up5 odds >= 20%: predicted 25.6%, observed 41.2% (z 8.92)"
   }
  ],
  "TRIG": {

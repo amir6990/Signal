@@ -1,21 +1,21 @@
 {
  "version": 1,
- "at": "2026-12-29T09:58:19.183Z",
+ "at": "2026-12-30T09:53:10.310Z",
  "ok": true,
- "deskAsOf": "2026-12-29",
- "run": "https://github.com/amir6990/Signal/actions/runs/52492047022",
+ "deskAsOf": "2026-12-30",
+ "run": "https://github.com/amir6990/Signal/actions/runs/52721916237",
  "checks": [
   {
    "ok": true,
    "code": "ok",
-   "why": "appended sessions [20261229]",
+   "why": "appended sessions [20261230]",
    "new": [
-    20261229
+    20261230
    ],
    "names": [
-    761
+    774
    ],
-   "usual": 782.5,
+   "usual": 780.5,
    "behind": null
   },
   {
@@ -26,24 +26,24 @@
   {
    "ok": true,
    "code": "ok",
-   "why": "desk 2026-12-29: 437 items, 436 log rows added",
+   "why": "desk 2026-12-30: 326 items, 325 log rows added",
    "kinds": {
-    "buy": 182,
+    "buy": 117,
     "alloc": 1,
-    "sq": 2,
-    "bq": 252
+    "sq": 22,
+    "bq": 186
    }
   }
  ],
  "source": "brsapi",
- "relayReadAt": "2026-12-29T09:34:36.085Z",
+ "relayReadAt": "2026-12-30T09:33:38.500Z",
  "brs": {
   "ok": true,
   "code": "ok",
-  "at": "2026-12-29T09:34:42.638Z"
+  "at": "2026-12-30T09:33:44.659Z"
  },
  "prices": {
   "source": "brsapi",
-  "readAt": "2026-12-29T09:34:36.085Z"
+  "readAt": "2026-12-30T09:33:38.500Z"
  }
 }
