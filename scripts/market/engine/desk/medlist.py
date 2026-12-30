@@ -185,7 +185,7 @@ def main():
         have = [bool(np.isfinite(A['buy_I_Value'][t][S['liq'][t]]).mean() >= 0.5) for t in range(max(0, i - 19), i + 1)]
         items = sorted((dict(s=str(meta[j, 0]), c=str(codes[j]), p=round(float(close[i, j])), v=round(float(v20[j]))) for j in s), key=lambda x: -x['v'])
         lists.append(dict(d=int(dates[i]), of=n, fit=fit, miss=have.count(False), items=items)); print('list', dates[i], len(items), 'of', n, 'model fitted', fit, 'rows', rows, 'flow sessions missing in the last 20:', have.count(False))
-    J = dict(v=1, rule=dict(H=H, win=WIN, share=M.TOP, cost=M.COST), rec=json.load(open(os.path.join(HERE, 'medium-record.json'))), stop=halt, gap=gap, lists=lists[-KEEP:])
+    J = dict(v=1, rule=dict(H=H, win=WIN, share=M.TOP, cost=M.COST, cap=M.CAP), rec=json.load(open(os.path.join(HERE, 'medium-record.json'))), stop=halt, gap=gap, lists=lists[-KEEP:])
     json.dump(J, open(out + '.tmp', 'w'), ensure_ascii=False, separators=(',', ':'), allow_nan=False); os.replace(out + '.tmp', out)
 
 

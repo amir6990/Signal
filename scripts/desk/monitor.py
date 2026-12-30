@@ -19,7 +19,7 @@ here in advance (TRIG); they come from the drift study of 2026-12-13 (signal-res
 Usage: python3 -I monitor.py panel.npz scores.npz calib.npz lock.json out.json"""
 import sys, os, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import learnlib as L
+import learnlib as L, lockrisk as K
 
 WIN = 60   # sessions in the recent window (about three months of trading)
 TRIG = dict(
@@ -49,7 +49,8 @@ def order_switch(prev, oe, worse, asof):
 def main(panel, scores, calib, lockf, outf):
     Z = np.load(panel, allow_pickle=True); S = np.load(scores); C = np.load(calib); lock = json.load(open(lockf))
     d = Z['dates']; T = len(d); cand = S['cand']; liq = S['liq']
-    ret = Z['ret'].astype(float); tr = np.isfinite(ret); TR = np.cumprod(1 + np.nan_to_num(ret), 0)
+    ret = Z['ret'].astype(float); tr = np.isfinite(ret); UQ, DQ = K.fills(Z, S)   # the queues a trade is settled by (docs/LOCK_RISK.md)
+    TR = np.cumprod(1 + np.nan_to_num(ret), 0)
     last_m = T - L.MATURE                       # first session whose label is not known yet
     ts = np.arange(last_m - WIN, last_m)
     out = dict(version=1, asOf=int(d[-1]), champion=lock.get('champion'), window=dict(start=int(d[ts[0]]), end=int(d[ts[-1]]), sessions=WIN))
@@ -76,11 +77,11 @@ def main(panel, scores, calib, lockf, outf):
     if max(out['age']['sinceRefit'], out['age']['sinceMap']) > TRIG['max_age']:
         trig.append(dict(code='age', why=f"model {out['age']['sinceRefit']} sessions since refit, map {out['age']['sinceMap']} sessions old"))
     # BQ10 over the window, for the record (signal days whose 10-session exit has closed)
-    tsb = ts[ts <= T - 2 - L.H]; r, n = L.bq_trades(C['cup5'], tsb, tr, S['UQ'], S['DQ'], TR, liq)
+    tsb = ts[ts <= T - 2 - L.H]; r, n = L.bq_trades(C['cup5'], tsb, tr, UQ, DQ, TR, liq)
     out['bq10'] = dict(days=int(np.isfinite(r).sum()), trades=int(n.sum()), meanPerDay=round(float(np.nanmean(r)), 4) if np.isfinite(r).any() else None)
     # buy-list order: same-day first 8 vs the whole list (study of 2026-12-14)
     tso = np.arange(max(0, T - 2 - L.H - ORDER_WIN + 1), T - 1 - L.H)
-    dif, ft, fa = L.order_edge(C['cup5'], tso, tr, S['UQ'], S['DQ'], TR, liq)
+    dif, ft, fa = L.order_edge(C['cup5'], tso, tr, UQ, DQ, TR, liq)
     alerts = []; ok_ = np.isfinite(dif)
     oe = dict(start=int(d[tso[0]]), end=int(d[tso[-1]]), days=int(ok_.sum()), firstK=8)
     if ok_.sum() >= ORDER_ALERT['min_days']:

@@ -150,7 +150,7 @@ def build(panel, scores, out, hist, opt):
     s250 = range(max(0, T - 250), T); mk = [[int(d[i]), ml(np.nansum(net[i])), n(np.nansum(net[i]) / max(np.nansum(np.where(np.isfinite(net[i]), P['val'][i], np.nan)), 1), 4), int((lab[i] == 0).sum() + (lab[i] == 1).sum()), int((lab[i] == 2).sum() + (lab[i] == 3).sum())] if int(d[i]) not in miss else [int(d[i]), None, None, None, None] for i in s250]
     rec = json.load(open(os.path.join(HERE, 'smart-record.json')))
     gate = None
-    if opt.get('calib'): C = np.load(opt['calib'])['cup5'][P['k0']:]; gate = M.short_gate(C, q, liq, tr, TR, S['UQ'], S['DQ']) if len(C) == T else None
+    if opt.get('calib'): C = np.load(opt['calib'])['cup5'][P['k0']:]; NB, NS = lib('lockrisk').fills(np.load(panel, allow_pickle=True), np.load(scores)); gate = M.short_gate(C, q, liq, tr, TR, NB[P['k0']:], NS[P['k0']:]) if len(C) == T else None
     J = dict(v=1, asOf=int(d[t]), at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), H=M.H0, labels=list(M.LABELS), miss=miss, gate=gate, unit='million toman', k=list(K), r=rows, mk=mk, weights={k: last(k) for k in coef}, ind=list(M.IND), sets=dict(SMI_I=list(M.SET_I), SMI_N=list(M.SET_N)), rec=rec)
     dump(J, out)
     # history of the page: a session once published keeps its probability and label; only sessions that were missing are added

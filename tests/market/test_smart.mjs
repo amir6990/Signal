@@ -26,9 +26,10 @@ q = FC.smartOf(S({ gate: { on: false, gain: -0.001 } }), mk(), m, {}); ok(!q.on 
 ok(FC.smartOf(null, mk(), m, {}).why === 'missing' && FC.smartOf(S({ asOf: 20261227 }), mk(), m, {}).why === 'other-day' && !FC.smartOf(S({ asOf: 20261227 }), mk(), m, {}).warn, 'no file, or a file of another session: the list is published whole and says so');
 const old = {}; for (let i = 0; i < 30; i++) old['1405/08/' + String(i + 1).padStart(2, '0')] = ['x']; ok(Object.keys(FC.smartOf(null, [], m, old).hist).length === 14, 'the record of past lists stays short');
 const D = JSON.parse(fs.readFileSync(at('market/data/engine/actiondesk.json'), 'utf8')).stores['hub.actiondesk.v1'], dm = D.meta, asOf = Number(dm.asOf.replace(/-/g, '')), B = (D.log || []).filter((x) => x.kind === 'buy' && x.date === dm.dataThrough);
-const now = Date.parse(dm.asOf + 'T12:00:00Z'), F0 = FC.build({ desk: D, now }), b0 = F0.orders.filter((o) => o.kind === 'buy').map((o) => o.sym);
+const now = Date.parse(dm.asOf + 'T12:00:00Z'), F0 = FC.build({ desk: D, now }), // since VD.OFF the short buys stand in info, not in orders; the filter works on them all the same
+  buys = (F) => F.orders.concat((F.info || { short: [] }).short).filter((o) => o.kind === 'buy').map((o) => o.sym), b0 = buys(F0);
 if (b0.length > 1) {
-  const sm = S({ asOf, r: b0.map((s, i) => [String(i), s, i % 2 ? 4 : 0, 0.5, i % 2 ? 0.2 : 0.9, 1]) }), F1 = FC.build({ desk: D, now, smart: sm }), b1 = F1.orders.filter((o) => o.kind === 'buy').map((o) => o.sym);
+  const sm = S({ asOf, r: b0.map((s, i) => [String(i), s, i % 2 ? 4 : 0, 0.5, i % 2 ? 0.2 : 0.9, 1]) }), F1 = FC.build({ desk: D, now, smart: sm }), b1 = buys(F1);
   ok(b1.join() === b0.filter((s, i) => !(i % 2)).join() && F1.orders.filter((o) => o.kind !== 'buy').length === F0.orders.filter((o) => o.kind !== 'buy').length, 'on the real list: only the short buys change, sells and options stay');
   ok(!F1.opens.some((o) => o.date === dm.dataThrough && !b1.includes(o.sym)) && F1.opens.filter((o) => o.date !== dm.dataThrough).length === F0.opens.filter((o) => o.date !== dm.dataThrough).length, 'a share that was left out is not announced for sale later; older lists are as they were');
 } else console.log('SKIP the list in the repository has no two buys');

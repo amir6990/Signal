@@ -12,7 +12,7 @@ const gOf = jdn => J.toG(jdn);
 (async () => {
   const A = await AL.load({ altisDir: DATA });
   ok('loads forecast.json from the Altis data folder', A.F && Array.isArray(A.F.orders) && A.F.src && A.F.src.desk, A.err);
-  const F = A.F, D = J.jd(F.src.desk.dataThrough), C = J.sessions(F.cal), NX = C.next(D), buys = F.orders.filter(o => o.kind === 'buy');
+  const F = A.F, D = J.jd(F.src.desk.dataThrough), C = J.sessions(F.cal), NX = C.next(D), buys = F.orders.filter(o => o.kind === 'buy'), VX = t => AL.verdicts(F, t).buy;   // market/verdict.js: a name that is also on an open one-month list stands there only
 
   // 1) the buy list is an order only for the session after its data date, until the close
   const inSess = teh(gOf(NX), 10, 0), afterClose = teh(gOf(NX), 13, 0), dayAfter = teh(gOf(C.next(NX)), 10, 0);
@@ -20,17 +20,20 @@ const gOf = jdn => J.toG(jdn);
   ok('desk live in the next session before the close', AL.deskLive(F, inSess));
   ok('desk not live after that session closes', !AL.deskLive(F, afterClose));
   ok('desk not live a session later', !AL.deskLive(F, dayAfter));
-  ok('live orders = buys + alloc while live', AL.liveOrders(F, inSess).length === F.orders.length);
+  const kept = buys.filter(o => VX(inSess)[o.sym.replace(/\s/g, '')] && VX(inSess)[o.sym.replace(/\s/g, '')].frame === 'short');
+  ok('live orders = the short buys whose verdict is «بخر» + alloc while live', AL.liveOrders(F, inSess).length === kept.length + F.orders.length - buys.length && kept.length <= buys.length);
   ok('only the allocation rule once the session passed', AL.liveOrders(F, dayAfter).every(o => o.kind === 'alloc'));
 
   const s1 = AL.signals(A, [], inSess);
-  ok('/signals lists buy orders with entry range and sell rule', buys.length === 0 || (s1.includes('خرید ' + buys.sort((a, b) => a.rank - b.rank)[0].sym) && s1.includes('مهلت خرید: <b>تا ۱۲:۳۰ ' + AL.dayFa(NX)) && s1.includes('حداکثر <b>') && /فروش: پایانی \S+ ۱۴\d\d|فروش: پایانی \S+ [۰-۹]{4}/.test(s1)), s1.slice(0, 300));
+  ok('/signals lists buy orders with entry range and sell rule', kept.length === 0 || (s1.includes('خرید ' + kept.sort((a, b) => a.rank - b.rank)[0].sym) && s1.includes('مهلت خرید: <b>تا ۱۲:۳۰ ' + AL.dayFa(NX)) && s1.includes('حداکثر <b>') && /فروش: پایانی \S+ ۱۴\d\d|فروش: پایانی \S+ [۰-۹]{4}/.test(s1)), s1.slice(0, 300));
   ok('/signals never promises profit', /تضمین نمی‌کند/.test(s1) && !/سود تضمینی (است|دارد)/.test(s1));
   const s2 = AL.signals(A, [], dayAfter);
   ok('stale buy list is not shown as orders', /گذشته است/.test(s2) && !/🟢 <b>خرید /.test(s2), s2.slice(0, 300));
 
   // 2) sells: only on their day; positions held before that are a summary, not an order
-  const op = (F.opens || [])[0];
+  // the first held name that is not to be bought again on its sale day (such a name is kept, not sold)
+  const xOf = r => { let e = C.next(J.jd(r.date)), x = e; for (let k = 0; k < (r.horizon || 10); k++) x = C.next(x); return teh(gOf(x), 9, 30); };
+  const op = (F.opens || []).find(r => !VX(xOf(r))[r.sym.replace(/\s/g, '')]);
   if (op) {
     let e = C.next(J.jd(op.date)), x = e; for (let k = 0; k < (op.horizon || 10); k++) x = C.next(x);
     const exitDay = teh(gOf(x), 9, 30), mid = teh(gOf(C.next(e)), 9, 30);
@@ -76,10 +79,10 @@ const gOf = jdn => J.toG(jdn);
   ok('/bonds with a file lists yields', /ytm|٪/.test(AL.bonds(Object.assign({}, A, { B: { session: { date: 20261216, jdate: '1405/09/25' }, akhza: [{ sym: 'اخزا123', mat: '1406/05/20', days: 240, ytm: 0.31 }] } }), inSess)));
 
   // 5) between the close and the new list: the stage in words, and the warning when it is late (market/chain.js)
-  { const N = J.toG(NX), wait = AL.signals(A, [], teh(N, 14, 0)); ok('after the close /signals says the stage of the new list, not only that the old one ended', /فهرست تازه:/.test(wait) && /فیلترشکن/.test(wait), wait.slice(0, 500));
+  { const N = J.toG(NX), A0 = Object.assign({}, A, { K: null }), wait = AL.signals(A0, [], teh(N, 14, 0)); /* without the live note of today's own build */ ok('after the close /signals says the stage of the new list, not only that the old one ended', /فهرست تازه:/.test(wait) && /فیلترشکن/.test(wait), wait.slice(0, 500));
     const B = Object.assign({}, A, { K: { v: 1, due: N, desk: gOf(D), opt: gOf(D), stage: 'build', run: { at: new Date(teh(N, 13, 5)).toISOString() }, at: new Date(teh(N, 13, 5)).toISOString(), problems: [], closed: [] } });
     ok('… and that it is being built, with the time', /در حال ساخت/.test(AL.signals(B, [], teh(N, 13, 10))) && /۱۳:۲۳/.test(AL.signals(B, [], teh(N, 13, 10))));
-    const st = {}, ids = (h, m, d) => AL.detect(A, st, teh(d || N, h, m)).map(v => v.id).filter(x => /^altis:late:/.test(x)), n1 = ids(17, 30).length, n2 = ids(18, 1), n3 = ids(19, 0).length, n4 = ids(7, 35, gOf(C.next(NX))), n5 = ids(8, 0, gOf(C.next(NX))).length;
+    const st = {}, ids = (h, m, d) => AL.detect(A0, st, teh(d || N, h, m)).map(v => v.id).filter(x => /^altis:late:/.test(x)), n1 = ids(17, 30).length, n2 = ids(18, 1), n3 = ids(19, 0).length, n4 = ids(7, 35, gOf(C.next(NX))), n5 = ids(8, 0, gOf(C.next(NX))).length;
     ok('a late list is warned of once in the evening and once more before 08:30', n1 === 0 && n2.length === 1 && n3 === 0 && n4.length === 1 && n5 === 0, [n1, n2, n3, n4, n5]);
     const Z = Object.assign({}, A, { K: { v: 1, at: new Date(teh(N, 9, 0)).toISOString(), desk: gOf(D), stage: 'bad', why: 'x', problems: [{ code: 'count', why: 'x' }], closed: [], replay: { ok: false, at: 'r1', why: 'y' } } }), z = {}, z1 = AL.detect(Z, z, teh(N, 9, 30)).map(v => v.id), z2 = AL.detect(Z, z, teh(N, 9, 40)).map(v => v.id);
     ok('a list that failed its check, and a failed nightly test, are told once', ['altis:bad:' + gOf(D), 'altis:replay:r1'].every(i => z1.includes(i) && !z2.includes(i)), [z1, z2]); }

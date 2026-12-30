@@ -293,3 +293,11 @@ details.fcwhy summary { cursor: pointer; color: var(--dim); }
 @media (max-width: 700px) { .mob { display: inline; } .wide { display: none; } }
 /* the panel opened under a table row wraps to the screen on a phone, instead of to the width of the scrolling table */
 @media (max-width: 700px) { tr.fcx td > p, tr.fcx td > ul, tr.fcx td > .stats, tr.fcx td > .chart { max-width: calc(100vw - 72px); white-space: normal; } }
+
+/* one verdict per symbol (verdict.js) */
+.vdc { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; }
+.vdc input { flex: 1; max-width: 280px; }
+.vd { display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--line); border-inline-start: 4px solid var(--vdc); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+.vd.buy { --vdc: var(--good); } .vd.no { --vdc: var(--crit); }
+.vdw { font-size: 26px; font-weight: 600; color: var(--vdc); min-width: 62px; }
+.vd .fcl { margin: 6px 0 0; }

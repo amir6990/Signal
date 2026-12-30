@@ -18,7 +18,7 @@
 //
 //   node scripts/market/chain.mjs            follow the day (CHAIN_BUDGET_MIN, default 330)
 //   node scripts/market/chain.mjs --once     one look, print the decision, start nothing, write nothing
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { asBuilt } from './forecast.mjs'; import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const C = require(path.join(ROOT, 'market', 'chain.js')), J = require(path.join(ROOT, 'market', 'jcal.js'));
 const BR = 'claude/iran-stock-signals-excel-guqwon', DATA = 'altis-relay-data', OUT = 'market/data/chain.json', MIN = 6e4;
@@ -104,7 +104,7 @@ async function main() {
     const S = { files, desk: day, status: rd('market/data/engine/desk-status.json'), cal: F && F.cal, opt, runs: await runsOf('market-engine.yml'), optRuns: await runsOf('opt-features.yml'), closed, prev, problems: null, brs: rd('market/data/brs.json'), replay: rd('market/data/chain-replay.json') };
     let D = decide(S, now);
     if (D.act.includes('verify')) {
-      const P = C.check({ F, L, desk }, day), key = day + '|' + (F && F.builtAt) + '|' + opt;
+      const P = C.check({ F: asBuilt(F), L, desk }, day), key = day + '|' + (F && F.builtAt) + '|' + opt;
       if (!P.length || P.every((p) => p.code === 'options')) { if (!checked || checked.key !== key || !checked.ok) checked = { key, ok: await served(F, L, now), t: checked && checked.key === key ? checked.t : now }; if (!checked.ok) P.push({ code: 'page', why: 'فایل تازه هنوز روی صفحه نرسیده است' }); }
       S.problems = P; if (P.length) S.pageRuns = await runsOf('market-forecast.yml'); D = decide(S, now); D.act = D.act.filter((a) => a !== 'verify');
     }

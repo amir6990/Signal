@@ -67,3 +67,9 @@ plain-loop program gave the same session-2 figures on a sample of days (`tests/d
 - After the deadline the buy leaves the list and the page says why it was not extended. A name on the next list is marked as listed before.
 - Holidays still ahead are not known, so each one moves the sale date later; the page says so.
 - `market/data/engine/entry-window.json` holds the figures the page shows. To repeat the test: `scores.py`, `calib.py`, then `entrywin.py`.
+
+## Measured again with stricter fills (2026-12-30, docs/LOCK_RISK.md, data through 1405/10/08)
+
+A day whose closing price lies at the upper limit is now a buy queue as well (no purchase), and one at the lower limit a sell queue (no sale). The answer is the same, one
+session; the figures are lower. Since 1400, session 1: +4.7% net and +2.9 against the unlisted shares for odds of 30% or more (1,733 trades), +2.5% and +1.5 for 20 to 30%
+(11,440 trades); in the last 12 months +0.9 and −0.3. Session 2: +0.3 and +0.7 since 1400, neither beyond chance. The page shows these figures.

@@ -17,6 +17,8 @@
 //   hub/data/symta.json        descriptive technical levels per symbol (Fibonacci, Ichimoku, floor / ceiling, money flow); context only
 //   market/data/engine/entry-window.json  how late a buy could still be entered (scripts/market/engine/desk/entrywin.py, docs/ENTRY_WINDOW.md); copied as it is
 //   market/data/engine/smart.json    money flow and the smart-money index (scripts/market/engine/desk/smartday.py, docs/SMART_MONEY.md)
+//   market/data/engine/lock.json     closed, queued or near the 50% rule, and the likelier queue in a word (scripts/market/engine/desk/lockday.py, docs/LOCK_RISK.md)
+//   market/data/engine/meet.json     open assembly invitations, a flag per symbol (scripts/codal/meetings.mjs)
 //   market/data/engine/trend.json    the 12-month trend and its running test, information only (scripts/market/engine/desk/tsmday.py, docs/TIME_SERIES_MOMENTUM.md)
 //   market/data/engine/medium.json   the weekly medium-term buy lists and their record (scripts/market/engine/desk/medlist.py, docs/MEDIUM_TERM.md)
 //   market/data/engine/index-risk.json  probability of an index fall of x % within h sessions (engine only, fc/corrisk.mjs); only cells
@@ -30,7 +32,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const J = createRequire(import.meta.url)('../../market/jcal.js');
+const J = createRequire(import.meta.url)('../../market/jcal.js'), VD = createRequire(import.meta.url)('../../market/verdict.js');
 const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const ROOT = path.resolve(arg('--root', path.join(HERE, '..', '..')));
 const OUT = path.resolve(arg('--out', path.join(ROOT, 'market', 'data', 'forecast.json')));
@@ -73,7 +75,22 @@ export function smartOf(smart, orders, m, hist = {}) {
   out.on = true; out.n = B.length; out.drop = B.filter((o) => out.hist[day].includes(o.sym)).map((o) => ({ sym: o.sym, ins: o.ins || null, p: o.smi ? o.smi.p : null })); return out;
 }
 
-export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk, win, med, trend, smart, smartHist }) {
+/* buys whose money would get stuck (docs/LOCK_RISK.md, market/verdict.js): closed now, an assembly announced, near the exchange's 50% rule, or in a sell queue at the last
+ * close. What was left out of a list is written down once with the list, like the smart-money filter, so the sell list speaks of the list that was shown. */
+export function lockOf(lock, meet, orders, m, hist = {}) {
+  const day = m.dataThrough, out = lock && lock.v === 1 && Array.isArray(lock.r) ? Object.assign({}, lock) : { v: 1, k: null, r: [] }; out.hist = {}; out.drop = [];
+  Object.keys(hist || {}).slice(-14).forEach((k) => { out.hist[k] = hist[k]; });
+  if (!out.k || lock.asOf !== Number(String(m.asOf || '').replace(/-/g, ''))) { out.why = out.k ? 'other-day' : 'missing'; return out; }
+  const F = { lock: out, meet }, bad = new Map(); orders.filter((o) => o.kind === 'buy').forEach((o) => { const b = VD.block(F, o.sym); if (b) bad.set(o.sym, b); });
+  if (!out.hist[day]) out.hist[day] = [...bad.keys()];
+  out.drop = orders.filter((o) => o.kind === 'buy' && out.hist[day].includes(o.sym)).map((o) => { const b = bad.get(o.sym) || { c: 'near', t: 'هنگام ساخت فهرست خطر بسته شدن نماد یا صف فروش دیده شد' }; return { sym: o.sym, ins: o.ins || null, c: b.c, why: b.t, o }; }); return out;
+}
+
+/* the page file as the desk made it, for the check of a new list (market/chain.js check): what left the short list, and since VD.OFF all
+ * of it, back among the orders and the sales */
+export const asBuilt = (F) => { const A = !F ? [] : ((F.info || {}).short || []).concat(((F.lock || {}).drop || []).map((x) => x.o).filter(Boolean)); return A.length ? Object.assign({}, F, { orders: (F.orders || []).concat(A), opens: (F.opens || []).concat(A.map((o) => ({ date: F.src.desk.dataThrough, sym: o.sym }))) }) : F; };
+
+export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk, win, med, trend, smart, smartHist, lock, meet, lockHist }) {
   const out = { v: 1, builtAt: new Date(now).toISOString(), src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [] };
   const ins = {}; if (all && Array.isArray(all.r)) { const k = all.k; all.r.forEach((r) => { const o = {}; k.forEach((x, i) => { o[x] = r[i]; }); ins[o.s] = { ins: o.ins, ind: o.ind, n: o.n, mk: o.mk }; }); }
   const link = (sym) => (ins[sym] ? { ins: ins[sym].ins, ind: ins[sym].ind, n: ins[sym].n } : {});
@@ -101,8 +118,11 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
     out.log = (D.log || []).slice(-300);
     // the short buys keep only the shares in the upper half of the day by smart-money index (docs/SMART_MONEY.md, test 5a). What was left out of a
     // list is written down once with the list and never decided again, so the sell list and «listed before» speak of the list that was shown
-    const SM = smartOf(smart, out.orders, m, smartHist), left = (r) => (SM.hist[r.date] || []).includes(r.sym); out.smart = SM; if (SM.warn && Object.keys(ins).length) SM.warn = SM.warn.filter((w) => ins[w.sym]); // shares only: a fund's price follows its assets
+    const LK = lockOf(lock, meet, out.orders, m, lockHist), SM = smartOf(smart, out.orders, m, smartHist), off = Number(String(m.asOf || '').replace(/-/g, '')) >= VD.OFF.since, left = (r) => J.jd(r.date) >= J.gd(VD.OFF.since) || (SM.hist[r.date] || []).includes(r.sym) || (LK.hist[r.date] || []).includes(r.sym); out.lock = LK; if (meet && meet.o) out.meet = meet; out.smart = SM; if (SM.warn && Object.keys(ins).length) SM.warn = SM.warn.filter((w) => ins[w.sym]); // shares only: a fund's price follows its assets
     out.orders = out.orders.filter((o) => o.kind !== 'buy' || !(SM.hist[m.dataThrough] || []).includes(o.sym));
+    // from VD.OFF.since on the short list is information and no order: it leaves `orders`, and no sale is followed for it
+    if (off) { out.info = { since: VD.OFF.since, short: out.orders.filter((o) => o.kind === 'buy') }; out.orders = out.orders.filter((o) => o.kind !== 'buy'); LK.drop = []; delete LK.hist[m.dataThrough]; }
+    LK.drop = LK.drop.filter((x) => out.orders.some((o) => o.kind === 'buy' && o.sym === x.sym)); out.orders = out.orders.filter((o) => o.kind !== 'buy' || !(LK.hist[m.dataThrough] || []).includes(o.sym));
     // the buy lists of the last twelve desk dates: the page works out which of their positions the rule still holds and
     // when it sells them (time exit after the rule's horizon); the cumulative log holds every list in date order
     const buys = (D.log || []).filter((r) => r.kind === 'buy' && !left(r));
@@ -208,7 +228,7 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
   /* ---------- 6 · descriptive technical levels for the symbols shown (context, not tested) ---------- */
   const TA = symta && symta.stores ? store(symta, 'hub.symta.v1') : symta;
   if (TA && TA.by) {
-    const want = new Set(out.orders.map((o) => o.sym).concat(out.queue.bq.map((o) => o.sym), out.queue.sq.map((o) => o.sym), out.hub ? out.hub.ok.concat(out.hub.cond).map((o) => o.sym) : []));
+    const want = new Set(out.orders.map((o) => o.sym).concat(((out.info || {}).short || []).map((o) => o.sym), out.queue.bq.map((o) => o.sym), out.queue.sq.map((o) => o.sym), out.hub ? out.hub.ok.concat(out.hub.cond).map((o) => o.sym) : []));
     out.ta = {}; out.src.ta = (TA.meta && { lastSession: TA.meta.lastSession || null, source: TA.meta.source || '' }) || null;
     want.forEach((s) => {
       const t = TA.by[s]; if (!t || !t.ok) return;
@@ -253,7 +273,7 @@ function main() {
     desk: eng('actiondesk.json', 'actiondesk.json', 'desk'), deskStatus: eng('desk-status.json', 'desk-status.json', 'deskStatus'), am: eng('ammim.json', 'ammim.json', 'ammim'),
     fc: eng('fc-latest.json', 'fc-latest.json', 'fc'), bt: eng('fc-backtest.json', 'fcledger/backtest.json', 'bt'), all: rd('market/data/all.json'), defs: ammimDefs(), now: NOW,
     central: eng('central.json', 'central.json', 'central'), monitor: eng('model-monitor.json', 'model-monitor.json', 'monitor'), symta: eng('symta.json', 'symta.json', 'symta'), risk: eng('index-risk.json', null, 'risk'), win: rd('market/data/engine/entry-window.json'), med: rd('market/data/engine/medium.json'), trend: rd('market/data/engine/trend.json'),
-    smart: rd('market/data/engine/smart.json'), smartHist: (((rd(path.relative(ROOT, OUT)) || {}).smart) || {}).hist
+    smart: rd('market/data/engine/smart.json'), smartHist: (((rd(path.relative(ROOT, OUT)) || {}).smart) || {}).hist, lock: rd('market/data/engine/lock.json'), meet: rd('market/data/engine/meet.json'), lockHist: (((rd(path.relative(ROOT, OUT)) || {}).lock) || {}).hist
   });
   body.src.from = from;
   let prev = null; try { prev = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { /* first build */ }
@@ -262,6 +282,6 @@ function main() {
   if (prev) { const a = Object.assign({}, prev, { builtAt: 0 }), b = Object.assign({}, body, { builtAt: 0 }); if (JSON.stringify(a) === JSON.stringify(b)) { console.log('forecast.json unchanged'); return; } }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(body));
-  console.log('forecast.json: orders ' + body.orders.length + ', bq ' + body.queue.bq.length + ', sq ' + body.queue.sq.length + ', forecasts ' + body.fc.length + ', index ' + body.index.length + ', cells ' + body.cells.length + ', hub ok ' + (body.hub ? body.hub.ok.length : '-') + ', hub conditional ' + (body.hub ? body.hub.cond.length : '-'));
+  console.log('forecast.json: orders ' + body.orders.length + (body.info ? ', short list as information ' + body.info.short.length : '') + ', bq ' + body.queue.bq.length + ', sq ' + body.queue.sq.length + ', forecasts ' + body.fc.length + ', index ' + body.index.length + ', cells ' + body.cells.length + ', hub ok ' + (body.hub ? body.hub.ok.length : '-') + ', hub conditional ' + (body.hub ? body.hub.cond.length : '-'));
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

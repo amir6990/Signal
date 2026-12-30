@@ -36,10 +36,12 @@
     var b = X.b, fa = X.fa, pct = X.pct, day = function (k) { return J.day(k) + ' ' + fa(J.toJ(k)); }, R = V.rule, r = V.rec, out = '';
     var P = function (d) { return r && r.rows ? r.rows.filter(function (q) { return q.d === d; })[0] : null; }, a = P(1), z = P(R.win);
     if (part !== 'sell') {
-      out += '<h3 class="fch">خرید میان‌مدت · نگه‌داری حدود یک ماه · ' + (V.open.length ? fa(V.open[0].L.items.length) + ' نماد' : 'الان بازهٔ خریدی باز نیست') + '</h3>';
+      out += '<h3 class="fch">خرید میان‌مدت · نگه‌داری حدود یک ماه · ' + (V.open.length ? fa((V.open[0].keep || V.open[0].L.items).length) + ' نماد' : 'الان بازهٔ خریدی باز نیست') + '</h3>';
       if (V.stop) out += '<p class="note"><b class="crit">این سیگنال متوقف شد.</b> ' + fa(V.stop.n) + ' فهرست آخرِ تمام‌شده به‌طور میانگین ' + pct(V.stop.adv, 1) + ' نسبت به سهم‌های دیگر بازده داشتند، پس فهرست تازه ساخته نمی‌شود.</p>';
       else if (!V.open.length) out += '<p class="note">فهرست بعدی پس از پایان معاملات ' + b(day(V.next)) + ' ساخته می‌شود؛ هر هفته یک فهرست.</p>';
-      V.open.forEach(function (v, i) { out += i ? '<details class="fcwhy"' + (Object.keys(X.S.open).some(function (q) { return X.S.open[q] && q.indexOf('m' + i) === 0; }) ? ' open' : '') + '><summary>فهرست هفتهٔ قبل (' + day(v.D) + ')؛ خرید تا ' + day(v.w) + ' · ' + fa(v.L.items.length) + ' نماد</summary>' + list(v, X, 'm' + i) + '</details>' : list(v, X, 'm0'); });
+      if (V.open.length && X.score) out += X.score('M');
+      V.open.forEach(function (v, i) { out += i ? '<details class="fcwhy"' + (Object.keys(X.S.open).some(function (q) { return X.S.open[q] && q.indexOf('m' + i) === 0; }) ? ' open' : '') + '><summary>فهرست هفتهٔ قبل (' + day(v.D) + ')؛ خرید تا ' + day(v.w) + ' · ' + fa((v.keep || v.L.items).length) + ' نماد</summary>' + list(v, X, 'm' + i, V) + '</details>' : list(v, X, 'm0', V); });
+      if (V.open.length && X.vx) out += X.out(X.vx.out.filter(function (o) { return o.frame === 'month'; }));
       // sessions whose individual / institutional figures reached neither store (medlist.py names them)
       if (V.gap && V.gap.length) out += '<p class="note"><b class="crit">دادهٔ ناقص:</b> خرید و فروش حقیقی و حقوقی جلسهٔ ' + V.gap.map(function (d) { return fa(J.toJ(J.gd(d))); }).join('، ') + ' هنوز نرسیده است و خودکار دوباره خوانده می‌شود.</p>';
       if (r) out += record(V, X, a, z);
@@ -50,16 +52,17 @@
       { h: 'نمادها', f: function (v) { return '<span class="fcw">' + v.L.items.map(function (o) { return X.esc(o.s); }).join('، ') + '</span>'; } }], S) + '<p class="dim">فقط برای کسی که از همان فهرست خریده است. اگر آن روز صف فروش یا نماد بسته بود، اولین جلسه‌ای که فروش شد.</p>';
     return out;
   }
-  function list(v, X, k) {
-    var b = X.b, fa = X.fa, S = X.S, day = function (d) { return J.day(d) + ' ' + fa(J.toJ(d)); }, all = S.open[k + 'all'], A = v.L.items, rows = all ? A : A.slice(0, 20);
+  function list(v, X, k, V) {
+    var b = X.b, fa = X.fa, S = X.S, day = function (d) { return J.day(d) + ' ' + fa(J.toJ(d)); }, all = S.open[k + 'all'], A = v.keep || v.L.items, rows = all ? A : A.slice(0, 20), cap = V.rule.cap;
     var chg = function (o) { var q = X.row(o.s), p = q && q.p; return p > 0 ? { p: p, c: p / o.p - 1 } : null; };
-    var h = '<p><b>از ' + day(v.e) + ' تا ۱۲:۳۰ ' + day(v.w) + '</b> در قیمت پایانیِ هر جلسه‌ای که خواستید بخرید؛ ' + (v.left === 1 ? 'یک جلسه مانده' : fa(v.left) + ' جلسه مانده') + '. همه را در پایانی <b>' + day(v.x) + '</b> بفروشید، هر روزی که خریده باشید. در صف خرید نخرید. تعطیلی رسمیِ پیش رو این تاریخ‌ها را عقب می‌برد.</p>';
+    var h = '<p><b>از ' + day(v.e) + ' تا ۱۲:۳۰ ' + day(v.w) + '</b> در قیمت پایانیِ هر جلسه‌ای که خواستید بخرید؛ ' + (v.left === 1 ? 'یک جلسه مانده' : fa(v.left) + ' جلسه مانده') + '. همه را در پایانی <b>' + day(v.x) + '</b> بفروشید، هر روزی که خریده باشید. در صف خرید نخرید' + (cap ? ' و از سقف قیمت بالاتر نروید' : '') + '. تعطیلی رسمیِ پیش رو این تاریخ‌ها را عقب می‌برد.</p>';
     h += X.tbl([{ h: 'نماد', f: function (o) { return X.symCell(o.s, o.c); } },
-      { h: 'بازهٔ خرید', f: function () { return '<b class="good">خرید</b> ' + fa(J.toJ(v.e)) + ' تا <b>' + fa(J.toJ(v.w)) + '</b><span class="mob"><br><span class="dim">فروش ' + fa(J.toJ(v.x)) + '</span></span>'; } },
-      { h: 'قیمت روز فهرست', l: 1, f: function (o) { return b(X.num(o.p)); } },
-      { h: 'قیمت اکنون', l: 1, f: function (o) { var q = chg(o); return q ? b(X.num(q.p)) + ' <span class="' + (q.c >= 0 ? 'good' : 'crit') + '">' + X.pct(q.c, 1) + '</span>' : '<span class="muted">—</span>'; } },
+      { h: 'بازهٔ خرید', f: function () { return '<b class="good">بخر</b> ' + fa(J.toJ(v.e)) + ' تا <b>' + fa(J.toJ(v.w)) + '</b><span class="mob"><br><span class="dim">فروش ' + fa(J.toJ(v.x)) + '</span></span>'; } },
+      cap ? { h: 'حداکثر قیمت خرید', l: 1, f: function (o) { return b(X.num(Math.floor(o.p * (1 + cap)))) + '<br><span class="dim">روز فهرست ' + X.num(o.p) + '</span>'; } } : { h: 'قیمت روز فهرست', l: 1, f: function (o) { return b(X.num(o.p)); } },
+      { h: 'قیمت اکنون', l: 1, f: function (o) { var q = chg(o); return q ? b(X.num(q.p)) + (cap && q.c > cap ? ' <span class="crit">بالاتر از سقف؛ نخرید</span>' : '') + ' <span class="' + (q.c >= 0 ? 'good' : 'crit') + '">' + X.pct(q.c, 1) + '</span>' : '<span class="muted">—</span>'; } },
       { h: 'فروش', f: function () { return 'پایانی <b>' + day(v.x) + '</b>'; } },
-      { h: 'ارزش معاملهٔ روزانه', l: 1, f: function (o) { return b(X.toman(o.v)); } }], rows,
+      X.q ? { h: 'صف محتمل', f: function (o) { return X.q(o.s) + (X.warn && X.warn(o.s) ? '<br><span class="crit">خطر صف فروش بیشتر از معمول</span>' : ''); } } : null,
+      { h: 'ارزش معاملهٔ روزانه', l: 1, f: function (o) { return b(X.toman(o.v)); } }].filter(Boolean), rows,
       function (o, i, n) { return S.open[k + i] ? '<tr class="fcx"><td colspan="' + n + '">' + X.panel('s:' + o.s, o.c, { base: v.L.d, px: o.p, h: 0, fan: [], lines: [{ y: o.p, cls: 'en', t: 'قیمت روز فهرست' }] }, null) + '</td></tr>' : ''; }, function (o, i) { return k + i; });
     if (A.length > 20) h += '<button type="button" class="more" data-fc="open" data-k="' + k + 'all">' + (all ? 'فقط ۲۰ نماد پرمعامله‌تر' : 'همهٔ ' + fa(A.length) + ' نماد') + '</button>';
     return h + '<p class="dim">ترتیب جدول ارزش معاملات است، نه کیفیت سیگنال. درصد کنار قیمت از روز فهرست حساب شده و اگر سهم در این فاصله مجمع یا افزایش سرمایه داشته باشد گویا نیست. خط تیره یعنی قیمت اکنون آن نماد در دیدهٔ بازار Altis نیست. صندوق‌های سهامی، بخشی و املاک هم در آزمون بودند و می‌توانند در فهرست باشند؛ صندوق‌های درآمد ثابت و اوراق نیستند.' + (v.L.cut ? ' ' + fa(v.L.cut.s.length) + ' صندوق درآمد ثابت از این فهرست برداشته شد: ' + v.L.cut.s.map(X.esc).join('، ') + '.' : '') + '' + (v.L.miss ? ' خرید و فروش حقیقی و حقوقیِ ' + fa(v.L.miss) + ' جلسه از ۲۰ جلسهٔ پیش از این فهرست به سامانه نرسیده بود؛ در آزمون، نبود ۸ جلسه برتری را از ۱٫۱ تا ۱٫۹ به ۱٫۰ تا ۱٫۶ واحد درصد رساند.' : '') + '</p>';
@@ -73,7 +76,7 @@
       X.tbl([{ h: 'خرید در', f: function (q) { return 'جلسهٔ ' + fa(q.d); } }, { h: 'خالص از ۱۴۰۰', l: 1, f: c('y1400', 'net') }, { h: 'برتری از ۱۴۰۰', l: 1, f: c('y1400', 'exc') }, { h: 'خالص ۱۲ ماه', l: 1, f: c('m12', 'net') }, { h: 'برتری ۱۲ ماه', l: 1, f: c('m12', 'exc') }, { h: 'احتمال شانس', l: 1, f: function (q) { return b(pct(q.p, 1, false)); } }], r.rows) +
       '<ul class="fcl"><li>از ۱۴۰۰، ' + pct(t.hit, 0, false) + ' خریدها سود داد (سهم‌های دیگر ' + pct(t.hit0, 0, false) + ')؛ میانگین ' + pct(t.avg, 1) + ' در برابر ' + pct(t.avg0, 1) + '. در ۱۰٪ بدترین خریدها زیان ' + pct(-t.p10, 0, false) + ' یا بیشتر بود.</li>' +
       '<li>' + pct(t.lose, 0, false) + ' فهرست‌ها در کل زیان دادند و بدترین فهرست ' + pct(t.worst, 0) + ' بود. نتیجه مال کل فهرست است، نه تک‌تک نمادها.</li>' +
-      '<li><b>سقف قیمت:</b> ندارد. سقف ۱۰٪ بالاتر از قیمت روز فهرست آزموده شد و ' + (capOf(r) < R.win ? 'بازهٔ خرید را به ' + fa(capOf(r)) + ' جلسه کوتاه کرد' : 'نتیجه فرق محسوسی نکرد') + '.</li>' +
+      '<li><b>سقف قیمت:</b> ' + (R.cap ? pct(R.cap, 0, false) + ' بالاتر از قیمت روز فهرست. ' : 'ندارد. ') + 'سقف ۱۰٪ بالاتر از قیمت روز فهرست آزموده شد و ' + (capOf(r) < R.win ? 'بازهٔ خرید را به ' + fa(capOf(r)) + ' جلسه کوتاه کرد' : 'نتیجه فرق محسوسی نکرد') + '.</li>' +
       '<li><b>لغو و حد ضرر:</b> هیچ شرط لغو یا حد ضرری آزموده نشده؛ در آزمون هر خرید تا روز فروش نگه داشته شد. اگر روز خرید صف خرید یا نماد بسته بود، آن روز خریدی نیست.</li>' +
       '<li><b>نگه‌داری ۲، ۳ و ۶ ماه:</b> از ' + fa(r.cases) + ' حالت، نگه‌داری ۲ و ۳ ماه بازهٔ خرید قابل قبولی نداد. حالت ۶ ماه آزمون را گذراند، ولی همهٔ فهرست‌های آن از بازگشایی بازار در اردیبهشت ۱۴۰۵ به بعد از سهم‌های دیگر عقب مانده‌اند؛ کنار گذاشته شد.</li>' +
       (E ? '<li><b>نتیجهٔ واقعی فهرست‌های منتشرشده:</b> ' + fa(E.n) + ' فهرست تمام شده، میانگین خالص ' + pct(E.net, 1) + ' و برتری ' + pct(E.adv, 1) + '.</li>' : '<li>هنوز هیچ فهرست منتشرشده‌ای به روز فروش نرسیده است؛ نتیجهٔ واقعی همین‌جا می‌آید.</li>') +
@@ -84,8 +87,8 @@
   /* ---------- Excel ---------- */
   function sheets(V, X) {
     if (!V) return []; var j = function (k) { return X.fa(J.toJ(k)); }, r = V.rec, o = [], v0 = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
-    var rows = []; V.lists.forEach(function (v) { v.L.items.forEach(function (q) { var p = X.row(q.s); rows.push([q.s, (p && p.n) || '', v.buy ? 'خرید' : v.sell ? 'فروش امروز' : 'نگه‌داری', j(v.D), j(v.e), j(v.w) + ' ۱۲:۳۰', j(v.x), v0(q.p), p ? v0(p.p) : null, V.rule.H, 'ندارد؛ آزموده نشده', v0(q.v)]); }); });
-    o.push(['خرید میان‌مدت', ['نماد', 'نام', 'وضعیت', 'روز فهرست', 'خرید از', 'خرید تا', 'فروش در پایانی', 'قیمت روز فهرست', 'قیمت اکنون', 'نگه‌داری (جلسه)', 'حد ضرر و شرط لغو', 'ارزش معاملهٔ روزانه (ریال)'], rows, []]);
+    var rows = []; V.lists.forEach(function (v) { v.L.items.forEach(function (q) { var p = X.row(q.s); rows.push([q.s, (p && p.n) || '', v.buy ? (v.keep && v.keep.indexOf(q) < 0 ? 'نخر' : 'بخر') : v.sell ? 'فروش امروز' : 'نگه‌داری', j(v.D), j(v.e), j(v.w) + ' ۱۲:۳۰', j(v.x), v0(q.p), V.rule.cap ? Math.floor(q.p * (1 + V.rule.cap)) : null, p ? v0(p.p) : null, V.rule.H, 'ندارد؛ آزموده نشده', v0(q.v)]); }); });
+    o.push(['خرید میان‌مدت', ['نماد', 'نام', 'حکم', 'روز فهرست', 'خرید از', 'خرید تا', 'فروش در پایانی', 'قیمت روز فهرست', 'حداکثر قیمت خرید', 'قیمت اکنون', 'نگه‌داری (جلسه)', 'حد ضرر و شرط لغو', 'ارزش معاملهٔ روزانه (ریال)'], rows, []]);
     if (r) {
       o.push(['آزمون میان‌مدت', ['خرید در جلسهٔ', 'فهرست از ۱۴۰۰', 'خالص از ۱۴۰۰', 'برتری از ۱۴۰۰', 'خالص پیش از ۱۴۰۰', 'برتری پیش از ۱۴۰۰', 'خالص ۱۲ ماه', 'برتری ۱۲ ماه', 'احتمال شانس'], r.rows.map(function (q) { return [q.d, q.y1400.n, q.y1400.net, q.y1400.exc, q.pre.net, q.pre.exc, q.m12.net, q.m12.exc, q.p]; }), [3, 4, 5, 6, 7, 8, 9]]);
       o.push(['روش‌های آزموده‌شده', ['روش', 'نگه‌داری (جلسه)', 'بازهٔ خرید قبول‌شده (جلسه)', 'با سقف قیمت ۱۰٪', 'نتیجه'], r.methods.map(function (q) { return [OK[q.sig] || q.sig, q.H, q.win, q.cap, q.sig === 'gbmPF' && q.H === r.H ? 'قبول' : q.sig === 'gbmPF' && q.H === 120 ? 'کنار گذاشته شد: از بازگشایی بازار عقب مانده' : q.win >= 5 ? 'قبول، ولی برتری از روش انتخاب‌شده کمتر است' : 'رد: بازهٔ خرید کمتر از ۵ جلسه']; }), []]);

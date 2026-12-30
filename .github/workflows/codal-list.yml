@@ -8,7 +8,7 @@ on:
     - cron: '22 3-22 * * *'
   push:
     branches: ['claude/iran-stock-signals-excel-guqwon']
-    paths: ['.github/workflows/codal-list.yml', 'scripts/codal/list.mjs']
+    paths: ['.github/workflows/codal-list.yml', 'scripts/codal/list.mjs', 'scripts/codal/meetings.mjs']
   workflow_dispatch:
     inputs:
       via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
@@ -38,3 +38,20 @@ jobs:
           [ $rc = 0 ] || [ $rc = 4 ] || exit $rc     # 4 = not there yet: the first run
           node scripts/codal/list.mjs "$D/codal-list.json.gz"
           bash scripts/market/store.sh put "$D/codal-list.json.gz"
+      # Which symbols have an assembly ahead (docs/LOCK_RISK.md): the letters just read are added to the private store of assembly letters, and the page gets one flag
+      # per symbol (the kind and the day of the invitation), no letter and no title. A commit only when a flag has changed.
+      - name: assemblies ahead, one flag per symbol
+        continue-on-error: true
+        run: |
+          D="$RUNNER_TEMP/codal"; [ -f "$D/codal-list.json.gz" ] || exit 0; rc=0
+          bash scripts/market/store.sh get "$D" codal-meetings.json.gz || rc=$?
+          [ $rc = 0 ] || [ $rc = 4 ] || exit $rc
+          node scripts/codal/meetings.mjs merge "$D/codal-meetings.json.gz" "$D/codal-list.json.gz"
+          bash scripts/market/store.sh put "$D/codal-meetings.json.gz"
+          git pull -q --rebase origin "$GITHUB_REF_NAME"
+          node scripts/codal/meetings.mjs flags "$D/codal-meetings.json.gz" market/data/engine/meet.json
+          git add market/data/engine/meet.json; if git diff --cached --quiet; then exit 0; fi
+          node scripts/market/forecast.mjs; git add market/data/forecast.json
+          git config user.name "codal-list"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: assemblies ahead $(date -u +%FT%H:%M) [skip ci]"
+          bash scripts/market/push.sh

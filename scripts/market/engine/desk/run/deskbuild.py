@@ -9,10 +9,13 @@ Writes: actiondesk.json (store hub.actiondesk.v1 inside a data-snapshot wrapper)
 Usage: python3 -I deskbuild.py panel.npz out_dir"""
 import math, sys, json, csv, os, glob, numpy as np, datetime as dt
 BOTH = os.environ.get('BOTH') == '1'; BUYON = os.environ.get('BUY') == '1' or BOTH; OUTD = sys.argv[2]; os.makedirs(OUTD, exist_ok=True)
-S = np.load('scores.npz'); C = np.load('calib.npz'); Z = np.load(sys.argv[1], allow_pickle=True)
+S, C, Z = ({k: a[k] for k in a.files} for a in (np.load('scores.npz'), np.load('calib.npz'), np.load(sys.argv[1], allow_pickle=True)))   # read once: a lazy archive is unpacked again at every use
 d = Z['dates']; ret = Z['ret'].astype(float); tr = np.isfinite(ret); T, N = ret.shape; meta = Z['meta']; codes = Z['codes']
 close = Z['close'].astype(float); val = Z['val'].astype(float); TR = np.cumprod(1 + np.nan_to_num(ret), 0)
-UQ, DQ, liq, limU, limD = S['UQ'], S['DQ'], S['liq'], S['limU'], S['limD']
+liq, limU, limD = S['liq'], S['limU'], S['limD']
+import importlib.util as _u
+_s = _u.spec_from_file_location('lockrisk', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lockrisk.py')); LR = _u.module_from_spec(_s); _s.loader.exec_module(LR)
+UQ, DQ = LR.fills(Z, S)   # the queues a trade is settled by (docs/LOCK_RISK.md, part A); the model's own labels (Yu5, Yd5) stay the full one-price queues
 Yu5, Yd5, Yu1, Yd1 = S['Yu5'], S['Yd5'], S['Yu1'], S['Yd1']
 ERAS = (('pre', 20100101, 20210321), ('y1400', 20210321, 99999999), ('m12', 20251208, 99999999))
 def tt(x): x = np.asarray(x, float); return float(x.mean() / (x.std(ddof=1) / np.sqrt(len(x)))) if len(x) > 2 else float('nan')

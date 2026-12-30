@@ -153,3 +153,17 @@ price limit was tested and shortened the period, so no price limit is given.
 `market/data/engine/medium.json` → `forecast.json` (`med`) → `market/medium.js` (page and Excel) and `hub-telegram/medium.js` (`/signals`, `/medium`). A
 published list never changes (apart from fixed-income names struck off it). Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
 average, no new list is made (in the test, stretches that bad came up 6% and 5% of the time).
+
+## Measured again with stricter fills, and a highest price (2026-12-30, docs/LOCK_RISK.md, data through 1405/10/08)
+
+A close at the upper limit no longer counts as a purchase, a close at the lower limit no longer as a sale. The holding of 20 sessions was tested again with the same lines (64 cases): `gbmPF`
+still passes on each of the 7 buying days, corrected chance 0.1% and 0.02% since 1400, and now also with the price limit of +10%. The list therefore shows a highest price. The longer
+holdings were not run again. Weekly lists, before → after:
+
+| Bought in session | Net since 1400 | Advantage since 1400 | Net, 12 months | Advantage, 12 months |
+|---|---|---|---|---|
+| 1 | +3.6% → +3.6% | +2.1 → +2.1 | +11.2% → +11.3% | +2.4 → +2.1 |
+| 4 | +2.6% → +2.5% | +1.6 → +1.6 | +8.3% → +8.4% | +1.8 → +1.6 |
+| 7 | +1.7% → +1.7% | +1.2 → +1.2 | +6.6% → +6.6% | +0.9 → +0.9 |
+
+51% of purchases made money (other shares 47%), mean +2.3% (other shares +0.8%). One more list is in the second figure of each pair, so the pairs are not the same lists.

@@ -42,8 +42,13 @@ def not_share(meta):
     return np.array([str(b) in ('بازار ابزارهای نوین مالی فرابورس', 'بازار ابزارهای نوین مالی') or (str(b) == "-'" and str(s) not in ('شتبریز', 'فساپ', 'سیمکات', 'شوش', 'سپرده')) or bool(re.match(r'تسه\d', str(s))) or str(s) in ('پتروما', 'مدیر', 'ومدکو2') for s, _, b in meta])
 
 
+def LR():
+    import os, importlib.util as u   # by path: this folder holds a queue.py
+    s = u.spec_from_file_location('lockrisk', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lockrisk.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
+
+
 def load(panel, scores):
-    Z = np.load(panel, allow_pickle=True); S = np.load(scores); n = len(S['liq']); ret = Z['ret'][:n].astype(float); tr = np.isfinite(ret); k = clean_rows(tr)
+    Z = np.load(panel, allow_pickle=True); S = LR().strict(Z, np.load(scores)); n = len(S['liq']); ret = Z['ret'][:n].astype(float); tr = np.isfinite(ret); k = clean_rows(tr)
     # the return of a dropped session is folded into the next kept one through the level, so nothing is lost
     TR = np.cumprod(1 + np.nan_to_num(ret), 0)[k]; tr = tr[k]
     return dict(d=Z['dates'][:n][k], tr=tr, TR=TR, liq=S['liq'][k] & ~not_share(Z['meta']), UQ=S['UQ'][k], DQ=S['DQ'][k], keep=k, codes=Z['codes'], n=n)

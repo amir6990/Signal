@@ -45,7 +45,7 @@ async function page({ cal, live, asOf, now }) {
   const f = Object.assign({}, F, cal ? { cal } : {}), el = { innerHTML: '', contains: () => true };
   const w = { MK: { fa: String, num: String, pct: String, esc: (x) => String(x == null ? '' : x), tone: () => '', b: (x) => '<b>' + x + '</b>', toman: String, get: (x) => Promise.resolve(JSON.parse(js(x === 'optledger.json' ? LED : f))) }, MKJ: J, AltisLive: { quiet: () => live || [] }, location: { hash: '#/fc/sig' }, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
     document: { addEventListener() {}, getElementById: () => null, activeElement: null, hidden: false }, fetch: () => Promise.resolve({ ok: false, status: 404, json: async () => null }), Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent };
-  w.window = w; vm.createContext(w); for (const x of ['optstrat.js', 'forecast.js']) vm.runInContext(fs.readFileSync('market/' + x, 'utf8'), w);
+  w.window = w; vm.createContext(w); for (const x of ['optstrat.js', 'verdict.js', 'forecast.js']) vm.runInContext(fs.readFileSync('market/' + x, 'utf8'), w);
   const M = w.MarketForecast, api = { asOf: () => asOf, bySym: () => null }; M._s.now = now; for (let i = 0; i < 3; i++) { M.render(['fc', 'sig'], el, api); await tick(); }
   const cnt = {}; for (const m of el.innerHTML.matchAll(/data-fcs="(\w+)"[^>]*>.*?<b[^>]*>(\d+)<\/b>/g)) cnt[m[1]] = +m[2]; return { h: el.innerHTML, cnt, M };
 }

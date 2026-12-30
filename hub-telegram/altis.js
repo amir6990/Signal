@@ -13,6 +13,7 @@ const fs = require('fs'), path = require('path');
 const J = require('../market/jcal.js'), OS = require('../market/optstrat.js'), CH = require('../market/chain.js');
 const M = require('./messages');
 const MED = require('./medium');   // the weekly medium-term list
+const VD = require('../market/verdict.js');   // one verdict per symbol, the same answer as the page
 const { esc, fa, num } = M;
 const RAW = 'https://raw.githubusercontent.com/amir6990/Signal/claude/iran-stock-signals-excel-guqwon/market/data/';
 const FILES = { F: 'forecast.json', L: 'optledger.json', B: 'bonds.json', P: 'phone.json', K: 'chain.json' };   // K: where the next list stands (scripts/market/chain.mjs)
@@ -51,20 +52,31 @@ function deskLive(F, now) { const e = deskEntry(F, now); return !!(e && e.ok); }
 const gone = e => 'برای جلسهٔ ' + jfa(e.e) + ' بود و آن جلسه گذشته است' + (e.sure ? '' : ' (تاریخ از روی تقویم است؛ اگر آن روز تعطیل رسمی بوده، فهرست برای اولین جلسهٔ پس از آن است)');
 // the deadline of a desk buy: 12:30 of the one session it is for (a later entry was tested and did not pass, docs/ENTRY_WINDOW.md), and the session it is sold in
 const dayFa = k => J.day(k) + ' ' + jfa(k);
-function deadline(F, now) { const e = deskEntry(F, now); return e && { e: e.e, ok: e.ok, sure: e.sure, exit: h => J.exit(J.sessions(F.cal), e.e, h) }; }
+function deadline(F, now) { const e = deskEntry(F, now); return e && { F, e: e.e, ok: e.ok, sure: e.sure, exit: h => J.exit(J.sessions(F.cal), e.e, h) }; }
 const WINWHY = 'خرید دیرتر از این جلسه آزموده شد و قبول نشد؛ نمادی که هنوز شرط را داشته باشد در فهرست بعدی با مهلت تازه می‌آید.';
 const BUYHOW = 'در قیمت پایانی همان جلسه بخرید و فقط اگر صف خرید نشد؛ خروج زمانی است و حد ضرر آزموده نشده. ' + WINWHY;
-function liveOrders(F, now) { const live = deskLive(F, now); return ((F && F.orders) || []).filter(o => o.kind === 'alloc' || (live && o.kind === 'buy')); }
+// every verdict of the moment (market/verdict.js): what may be bought, for how long, and what a list held and may not be bought
+function verdicts(F, now) { const V = MED.view(F, now, deskLive(F, now)); return V ? V.X : VD.lists(F || {}, null, deskLive(F, now)); }
+function liveOrders(F, now) { const k = new Set(deskLive(F, now) ? verdicts(F, now).short.map(x => x.s) : []); return ((F && F.orders) || []).filter(o => o.kind === 'alloc' || (o.kind === 'buy' && k.has(o.sym))); }
+// «بخر» or «نخر» in the first line, then the reason, the likelier queue and what a holder can do
+function verdictText(F, q, now) {
+  const X = verdicts(F, now), v = VD.of(F || {}, X, q); if (!v) return []; const b = v.b, D = b && b.frame === 'short' ? deadline(F, now) : null, L = [];
+  if (v.v === 'buy') L.push('🟢 <b>' + esc(q) + ': بخر</b> — برای ' + (b.v ? 'حدود یک ماه' : '۱۰ جلسه'), 'مهلت: تا ۱۲:۳۰ ' + dayFa(b.v ? b.v.w : D.e) + (v.cap ? ' · حداکثر <b>' + num(v.cap) + '</b> ریال' : '') + ' · فروش: پایانی ' + dayFa(b.v ? b.v.x : D.exit(b.o.horizon || 10)), 'چرا: ' + esc(v.why) + '.', 'در صف خرید نخرید؛ آن روز بگذرد.');
+  else L.push('🔴 <b>' + esc(q) + ': نخر</b> — ' + esc(v.why)); if (v.note) L.push(esc(v.note));
+  L.push('صف محتمل: ' + esc(v.q.long)); if (v.h) L.push('اگر آن را دارید: ' + esc(v.h.t) + '. ' + esc(v.h.d)); return L.concat('');
+}
 // positions the earlier buy lists opened that the tested rule still holds (the same count as the app's «سیگنال‌ها» tab):
 // entered at the close of the session after the list's date, sold at the close of the horizon-th session after that.
 function exitsDue(F, now) {
-  const t = tnow(now).jdn, R = [], C = J.sessions(F && F.cal);
+  const t = tnow(now).jdn, R = [], C = J.sessions(F && F.cal), X = verdicts(F, now), DL = deadline(F, now);
   ((F && F.opens) || []).forEach(r => {
     const D = J.jd(r.date); if (D == null || t == null) return;
     const h = r.horizon || 10, e = C.next(D), x = J.exit(C, e, h); let n = 0;
     if (!(e < t && x >= t)) return;
     for (let k = e; k < t; k = C.next(k)) n++;
-    R.push({ sym: r.sym, n: r.n, date: r.date, entry: e, exit: x, h, held: Math.min(n, h), due: x === t, exp: r.exp });
+    // sold and bought at the same close is the same as held, less two costs: a name whose verdict is «بخر» again is kept until its new sale date
+    const y = X.buy[VD.key(r.sym)], kp = !y ? null : y.v ? (y.v.x > x ? y.v.x : null) : r.date !== F.src.desk.dataThrough && DL ? DL.exit(y.o.horizon || 10) : null;
+    R.push({ sym: r.sym, n: r.n, date: r.date, entry: e, exit: x, h, held: Math.min(n, h), due: x === t && !kp, keep: kp, exp: r.exp });
   });
   return R.sort((a, b) => a.exit - b.exit || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));
 }
@@ -85,15 +97,16 @@ function head(A) { const d = A.F && A.F.src && A.F.src.desk; return 'دادهٔ 
 function orderLine(o, i, D, full) {   // D: deadline() of the desk's list; full: one symbol, with every condition
   if (o.kind === 'alloc') return (i + 1 ? fa(i + 1) + '. ' : '') + '🧺 <b>' + esc(o.sym) + '</b> — ' + esc(o.act || '') + (o.when ? '؛ ' + esc(o.when) : '') + (o.exp ? ' · بازده خالص مورد انتظار ' + pct(o.exp.m, 1) : '');
   const top = fa(i + 1) + '. 🟢 <b>خرید ' + esc(o.sym) + '</b>' + (o.n ? ' (' + esc(o.n) + ')' : '') + (o.again ? ' · در فهرست ' + esc(o.again) + ' هم بود' : ''), h = o.horizon || 10;
+  const qw = D && MED.QW[VD.queue(D.F, o.sym).c];
   // in a list the conditions that are the same for every row stand once above it (BUYHOW), so the message stays short enough to be sent whole
-  if (D && !full) return top + '\n   مهلت خرید: <b>تا ۱۲:۳۰ ' + dayFa(D.e) + '</b>' + (o.entry ? ' · حداکثر <b>' + num(o.entry.hi) + '</b> ریال' : '') + '\n   فروش: پایانی ' + dayFa(D.exit(h)) + (o.exp ? ' · بازده خالص مورد انتظار ' + pct(o.exp.m, 1) : '');
+  if (D && !full) return top + '\n   مهلت خرید: <b>تا ۱۲:۳۰ ' + dayFa(D.e) + '</b>' + (o.entry ? ' · حداکثر <b>' + num(o.entry.hi) + '</b> ریال' : '') + '\n   فروش: پایانی ' + dayFa(D.exit(h)) + (o.exp ? ' · بازده خالص مورد انتظار ' + pct(o.exp.m, 1) : '') + (qw ? ' · ' + qw : '');
   return top + (D ? '\n   مهلت خرید: <b>تا ۱۲:۳۰ ' + dayFa(D.e) + '</b>' + (D.sure ? '' : ' (از روی تقویم)') + '، در قیمت پایانی و فقط اگر صف خرید نشد' : '\n   کی: ' + esc((o.entry && o.entry.when) || o.act || '')) +
     (o.entry ? '\n   حداکثر قیمت خرید: <b>' + num(o.entry.hi) + '</b> ریال (بازهٔ ورود از ' + num(o.entry.lo) + ')' : '') +
     '\n   فروش: پایانی ' + (D ? dayFa(D.exit(h)) + '، جلسهٔ ' + fa(h) + ' پس از ورود' : 'جلسهٔ ' + fa(h) + ' پس از ورود') + (o.stop ? ' · حد ضرر ' + num(o.stop) : ' (خروج زمانی؛ حد ضرر آزموده نشده)') +
     (o.exp ? '\n   بازده خالص مورد انتظار: ' + pct(o.exp.m, 1) + ' (بازهٔ ' + pct(o.exp.lo, 0) + ' تا ' + pct(o.exp.hi, 0) + ')' : '') +
     (typeof o.fill === 'number' ? ' · احتمال اجرا ' + pct(o.fill, 0, false) : '');
 }
-function exitLine(x) { return (x.due ? '🔴 <b>فروش ' + esc(x.sym) + '</b> — <b>امروز</b>' : '⏳ <b>نگه‌داری ' + esc(x.sym) + '</b> — فروش') + ' · پایانی ' + jfa(x.exit) + ' (جلسهٔ ' + fa(x.h) + ' پس از ورود)\n   برای کسی که طبق فهرست خرید ' + esc(x.date) + ' در پایانی ' + jfa(x.entry) + ' خرید.'; }
+function exitLine(x) { return x.keep ? '🟢 <b>' + esc(x.sym) + ' را نگه دارید</b> — حکم آن دوباره «بخر» است؛ فروش پایانی ' + dayFa(x.keep) + '\n   برای کسی که طبق فهرست خرید ' + esc(x.date) + ' خرید.' : (x.due ? '🔴 <b>فروش ' + esc(x.sym) + '</b> — <b>امروز</b>' : '⏳ <b>نگه‌داری ' + esc(x.sym) + '</b> — فروش') + ' · پایانی ' + jfa(x.exit) + ' (جلسهٔ ' + fa(x.h) + ' پس از ورود)\n   برای کسی که طبق فهرست خرید ' + esc(x.date) + ' در پایانی ' + jfa(x.entry) + ' خرید.'; }
 function optLine(e, L) {
   const m = OS.META[e.k] || { fa: e.k }, tn = { C: 'اختیار خرید', P: 'اختیار فروش' }, shares = e.size || 1000;
   // one line per leg: side, symbol, how many for one unit, limit price per share, the leg's money (Amir, 2026-12-21: «خیلی شفاف»)
@@ -114,10 +127,12 @@ function signals(A, args, now) {
   const q = (args || []).filter(x => !/^\d+$/.test(x)).join(' ').trim(), page = Math.max(1, +((args || []).find(x => /^\d+$/.test(x)) || 1));
   const O = liveOrders(F, now), B = O.filter(o => o.kind === 'buy').sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9)), AL = O.filter(o => o.kind === 'alloc'), XA = exitsDue(F, now), DL = deadline(F, now), X = XA.filter(x => x.due), XH = XA.filter(x => !x.due), OP = optOrders(A.L, now);
   if (q) return signalOne(A, q, now);
-  const PG = 8, n = Math.max(1, Math.ceil(B.length / PG)), p = Math.min(page, n), L = ['📊 <b>سیگنال‌های Altis</b> — ' + head(A), ...(p === 1 && MED.view(F, now) ? ['', ...MED.short(F, now), '⚡️ <b>کوتاه‌مدت</b> (خرید در یک جلسه، نگه‌داری ۱۰ جلسه)'] : []),
-    '🟢 خرید: ' + fa(B.length) + ' · 🔴 فروش امروز: ' + fa(X.length) + ' · 🟣 اختیار معامله: ' + fa(OP.length), ''];
-  if (B.length) { L.push('<b>خرید</b> (به ترتیب امتیاز' + (n > 1 ? '، صفحهٔ ' + fa(p) + ' از ' + fa(n) : '') + '):'); L.push(BUYHOW + (DL.sure ? '' : ' تاریخ‌ها از روی تقویم‌اند؛ تعطیل رسمی آن‌ها را عقب می‌برد.')); B.slice((p - 1) * PG, p * PG).forEach((o, i) => L.push(orderLine(o, (p - 1) * PG + i, DL))); if (p < n) L.push('صفحهٔ بعد: /signals ' + (p + 1)); L.push(''); }
+  const PG = 8, n = Math.max(1, Math.ceil(B.length / PG)), p = Math.min(page, n), L = ['📊 <b>سیگنال‌های Altis</b> — ' + head(A), ...(p === 1 && MED.view(F, now) ? ['', ...MED.short(F, now), ...(F.info ? [] : ['⚡️ <b>کوتاه‌مدت</b> (خرید در یک جلسه، نگه‌داری ۱۰ جلسه)'])] : []),
+    '🟢 خرید: ' + fa(F.info ? verdicts(F, now).month.length : B.length) + ' · 🔴 فروش امروز: ' + fa(X.length) + ' · 🟣 اختیار معامله: ' + fa(OP.length), ''];
+  if (B.length) { L.push('<b>خرید</b> (به ترتیب امتیاز' + (n > 1 ? '، صفحهٔ ' + fa(p) + ' از ' + fa(n) : '') + '):'); L.push(...[MED.score(F, 'S1')].filter(Boolean), BUYHOW + (DL.sure ? '' : ' تاریخ‌ها از روی تقویم‌اند؛ تعطیل رسمی آن‌ها را عقب می‌برد.')); B.slice((p - 1) * PG, p * PG).forEach((o, i) => L.push(orderLine(o, (p - 1) * PG + i, DL))); if (p < n) L.push('صفحهٔ بعد: /signals ' + (p + 1)); L.push(''); }
+  else if (F.info) L.push('قاعدهٔ کوتاه‌مدت از ' + VD.OFF.day + ' سیگنال خرید نیست؛ در ۱۲ ماه اخیر از سهم‌های دیگر بهتر نبوده است.' + (deskLive(F, now) ? '' : ' <b>فهرست تازه:</b> ' + (stageLine(A, now) || 'هنوز نرسیده است.')), '');
   else { const d = F.src && F.src.desk, s = F.src && F.src.deskStatus; L.push('<b>خرید:</b> ' + (d && !deskLive(F, now) ? 'فهرست خرید ' + gone(deskEntry(F, now)) + '؛ تا فهرست تازه نرسد، دستور خرید سهم نیست. ' + WINWHY + '\n<b>فهرست تازه:</b> ' + (stageLine(A, now) || (s && s.fa ? esc(s.fa) : 'هنوز نرسیده است.')) : 'قاعدهٔ آزموده‌شده برای جلسهٔ پیش رو روی هیچ نمادی فعال نشد.'), ''); }
+  const NO = p === 1 ? verdicts(F, now).out.filter(o => o.frame === 'short') : []; if (NO.length) { L.push('<b>نخر</b>، با اینکه قاعده پیدایشان کرده بود:'); NO.slice(0, 10).forEach(o => L.push('• ' + esc(o.s) + ': ' + esc(o.why))); if (NO.length > 10) L.push('… و ' + fa(NO.length - 10) + ' نماد دیگر'); L.push(''); }
   if (p === 1) {
     if (AL.length) { L.push('<b>سبد</b>:'); AL.forEach(o => L.push(orderLine(o, -1))); L.push(''); }
     if (X.length) { L.push('<b>فروش امروز</b> (در قیمت پایانی):'); X.slice(0, 15).forEach(x => L.push(exitLine(x))); if (X.length > 15) L.push('… و ' + fa(X.length - 15) + ' مورد دیگر'); L.push(''); }
@@ -132,14 +147,14 @@ function signals(A, args, now) {
 function signalOne(A, q, now) {
   const F = A.F, u = s => String(s || '').replace(/\s/g, '');
   const o = (F.orders || []).find(x => u(x.sym) === u(q)), live = o && (o.kind === 'alloc' || deskLive(F, now)), x = exitsDue(F, now).find(r => u(r.sym) === u(q));
-  const L = [];
-  if (o && live) {
+  const name = (o && o.sym) || (x && x.sym) || q, L = verdictText(F, name, now), y = verdicts(F, now).buy[VD.key(name)];
+  if (o && live && (o.kind === 'alloc' || (y && !y.v))) {
     L.push(orderLine(o, (o.rank || 1) - 1, deadline(F, now), true), ''); if (o.kind === 'buy') L.push('<b>چرا همین مهلت:</b> ' + WINWHY);
     if (o.why && o.why.length) L.push('<b>چرا:</b>', ...o.why.map(w => '• ' + esc(w)));
     if (o.confirm) L.push('<b>تأیید:</b> ' + esc(o.confirm)); if (o.invalid) L.push('<b>ابطال:</b> ' + esc(o.invalid));
     if (o.risks && o.risks.length) L.push('<b>ریسک‌ها:</b>', ...o.risks.map(w => '• ' + esc(w)));
     L.push('<b>اعتبارسنجی:</b> ' + esc(o.validation || '—'));
-  } else if (o) L.push('برای ' + esc(q) + ' فهرست خرید ' + esc((F.src.desk || {}).forDay || '') + ' دستور داشت، اما فقط ' + gone(deskEntry(F, now)) + ' و دیگر دستور نیست. ' + WINWHY);
+  } else if (o && !live) L.push('برای ' + esc(q) + ' فهرست خرید ' + esc((F.src.desk || {}).forDay || '') + ' دستور داشت، اما فقط ' + gone(deskEntry(F, now)) + ' و دیگر دستور نیست. ' + WINWHY);
   if (x) L.push('', exitLine(x));
   const md = MED.one(F, q, now); if (md.length) L.push('', ...md);
   const f = fcRows(F, q); if (f.length) L.push('', fcText(f));
@@ -184,11 +199,11 @@ function indexText(A, short) {
   return L.join('\n');
 }
 function index(A) { return A.F ? indexText(A, false) + '\n\nپیش‌بینی احتمال و بازه است، نه دستور معامله.' : 'دادهٔ Altis هنوز خوانده نشده است.'; }
-function queue(A, args) {
-  const F = A.F; if (!F || !F.queue) return 'دادهٔ صف در دسترس نیست.';
+function queue(A, args, now) {
+  const F = A.F; if (!F || !F.queue) return 'دادهٔ صف در دسترس نیست.'; const X = verdicts(F, now || Date.now());
   const sell = /^(sq|sell|فروش)$/i.test((args || [])[0] || ''), Q = (F.queue[sell ? 'sq' : 'bq'] || []).slice().sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9));
   const L = [(sell ? '🔻 <b>هشدار صف فروش</b>' : '🔺 <b>هشدار صف خرید</b>') + ' — ' + head(A) + ' · ' + fa(Q.length) + ' نماد'];
-  Q.slice(0, 15).forEach((r, i) => L.push(fa(i + 1) + '. ' + esc(r.sym) + (r.n ? ' (' + esc(r.n) + ')' : '') + ' — ۵ جلسه ' + pct(r.prob, 0, false) + (r.prob1 != null ? '، جلسهٔ بعد ' + pct(r.prob1, 0, false) : '')));
+  Q.slice(0, 15).forEach((r, i) => L.push(fa(i + 1) + '. ' + esc(r.sym) + (r.n ? ' (' + esc(r.n) + ')' : '') + ' — ' + (v => v && v.v === 'buy' ? '🟢 بخر' : '🔴 نخر')(VD.of(F, X, r.sym)) + (MED.QW[VD.queue(F, r.sym).c] ? ' · ' + MED.QW[VD.queue(F, r.sym).c] : '')));
   if (Q.length > 15) L.push('… و ' + fa(Q.length - 15) + ' نماد دیگر');
   L.push('', sell ? 'اگر یکی از این‌ها را دارید، ممکن است چند جلسه نتوانید بفروشید. هشدار است، نه دستور فروش.' : 'هشدار است، نه دستور خرید؛ دستورهای خرید آزموده‌شده در /signals هستند.', sell ? 'صف خرید: /queue' : 'صف فروش: /queue sq');
   return L.join('\n');
@@ -271,4 +286,4 @@ function detect(A, st, now) {
     if (n >= 2 && S.stale !== d.dataThrough) { const s = F.src.deskStatus; ev.push({ id: 'altis:stale:' + d.dataThrough, type: 'data', text: '🗄 <b>دادهٔ Altis کهنه است</b>\nآخرین جلسه‌ای که در سامانه است: ' + esc(d.dataThrough) + ' (' + fa(n) + ' جلسه پیش).' + (s && s.ok === false && s.fa ? '\n' + esc(s.fa) : '') + '\nTSETMC از سرور ابری جواب نمی‌دهد؛ دادهٔ هر جلسه را Altis از گوشی یا رایانه با اینترنت ایران می‌فرستد؛ کافی است با VPN خاموش بازش کنید. تا نرسد، دستور خرید تازه نیست.' }); S.stale = d.dataThrough; } }
   return ev;
 }
-module.exports = { stage, stageLine, deadline, dayFa, phoneLine, phoneMissed, load, detect, signals, signalOne, fc, index, queue, bonds, options, statusLines, deskLive, deskEntry, liveOrders, exitsDue, optOrders, optPassed, tnow, RAW };
+module.exports = { stage, stageLine, deadline, dayFa, phoneLine, phoneMissed, load, detect, signals, signalOne, fc, index, queue, bonds, options, statusLines, deskLive, deskEntry, liveOrders, exitsDue, verdicts, verdictText, optOrders, optPassed, tnow, RAW };
