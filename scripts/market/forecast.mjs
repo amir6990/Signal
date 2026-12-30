@@ -83,11 +83,12 @@ export function lockOf(lock, meet, orders, m, hist = {}) {
   if (!out.k || lock.asOf !== Number(String(m.asOf || '').replace(/-/g, ''))) { out.why = out.k ? 'other-day' : 'missing'; return out; }
   const F = { lock: out, meet }, bad = new Map(); orders.filter((o) => o.kind === 'buy').forEach((o) => { const b = VD.block(F, o.sym); if (b) bad.set(o.sym, b); });
   if (!out.hist[day]) out.hist[day] = [...bad.keys()];
-  out.drop = orders.filter((o) => o.kind === 'buy' && out.hist[day].includes(o.sym)).map((o) => { const b = bad.get(o.sym) || { c: 'near', t: 'هنگام ساخت فهرست خطر بسته شدن نماد یا صف فروش دیده شد' }; return { sym: o.sym, ins: o.ins || null, c: b.c, why: b.t }; }); return out;
+  out.drop = orders.filter((o) => o.kind === 'buy' && out.hist[day].includes(o.sym)).map((o) => { const b = bad.get(o.sym) || { c: 'near', t: 'هنگام ساخت فهرست خطر بسته شدن نماد یا صف فروش دیده شد' }; return { sym: o.sym, ins: o.ins || null, c: b.c, why: b.t, o }; }); return out;
 }
 
-/* the page file as the desk made it, for the check of a new list (market/chain.js check): the short list back among the orders and the sales */
-export const asBuilt = (F) => (F && F.info ? Object.assign({}, F, { orders: (F.orders || []).concat(F.info.short), opens: (F.opens || []).concat(F.info.short.map((o) => ({ date: F.src.desk.dataThrough, sym: o.sym }))) }) : F);
+/* the page file as the desk made it, for the check of a new list (market/chain.js check): what left the short list, and since VD.OFF all
+ * of it, back among the orders and the sales */
+export const asBuilt = (F) => { const A = !F ? [] : ((F.info || {}).short || []).concat(((F.lock || {}).drop || []).map((x) => x.o).filter(Boolean)); return A.length ? Object.assign({}, F, { orders: (F.orders || []).concat(A), opens: (F.opens || []).concat(A.map((o) => ({ date: F.src.desk.dataThrough, sym: o.sym }))) }) : F; };
 
 export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk, win, med, trend, smart, smartHist, lock, meet, lockHist }) {
   const out = { v: 1, builtAt: new Date(now).toISOString(), src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [] };
