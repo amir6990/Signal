@@ -218,3 +218,16 @@ def pick_close(rows):
     if not G or len(G[0][1]) < 2 or len(G) > 1 and len(G[1][1]) == len(G[0][1]): return None
     A = G[0][1]; full = {o: r for o, r in A.items() if r[2] % 1000}; v = Counter(r[2] for r in (full or A).values()).most_common(1)[0][0]; o = next(o for o, r in A.items() if r[2] == v)
     return {'v': v, 'o': o, 'u': A[o][0], 'd': A[o][1], 'n': len(A), 'by': list(A)[:6], 'alt': [[r[2], oo, r[0], r[1]] for _k, B in G[1:3] for oo, r in list(B.items())[:1]]}
+
+
+# ---- political headlines for the event map: which of two topics a headline is about
+SUBJ = re.compile('ایران|تهران|هرمز|عراقچی|بقائی|برجام|هسته ?ای')
+TOPIC = {'tension': re.compile('تحریم ?(?:های|ها)? ?(?:تازه|جدید|علیه|نفتی)|تحریم کرد|اسنپ ?بک|حمله|موشک|پهپاد|محاصره|درگیری|آتش بس .{0,20}(?:نقض|شکست)|(?:بستن|بسته شدن|انسداد|مسدود).{0,15}هرمز|هرمز (?:بسته|مسدود|باز نمی)|تهدید نظامی'), 'easing': re.compile('مذاکر|توافق (?!نامه همکاری)|رفع تحریم|لغو تحریم|آتش بس|گفت ?و ?گو(?:های|ی)? .{0,25}(?:آمریکا|هسته|عمان|ژنو|وین)')}
+AWAY = re.compile('(?:حمله|درگیری|جنگ|تحریم).{0,25}?(?:به|در|با|علیه) (?:کوبا|اوکراین|روسیه|لبنان|غزه|سوریه|یمن|عراق(?!چی)|ونزوئلا|افغانستان|پاکستان)')          # another country's war
+NOTALK = re.compile('غیر ?قابل ?مذاکره|قابل مذاکره (?:نیست|نمی)|مذاکره (?:نمی ?کنیم|نخواهیم کرد|نداریم)|(?:بن ?بست|شکست|توقف|لغو|پایان) (?:مذاکر|توافق|آتش بس)')      # the word is there, the thaw is not
+NOT_POLITICS = re.compile('فوتبال|لیگ|تیم ملی|ورزش|سینما|فیلم|قیمت خودرو|سالگرد|تاریخ|کتاب|یادبود')
+
+
+def topic(n):
+    """Which of the two political topics a headline is about, or None."""
+    return 'easing' if TOPIC['easing'].search(n) and not NOTALK.search(n) else 'tension' if TOPIC['tension'].search(n) and not AWAY.search(n) else None

@@ -125,21 +125,11 @@ def level(S, k):
 
 # headlines on war, sanctions and talks. The page shows them with outlet and date and does not judge them.
 FEEDS = news.FEEDS + [('ایسنا', 'https://www.isna.ir/rss'), ('ایرنا', 'https://www.irna.ir/rss'), ('مهر', 'https://www.mehrnews.com/rss'), ('خبرآنلاین', 'https://www.khabaronline.ir/rss')]
-SUBJ = re.compile('ایران|تهران|هرمز|عراقچی|بقائی|برجام|هسته ?ای')
-TOPIC = {'tension': re.compile('تحریم ?(?:های|ها)? ?(?:تازه|جدید|علیه|نفتی)|تحریم کرد|اسنپ ?بک|حمله|موشک|پهپاد|محاصره|درگیری|آتش بس .{0,20}(?:نقض|شکست)|(?:بستن|بسته شدن|انسداد|مسدود).{0,15}هرمز|هرمز (?:بسته|مسدود|باز نمی)|تهدید نظامی'), 'easing': re.compile('مذاکر|توافق (?!نامه همکاری)|رفع تحریم|لغو تحریم|آتش بس|گفت ?و ?گو(?:های|ی)? .{0,25}(?:آمریکا|هسته|عمان|ژنو|وین)')}
-AWAY = re.compile('(?:حمله|درگیری|جنگ|تحریم).{0,25}?(?:به|در|با|علیه) (?:کوبا|اوکراین|روسیه|لبنان|غزه|سوریه|یمن|عراق|ونزوئلا|افغانستان|پاکستان)')          # another country's war
-NOTALK = re.compile('غیر ?قابل ?مذاکره|قابل مذاکره (?:نیست|نمی)|مذاکره (?:نمی ?کنیم|نخواهیم کرد|نداریم)|(?:بن ?بست|شکست|توقف|لغو|پایان) (?:مذاکر|توافق|آتش بس)')      # the word is there, the thaw is not
-NOT = re.compile('فوتبال|لیگ|تیم ملی|ورزش|سینما|فیلم|قیمت خودرو|سالگرد|تاریخ|کتاب|یادبود')
-
-
-def topic(n):
-    """Which of the two political topics a headline is about, or None."""
-    return 'easing' if TOPIC['easing'].search(n) and not NOTALK.search(n) else 'tension' if TOPIC['tension'].search(n) and not AWAY.search(n) else None
 
 
 def headlines():
     """Up to three fresh headlines (72 hours) for each topic, when at least two outlets carry the topic."""
-    import email.utils; from collect import get, norm
+    import email.utils; from collect import get, norm; from news import SUBJ, TOPIC, NOT_POLITICS, topic
     now_ = datetime.datetime.now(datetime.timezone.utc); H = {k: {} for k in TOPIC}; ok = 0
     def one(j):
         try: return j[0], re.findall(r'(?is)<item\b.*?</item>', get(j[1], tries=2, wait=25))
@@ -151,7 +141,7 @@ def headlines():
                 tx = lambda t: re.sub(r'<!\[CDATA\[|\]\]>|<[^>]+>', '', (re.search(r'(?is)<%s>(.*?)</%s>' % (t, t), x) or [0, ''])[1]).strip(); t, u = re.sub(r'\s+', ' ', __import__('html').unescape(tx('title'))), tx('link'); n = norm(t)
                 try: d = email.utils.parsedate_to_datetime(tx('pubDate')); d = d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)
                 except (TypeError, ValueError): continue
-                if not u.startswith('https://') or len(t) > 160 or not (0 <= (now_ - d).total_seconds() < 72 * 3600) or not SUBJ.search(n) or NOT.search(n): continue
+                if not u.startswith('https://') or len(t) > 160 or not (0 <= (now_ - d).total_seconds() < 72 * 3600) or not SUBJ.search(n) or NOT_POLITICS.search(n): continue
                 k = topic(n)
                 if k: H[k].setdefault(o, []).append((d.isoformat(), t, u))
     if ok < 3: raise ValueError('only %d feeds answered' % ok)
