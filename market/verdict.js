@@ -73,11 +73,19 @@
   /* the newest price of a symbol: px(sym), when the caller has prices at least as new as the list, or the close of the list's session (engine/lock.json px) */
   function priceOf(F, sym, px) { var p = px && px(sym); if (p > 0) return p; var P = F && F.lock && F.lock.px; return (P && P[sym]) || null; }
   function overCap(F, b, price) { var cap = capOf(F, b); return cap && price > cap ? { c: 'cap', t: 'آخرین قیمت از سقف خرید (' + fa(cap.toLocaleString('en-US')) + ' ریال) گذشته است' } : null; }
+  /* names taken off «بخر» of one published list after it came out (docs/MEDIUM_TERM.md): L.off = {d: the day, miss: [sessions whose individual / institutional figures
+   * were missing when the list was drawn], c: [codes], s: [names]}. The list itself and its record keep them; no new purchase, and a holder keeps the list's own sale date.
+   * It is about that list only: a later list drawn on complete data may hold the same name. */
+  function offOf(v, o) {
+    var f = v && v.L && v.L.off; if (!f || (f.c || []).indexOf(String(o.c)) < 0) return null; var d = f.miss.map(function (x) { return fa(J.toJ(J.gd(x))); });
+    return { c: 'off', t: 'هنگام ساخت این فهرست، خرید و فروش حقیقی و حقوقیِ ' + fa(d.length) + ' جلسه (' + d[0] + ' تا ' + d[d.length - 1] + ') نرسیده بود؛ با دادهٔ کامل، این نماد در فهرست نمی‌ماند', note: HOLD + (v.x ? ' اگر از همین فهرست خریده‌اید، روز فروش همان پایانیِ ' + fa(J.toJ(v.x)) + ' است.' : '') };
+  }
+  var HOLD = 'یعنی خرید تازه نکنید؛ دستور فروش نیست.';
   /* the lists as they may be bought now. px: see priceOf; a name above the highest price of its list is not a buy until it comes back below it. V: medium.js view(F.med) or null; live: the desk's short list is still valid.
    * month / short: what may be bought; out: what a list held and is not to be bought, with the reason. A symbol stands in one place only: the newest one-month
    * list first (it has a buying period), then the short list. */
   function lists(F, V, live, px) {
-    var seen = {}, out = [], month = [], short = [], put = function (s, o, v, to) { var k = key(s); if (seen[k]) return; seen[k] = 1; var x = block(F, s) || (v ? overCap(F, { frame: 'month', o: o, v: v }, priceOf(F, s, px)) : null); if (x) out.push({ s: s, c: o.c || o.ins || null, why: x.t, code: x.c, frame: v ? 'month' : 'short' }); else to.push(v ? { s: s, o: o, v: v } : { s: s, o: o }); };
+    var seen = {}, out = [], month = [], short = [], put = function (s, o, v, to) { var k = key(s); if (seen[k]) return; seen[k] = 1; var x = block(F, s) || offOf(v, o) || (v ? overCap(F, { frame: 'month', o: o, v: v }, priceOf(F, s, px)) : null); if (x) out.push({ s: s, c: o.c || o.ins || null, why: x.t, code: x.c, frame: v ? 'month' : 'short', note: x.note || '' }); else to.push(v ? { s: s, o: o, v: v } : { s: s, o: o }); };
     ((V && V.open) || []).forEach(function (v) { v.L.items.forEach(function (o) { put(o.s, o, v, month); }); });
     if (live) ((F && F.orders) || []).forEach(function (o) { if (o.kind === 'buy' && !o.src) put(o.sym, o, null, short); });
     if (live && F && F.lock && F.lock.drop) F.lock.drop.forEach(function (d) { var k = key(d.sym); if (!seen[k]) { seen[k] = 1; out.push({ s: d.sym, c: d.ins || null, why: d.why, code: d.c, frame: 'short' }); } });
@@ -91,7 +99,7 @@
     var x = block(F, sym), q = queue(F, sym), h = holder(F, sym);
     if (b && !x) { var cap = capOf(F, b), o2 = overCap(F, b, price); if (o2) return { v: 'no', c: o2.c, why: o2.t, q: q, h: h }; return { v: 'buy', frame: b.frame, b: b, cap: cap, why: whyBuy(F, b, B.by[k]), q: q, h: h }; }
     var d = X.out.filter(function (o) { return key(o.s) === k; })[0], o = B.by[k];
-    return { v: 'no', c: x ? x.c : d ? d.code : X.info && X.info[k] ? 'short' : 'none', why: x ? x.t : d ? d.why : X.info && X.info[k] ? OFF.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h, note: x && x.c === 'meet' ? RUNUP : '' };
+    return { v: 'no', c: x ? x.c : d ? d.code : X.info && X.info[k] ? 'short' : 'none', why: x ? x.t : d ? d.why : X.info && X.info[k] ? OFF.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h, note: x ? (x.c === 'meet' ? RUNUP : '') : (d && d.note) || '' };
   }
   // why «بخر», in one line, with the sell-queue warning where the list's test allows it
   function whyBuy(F, b, o) {
@@ -101,6 +109,6 @@
   function capOf(F, b) { if (b.frame === 'short') return b.o.entry ? b.o.entry.hi : null; var r = F.med && F.med.rule; return r && r.cap && b.o.p ? Math.floor(b.o.p * (1 + r.cap)) : null; }
   // of 100 buys of a list: how many ended with a profit after costs, how many met a sell queue or a closed symbol on the way (era: 'y1400' | 'm12')
   function score(F, list, era) { var r = base(F).rec, x = r && r.lists && r.lists[list] && r.lists[list][era]; return x || null; }
-  var api = { OFF: OFF, RUNUP: RUNUP, block: block, queue: queue, holder: holder, priceOf: priceOf, lists: lists, of: of, capOf: capOf, score: score, key: key, norm: norm, ready: function (F) { return base(F).ok; }, asOf: function (F) { return base(F).asOf; }, rec: function (F) { return base(F).rec; } };
+  var api = { OFF: OFF, RUNUP: RUNUP, HOLD: HOLD, block: block, queue: queue, holder: holder, priceOf: priceOf, lists: lists, of: of, capOf: capOf, score: score, key: key, norm: norm, ready: function (F) { return base(F).ok; }, asOf: function (F) { return base(F).asOf; }, rec: function (F) { return base(F).rec; } };
   if (node) module.exports = api; else root.AltisVerdict = api;
 })(typeof window !== 'undefined' ? window : globalThis);

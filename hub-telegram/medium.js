@@ -37,7 +37,8 @@ function full(F, args, now) {
   const R = []; V.open.forEach(v => v.keep.forEach((o, i) => R.push([v, o, i]))); const n = Math.max(1, Math.ceil(R.length / PG)), p = Math.min(pg, n); let was = null;
   R.slice((p - 1) * PG, p * PG).forEach(([v, o, i]) => { if (v !== was) { L.push('', '<b>فهرست ' + day(v.D) + '</b> · ' + fa(v.keep.length) + ' نماد با حکم «بخر»', how(v), V.rule.cap ? '(حداکثر قیمت خرید، به ریال)' : '(قیمت روز فهرست، به ریال)'); was = v; } L.push(fa(i + 1) + '. <b>' + esc(o.s) + '</b> ' + num(cap(V, o) || o.p)); });
   if (p < n) L.push('صفحهٔ بعد: /medium ' + (p + 1));
-  const N = V.X.out.filter(o => o.frame === 'month'); if (N.length) { L.push('', '<b>نخر</b>، با اینکه در فهرست بود:'); N.slice(0, 15).forEach(o => L.push('• ' + esc(o.s) + ': ' + esc(o.why))); if (N.length > 15) L.push('… و ' + fa(N.length - 15) + ' نماد دیگر'); }
+  const Z = V.X.out.filter(o => o.code === 'off'); if (Z.length) L.push('', '<b>از «بخر» برداشته شد:</b> ' + Z.map(o => esc(o.s)).join('، '), esc(Z[0].why.replace('این نماد در فهرست نمی‌ماند', 'این نمادها در فهرست نمی‌مانند')) + '. ' + esc(Z[0].note));
+  const N = V.X.out.filter(o => o.frame === 'month' && o.code !== 'off'); if (N.length) { L.push('', '<b>نخر</b>، با اینکه در فهرست بود:'); N.slice(0, 15).forEach(o => L.push('• ' + esc(o.s) + ': ' + esc(o.why))); if (N.length > 15) L.push('… و ' + fa(N.length - 15) + ' نماد دیگر'); }
   const S = V.lists.filter(v => v.hold); if (S.length) { L.push('', '<b>فروش</b> (برای کسی که از همان فهرست خرید):'); S.forEach(v => L.push('• فهرست ' + day(v.D) + ': پایانی ' + day(v.x) + (v.sell ? ' — <b>امروز</b>' : ''))); L.push(SELLHOW); }
   L.push('', ...[score(F, 'M')].filter(Boolean), edge(V), 'تعطیلی رسمیِ پیش رو تاریخ‌ها را عقب می‌برد.', '⚠️ هیچ‌کدام سود را تضمین نمی‌کند؛ تصمیم و حجم با شماست.');
   return L.join('\n');
