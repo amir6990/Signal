@@ -290,6 +290,8 @@ jobs:
           node "$ENG/desk/status.mjs" guard
           git commit -q -m "data: Altis engine desk $(python3 -c "import json;print(json.load(open('$W/check-data.json'))['new'][-1])") [skip ci]"
           bash scripts/market/push.sh
+          # the symbols closed today get the reason from their Codal letters (scripts/codal/meetings.mjs closed): that job holds the letters
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/codal-list.yml/dispatches" -f ref="$GITHUB_REF_NAME" -f 'inputs[via]=engine' || echo "codal-list not started; it runs within the hour"
           gh release view market-state >/dev/null 2>&1 || gh release create market-state --title "market-state" --notes "Price panel and flows used by the Altis market engine. Data only; not an app release." --latest=false
           mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz" && cp "$W/flows.json" "$W/upload/flows.json"
           python3 -I "$ENG/desk/run/hist.py" "$W/new.npz" "$W/upload/hist.json.gz"

@@ -9,7 +9,9 @@ This part was written and committed before the results of the tests below were s
 
 - **فسبزوار**: bought in time (1405/09/23), closed from 09/24 for a capital-increase assembly on 09/25 that had been announced on 09/14.
 - **پکرمان**: closed from 10/08 for an assembly on 10/09, announced on 09/29.
-- **فرود**: closed on 10/09 under the exchange's rule for a rise of more than 50% within 15 sessions; it had risen 45% on the evening before.
+- **فرود**: closed on 10/09. *Corrected the same day:* it had risen 52.6% within its window on 10/08, over the exchange's 50% line, but that is not why it was closed.
+  Its letter (09:03, article 16 bis / 12 bis) closes it for at most two working days because important information the company had published was unclear; the company had
+  announced on the evening of 10/08 that part of its production stops. No list could have known that. The 50% rule would still have kept it off the lists.
 - **سبزوا**: a sell queue; no rule could be named that announced it. It was bought from the weekly list, whose rows showed neither a highest price nor
   the desk's own sell-queue warnings.
 
@@ -172,3 +174,23 @@ The one-month list was tested with a highest price, 10% above the close of the l
 prices of the page's own market read, which was three sessions old that day. On the closes of 1405/10/09, 23 of the 46 names shown as «بخر» were above their highest price. Since then `lockday.py` writes the close of the
 names on the open weekly lists (`px`), and `market/verdict.js` gives «نخر» to a name above it, on the page, in the Excel file and in the bot. Prices read by the device itself decide when they are at least as new as the
 list, so a name that comes back below its highest price within the buying period is «بخر» again.
+
+## Why a closed symbol is closed (2026-12-30, evening)
+
+The table for holders said "closed for a general assembly" of فرود. The page took any open invitation as the reason. فرود had been invited to an assembly on the evening of its last
+trade, for a day at least ten days away, and was closed the next morning for something else. The rule was wrong for every closed symbol with an invitation, and a symbol without one
+was called unexplained although its letter was on Codal.
+
+`scripts/codal/meetings.mjs closed` now reads the reason from the letters of this very closure (from the day of the last trade on): suspension; registration of the capital
+increase; decisions of an assembly held while closed; unclear important information (16 bis / 12 bis); conference after a move of more than 50% up or 30% down;
+important information of group A or B. An assembly ahead is the reason only when the next session can be ten days or more after the invitation (Commercial Code, article 98).
+Checked on the closures since 1400 that began with an invitation open: with 10 to 44 days 96% (of 6,109) had their assembly while closed, with 2 to 9 days 37% (of 670).
+A letter that came in the middle of a closure is shown without a deadline; a closure without a letter is called unexplained. An answer is kept for as long as the same
+closure lasts, because the list of letters goes back ten days only. The file `meet.json` holds one code and one day per closed symbol, no letter.
+
+On 1405/10/09, 54 of 58 closed symbols have a reason. The ten symbols whose halt a news site quoted from the supervisor's messages that morning and that stayed closed all
+day (زشک, وبصادر, ددام, قشرین, فرود, فافزا, پرسپولیس, نیرو, شلرد, شکبیر) agree with it.
+
+After the registration of a capital increase: of 49 closures since 1400, 37 opened by the third session after the letter and 47 by the fifth.
+
+Two old codes that carry the name of a share still trading (کاریز, شکبیر) made that share look closed for weeks. One row per name now, the one that traded last.
