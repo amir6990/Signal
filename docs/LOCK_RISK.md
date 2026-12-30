@@ -54,6 +54,33 @@ and leave at least half of the names on a typical day. Robustness, reported and 
 
 (b) is a line against harm, not a claim of a better return: the aim of the change is fewer locked purchases.
 
+## Part C: one verdict per symbol, written before any result of part B or C was seen (2026-12-30, 11:35 Tehran)
+
+Amir, 11:15: "tell me exactly: buy or not; will it be a buy queue or a sell queue. When you say 17% I do not know what to do with it."
+
+**The verdict** is one of two words, buy or do not buy, with the time it is for and one reason.
+- *Buy*: the symbol is on a list that is still open (short, or one month), no rule of part B took it off, and it is neither closed nor in a full queue now.
+- *Do not buy*: everything else. The reason is the first that holds: closed now; assembly announced; near the 50% rule; sell queue likely; no signal.
+- A symbol on both lists gets one verdict, for one month, because that list has a buying period; it is not listed twice.
+- A name under a warning that passed only (a) stays "buy" with the warning in words, and is not on the list of exits at the same time. A name that is "do not buy"
+  may be on the list of exits.
+
+**The queue in words** comes from the model's odds for the next 5 sessions, `u` (buy queue) and `v` (sell queue):
+- `u` or `v` at 50% or more: that queue is likely.
+- otherwise "most likely neither"; with one side at 10% or more and at least twice the other: "if there is a queue, a buy (sell) queue is the likelier one".
+- otherwise: neither side is named.
+
+What happened is judged on every liquid share and session, on the first day within the 5 sessions whose close lies at a limit (part A), buy side or sell side.
+A group's words are used only if, since 1400 and in the last 12 months alike, (likely) that queue came first in more than half of the cases, (leaning) that side came
+first at least twice as often as the other and no queue at all was the commonest outcome. A group that fails is worded as the next weaker one.
+Percentages stay behind a tap, with their meaning.
+
+**The score of the verdicts**, with the fills of part A, on the page: of 100 buys, how many ended with a profit after costs, how many met a sell queue or a closed symbol on the way,
+and the same two for the other liquid shares.
+
+**The short list.** If its published part (S1) has no advantage over the other liquid shares since 1400 or in the last 12 months after part A, the page says so in its first line and
+Amir decides what becomes of the list. Nothing is tuned to save it.
+
 ## Seen before this was written
 
 The six purchases; the chance of a halt after the 50% line is crossed (61 to 70% the next session, against about 1% on an ordinary day); for S0 with the old fills, 38%
