@@ -21,6 +21,7 @@ TITLE = re.compile('تورم|بیکاری|رشد اقتصاد|نقدینگی|ش�
 NOT_TITLE = re.compile('تولیدکننده|تولید کننده|وارداتی|ترکیه|آمریکا|امریکا|اروپا|جهانی|چین|ژاپن|آرژانتین|انگلیس|روسیه|عراق|افغانستان|یورو|فدرال')
 PROV = 'تهران|ایلام|کردستان|لرستان|هرمزگان|گلستان|بوشهر|زنجان|خوزستان|کهگیلویه|چهارمحال|خراسان|سمنان|اصفهان|(?<![آ-ی])قم(?![آ-ی])|قزوین|کرمان|(?<![آ-ی])یزد|فارس(?! )|گیلان|مازندران|مرکزی(?! ایران)(?<!بانک مرکزی)|همدان|اردبیل|سیستان|البرز'
 OTHER = re.compile('خوراک|غیرخوراک|گروه|دهک|استان|روستا|شهر(?!یور)|کالاها|خدمات|دخانیات|اجاره|مسکن|حمل|گوشت|لبنیات|نان |تولیدکننده|تولید کننده|وارداتی|صادراتی|ترکیه|آمریکا|اروپا|پیش ?بینی|برآورد|انتظار|هدف|صندوق|بانک جهانی|پژوهشکده|مستاجر|' + PROV)
+ITEM = re.compile('خودرو|موتورسیکلت|روغن|برنج|مرغ|ماهی|سبزی|میوه|قند|شکر|چای|پوشاک|کفش|دارو|درمان|بهداشت|آموزش|هتل|رستوران|ارتباطات|تفریح|مبلمان|لوازم|سوخت|بنزین|طلا|مصالح|' + OTHER.pattern)
 YOUNG = re.compile('شهر(?!یور)|روستا|جوان|گروه|رده|زنان|مردان|استان|فارغ|دانش|15 تا|18 تا|این سن|پیش ?بینی|برآورد')
 SECTOR = re.compile('بخش (?!نفت)|گروه|کشاورز|صنایع|صنعت|معدن|خدمات|مصرف|سرمایه|صادرات|واردات|پژوهشکده|بانک مرکزی|صندوق|بانک جهانی|برآورد|پیش ?بینی|ماهه|نیمه|سال (?=14\\d\\d)|سالانه|ساختمان')
 BAND = {'ir_sci_yoy': (3, 300), 'ir_sci_m': (-6, 30), 'ir_sci_avg': (3, 300), 'ir_unemp': (3, 25), 'ir_sci_gdp': (-35, 35), 'ir_sci_gdp_x': (-35, 35), 'ir_m2_yoy': (5, 120), 'ir_pmi_econ': (15, 85), 'ir_pmi_ind': (15, 85)}
@@ -95,6 +96,7 @@ def extract(title, text, pubday):
     pub = jdate(pubday); votes = Counter(); T = clean(title); inst = 'sci' if 'مرکز آمار' in T else 'cbi' if 'بانک مرکزی' in T else None; full = T + '\n' + clean(text); headm = month_of(T, pub); heads = season_of(T, pub)
     if not headm:
         for s in sentences(full)[:4]: headm = headm or month_of(s, pub)
+    part = [float(m[1]) for m in re.finditer(NUM + r' درصد', T) if ITEM.search(T[:m.start()])]      # the headline's own figure for one item ("cars: ... 166 percent") is never the whole country's
     cbi = set(); lastq = (None, 9)            # figures the same article gives to the central bank; the season of the running paragraph
     def vote(k, p, v, w=1):
         lo, hi = BAND[k]
@@ -113,6 +115,7 @@ def extract(title, text, pubday):
             after = re.match(r'\s*(?:برای|در|مربوط به)\s([^،؛.]{3,40})', R); aft = after[1] if after else ''
             # consumer prices, statistical centre, whole country
             lab = max([(x.end(), k) for k, q in (('ir_sci_yoy', 'نقطهای|نسبت به (?:ماه|مدت|زمان) مشابه سال|نسبت به (?:%s) (?:سال )?(?:گذشته|قبل|پارسال)' % '|'.join(MON)), ('ir_sci_m', 'ماهانه|نسبت به ماه (?:قبل|گذشته|پیش)|نسبت به (?:%s)(?: امسال| 14\\d\\d)?(?! (?:سال )?(?:گذشته|قبل))' % '|'.join(MON)), ('ir_sci_avg', 'سالانه|12ماهه|12 ماه منتهی')) for x in re.finditer(q, seg)] or [(0, None)])[1]
+            if lab and any(abs(v - x) < 1 if x == int(x) else v == x for x in part): continue
             if lab and re.search('تورم|شاخص قیمت', L if 'تورم' in L else L + T) and i_ == 'sci' and not re.search('بیکاری|نقدینگی|رشد اقتصادی|ناخالص|مشارکت|مزد', seg):
                 if not (OTHER.search(re.sub('کالاها و خدمات(?: مصرفی)?|(?:مناطق|نقاط) مختلف|شاخص قیمت کالا', '', L[max(0, L.rfind('خانوارهای کشور')):])) or OTHER.search(aft)) and not re.search('فاصله|اختلاف|تفاوت', seg) and not re.match(r'\s*(?:بیشتر|کمتر|بالاتر|پایینتر) (?:از|نسبت) (?:گروه|تورم)', R):
                     if lab == 'ir_sci_yoy' or not re.search(r'نسبت به (?:سال|دوره|مدت|تورم|نرخ|ماه)[^،]{0,30}$', seg) or lab == 'ir_sci_m' and re.search(r'نسبت به (?:ماه|%s)' % '|'.join(MON), seg) or '12ماهه' in seg or '12 ماه' in seg: vote(lab, month_of(L, pub) or headm, v)
@@ -154,6 +157,13 @@ def pick(rows):
     if len(top) > 1 and top[1][1] == lead[1]: return {'hold': [[v, n] for v, n in top]}
     f = [r for r in sorted(seen.values(), key=lambda r: r[2]) if r[3] == lead[0]]
     return {'v': lead[0], 'n': lead[1], 'o': f[0][0], 'u': f[0][1], 'd': f[0][2], 'by': sorted({r[0] for r in f}), 'alt': [[r[3], r[0], r[1], r[2]] for r in seen.values() if r[3] != lead[0]][:4]}
+
+
+def untie(rows, before, jump):
+    """As many outlets on one figure as on another: when only one of the two is a believable step from last month, that one leads and the other stays visible."""
+    p = pick([tuple(r) for r in rows if abs(r[3] - before) <= jump])
+    if not p or 'hold' in p: return None
+    p['alt'] = [[r[3], r[0], r[1], r[2]] for r in rows if r[3] != p['v']][:4]; return p
 
 
 def consistent(series, p, v, yoy_prev, m_year_ago, m=None):

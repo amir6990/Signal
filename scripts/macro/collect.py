@@ -316,8 +316,9 @@ def read_news(ctx, budget=240):
     for k, rows in st['cand'].items():
         s, p = k.split('|'); r = news.pick([tuple(x) for x in rows]); off = ctx['official'].get(s, set())
         if not r or p in off or (s == 'ir_m2_yoy' and p in ctx['official'].get('ir_m2', set())): continue
+        q = (ctx['pts'].get(s) or {}).get(per(p, -1)) if '-Q' not in p else None
+        if 'hold' in r and s in JUMP and q is not None: r = news.untie(rows, q, JUMP[s]) or r
         if 'hold' not in r and r['n'] < 2 and s in JUMP:
-            q = (ctx['pts'].get(s) or {}).get(per(p, -1)) if '-Q' not in p else None
             if q is not None and abs(q - r['v']) > JUMP[s]: r = {'hold': [[r['v'], 1]], 'why': 'jump'}
         b = built.get(s, {}).get(p)               # already in the page's checked data: only two outlets that agree on another figure change it, and the difference stays visible
         if b is not None and not CHECK:
