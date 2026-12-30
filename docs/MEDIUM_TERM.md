@@ -134,6 +134,17 @@ What it is worth was measured by taking the five sessions before every weekly li
 **Why nobody noticed.** `medlist.py` added a read when one came and said nothing when none did; only the list's own small print counted the missing sessions. Now a session its store lacks is taken from the
 smart-money store, which `market-flow.yml` refills from BrsApi the same evening; what is still missing is named in the job's warning, in `medium.json` (`gap`) and in red on the page.
 
+## Seven names off «بخر» of the list of 1405/10/05, and the early read (2026-12-30)
+
+**Seven names.** The five missing sessions put names on that list which complete data does not. Of the 23 still «بخر» on 1405/10/09, 16 stay on complete data; زشریف، فولاژ، شفا، شپاس، سجام، فافق and سیدکو do
+not. Amir had them taken off «بخر» the same day. In every weekly list since 1400 with the same gap, names of this kind were 0.55 (session 4) and 0.51 (session 7) points ahead of the other shares, names on both
+versions 1.73 and 1.34; over the last 12 months 0.18 and 0.12. This split was looked at after the fact, it is no planned test. The mark is `off` on the list in `medium.json` (day, missing sessions, codes, names), read
+by `market/verdict.js` for the page, Excel and the bot. The list itself, its sale date and its record keep all names, and `medlist.py` carries the mark along. A later list decides for itself.
+
+**The early read.** At 13:03 part of the trades is not split into individuals and institutions yet. Every weekly list since 1390 (799) was drawn again with its own day spoiled the way the reads of 1405/10/08 and 10/09
+were: 0.3 to 0.4 names change per list and the advantage since 1400 moves by at most 0.02 points. With that day missing altogether 4.7 names change and the advantage falls from 2.06 to 1.92 (session 1). So the
+list is still drawn right after the close; earlier sessions are corrected by the afternoon read before it is.
+
 ## Checks
 
 - No look-ahead: cutting the data at two earlier dates gives the same lists. With shuffled targets the model finds nothing. Moving the refit days by 40
@@ -151,7 +162,7 @@ price limit was tested and shortened the period, so no price limit is given.
 
 `scripts/market/engine/desk/medlist.py`, a step of `market-engine.yml` after the desk is published, so it can neither delay nor block it →
 `market/data/engine/medium.json` → `forecast.json` (`med`) → `market/medium.js` (page and Excel) and `hub-telegram/medium.js` (`/signals`, `/medium`). A
-published list never changes (apart from fixed-income names struck off it). Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
+published list never changes (apart from fixed-income names struck off it, and the seven names of 1405/10/05 marked `off`). Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
 average, no new list is made (in the test, stretches that bad came up 6% and 5% of the time).
 
 ## Measured again with stricter fills, and a highest price (2026-12-30, docs/LOCK_RISK.md, data through 1405/10/08)

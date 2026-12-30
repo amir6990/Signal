@@ -656,8 +656,8 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
   // names a list held and that are not to be bought, each with its reason
   function outP(A) {
     if (!A.length) return ''; var g = {}; A.forEach(function (o) { (g[o.code] = g[o.code] || []).push(o); });
-    return '<details class="fcwhy"><summary>' + fa(A.length) + ' نماد از این فهرست حکم «نخر» گرفت</summary>' + tbl([{ h: 'نماد', f: function (o) { return symCell(o.s, null); } }, { h: 'حکم', f: function () { return '<b class="crit">نخر</b>'; } }, { h: 'چرا', f: function (o) { return '<span class="fcw">' + esc(o.why) + '</span>'; } }],
-      ['gone', 'meet', 'near', 'sellq'].reduce(function (R, c) { return R.concat(g[c] || []); }, [])) + '</details>';
+    return '<details class="fcwhy"><summary>' + fa(A.length) + ' نماد از این فهرست حکم «نخر» گرفت</summary>' + tbl([{ h: 'نماد', f: function (o) { return symCell(o.s, null); } }, { h: 'حکم', f: function () { return '<b class="crit">نخر</b>'; } }, { h: 'چرا', f: function (o) { return '<span class="fcw">' + esc(o.why) + (o.note ? '. ' + esc(o.note) : '') + '</span>'; } }],
+      ['off', 'gone', 'meet', 'near', 'sellq', 'cap'].reduce(function (R, c) { return R.concat(g[c] || []); }, [])) + '</details>';
   }
   // names of the lists of the last sessions that cannot be sold now: closed, or in a sell queue
   function stuck() {
@@ -901,7 +901,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var c = function (sym) { var x = row(sym); return cx(sym, x && x.p) || {}; };
     var VX = vx(), vs = !VD.ready(F) ? null : ['حکم نمادها', ['نماد', 'حکم', 'برای', 'چرا', 'صف محتمل', 'مهلت خرید تا', 'حداکثر قیمت خرید', 'فروش در پایانی', 'اگر آن را دارید'],
       F.lock.r.map(function (x) { var v = VD.of(F, VX, x[0], pxNow(x[0])), y = v.b, w = y && y.v, D = y && !w ? dl(y.o) : null, buy = v.v === 'buy';
-        return [x[0], buy ? 'بخر' : 'نخر', buy ? (w ? 'حدود یک ماه' : '۱۰ جلسه') : '', v.why, v.q.t, buy ? sessFa(w ? w.w : D.e) + ' ۱۲:۳۰' : '', buy ? r(v.cap) : null, buy ? sessFa(w ? w.x : D.x) : '', v.h ? v.h.t + '. ' + v.h.d : '']; }).sort(function (a, c) { return a[1] === c[1] ? (a[0] < c[0] ? -1 : 1) : a[1] === 'بخر' ? -1 : 1; }), []];
+        return [x[0], buy ? 'بخر' : 'نخر', buy ? (w ? 'حدود یک ماه' : '۱۰ جلسه') : '', v.why + (v.c === 'off' && v.note ? '. ' + v.note : ''), v.q.t, buy ? sessFa(w ? w.w : D.e) + ' ۱۲:۳۰' : '', buy ? r(v.cap) : null, buy ? sessFa(w ? w.x : D.x) : '', v.h ? v.h.t + '. ' + v.h.d : '']; }).sort(function (a, c) { return a[1] === c[1] ? (a[0] < c[0] ? -1 : 1) : a[1] === 'بخر' ? -1 : 1; }), []];
     return [vs,
       ['دستورها', ['نماد', 'نام', 'دستور', 'ورود از', 'حداکثر قیمت خرید', 'زمان ورود', 'مهلت خرید تا', 'فروش در پایانی', 'قیمت اکنون', 'افق (جلسه)', 'حد ضرر', 'هدف', 'بازده خالص مورد انتظار', 'بازده ۱۰٪ بد', 'بازده ۱۰٪ خوب', 'نسبت سود به زیان', 'احتمال اجرا', 'چرا', 'تأیید', 'ابطال', 'چرا همین مهلت', 'ریسک‌ها', 'اعتبارسنجی', 'EPS چهار فصل (کدال، زمینه)', 'P/E (زمینه)'],
         O.map(function (o) { var x = offTse(o) ? (o.px ? { p: o.px } : null) : row(o.sym), k = o.kind === 'alloc' || offTse(o) ? {} : c(o.sym), D = isDesk(o) ? dl(o) : null; return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی)' : o.src === 'ast' ? ' (قاعدهٔ روند)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), D ? sessFa(D.e) + ' ۱۲:۳۰' : o.until ? jdt(o.until) : '', D ? sessFa(D.x) : '', x ? r(x.p) : null, o.src === 'hub' || o.src === 'ast' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),
