@@ -1,0 +1,28 @@
+# By hand: the letters around capital increases and annual assemblies since 1400 from BrsApi, for the test of docs/ASSEMBLY_RUNUP.md (scripts/codal/capital.mjs). The rows
+# go to the draft release codal-private and nowhere else; the log holds counts only.
+name: codal-capital
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: codal-capital
+  cancel-in-progress: false
+jobs:
+  letters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STORE: codal-private
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: read the letters and store them
+        env:
+          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+        run: |
+          D="$RUNNER_TEMP/codal"; mkdir -p "$D"
+          node scripts/codal/capital.mjs history "$D/codal-capital.json.gz" 1400-01-01 1300
+          bash scripts/market/store.sh put "$D/codal-capital.json.gz"

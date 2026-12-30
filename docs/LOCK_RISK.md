@@ -33,7 +33,7 @@ The queue odds themselves (what counts as a full queue for the model) do not cha
 
 - **R50**: two closes in a row at the upper limit would take the close more than 50% above the close 15 sessions earlier (window started again after a halt),
   or two at the lower limit more than 30% below it. The exchange's rule: https://learning.emofid.com/rules-of-halting-or-reopening
-- **MEET**: an invitation to a shareholders' assembly is on Codal, is at most 45 days old, and no decisions of an assembly were published since. The symbol is
+- **MEET** (whether the rise before an assembly can be bought was tested apart, `ASSEMBLY_RUNUP.md`: no): an invitation to a shareholders' assembly is on Codal, is at most 45 days old, and no decisions of an assembly were published since. The symbol is
   closed one working day before. Codal's letters from 1400 on, so this one is tested from 1400 only.
 - **SQ**: the desk's own sell-queue warning as it stands (5-session odds of 12% or more, or next-session odds of 6% or more).
 

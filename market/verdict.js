@@ -39,6 +39,8 @@
     if (w === 'sell' || w === 'SELL') return { c: 'sell', t: 'صف فروش', long: now + 'در ۵ جلسهٔ آینده صف فروش محتمل‌تر از صف خرید است.' };
     return { c: 'none', t: 'نامشخص', long: now + 'مدل برای این نماد نمی‌تواند بگوید کدام صف محتمل‌تر است.' };
   }
+  /* the rise before an assembly, tested on 1400 to 1405 (docs/ASSEMBLY_RUNUP.md): it did not hold, so it gives no buy. Said on every symbol with an assembly ahead */
+  var RUNUP = 'رشد پیش از مجمع آزموده شد و سیگنال خرید نشد: از ۱۴۰۰، خرید سه جلسه پیش از بسته شدن نماد و فروش در آخرین جلسه، پس از کارمزد به‌طور متوسط زیان داده و فقط از هر ۱۰۰ خرید ۳۴ تا سود کرده است.';
   // for someone who already holds it and cannot sell: what is happening and what can be done
   function holder(F, sym) {
     var B = base(F), o = B.by[key(sym)], m = B.meet[key(sym)]; if (!o) return null;
@@ -70,7 +72,7 @@
     var x = block(F, sym), q = queue(F, sym), h = holder(F, sym);
     if (b && !x) { var cap = capOf(F, b); if (cap && price > cap) return { v: 'no', c: 'cap', why: 'قیمت از سقف خرید (' + fa(cap.toLocaleString('en-US')) + ' ریال) گذشته است', q: q, h: h }; return { v: 'buy', frame: b.frame, b: b, cap: cap, why: whyBuy(F, b, B.by[k]), q: q, h: h }; }
     var d = X.out.filter(function (o) { return key(o.s) === k; })[0], o = B.by[k];
-    return { v: 'no', c: x ? x.c : d ? d.code : X.info && X.info[k] ? 'short' : 'none', why: x ? x.t : d ? d.why : X.info && X.info[k] ? OFF.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h };
+    return { v: 'no', c: x ? x.c : d ? d.code : X.info && X.info[k] ? 'short' : 'none', why: x ? x.t : d ? d.why : X.info && X.info[k] ? OFF.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h, note: x && x.c === 'meet' ? RUNUP : '' };
   }
   // why «بخر», in one line, with the sell-queue warning where the list's test allows it
   function whyBuy(F, b, o) {
@@ -80,6 +82,6 @@
   function capOf(F, b) { if (b.frame === 'short') return b.o.entry ? b.o.entry.hi : null; var r = F.med && F.med.rule; return r && r.cap && b.o.p ? Math.floor(b.o.p * (1 + r.cap)) : null; }
   // of 100 buys of a list: how many ended with a profit after costs, how many met a sell queue or a closed symbol on the way (era: 'y1400' | 'm12')
   function score(F, list, era) { var r = base(F).rec, x = r && r.lists && r.lists[list] && r.lists[list][era]; return x || null; }
-  var api = { OFF: OFF, block: block, queue: queue, holder: holder, lists: lists, of: of, capOf: capOf, score: score, key: key, norm: norm, ready: function (F) { return base(F).ok; }, asOf: function (F) { return base(F).asOf; }, rec: function (F) { return base(F).rec; } };
+  var api = { OFF: OFF, RUNUP: RUNUP, block: block, queue: queue, holder: holder, lists: lists, of: of, capOf: capOf, score: score, key: key, norm: norm, ready: function (F) { return base(F).ok; }, asOf: function (F) { return base(F).asOf; }, rec: function (F) { return base(F).rec; } };
   if (node) module.exports = api; else root.AltisVerdict = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,6 +26,7 @@ ok(X.out.map((x) => x.code).sort().join() === 'gone,meet,near,near,sellq', 'clos
 ok(v('خوب').v === 'buy' && v('خوب').frame === 'month' && v('خوب').cap === 1105 && v('خوب', 1200).v === 'no' && v('خوب', 1200).c === 'cap' && v('کوتاه').frame === 'short' && v('کوتاه').cap === 1050, 'the verdict, its time frame and its highest price; above that price it is «نخر»');
 ok(['بسته', 'پرشتاب', 'صفی', 'مجمعی', 'تند', 'دیگر', 'کم'].every((s) => v(s).v === 'no' && v(s).why) && v('ناشناس') === null, 'everything else is «نخر» with a reason; an unknown name gets no verdict');
 ok(/۴۵٪/.test(v('پرشتاب').why) && /دو جلسه/.test(v('پرشتاب').why) && /گذشته/.test(v('تند').why) && /۱۴۰۵\/۰۹\/۲۹/.test(v('مجمعی').why) && /۱۴۰۵\/۰۹\/۲۳/.test(v('بسته').why), 'the reasons carry the rise, the day of the invitation and the last trade');
+ok(v('مجمعی').note === VD.RUNUP && /زیان/.test(VD.RUNUP) && !v('صفی').note && !v('بسته').note, 'the tested rise before an assembly is said on a name with an assembly ahead, and nowhere else');
 ok(VD.queue(F, 'خوب').c === 'buy' && VD.queue(F, 'دیگر').c === 'none' && VD.queue(F, 'هشدار').c === 'none' && !/٪/.test(VD.queue(F, 'خوب').long), 'the likelier queue in a word, no percentage; a word that failed its test is not used');
 ok(VD.holder(F, 'بسته').c === 'gone' && /مجمع/.test(VD.holder(F, 'بسته').t) && /۷۷٪/.test(VD.holder(F, 'صفی').d) && VD.holder(F, 'خوب') === null, 'what a holder can do with a closed or queued share');
 

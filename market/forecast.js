@@ -632,6 +632,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
       L.push('<b>برای:</b> ' + (v0 ? 'حدود یک ماه' : '۱۰ جلسه')); L.push('<b>مهلت خرید:</b> تا ۱۲:۳۰ ' + dayFa(v0 ? v0.w : D.e) + (v0 ? '؛ هر جلسه‌ای تا آن روز' : '')); if (v.cap) L.push('<b>حداکثر قیمت:</b> ' + num(v.cap) + ' ریال');
       L.push('<b>فروش:</b> پایانی ' + dayFa(v0 ? v0.x : D.x)); L.push('در صف خرید نخرید؛ آن روز بگذرد.');
     } else L.push('<b>چرا:</b> ' + esc(v.why) + '.');
+    if (v.note) L.push(esc(v.note));
     L.push('<b>صف محتمل:</b> ' + esc(v.q.long)); if (v.h) L.push('<b>اگر آن را دارید:</b> ' + esc(v.h.t) + '. ' + esc(v.h.d));
     return '<div class="vd ' + v.v + '"><div class="vdw">' + (v.v === 'buy' ? 'بخر' : 'نخر') + '</div><div><b class="sym">' + esc(sym) + '</b><ul class="fcl"><li>' + L.join('</li><li>') + '</li></ul></div></div>';
   }
