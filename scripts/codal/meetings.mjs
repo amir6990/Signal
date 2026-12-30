@@ -1,7 +1,7 @@
 // Which companies have called a shareholders' assembly (docs/LOCK_RISK.md): the exchange closes a symbol one working day before it, so a share on a buy
 // list with an open invitation will be locked soon. The letters come from BrsApi's Codal list (scripts/codal/list.mjs says why) and stay in the draft
 // release codal-private: symbol, kind, time and tracing number only. Nothing of them or of the key is printed.
-//   BRSAPI_KEY=... node meetings.mjs history <out.json.gz> <from yyyy-mm-dd (Jalali)> [most pages]     once: every such letter since then
+//   BRSAPI_KEY=... node meetings.mjs history <out.json.gz> <from yyyy-mm-dd (Jalali)> [most pages] [title 1-3] [its first page]     once: every such letter since then; with a title, that one only, added to the file
 //   node meetings.mjs merge <codal-meetings.json.gz> <codal-list.json.gz>                              every hour: the letters of the last ten days, no request
 //   node meetings.mjs flags <codal-meetings.json.gz> <meet.json>                                       the page's flag per symbol: which assembly is still ahead, and since when
 import fs from 'node:fs'; import zlib from 'node:zlib'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -30,16 +30,17 @@ export function flags(rows, now = Date.now()) {
   return o;
 }
 const load = (f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(f))), save = (f, r) => fs.writeFileSync(f, zlib.gzipSync(JSON.stringify({ v: 1, at: Date.now(), r }), { level: 9 }));
-async function history(out, from, most = 1800, end = Date.now() + (Number(process.env.MINUTES) || 80) * 6e4) {
-  const read = reader(process.env.BRSAPI_KEY, { gap: 250 }), all = []; let used = 0;   // newest letters first, so what is read when the time is up is the latest part
+async function history(out, from, most = 1800, only = 0, first = 1, end = Date.now() + (Number(process.env.MINUTES) || 80) * 6e4) {
+  const read = reader(process.env.BRSAPI_KEY, { gap: 250 }); let used = 0, all = []; if (only) { try { all = load(out).r; } catch { /* nothing yet */ } }   // newest first: what is read when the time is up is the latest part
   for (const title of TITLES) {
-    let m = 1, p = 1; for (; p <= m && used < most && Date.now() < end; p++) { const a = await read({ title, date_start: from, page: p }); used++; m = a.pages; for (const x of a.rows) { const k = kindOf(x.title); if (k && x.l18) all.push([norm(x.l18), k, (lat(x.date_publish || x.date_send) + ' ' + (lat(x.time_publish || x.time_send) || '00:00:00')).replace(/-/g, '/'), String(x.tracing_no || '')]); } }
+    if (only && TITLES[only - 1] !== title) continue;
+    let p = only ? first : 1, m = p; for (; p <= m && used < most && Date.now() < end; p++) { const a = await read({ title, date_start: from, page: p }); used++; m = a.pages; for (const x of a.rows) { const k = kindOf(x.title); if (k && x.l18) all.push([norm(x.l18), k, (lat(x.date_publish || x.date_send) + ' ' + (lat(x.time_publish || x.time_send) || '00:00:00')).replace(/-/g, '/'), String(x.tracing_no || '')]); } }
     const c = {}; all.forEach((r) => { c[r[1]] = (c[r[1]] || 0) + 1; }); console.log(TITLES.indexOf(title) + 1, 'pages', p - 1, 'of', m, 'requests', used, JSON.stringify(c)); save(out, pack(all));
   }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [, , cmd, a, b, c] = process.argv;
-  if (cmd === 'history') history(a, b, Number(c) || undefined).catch((e) => { console.error('::error::' + String(e.message || e)); process.exit(1); });
+  const [, , cmd, a, b, c, d, e] = process.argv;
+  if (cmd === 'history') history(a, b, Number(c) || undefined, Number(d) || 0, Number(e) || 1).catch((e) => { console.error('::error::' + String(e.message || e)); process.exit(1); });
   else if (cmd === 'merge') { let old = []; try { old = load(a).r; } catch { /* first run */ } const r = pack(old.concat(fromList(load(b)))); save(a, r); console.log('assembly letters', r.length, 'new', r.length - old.length); }
   else if (cmd === 'flags') { const o = flags(load(a).r); let p = {}; try { p = JSON.parse(fs.readFileSync(b, 'utf8')); } catch { /* first run */ } const same = JSON.stringify(p.o) === JSON.stringify(o); if (!same) fs.writeFileSync(b, JSON.stringify({ v: 1, at: new Date().toISOString().slice(0, 16) + 'Z', o })); console.log('flags', Object.keys(o).length, same ? 'unchanged' : 'written'); }
   else { console.error('usage: meetings.mjs history <out> <from> [pages] | merge <store> <list> | flags <store> <meet.json>'); process.exit(2); }

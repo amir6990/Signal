@@ -2,6 +2,7 @@
 # codal-private and nowhere else; the log holds counts only. From then on codal-list.yml adds the new letters every hour without a request of its own.
 name: codal-meetings
 on:
+  push: { branches: ['claude/lock-risk'], paths: ['.github/workflows/codal-meetings.yml'] }   # taken out again before the merge
   workflow_dispatch:
     inputs:
       from: { description: 'first day, Jalali yyyy-mm-dd', default: '1400-01-01', type: string }
@@ -26,6 +27,7 @@ jobs:
         env:
           BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
         run: |
-          D="$RUNNER_TEMP/codal"; mkdir -p "$D"
-          node scripts/codal/meetings.mjs history "$D/codal-meetings.json.gz" "${{ inputs.from || '1400-01-01' }}" "${{ inputs.pages || '1800' }}"
+          D="$RUNNER_TEMP/codal"; mkdir -p "$D"; bash scripts/market/store.sh get "$D" codal-meetings.json.gz
+          node scripts/codal/meetings.mjs history "$D/codal-meetings.json.gz" 1400-01-01 350 2 980
+          node scripts/codal/meetings.mjs history "$D/codal-meetings.json.gz" 1405-01-01 200 3
           bash scripts/market/store.sh put "$D/codal-meetings.json.gz"
