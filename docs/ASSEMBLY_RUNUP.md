@@ -57,6 +57,18 @@ assembly may be "buy until day X" by this rule, never both.
 
 **A case that fails** gets no weight. The page says what was found.
 
+## The last days before the closing (added 09:27Z, before any result)
+
+Amir's words are about the days before the assembly itself, not the days after the notice. The date of the assembly is printed in the notice, so whoever reads it can buy a fixed number of sessions before
+it. Our source does not give that date, but the closing of the symbol shows it afterwards. So this part takes the closings that belong to an assembly: an open invitation, and the assembly's decisions
+published from the day of the closing to 10 days after it began. Closings where the 50% rule was near on the last open session are left out, because a rise causes those.
+
+Bought at the close 3, 5 or 10 sessions before the last open session, if the invitation was known by the evening before; sold at the close of the last open session; same fills, costs and similar shares. A
+sale that a sell queue stops waits for the reopening. 4 kinds of invitation x 3 lengths = 12 cases, their own family, lines 1 to 4 as above.
+
+It cannot become a signal by itself, because it knows the closing day from later data. **If a case passes**, the assembly's date has to be read from the notices and the test repeated with it. If none
+passes, that work is not worth starting.
+
 ## Two more figures, reported and not used to choose
 
 - **Those who stayed**: from the purchase through the closing to the first and the fifth session after the reopening, in total return (dividend and capital increase included), against similar shares.
