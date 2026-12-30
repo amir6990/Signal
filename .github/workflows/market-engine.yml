@@ -212,6 +212,12 @@ jobs:
           BOTH=1 MKREF="$GITHUB_WORKSPACE/$OUTD/ref.json" MKMON="$GITHUB_WORKSPACE/$OUTD/model-monitor.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/deskbuild.py" new.npz out | tee desk.log
           python3 -I "$GITHUB_WORKSPACE/$ENG/desk/check.py" out out/actiondesk.json new.npz log-before.csv out/forecast_log.csv | tee check-out.json
           cp out/actiondesk.json "$GITHUB_WORKSPACE/$OUTD/actiondesk.json"; cp out/forecast_log.csv "$GITHUB_WORKSPACE/$OUTD/desk-forecast-log.csv"
+      # Buys whose money would get stuck (docs/LOCK_RISK.md, desk/lockday.py): closed or in a sell queue now, near the exchange's 50% rule, the likelier queue in a word.
+      # Before the page data, because forecast.mjs takes such names off the list and says why. It never blocks the desk: without it the lists are shown whole.
+      - name: closed, queued and near the 50% rule (never blocks the desk)
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: python3 -I "$ENG/desk/lockday.py" "$W/new.npz" "$W/scores.npz" "$W/calib.npz" "$OUTD/lock.json"
       - name: technical-analysis pack (engine bars + TSETMC flows; descriptive)
         if: steps.data.outputs.skip != '1'
         continue-on-error: true
@@ -268,6 +274,7 @@ jobs:
           node "$ENG/desk/status.mjs" ok "$W" > "$W/ok.json" && cp "$W/ok.json" "$OUTD/desk-status.json"
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
+          node tests/market/test_verdict.mjs
           node tests/market/test_engine_ref.mjs
           node tests/market/test_engine_relay.mjs
           node tests/market/test_engine_brs.mjs

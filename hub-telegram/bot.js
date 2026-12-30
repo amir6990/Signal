@@ -112,7 +112,7 @@ async function onMessage(cfg, st, S, msg) {
     case '/signals': return AL.signals(S.altis || {}, args, Date.now());
     case '/medium': return require('./medium').full((S.altis || {}).F, args, Date.now());
     case '/fc': case '/forecast': return AL.fc(S.altis || {}, args);
-    case '/queue': return AL.queue(S.altis || {}, args);
+    case '/queue': return AL.queue(S.altis || {}, args, Date.now());
     case '/index': return AL.index(S.altis || {});
     case '/options': return AL.options(S.altis || {}, Date.now());
     case '/bonds': return AL.bonds(S.altis || {}, Date.now());

@@ -8,7 +8,7 @@ def make(trend, seed=3):
     for t in range(T):
         s = np.where(g.random(N) < 1 / 400, g.choice([-1, 1], N), s) if t else g.choice([-1.0, 1.0], N); m[t] = s * trend
     r = e + m + .0007; tr = np.ones((T, N), bool); f = tempfile.mkdtemp(); p, q = f + '/p.npz', f + '/s.npz'; z = np.zeros((T, N), bool); L = np.ones((T, N), bool); L[:250] = False
-    np.savez(p, dates=D, codes=np.array([str(i) for i in range(N)]), meta=np.zeros((N, 3), str), ret=r.astype(np.float32)); np.savez(q, liq=L, UQ=z, DQ=z); return p, q
+    np.savez(p, dates=D, codes=np.array([str(i) for i in range(N)]), meta=np.zeros((N, 3), str), ret=r.astype(np.float32), close=z + 1., hi=z + 1.01, lo=z + .99); np.savez(q, liq=L, UQ=z, DQ=z, limU=z + 9., limD=z + 9.); return p, q
 n = 0
 def ok(c, m):
     global n; n += 1; print(('ok   ' if c else 'FAIL ') + m); assert c, m

@@ -6,9 +6,6 @@ on:
     inputs:
       from: { description: 'first day, Jalali yyyy-mm-dd', default: '1400-01-01', type: string }
       pages: { description: 'most requests', default: '1800', type: string }
-  push:
-    branches: ['claude/lock-risk']
-    paths: ['.github/workflows/codal-meetings.yml']
 permissions:
   contents: write
 concurrency:

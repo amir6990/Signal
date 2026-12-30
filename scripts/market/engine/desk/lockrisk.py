@@ -16,6 +16,11 @@ def fills(Z, S):
     return S['UQ'] | np.nan_to_num(up).astype(bool), S['DQ'] | np.nan_to_num(dn).astype(bool)
 
 
+def strict(Z, S):
+    """The scores with the queues a trade is settled by (docs/LOCK_RISK.md, part A) in place of the model's own label of a full one-price queue. Only for measuring trades."""
+    S = {k: S[k] for k in (S.files if hasattr(S, 'files') else S)}; S['UQ'], S['DQ'] = fills(Z, S); return S
+
+
 def sessions(tr):
     """Sessions of the share market: a day on which only a few funds traded is not one."""
     c = tr.sum(1); return np.array([c[t] >= max(20, np.median(c[max(0, t - 250):t + 1]) / 3) for t in range(len(c))])
@@ -76,3 +81,12 @@ def meetings(rows, dates, sym, old=OLD, until='13:00'):
                 a, b = np.searchsorted(o, g), np.searchsorted(o, min(nxt, op[0] + old + 1))
                 for j in names[s]: f[a:b, j] = True; kind[a:b, j] = op[1]
     return f, kind
+
+
+WORDS = ('BUY', 'SELL', 'buy', 'sell', 'none')
+
+
+def words(u, v):
+    """The likely queue within 5 sessions, from the odds of a buy queue (u) and a sell queue (v): capitals = likely, small = the likelier side if there is one at all."""
+    u, v = np.nan_to_num(np.asarray(u, float)), np.nan_to_num(np.asarray(v, float))
+    return np.select([(u >= .5) & (u >= v), v >= .5, (u >= .1) & (u >= 2 * v), (v >= .1) & (v >= 2 * u)], WORDS[:4], 'none')

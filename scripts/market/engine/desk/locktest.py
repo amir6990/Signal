@@ -55,7 +55,7 @@ def summary(X, R):
     a, b = by_day(R, R[:, 6], own, T), by_day(R, R[:, 6], ~own, T); la, lb = by_day(R, R[:, 7], own, T), by_day(R, R[:, 7], ~own, T); ta, tb = by_day(R, (R[:, 8] > 0) * 1.0, own, T), by_day(R, (R[:, 8] > 0) * 1.0, ~own, T)
     for e, f in ERA(d).items():
         g = f & np.isfinite(a) & np.isfinite(b); z = own & f[R[:, 0].astype(int)]
-        if g.any(): o[e] = dict(days=int(g.sum()), n=int(z.sum()), net=a[g].mean(), adv=(a - b)[g].mean(), hit=(R[z, 6] > 0).mean(), p10=np.quantile(R[z, 6], .1), lock=la[g].mean(), lock0=lb[g].mean(), late=ta[g].mean(), late0=tb[g].mean(), stuck=R[z & (R[:, 7] > 0), 9].mean())
+        if g.any(): o[e] = dict(days=int(g.sum()), n=int(z.sum()), net=a[g].mean(), adv=(a - b)[g].mean(), hit=(R[z, 6] > 0).mean(), hit0=(R[~own & f[R[:, 0].astype(int)], 6] > 0).mean(), p10=np.quantile(R[z, 6], .1), lock=la[g].mean(), lock0=lb[g].mean(), late=ta[g].mean(), late0=tb[g].mean(), stuck=R[z & (R[:, 7] > 0), 9].mean())
     return o
 
 
@@ -92,6 +92,27 @@ def test(X, out):
     json.dump(J, open(out, 'w'), default=float, indent=0); return J
 
 
+def record(X, J, words, asof):
+    """lock-record.json, what the page says about its own verdicts: the lists as they are now shown (names taken off by the passed warnings or in a sell queue at the last close left out)."""
+    T = len(X['d']); r4 = lambda v: round(float(v), 4); o = dict(v=1, asOf=int(asof), lists={}, out={}, warn={}); joint = J['joint']; S = X['NS'].copy(); mk = np.where(X['mk'])[0]
+    for nm in ('S1', 'M'):
+        # a name that leaves the whole short rule (S0) leaves the published half of it as well
+        w = sorted({r['warn'] for r in J['rows'] if r['a'] and r['b'] and (r['list'] == nm or (nm == 'S1' and r['list'] == 'S0'))}); bad = {('S0' if nm == 'S1' else nm), nm} - {k for k, v in joint.items() if v['ok']}
+        if bad and any(k in joint for k in bad): raise SystemExit('the passed warnings do not hold together: ' + str(bad))
+        o['out'][nm] = w; o['warn'][nm] = [r['warn'] for r in J['rows'] if r['list'] == nm and r['a'] and not r['b']]; R = trades(X, nm); t = (R[:, 3] - 1).astype(int); j = R[:, 2].astype(int); f = X['NS'][t, j].copy()
+        for z in w: f |= X['F'][z][t, j]
+        q = summary(X, R[(R[:, 5] == 0) | ~f]); o['lists'][nm] = {e: {k: (int(v) if k in ('n', 'days') else r4(v)) for k, v in q[e].items() if k in ('n', 'days', 'net', 'adv', 'hit', 'hit0', 'lock', 'lock0')} for e in ('y1400', 'm12')}
+    A = X['NS'] & X['liq']; A[X['d'] < 20210321] = False; nx = np.append(mk[1:], -1); a = mk[:-1]; b = mk[1:]; first = A[a] & ~np.vstack([np.zeros((1, A.shape[1]), bool), X['NS'][a[:-1]]]); o['open'] = dict(n=int(first.sum()), next=r4((X['tr'][b] & ~X['NS'][b])[first].mean()))
+    weak = dict(BUY='buy', SELL='sell', buy='none', sell='none', none='none'); o['words'] = {}
+    for g in ('BUY', 'SELL', 'buy', 'sell', 'none'):
+        w = g
+        while w != 'none' and not words[w]['use']: w = weak[w]
+        o['words'][g] = w
+    o['odds'] = {g: {e: {k: (r4(v) if k != 'n' and v is not None else v) for k, v in words[g][e].items()} for e in ('y1400', 'm12')} for g in words}; return o
+
+
+if __name__ == '__main__' and sys.argv[1] == 'record':     # record words.json lock-record.json, then the arguments of the test
+    X = load(*sys.argv[4:10]); J = json.load(open(sys.argv[10])); json.dump(record(X, J, json.load(open(sys.argv[2])), X['d'][-1]), open(sys.argv[3], 'w'), separators=(',', ':')); raise SystemExit
 if __name__ == '__main__':
     J = test(load(*sys.argv[1:7]), sys.argv[7]); f = lambda x: ' '.join(f'{k}={v:.4f}' if isinstance(v, float) else f'{k}={v}' for k, v in x.items())
     for k, v in J['lists'].items():

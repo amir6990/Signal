@@ -26,7 +26,7 @@ Every run appends its evidence to scripts/desk/model-changes.jsonl when it chang
 Usage: python3 -I learn.py panel.npz champ_scores.npz champ_calib.npz lock.json workdir"""
 import sys, os, json, subprocess, datetime as dt, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import learnlib as L
+import learnlib as L, lockrisk as K
 
 RULES = dict(HOLD=60, ROLL=40, ALPHA=0.05, WORSE_P=0.05, MIN_AUC=0.005, MIN_LL_REL=0.01, BLOCK=5)
 
@@ -54,7 +54,7 @@ def measures(ctx, S, C, ts, rank_too):
         out['auc_up5'] = L.session_auc(S['pup5'], S['Yu5'], S['cand'], ts); out['auc_dn5'] = L.session_auc(S['pdn5'], S['Yd5'], S['cand'], ts)
     out['ll_up5'] = L.session_logloss(C['cup5'], S['Yu5'], S['cand'], ts)[0]; out['ll_dn5'] = L.session_logloss(C['cdn5'], S['Yd5'], S['cand'], ts)[0]
     tsb = ts[ts <= ctx['T'] - 2 - L.H]
-    r, _ = L.bq_trades(C['cup5'], tsb, ctx['tr'], S['UQ'], S['DQ'], ctx['TR'], S['liq']); out['bq10'] = np.nan_to_num(r)
+    r, _ = L.bq_trades(C['cup5'], tsb, ctx['tr'], ctx['UQ'], ctx['DQ'], ctx['TR'], S['liq']); out['bq10'] = np.nan_to_num(r)
     return out
 
 
@@ -93,7 +93,7 @@ def main(panel, champ_s, champ_c, lockf, wd):
     ret = Z['ret'].astype(float); ctx = dict(T=T, tr=np.isfinite(ret), TR=np.cumprod(1 + np.nan_to_num(ret), 0))
     lock = json.load(open(lockf)); hist = lock.setdefault('history', []); now = int(d[-1])
     last_m = T - L.MATURE; result = dict(at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), asOf=now, champion=lock['champion'], rules=RULES)
-    S0 = np.load(champ_s); C0 = np.load(champ_c)
+    S0 = np.load(champ_s); C0 = np.load(champ_c); ctx['UQ'], ctx['DQ'] = K.fills(Z, S0)   # the queues a trade is settled by (docs/LOCK_RISK.md)
     pos = lambda D: int(np.searchsorted(d, int(D)))
     changes = []
     # ---- rollback check of the last live promotion

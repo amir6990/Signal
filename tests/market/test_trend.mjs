@@ -32,7 +32,7 @@ ok(FC.build({ now: 0, trend: T }).tsm.shares.length === T.n && FC.build({ now: 0
 /* the whole page with the section open */
 const J = require('../../market/jcal.js'), at = {}, W = { MK: { fa: X.fa, num: X.num, pct: X.pct, esc: X.esc, tone: X.tone, b: X.b, toman: String, get: () => Promise.resolve(JSON.parse(JSON.stringify(FC.build({ now: 0, trend: T })))) }, MKJ: J, location: { hash: '#/fc' }, addEventListener: () => {},
   localStorage: { getItem: () => null, setItem: () => {} }, document: { addEventListener: () => {}, getElementById: () => null, activeElement: null, hidden: false }, fetch: () => Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve(null) }), Date, Promise, JSON, Math, Object, Array, String, Number, setTimeout, clearTimeout, setInterval: () => 0, isFinite, encodeURIComponent, decodeURIComponent };
-W.window = W; vm.createContext(W); for (const f of ['trend.js', 'forecast.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', f), 'utf8'), W);
+W.window = W; vm.createContext(W); for (const f of ['trend.js', 'verdict.js', 'forecast.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', f), 'utf8'), W);
 at.innerHTML = ''; at.contains = () => true; const MF = W.MarketForecast; MF._s.tab = 'more'; MF._s.more = 'trend'; MF.render(['fc'], at, { asOf: () => null, bySym: () => null }); await new Promise((r) => setTimeout(r, 60));
 ok(at.innerHTML.includes('روند ۱۲ ماهه فقط برای اطلاع است') && !bad(at.innerHTML), 'the page: «بیشتر ← روند ۱۲ ماهه» draws the section');
 ok(MF._sheets().filter((q) => /روند ۱۲ ماهه/.test(q[0])).length === 2, 'the page: both sheets are in its Excel file');

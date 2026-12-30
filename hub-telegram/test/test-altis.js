@@ -12,7 +12,7 @@ const gOf = jdn => J.toG(jdn);
 (async () => {
   const A = await AL.load({ altisDir: DATA });
   ok('loads forecast.json from the Altis data folder', A.F && Array.isArray(A.F.orders) && A.F.src && A.F.src.desk, A.err);
-  const F = A.F, D = J.jd(F.src.desk.dataThrough), C = J.sessions(F.cal), NX = C.next(D), buys = F.orders.filter(o => o.kind === 'buy');
+  const F = A.F, D = J.jd(F.src.desk.dataThrough), C = J.sessions(F.cal), NX = C.next(D), buys = F.orders.filter(o => o.kind === 'buy'), VX = t => AL.verdicts(F, t).buy;   // market/verdict.js: a name that is also on an open one-month list stands there only
 
   // 1) the buy list is an order only for the session after its data date, until the close
   const inSess = teh(gOf(NX), 10, 0), afterClose = teh(gOf(NX), 13, 0), dayAfter = teh(gOf(C.next(NX)), 10, 0);
@@ -20,17 +20,20 @@ const gOf = jdn => J.toG(jdn);
   ok('desk live in the next session before the close', AL.deskLive(F, inSess));
   ok('desk not live after that session closes', !AL.deskLive(F, afterClose));
   ok('desk not live a session later', !AL.deskLive(F, dayAfter));
-  ok('live orders = buys + alloc while live', AL.liveOrders(F, inSess).length === F.orders.length);
+  const kept = buys.filter(o => VX(inSess)[o.sym.replace(/\s/g, '')] && VX(inSess)[o.sym.replace(/\s/g, '')].frame === 'short');
+  ok('live orders = the short buys whose verdict is «بخر» + alloc while live', AL.liveOrders(F, inSess).length === kept.length + F.orders.length - buys.length && kept.length <= buys.length);
   ok('only the allocation rule once the session passed', AL.liveOrders(F, dayAfter).every(o => o.kind === 'alloc'));
 
   const s1 = AL.signals(A, [], inSess);
-  ok('/signals lists buy orders with entry range and sell rule', buys.length === 0 || (s1.includes('خرید ' + buys.sort((a, b) => a.rank - b.rank)[0].sym) && s1.includes('مهلت خرید: <b>تا ۱۲:۳۰ ' + AL.dayFa(NX)) && s1.includes('حداکثر <b>') && /فروش: پایانی \S+ ۱۴\d\d|فروش: پایانی \S+ [۰-۹]{4}/.test(s1)), s1.slice(0, 300));
+  ok('/signals lists buy orders with entry range and sell rule', kept.length === 0 || (s1.includes('خرید ' + kept.sort((a, b) => a.rank - b.rank)[0].sym) && s1.includes('مهلت خرید: <b>تا ۱۲:۳۰ ' + AL.dayFa(NX)) && s1.includes('حداکثر <b>') && /فروش: پایانی \S+ ۱۴\d\d|فروش: پایانی \S+ [۰-۹]{4}/.test(s1)), s1.slice(0, 300));
   ok('/signals never promises profit', /تضمین نمی‌کند/.test(s1) && !/سود تضمینی (است|دارد)/.test(s1));
   const s2 = AL.signals(A, [], dayAfter);
   ok('stale buy list is not shown as orders', /گذشته است/.test(s2) && !/🟢 <b>خرید /.test(s2), s2.slice(0, 300));
 
   // 2) sells: only on their day; positions held before that are a summary, not an order
-  const op = (F.opens || [])[0];
+  // the first held name that is not to be bought again on its sale day (such a name is kept, not sold)
+  const xOf = r => { let e = C.next(J.jd(r.date)), x = e; for (let k = 0; k < (r.horizon || 10); k++) x = C.next(x); return teh(gOf(x), 9, 30); };
+  const op = (F.opens || []).find(r => !VX(xOf(r))[r.sym.replace(/\s/g, '')]);
   if (op) {
     let e = C.next(J.jd(op.date)), x = e; for (let k = 0; k < (op.horizon || 10); k++) x = C.next(x);
     const exitDay = teh(gOf(x), 9, 30), mid = teh(gOf(C.next(e)), 9, 30);
