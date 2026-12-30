@@ -25,6 +25,15 @@ def series():
     for p in sorted(ix):
         q = '%d-%02d' % ((int(p[:4]) * 12 + int(p[5:7]) - 2) // 12, (int(p[5:7]) - 2) % 12 + 1)
         if p > base['ir_cpi_m'] and q in ix: S['ir_cpi_m']['data'].append([p, (ix[p] / ix[q] - 1) * 100])
+    # the statistical centre's index goes on with the published yearly rate (or the monthly one), as on the page (engine.js, derive)
+    j = dict(map(tuple, S['ir_sci_idx']['data'])); y = dict(map(tuple, S['ir_sci_yoy']['data'])); m = dict(map(tuple, S['ir_sci_m']['data'])); p = max(j)
+    while True:
+        t = int(p[:4]) * 12 + int(p[5:7]); q = '%d-%02d' % (t // 12, t % 12 + 1); o = '%d-%s' % (int(q[:4]) - 1, q[5:])
+        if q in y and o in j: j[q] = j[o] * (1 + y[q] / 100)
+        elif q in m: j[q] = j[p] * (1 + m[q] / 100)
+        else: break
+        p = q
+    S['ir_sci_idx']['data'] = [list(x) for x in sorted(j.items())]
     return S, B['models']
 
 
@@ -110,7 +119,7 @@ def scaled(E,h,sd,start,mn=24):
     return z,((float(np.mean(c)),len(c)) if len(c)>=12 else (None,len(c)))
 def fan(E,use): return {h:[float(q) for q in np.quantile(E[use][h],Q)] for h in range(1,H+1)}
 OUT={}
-NM={'no-change':'بدون تغییر','drift':'رشد میانگین تاریخی','avg12':'ادامهٔ میانگین ۱۲ ماه اخیر','avg3':'ادامهٔ میانگین ۳ ماه اخیر','avg6':'ادامهٔ میانگین ۶ ماه اخیر','last':'ادامهٔ رشد ماه آخر','ar1':'خودرگرسیون مرتبهٔ ۱','ar3':'خودرگرسیون مرتبهٔ ۳','seas':'فصلی با خودرگرسیون','shrink':'میانگین ۱۲ ماه، نیمه‌کشیده به میانگین بلندمدت','fxdir':'رگرسیون مستقیم با تورم و دلار','fx1':'خودرگرسیون با دلار ماه قبل','ar1m':'خودرگرسیون مرتبهٔ ۱ با بازگشت به میانگین','ar2m':'خودرگرسیون مرتبهٔ ۲ با بازگشت به میانگین','mean5':'بازگشت نیمه‌راه به میانگین ۵ ساله'}
+NM={'no-change':'همین رقم می‌ماند','drift':'رشد معمول همهٔ سال‌های گذشته','avg12':'ادامهٔ میانگین ۱۲ ماه اخیر','avg3':'ادامهٔ میانگین ۳ ماه اخیر','avg6':'ادامهٔ میانگین ۶ ماه اخیر','last':'ادامهٔ رشد ماه آخر','ar1':'ادامهٔ بخشی از حرکت ماه قبل','ar3':'ادامهٔ بخشی از حرکت سه ماه قبل','seas':'الگوی همین ماه در سال‌های قبل','shrink':'وسط راه میانگین ۱۲ ماه اخیر و میانگین بلندمدت','fxdir':'محاسبه از روی تورم و دلار','fx1':'حرکت ماه قبل به‌علاوهٔ دلار ماه قبل','ar1m':'ادامهٔ بخشی از حرکت ماه قبل و برگشت آرام به میانگین','ar2m':'ادامهٔ روند دو ماه اخیر و برگشت آرام به میانگین','mean5':'برگشت نیمه‌راه به میانگین ۵ ساله'}
 def nextper(p,i,jal):
     y,m=int(p[:4]),int(p[5:7]); t=y*12+m-1+i; return '%d-%02d'%(t//12,t%12+1)
 def pack(id,per,names,F,E,g,x,t0,level0,kind,extra={},start=None):
@@ -136,33 +145,38 @@ def pack(id,per,names,F,E,g,x,t0,level0,kind,extra={},start=None):
             c=float(np.cumsum(F[use](g[:t],H,x=None if x is None else x[:t],t0=t0))[h-1]) if kind=='growth' else float(F[use](g[:t],H).cumsum()[h-1])
             lg.append([h,per[t-1],per[t+h-1],c,float(c+qq[0]),float(c+qq[1]),float(c+e[i])])
     o=dict(series=id,kind=kind,last=per[-1],level0=float(level0),use=use,confirmed=use!=names[0],judge=J,center=[float(v) for v in path],q=q,Q=Q,zq=zq,sd=float(sd[-1]),log=lg,vol_scaled=vol,coverage_alt={h:alt[h][0] for h in alt},periods=[nextper(per[-1],i,1) for i in range(1,H+1)],coverage={h:dict(rate=c[0],n=c[1]) for h,c in cov.items()},names={k:NM[k] for k in names},n_obs=len(g)); o.update(extra); return o
-# ================= Iran CPI
-mper,mg=D('ir_cpi_m'); g=np.log(1+mg/100)
+# ================= Iran CPI: the statistical centre's whole-country index leads the page; the central bank's urban index keeps its own forecast
 uper,u=D('ir_usd'); ug=np.diff(np.log(u)); ud=dict(zip(uper[1:],ug))
-i0=mper.index(uper[1]); per=mper[i0:]; gc=g[i0:]; xc=np.array([ud[p] for p in per])
 C=[('last',m_avg(1)),('avg3',m_avg(3)),('avg6',m_avg(6)),('ar1',m_ar(1)),('ar3',m_ar(3)),('seas',m_seas(1)),('shrink',m_shrink),('fx1',m_fx1),('fxdir',m_fx)]
-names,F,E,org=run_growth(per,gc,('avg12',m_avg(12)),C,48,x=xc,t0=int(per[0][5:7])-1)
-idx=dict(S['ir_cpi_idx']['data'])
-OUT['ir_cpi']=pack('ir_cpi_idx',per,names,F,E,gc,xc,int(per[0][5:7])-1,S['ir_cpi_idx']['data'][-1][1],'growth')
-# ----- CPI given a path of the dollar: own persistence plus distributed effect of USD growth
+# CPI given a path of the dollar: own persistence plus distributed effect of USD growth
 def feats(gs,xs,t): return [1,gs[t-1],np.mean(gs[t-12:t]),xs[t],np.mean(xs[t-3:t]),np.mean(xs[t-6:t-3]),np.mean(xs[t-12:t-6])]
-def fit_cond(g,x): 
+def fit_cond(g,x):
     R=np.array([feats(g,x,t) for t in range(12,len(g))]); return ols(R,g[12:]),R
 def path_cond(b,g,x,fut):
     gs=list(g); xs=list(x)+list(fut); o=[]
     for i in range(len(fut)): v=float(np.dot(b,feats(gs,xs,len(gs)))); gs.append(v); o.append(v)
     return np.array(o)
-EC={h:[] for h in range(1,H+1)}
-for t in range(48,len(gc)):
-    b,_=fit_cond(gc[:t],xc[:t]); f=xc[t:t+H]; p=np.cumsum(path_cond(b,gc[:t],xc[:t],f))
-    for h in range(1,len(f)+1): EC[h].append(gc[t:t+h].sum()-p[h-1])
-EC={h:np.array(v) for h,v in EC.items()}; bcond,Rc=fit_cond(gc,xc); cj=[]
-for h in (1,3,6,12):
-    c=int(len(EC[h])*.6); eb,em=E['avg12'][h][c:],EC[h][c:]; cj.append(dict(h=h,n_test=len(em),rmse_b=float(np.sqrt((eb**2).mean())),rmse_m=float(np.sqrt((em**2).mean())),rel=float(np.sqrt((em**2).mean()/(eb**2).mean())),p=dm(eb,em,h)))
-sdc=np.array([gc[max(0,t-24):t].std() if t>=12 else np.nan for t in range(len(gc)+1)]); sq={h:scaled(EC[h],h,sdc,48) for h in EC}
-qc={h:[float(v)*float(sdc[-1]) for v in np.quantile(sq[h][0],Q)] for h in EC}
-OUT['cpi_cond']=dict(cov_scaled={h:sq[h][1] for h in (1,3,6,12)},q_scaled=qc,sd=float(sdc[-1]),b=[float(v) for v in bcond],hist_g=[float(v) for v in gc[-13:]],hist_x=[float(v) for v in xc[-13:]],per=per[-13:],usd_next=dict(per=uper[-1],g=float(ug[-1])),judge=cj,q={h:[float(v) for v in np.quantile(EC[h],Q)] for h in EC},cpi=idx,
-  cov={h:coverage(EC[h],h) for h in (1,3,6,12)})
+CPI={}
+def cpi_models(id,cond,mper,g):
+    n=len([p for p in mper if p in ud]); mper,g=mper[:mper.index(uper[1])+n],g[:mper.index(uper[1])+n]      # months whose dollar is known
+    i0=mper.index(uper[1]); per=mper[i0:]; gc=g[i0:]; xc=np.array([ud[p] for p in per]); ix=S[id+'_idx']['data']
+    names,F,E,org=run_growth(per,gc,('avg12',m_avg(12)),C,48,x=xc,t0=int(per[0][5:7])-1)
+    OUT[id]=pack(id+'_idx',per,names,F,E,gc,xc,int(per[0][5:7])-1,dict(map(tuple,ix))[per[-1]],'growth')
+    EC={h:[] for h in range(1,H+1)}
+    for t in range(48,len(gc)):
+        b,_=fit_cond(gc[:t],xc[:t]); f=xc[t:t+H]; p=np.cumsum(path_cond(b,gc[:t],xc[:t],f))
+        for h in range(1,len(f)+1): EC[h].append(gc[t:t+h].sum()-p[h-1])
+    EC={h:np.array(v) for h,v in EC.items()}; bcond,_=fit_cond(gc,xc); cj=[]
+    for h in (1,3,6,12):
+        c=int(len(EC[h])*.6); eb,em=E['avg12'][h][c:],EC[h][c:]; cj.append(dict(h=h,n_test=len(em),rmse_b=float(np.sqrt((eb**2).mean())),rmse_m=float(np.sqrt((em**2).mean())),rel=float(np.sqrt((em**2).mean()/(eb**2).mean())),p=dm(eb,em,h)))
+    sdc=np.array([gc[max(0,t-24):t].std() if t>=12 else np.nan for t in range(len(gc)+1)]); sq={h:scaled(EC[h],h,sdc,48) for h in EC}
+    qc={h:[float(v)*float(sdc[-1]) for v in np.quantile(sq[h][0],Q)] for h in EC}
+    OUT[cond]=dict(cov_scaled={h:sq[h][1] for h in (1,3,6,12)},q_scaled=qc,sd=float(sdc[-1]),b=[float(v) for v in bcond],hist_g=[float(v) for v in gc[-13:]],hist_x=[float(v) for v in xc[-13:]],per=per[-13:],usd_next=dict(per=uper[-1],g=float(ug[-1])),judge=cj,q={h:[float(v) for v in np.quantile(EC[h],Q)] for h in EC},cov={h:coverage(EC[h],h) for h in (1,3,6,12)})
+    CPI[id]=(per,gc,xc)
+sp,sv=D('ir_sci_idx'); cpi_models('ir_sci','sci_cond',sp[1:],np.diff(np.log(sv)))
+mper,mg=D('ir_cpi_m'); cpi_models('ir_cpi','cpi_cond',mper,np.log(1+mg/100))
+OUT['cpi_cond']['cpi']=dict(map(tuple,S['ir_cpi_idx']['data']))
+per,gc,xc=CPI['ir_sci']                        # everything below that needs Iranian prices uses the leading index
 # ================= market prices
 MC=[('drift',m_drift),('avg12',m_avg(12)),('avg3',m_avg(3)),('ar1',m_ar(1)),('shrink',m_shrink)]
 MI=[('no-change',m_zero),('avg12',m_avg(12)),('avg3',m_avg(3)),('ar1',m_ar(1)),('shrink',m_shrink)]   # rial prices trend, so 'no change' is too easy to beat: the benchmark is the historical mean growth
@@ -228,6 +242,25 @@ except (OSError, KeyError, ValueError) as e: T['gold18']=BAKED['trans']['gold18'
 yp,yv=D('ust10'); wp,wv=D('w_gold'); yd=dict(zip(yp[1:],np.diff(yv))); wd=dict(zip(wp[1:],np.diff(np.log(wv)))); ks=[k for k in sorted(yd) if k in wd]
 b,Vc,r2,n=hac(np.column_stack([np.ones(len(ks)),[yd[k] for k in ks]]),np.array([wd[k] for k in ks]),3); T['gold_ust10']=dict(b=float(b[1]),se=float(Vc[1,1]**.5),r2=float(r2),n=n,frm=ks[0],to=ks[-1])
 OUT['trans']=T
+# ================= the whole Tehran market: monthly mean of the total index against the free dollar and prices (growth rates only leave this file)
+def market():
+    from collect import jdate, NOW
+    ref=json.load(open(os.path.join(ROOT,'market','data','engine','ref.json'),encoding='utf8'))['series']['tedpix']; m=collections.defaultdict(list); cur=jdate(NOW.strftime('%Y-%m-%d'))[:7]
+    for d0,v in ref: m[jdate('%d-%02d-%02d'%(d0//10000,d0//100%100,d0%100))[:7]].append(v)
+    X=dict(map(tuple,S['ir_sci_idx']['data'])); T0={k:sum(v)/len(v) for k,v in m.items() if k<cur}; P=[p for p in uper if p in T0 and p in X]
+    if any(nextper(a,1,1)!=b for a,b in zip(P,P[1:])): raise ValueError('a month is missing')
+    U=dict(zip(uper,u)); lt,lu,lc=[np.log(np.array([Z[p] for p in P])) for Z in (T0,U,X)]; O=dict(frm=P[0],last=P[-1],n=len(P),h={})
+    for h in (3,9,12):
+        dt,du,dc=lt[h:]-lt[:-h],lu[h:]-lu[:-h],lc[h:]-lc[:-h]; b,V,r2,n=hac(np.column_stack([np.ones(len(dt)),du]),dt,h+1); e=dt-b[0]-b[1]*du; E={'mean':[],'fit':[],'one':[],'cpi':[]}
+        for t in range(60+h,len(P)-h):
+            y,x=dt[:t-h+1],du[:t-h+1]; k=ols(np.column_stack([np.ones(len(y)),x]),y); E['mean'].append(dt[t]-y.mean()); E['fit'].append(dt[t]-k[0]-k[1]*du[t]); E['one'].append(dt[t]-du[t]); E['cpi'].append(dt[t]-dc[t])
+        E={k:np.array(v) for k,v in E.items()}; r=lambda k:float(np.sqrt((E[k]**2).mean())); dn=du<=0
+        O['h'][h]=dict(a=float(b[0]),b=float(b[1]),se=float(V[1,1]**.5),r2=float(r2),n=n,q=[float(z) for z in np.quantile(e,[.1,.25,.5,.75,.9])],q1=[float(z) for z in np.quantile(dt-du,[.1,.25,.5,.75,.9])],n_test=len(E['mean']),rmse={k:r(k) for k in E},p_fit=dm(E['mean'],E['fit'],h),p_one=dm(E['mean'],E['one'],h),
+            fall=dict(n=int(dn.sum()),up=float((dt[dn]>0).mean()),med=float(np.median(dt[dn]))),beat_cpi=float((dt>dc).mean()),beat_usd=float((dt>du).mean()))
+    for k,z in (('usd',lt-lu),('cpi',lt-lc)): O['r_'+k]=dict(rank=float((z<z[-1]).mean()),gap=float(z[-1]-np.median(z)),y=float(z[-1]-z[-13]))
+    return O
+try: OUT['mkt']=market()
+except (OSError, KeyError, ValueError) as e: OUT['mkt']=BAKED.get('mkt'); print('market relation kept:', e)
 # ================= does the Chamber's PMI help to forecast inflation? same rule, monthly inflation from 1398-07
 PZ={k:dict(map(tuple,S['ir_pmi_'+k]['data'])) for k in ('pin','pout','raw')}; i1=per.index('1398-07'); pp=per[i1:]; gz=gc[i1:]; xz=xc[i1:]
 while pp and any(pp[-1] not in PZ[k] for k in PZ): pp=pp[:-1]; gz=gz[:-1]; xz=xz[:-1]        # the newest month both have
@@ -244,11 +277,11 @@ for j in PJ:
     h=j['h']; k=j['best']; e=E[k][h]; c=float(np.cumsum(F[k](gz,H,x=xz))[h-1]); b0=float(np.cumsum(F['avg12'](gz,H))[h-1]); q=np.quantile(e,[.1,.9]); s0=[E[k][h][:i] for i in range(24,len(e))]
     fc[h]=dict(model=k,ok=j['ok'],p=j['p'],rel=j['rel'],n=j['n'],n_test=j['n_test'],c=c,lo=c+float(q[0]),hi=c+float(q[1]),base=b0)
 OUT['pmi_cpi']=dict(frm=pp[0],last=pp[-1],to={h:nextper(pp[-1],h,1) for h in fc},pin=PZ['pin'][pp[-1]],h=fc,corr={k:float(np.corrcoef(Z[k][:-1],gz[1:])[0,1]) for k in Z},tests=len(PC)*len(PJ))
-OUT['tests']=dict(total=sum(len(o['judge']) for k,o in OUT.items() if 'judge' in o and k!='cpi_cond'),passed=sum(j['ok'] for k,o in OUT.items() if 'judge' in o and k!='cpi_cond' for j in o['judge']))
+OUT['tests']=dict(total=sum(len(o['judge']) for k,o in OUT.items() if 'judge' in o and k not in ('cpi_cond','sci_cond')),passed=sum(j['ok'] for k,o in OUT.items() if 'judge' in o and k not in ('cpi_cond','sci_cond') for j in o['judge']))
 basis={k:o['last'] for k,o in OUT.items() if 'last' in o}; OUT['basis']=basis
 try: cur=json.load(open(OUTF,encoding='utf8'))
 except (OSError,ValueError): cur=BAKED
-new=[k for k,v in basis.items() if v>(cur.get('basis') or {j:o.get('last','') for j,o in cur.items() if isinstance(o,dict)}).get(k,'')]
+new=[k for k in ('ir_sci','sci_cond','mkt') if k not in cur]+[k for k,v in basis.items() if v>(cur.get('basis') or {j:o.get('last','') for j,o in cur.items() if isinstance(o,dict)}).get(k,'')]
 bad=[k for k,o in OUT.items() if 'center' in o and not all(math.isfinite(v) for v in o['center'])]
 if bad: sys.exit('not finite: %s'%bad)
 if new or '--force' in sys.argv: json.dump(OUT,open(OUTF,'w',encoding='utf8'),ensure_ascii=False,separators=(',',':')); print('models re-fitted; newer data in',new)

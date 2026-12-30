@@ -10,4 +10,9 @@ ok('latest: rates inside plain limits', Object.entries({ ir_cpi_idx: [300, 1e6],
 const K = read('key.json'); ok('key figures: complete', K.items.length >= 25 && K.items.every((x) => x.id && x.name && Number.isFinite(x.value) && x.period && x.source && ['official', 'market', 'secondary'].includes(x.source_type)));
 if (fs.existsSync(path.join(D, 'models.json'))) { const M = read('models.json'); ok('models: finite paths', Object.values(M).filter((m) => m && m.center).every((m) => m.center.every(Number.isFinite))); }
 if (fs.existsSync(path.join(D, 'issued.json'))) { const I = read('issued.json'); ok('record: ordered ranges, no duplicate', I.rows.every((r) => r.lo <= r.md && r.md <= r.hi) && new Set(I.rows.map((r) => r.k + r.h)).size === I.rows.length); }
+if (fs.existsSync(path.join(D, 'events.json'))) { const V = read('events.json'), num = ['n', 'k', 'med', 'usual', 'p', 'holm'];
+  ok('events: every tested pair is complete', V.tests.length >= 30 && V.tests.every((x) => num.every((q) => Number.isFinite(x[q])) && x.k <= x.n && [0, 1, 2, 3].includes(x.conf)));
+  ok('events: a stated direction agrees with most of the past cases', V.tests.every((x) => !x.conf || (x.k / x.n > .5 && x.med * x.sign > 0)));
+  ok('events: today is measured, with a day', ['usd_up', 'usd_down', 'xau_up', 'xau_down', 'dxy_up', 'oil_up', 'fed_up', 'coin_premium'].every((k) => V.now[k] && Number.isFinite(V.now[k].v) && /^20\d\d-\d\d-\d\d$/.test(V.now[k].at)));
+  ok('events: every headline names its outlet, link and day', !V.news || Object.values(V.news).every((g) => g.items.every((x) => x.o && /^https:\/\//.test(x.u) && /^20\d\d-\d\d-\d\d$/.test(x.d)))); }
 process.exit(bad ? 1 : 0);

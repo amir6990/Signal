@@ -1,5 +1,5 @@
 # Altis Macro: about every three hours reads the official sources (and, where one gives nothing, the news that quotes it), re-fits the forecast models when a
-# newer month is out, adds the month's forecasts to the record and writes the short file of key figures. Writes only macro/data/*.json. No secrets, no
+# newer month is out, checks which market events hold today (events.py), adds the month's forecasts to the record and writes the short file of key figures. Writes only macro/data/*.json. No secrets, no
 # paid source. On a pull request it tries everything in a temporary copy, once normally and once with main sources made to fail, and commits nothing.
 # GitHub starts only a few of a workflow's own scheduled slots a day in this repository, and a job that another job started does not wake a third one. So each
 # reading ends with a small job that waits and starts the next one itself (the same way pacer.yml works, with the run's own token). The cron and the jobs named
@@ -61,13 +61,14 @@ jobs:
       - name: Models, record and key figures on a copy (pull request)
         if: github.event_name == 'pull_request'
         run: |
-          cp "$RUNNER_TEMP/a/latest.json" macro/data/latest.json; python scripts/macro/models.py --force; node scripts/macro/issue.mjs; head -c 1500 macro/data/key.json
+          cp "$RUNNER_TEMP/a/latest.json" macro/data/latest.json; python scripts/macro/models.py --force; python scripts/macro/events.py; node scripts/macro/issue.mjs; head -c 1500 macro/data/key.json
           node tests/macro/check_data.mjs
       - name: Collect
         if: github.event_name != 'pull_request' && steps.due.outputs.go == 'true'
         run: |
           python scripts/macro/collect.py
           python scripts/macro/models.py || echo "::warning::models kept as they were"
+          python scripts/macro/events.py || echo "::warning::events kept as they were"
           node scripts/macro/issue.mjs
           node tests/macro/check_data.mjs
       - name: Commit
