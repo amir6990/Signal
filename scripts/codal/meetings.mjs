@@ -21,12 +21,13 @@ export function kindOf(title) {
 export const pack = (rows) => { const seen = new Set(), o = []; for (const r of rows) { const k = r[3] + '|' + r[1]; if (!seen.has(k)) { seen.add(k); o.push(r); } } return o.sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0)); };
 export const fromList = (L) => (L && Array.isArray(L.r) ? L.r : []).map((r) => { const k = kindOf(r[1]); return k ? [norm(r[0]), k, r[3], String(r[4])] : null; }).filter(Boolean);
 /* one flag per symbol, for the page: [i or e, day of the invitation] while an assembly is ahead (at most 45 days old, no decisions or withdrawal since: the rule that was
- * tested, desk/lockrisk.py meetings), or [w, day] when the decisions of an extraordinary assembly are out and no registration has followed within 120 days */
+ * tested, desk/lockrisk.py meetings), or [w, day] when the decisions of an extraordinary assembly are out and no registration has followed within 120 days,
+ * or [h, day] when the decisions of another assembly came out in the last ten days */
 export function flags(rows, now = Date.now()) {
   const day = (s) => J.jd(String(s).slice(0, 10)), t = J.gd(Number(new Date(now + 210 * 6e4).toISOString().slice(0, 10).replace(/-/g, ''))), by = {}, o = {};
   rows.forEach((r) => { if (day(r[2]) != null) (by[norm(r[0])] = by[norm(r[0])] || []).push(r); });
-  Object.keys(by).forEach((s) => { let op = null, w = null; by[s].sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0)).forEach((r) => { const k = r[1]; if (k === 'i' || k === 'e') op = r; else if (k === 'x') op = null; else if (k === 'd') { w = op && op[1] === 'e' ? r : w; op = null; } else if (k === 'r') w = null; });
-    if (op && t - day(op[2]) <= 45) o[s] = [op[1], op[2].slice(0, 10)]; else if (w && t - day(w[2]) <= 120) o[s] = ['w', w[2].slice(0, 10)]; });
+  Object.keys(by).forEach((s) => { let op = null, w = null, h = null; by[s].sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0)).forEach((r) => { const k = r[1]; if (k === 'i' || k === 'e') op = r; else if (k === 'x') op = null; else if (k === 'd') { w = op && op[1] === 'e' ? r : w; h = r; op = null; } else if (k === 'r') w = null; });
+    if (op && t - day(op[2]) <= 45) o[s] = [op[1], op[2].slice(0, 10)]; else if (w && t - day(w[2]) <= 120) o[s] = ['w', w[2].slice(0, 10)]; else if (h && t - day(h[2]) <= 10) o[s] = ['h', h[2].slice(0, 10)]; });
   return o;
 }
 const load = (f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(f))), save = (f, r) => fs.writeFileSync(f, zlib.gzipSync(JSON.stringify({ v: 1, at: Date.now(), r }), { level: 9 }));

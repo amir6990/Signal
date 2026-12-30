@@ -86,3 +86,76 @@ Amir decides what becomes of the list. Nothing is tuned to save it.
 The six purchases; the chance of a halt after the 50% line is crossed (61 to 70% the next session, against about 1% on an ordinary day); for S0 with the old fills, 38%
 of trades locked within 10 sessions since 1400 against 20% of the other liquid shares, and the effect of a looser form of A1 and A2 on S0 (net since 1400 3.3 → 2.7).
 Nothing about R50, MEET or SQ splitting returns or locks.
+
+## Result (data through 1405/10/08, run on 2026-12-30)
+
+### Part A: the figures as they should have been
+
+Mean net return per list day after 1.25% cost, advantage over the other liquid shares, old fills → stricter fills:
+
+| List | Net since 1400 | Advantage since 1400 | Net, 12 months | Advantage, 12 months |
+|---|---|---|---|---|
+| Short rule, all (S0) | 3.34% → 2.87% | +2.15 → +1.87 | 3.96% → 3.15% | −0.13 → −0.42 |
+| Short list as published (S1) | 4.34% → 3.96% | +2.63 → +2.48 | 4.28% → 3.60% | +0.13 → −0.07 |
+| One-month list (M), buying sessions 1 to 7 | 2.70% → 2.61% | +1.60 → +1.61 | 9.31% → 8.94% | +1.48 → +1.45 |
+
+**The short list has had no advantage over the other shares in the last 12 months.** Its first line on the page says so, and Amir decides what becomes of it. The one-month list keeps its
+advantage and still passes its own test for all seven buying sessions (`docs/MEDIUM_TERM.md`), with the 10% limit too, so it now shows a highest price. Its cases of 40, 60 and
+120 sessions were not run again.
+
+### Part B: the warnings
+
+Share of purchases locked (warned against the other names of the same list), and what leaving the warned names out does to the list's net return:
+
+| List | Warning | Purchases since 1400 | Locked, warned / others | Chance | Return, since 1400 / 12 months | (a) | (b) |
+|---|---|---|---|---|---|---|---|
+| S0 | R50 | 190 (1.4%) | 56% / 29%; 12 months 51% / 33% | 3.3% | +0.00 / +0.01 | yes | yes |
+| S1 | R50 | 57 (1.0%) | 56% / 25%; 12 months 59% / 28% | 14.0% | +0.01 / +0.01 | no | yes |
+| M | R50 | 958 (0.8%) | 34% / 25%; 12 months 69% / 35% | 2.2% | −0.01 / +0.07 | yes | yes |
+| S0 | MEET | 441 (3.3%) | 96% / 27%; 12 months 98% / 31% | under 0.1% | −0.01 / −0.16 | yes | no |
+| S1 | MEET | 162 (2.9%) | 98% / 23%; 12 months 100% / 27% | under 0.1% | −0.04 / −0.15 | yes | no |
+| M | MEET | 5,256 (4.4%) | 96% / 22%; 12 months 94% / 34% | under 0.1% | −0.02 / −0.06 | yes | yes |
+| S0 | SQ | 1,383 (10.5%) | 39% / 29%; 12 months 38% / 32% | 12.4% | +0.05 / +0.15 | no | yes |
+| S1 | SQ | 552 (9.8%) | 35% / 24%; 12 months 34% / 28% | 82.5% | +0.08 / +0.27 | no | yes |
+| M | SQ | 3,713 (3.1%) | 39% / 25%; 12 months 36% / 35% | 1.8% | −0.05 / −0.57 | yes | no |
+
+**An announced assembly is the strongest of the three:** about 96 of 100 such purchases ended in a closed symbol before the planned sale. On the one-month list it passes both lines and leaves the list. On the
+short list it passes (a) and fails (b), by 0.05 points too much in the last 12 months: shares before an assembly rose more than the others.
+
+*Departure from the plan, after the result was seen:* by the rule it should have stayed on the short list with a warning. It is taken off there too. A purchase that is closed nineteen times out of
+twenty is what Amir complained of, and one symbol cannot be "buy" on one list and "do not buy" on the other. The price is about 0.15 points a list day of the short list's return in the last 12 months.
+
+The letters were read twice: the first read stopped at the limit of requests, before the decisions of 1400 and early 1401, so invitations of those years looked open for 45 days. The table is from the
+complete set (39,765 letters). Neither a rule nor a line was changed in between, and each line had the same answer both times.
+
+R50 for S1 alone fails (a), because only 57 purchases carry it; it leaves the short list all the same, since the published half is part of S0, where it passes. The one- and three-day forms of R50 point the
+same way in every list.
+
+**What this does not solve:** the 50% rule touches about one purchase in a hundred and assemblies three to four. Most locked purchases are ordinary sell queues, which no test here could announce.
+
+### Part C: words and score
+
+| Word given | Cases since 1400 | Buy queue came first | Sell queue came first | Neither | The same, 12 months |
+|---|---|---|---|---|---|
+| buy queue likely | 160 | 74% | 7% | 19% | 11 cases, all buy |
+| buy queue the likelier one | 65,746 | 44% | 16% | 40% | 55% / 23% / 22% |
+| sell queue the likelier one | 3,341 | 22% | 35% | 43% | 50% / 27% / 24% |
+| neither side | 353,453 | 13% | 9% | 78% | 44% / 30% / 26% |
+
+- "Buy queue the likelier one" came true at least twice as often as the other side in both periods. **"Sell queue likely" fails and is never said:** in the last 12 months a buy queue came first more often
+  even there. The model cannot foresee a sell queue. A sell queue is therefore reported only when it is there at the last close, and such a name is "do not buy".
+- *Departure from the plan, after the result was seen:* the clause "no queue at all was the commonest outcome" failed for the buy side. The word is used, and the half sentence "most likely neither"
+  was dropped, since it was the part that was wrong. "Buy queue likely" had 11 cases in 12 months, too few, so it is worded as the weaker one.
+- A name in a sell queue at the last close is "do not buy", as part C orders. Measured afterwards: for the one-month list such purchases brought 0.67% against 2.30% for the rest. A sell queue opened in the
+  next session in 77% of the cases since 1400.
+
+Score of the verdicts as now given (warned names and names in a sell queue left out):
+
+| List | Period | Purchases | With a profit after cost, others | Met a sell queue or a closed symbol, others | Net | Advantage |
+|---|---|---|---|---|---|---|
+| Short list | since 1400 | 5,328 | 63%, 51% | 24%, 20% | +4.01% | +2.46 |
+| Short list | 12 months | 2,721 | 63%, 58% | 30%, 28% | +3.54% | −0.20 |
+| One-month list | since 1400 | 108,813 | 52%, 46% | 22%, 30% | +2.58% | +1.58 |
+| One-month list | 12 months | 8,428 | 64%, 60% | 32%, 43% | +8.92% | +1.42 |
+
+To repeat: `scores.py`, `calib.py`, `locktest.py`, `wordtest.py`, then `locktest.py record`; every day `lockday.py`.

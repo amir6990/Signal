@@ -5,6 +5,7 @@ import sys, os, json, gzip, importlib.util as u, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 def mod(n): s = u.spec_from_file_location(n, os.path.join(HERE, n + '.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
 L, ST, ML = mod('lockrisk'), mod('smarttest'), mod('medlist'); COST = 0.0125; W0 = ('R50', 'MEET', 'SQ')
+TAKEN = dict(S1=['MEET'])     # an announced assembly closes the symbol: taken off the short list too, although line (b) failed there (docs/LOCK_RISK.md, result)
 
 
 def next_ok(tr, bad):
@@ -97,9 +98,9 @@ def record(X, J, words, asof):
     T = len(X['d']); r4 = lambda v: round(float(v), 4); o = dict(v=1, asOf=int(asof), lists={}, out={}, warn={}); joint = J['joint']; S = X['NS'].copy(); mk = np.where(X['mk'])[0]
     for nm in ('S1', 'M'):
         # a name that leaves the whole short rule (S0) leaves the published half of it as well
-        w = sorted({r['warn'] for r in J['rows'] if r['a'] and r['b'] and (r['list'] == nm or (nm == 'S1' and r['list'] == 'S0'))}); bad = {('S0' if nm == 'S1' else nm), nm} - {k for k, v in joint.items() if v['ok']}
+        w = sorted({r['warn'] for r in J['rows'] if r['a'] and r['b'] and (r['list'] == nm or (nm == 'S1' and r['list'] == 'S0'))} | set(TAKEN.get(nm, []))); bad = {('S0' if nm == 'S1' else nm), nm} - {k for k, v in joint.items() if v['ok']}
         if bad and any(k in joint for k in bad): raise SystemExit('the passed warnings do not hold together: ' + str(bad))
-        o['out'][nm] = w; o['warn'][nm] = [r['warn'] for r in J['rows'] if r['list'] == nm and r['a'] and not r['b']]; R = trades(X, nm); t = (R[:, 3] - 1).astype(int); j = R[:, 2].astype(int); f = X['NS'][t, j].copy()
+        o['out'][nm] = w; o['warn'][nm] = [r['warn'] for r in J['rows'] if r['list'] == nm and r['a'] and not r['b'] and r['warn'] not in w]; R = trades(X, nm); t = (R[:, 3] - 1).astype(int); j = R[:, 2].astype(int); f = X['NS'][t, j].copy()
         for z in w: f |= X['F'][z][t, j]
         q = summary(X, R[(R[:, 5] == 0) | ~f]); o['lists'][nm] = {e: {k: (int(v) if k in ('n', 'days') else r4(v)) for k, v in q[e].items() if k in ('n', 'days', 'net', 'adv', 'hit', 'hit0', 'lock', 'lock0')} for e in ('y1400', 'm12')}
     A = X['NS'] & X['liq']; A[X['d'] < 20210321] = False; nx = np.append(mk[1:], -1); a = mk[:-1]; b = mk[1:]; first = A[a] & ~np.vstack([np.zeros((1, A.shape[1]), bool), X['NS'][a[:-1]]]); o['open'] = dict(n=int(first.sum()), next=r4((X['tr'][b] & ~X['NS'][b])[first].mean()))
