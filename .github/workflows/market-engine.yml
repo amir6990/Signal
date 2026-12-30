@@ -260,7 +260,7 @@ jobs:
           done
           git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull -q --rebase --autostash origin "$GITHUB_REF_NAME"
-          node scripts/market/money.mjs day --rows "$W/money-rows.json.gz" "${LIVE[@]}"
+          node scripts/market/money.mjs day --rows "$W/money-rows.json.gz" "${LIVE[@]}" --smart "$OUTD/smart.json"
           node tests/market/test_money.mjs
           git add market/data/dash.json market/data/all.json "$OUTD/money.json"
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi

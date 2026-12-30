@@ -1,7 +1,7 @@
 // The individual money of the Altis home page (scripts/market/money.mjs): computed from the engine's read of a session and laid over dash.json and all.json.
 // Small made-up data, then the published files as they are.
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert'; import { fileURLToPath } from 'node:url';
-import { compute, overlay, fromLive, namesOf, NOTE } from '../../scripts/market/money.mjs';
+import { compute, overlay, fromLive, namesOf, oneFigure, NOTE } from '../../scripts/market/money.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS', m); };
 
 const D = [20261214, 20261215, 20261216, 20261219], N0 = 400, code = (i) => String(10000 + i), sect = (i) => 'صنعت' + (i % 5);
@@ -28,6 +28,18 @@ ok(!fromLive(mk(20261218), 20261219, rows) && !fromLive(mk(20261219, 0.7), 20261
 const R2 = JSON.parse(JSON.stringify(R)); for (let i = 0; i < N0; i++) R2.px[code(i)].push(row(20261216, i)); const S = compute({ R: R2, N, prev: Q });
 ok(S.src === 'read' && S.shares.net === Q.shares.net && S.funds.length === 2 && !S.gap.length && S.hist.some((x) => x[0] === 20261216), 'a refill the same evening closes the gap of the line and keeps the whole read of the day');
 
+// the first read lacks part of the split into individuals and institutions; a later one of the same session replaces it, never the other way round
+const inst = (L, miss) => ({ ...L, at: miss ? '2026-12-19T09:33:00Z' : '2026-12-19T11:54:00Z', ct: { k: [...L.ct.k, 'buyNv', 'sellNv'], r: L.ct.r.map((r, i) => (miss && i % 4 === 0 ? [r[0], r[1], r[2], r[3] * 0.8, r[4], 4e5, 5e5] : [...r, i < N0 ? 4e5 : 1e6 - r[3], 5e5])) } });
+const early = compute({ R, reads: [inst(mk(20261219), true)], N, prev: P }), late = compute({ R, reads: [inst(mk(20261219), true), inst(mk(20261219))], N, prev: early }), again = compute({ R, reads: [inst(mk(20261219), true)], N, prev: late });
+ok(early.early === 1 && late.early === 0 && late.shares.net > early.shares.net && Math.abs(late.shares.net - Q.shares.net) < 1e7 && late.readAt === '2026-12-19T11:54:00Z', 'the read right after the close is marked as early; the complete one replaces it');
+ok(again.early === 0 && again.shares.net === late.shares.net && again.readAt === late.readAt, 'an early read never replaces a complete one');
+const hrow = (id, v, net) => ({ insCode: id, buy_I_Value: 0.6 * v, buy_N_Value: 0.4 * v, sell_I_Value: 0.6 * v - net, sell_N_Value: 0.4 * v + net, buy_CountI: 5, sell_CountI: 5 });
+const H = compute({ R, reads: [inst(mk(20261219))], N, prev: late, settled: { 20261215: [...Array(N0).keys()].map((i) => hrow(code(i), val(i), 1e9)).concat([hrow('900', 1e10, -3e9)]), 20261214: [hrow(code(1), 1e10, 1e9)] } }), at = (q, X = H) => X.hist.find((x) => x[0] === q);
+ok(at(20261215)[2] === N0 * 1e9 && at(20261215)[3] === N0 && at(20261215)[4] === -3e9 && at(20261214)[2] === at(20261214, late)[2], 'a session asked again from the history service is corrected in the line, with its funds; an answer for a few names is not used');
+let long = late; for (let i = 0; i < 25; i++) { const q = 20270101 + i; long = compute({ R: { v: 1, last: q, dates: [q], k: K, px: Object.fromEntries([...Array(N0).keys()].map((j) => [code(j), [row(q, j)]])) }, N, prev: long }); }
+ok(long.hist.length === 20 && long.past.some((x) => x[0] === 20261219 && x[2] === late.shares.net) && long.past.every((x, i, a) => !i || x[0] > a[i - 1][0]), 'a session that leaves the 20-session line keeps its figure');
+const SJ = { asOf: 20261219, mk: [[20261201, 5, 0.1, 1, 1], [20261212, 5, 0.1, 1, 1], [20261219, 5, 0.1, 1, 1]] }; ok(oneFigure(SJ, H) === 2 && SJ.mk[0][1] === 5 && SJ.mk[2][1] === Math.round(H.shares.net / 1e7) && SJ.mk[1][1] === 3e6 && SJ.early === 0 && oneFigure({ asOf: 20261218, mk: [] }, H) === 0, 'the smart-money page says the same figure as the home page');
+
 // over the page
 const page = (m) => ({ asOf: { date: 20261216 }, money: m, top: { inflow: [1] }, sectors: [{ name: sect(1), net: 1 }, { name: 'دیگر', net: 5 }], notes: ['الف', 'ارزش ورود و خروج پول حقیقی، قدیم'] });
 const all = () => ({ k: ['ins', 's', 'n', 'ind', 'td', 'net', 'pw', 'p'], r: [[code(1), 'ن1ا', 'شرکت', sect(1), 1, 7, 7, 10], [code(6), 'ن6ا', 'شرکت', sect(1), 1, 7, 7, 10], ['77', 'نو', '', 'دیگر', 1, 7, 7, 10]] });
@@ -42,6 +54,8 @@ if (fs.existsSync(f('engine/money.json'))) {
   const M = JSON.parse(fs.readFileSync(f('engine/money.json'), 'utf8')), DA = JSON.parse(fs.readFileSync(f('dash.json'), 'utf8')), txt = JSON.stringify(M);
   ok(M.shares.nFlow > 500 && M.r.length === M.shares.nFlow && M.k.join() === 'ins,net,pw,big' && !/"(vol|val|close|bi|si|bc|sc)":\[/.test(txt) && M.inflow.every((x) => Object.keys(x).length === 4), 'money.json holds computed figures only');
   ok(DA.money && DA.money.date >= M.date, 'the home page shows this session or a newer one');
+  const S = JSON.parse(fs.readFileSync(f('engine/smart.json'), 'utf8'));
+  if (S.asOf === M.date && 'early' in S) ok(S.mk.every((r) => { const x = M.hist.find((h) => h[0] === r[0]); return !x || r[1] === Math.round(x[2] / 1e7); }), 'the two pages show one figure for every session of the line');
   ok(Math.abs(M.r.reduce((s, x) => s + x[1], 0) - M.shares.net) < 1e7 * M.r.length, "the market's net is the sum of the shares'");
 }
 console.log(n + ' checks passed');

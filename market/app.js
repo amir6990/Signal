@@ -94,11 +94,11 @@
       st('خرید حقیقی (حجم)', b(cnt(c.biv)) + ' سهم', 'فروش حقیقی ' + cnt(c.siv) + ' سهم') +
       st('سهم حقیقی از خرید', b(pct(c.vol ? c.biv / c.vol : null, 1, false)), 'از حجم کل معاملات سهام') +
       st('قدرت خریدار حقیقی، بر پایهٔ حجم', b(num(c.pwv, 2), tone(c.pwv - 1)), 'سرانهٔ حجم خرید به سرانهٔ حجم فروش') + '</div>';
-    if (sh) h += '<div class="grp">پول حقیقی، ' + (mo.est ? '' : 'ارقام قطعی ') + 'جلسهٔ ' + b(fa(mo.jdate)) + '</div><div class="stats">' +
+    if (sh) h += '<div class="grp">پول حقیقی در سهام، ' + (mo.est ? '' : 'ارقام قطعی ') + 'جلسهٔ ' + b(fa(mo.jdate)) + '</div><div class="stats">' +
       st('ورود پول حقیقی', b(toman(sh.net, true), tone(sh.net)), 'خرید ' + toman(sh.bi) + ' · فروش ' + toman(sh.si)) +
       st('سرانهٔ خرید حقیقی', b(toman(sh.pcb)), 'سرانهٔ فروش ' + toman(sh.pcs)) +
       st('قدرت خریدار حقیقی', b(num(sh.pw, 2), tone(sh.pw - 1)), 'سرانهٔ خرید به سرانهٔ فروش') +
-      st('ارزش معاملات آن جلسه', b(toman(sh.val))) + '</div>';
+      st('ارزش معاملات آن جلسه', b(toman(sh.val))) + '</div>' + (mo.est ? '<p class="note">' + moneyNote(mo) + '</p>' : '');
     // a figure that fell behind must say so: more than four days before the page's own session is no weekend
     var late = mo && d.asOf && d.asOf.date ? dayNo(d.asOf.date) - dayNo(mo.date) : 0;
     if (late > 4) h += '<p class="note"><b class="crit">پول حقیقی عقب است:</b> آخرین جلسه‌ای که رسیده ' + b(fa(late)) + ' روز پیش از دادهٔ این صفحه است.</p>';
@@ -133,6 +133,11 @@
       '<p class="note">' + (mon ? 'بازده ماه: بیست جلسه، زنجیرهٔ پایانی به پایانی دیروز، تا افزایش سرمایه و سود نقدی افت حساب نشود.' : 'روزانه: فقط نمادهایی که دست‌کم ۱۰۰ میلیون تومان معامله شدند، تا یک معاملهٔ کوچک جابه‌جایی حساب نشود.') + '</p></section>';
   }
 
+  // the same words on the home page and on «پول هوشمند»: what the figure counts, when it was read, and whether it is still the first read of the day
+  function moneyNote(o) {
+    var t = o && o.readAt ? new Date(Date.parse(o.readAt) + 126e5) : null, h = t && !isNaN(t) ? fa(String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0')) : '';
+    return 'فقط سهام بورس، فرابورس و بازار پایه؛ صندوق‌ها جدا حساب می‌شوند. این عدد در «خانه» و «پول هوشمند» یکی است. ' + (o && o.early ? '<b>رقم اولیه' + (h ? '، خوانش ساعت ' + h : '') + ':</b> بلافاصله پس از پایان جلسه سهم حقیقی و حقوقیِ بخشی از معاملات هنوز ثبت نشده است. عصر همان روز دوباره خوانده و کامل می‌شود.' : h ? 'خوانش کامل، ساعت ' + h + '.' : '');
+  }
   function moneyFlow(d) {
     var mo = d.money, T = d.top || {}, k = tabs.flow;
     var h = '<section class="card span6"><div class="hd"><h2>بیشترین ورود و خروج پول حقیقی</h2></div><div class="tabs" data-tabs="flow">' +
@@ -274,5 +279,5 @@
     return { name: 'home', sheets: S, info: [['جلسه', a.jdate || ''], ['ساعت داده', a.time || ''], ['منبع', srcName(a)]] };
   }
   window.MarketPlatform = { xl: xl, render: render, set: function (d, day) { D = d; DAY = day; render(); } };
-  window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, openNow: openNow, reload: function () { var P = window.MarketPages; return (P && P.fresh ? P.fresh() : Promise.resolve()).then(load, load); }, dash: function () { return D; } };
+  window.MK = { fa: fa, num: num, pct: pct, sgn: sgn, esc: esc, tone: tone, b: b, toman: toman, cnt: cnt, spark: spark, get: get, render: render, moneyNote: moneyNote, openNow: openNow, reload: function () { var P = window.MarketPages; return (P && P.fresh ? P.fresh() : Promise.resolve()).then(load, load); }, dash: function () { return D; } };
 })();

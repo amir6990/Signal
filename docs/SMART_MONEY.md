@@ -230,7 +230,15 @@ Cutting the data at an earlier date gives the same indicators and scores up to t
 ## Daily run
 
 `smartday.py`, a step of `market-engine.yml`, before the lists are published. If it fails, or its file is of another session, the short list is published whole with a note. Sessions
-no read brought are asked from BrsApi's history service (`market-flow.yml`). The flow rows stay in the private store; the public files hold computed figures. A session once published is not rewritten.
+no read brought are asked from BrsApi's history service (`market-flow.yml`). The flow rows stay in the private store; the public files hold computed figures. The probability published for a session is not rewritten.
+
+**Two reads a day (since 2026-12-30).** Right after the close the exchange has not yet split all trades into individuals and institutions. On 1405/10/09 at 13:03 Tehran, of
+774 names 245 still lacked more than 2% of their trades (18 of them more than 15%); at 15:24 only 32 did. `market-flow.yml` therefore reads the same session again at 15:20 and 19:50, replaces a stored figure when the new read
+covers at least as many shares, and asks the history service for an earlier session whose read was incomplete for more than 5% of the shares. The weekly list's store follows the corrected figures. The first read is
+marked as preliminary on both pages. No weight, threshold or rule is touched, and the short list's decision of a session is made once and stays.
+
+**One figure for the market.** The home page and this page show the same net individual money: all shares of the main and base markets, funds apart. Before, this page summed the engine's own
+names, which include 29 funds and three housing papers and lack a few recently listed shares, so on 1405/10/09 it said −1.04 where the home page said −0.75 thousand billion toman, both from the incomplete first read. The complete figure is −0.885 on both. Sessions from 1405/09/22 were asked again and corrected (by 0.04 to 0.52); the sign changed on none.
 
 ## Test 5a measured again with stricter fills (2026-12-30, docs/LOCK_RISK.md, data through 1405/10/08)
 

@@ -27,4 +27,12 @@ ok(got == {int(dates[t]): N} and np.allclose(A['buy_I_Value'][t], F['buy_I_Value
 ok(D.fill(A, dates, codes, close, val, [(int(dates[t]), rows, {})]) == {} and D.fill(E(), dates, codes, close, val, [(int(dates[t - 1]), rows, {})]) == {}, 'a stored session is not replaced, and a read of another session is refused whatever date it names')
 P = dict(dates=dates, tr=tr); A['buy_I_Volume'][T - 60:T - 2] = 1; ok(D.missing(P, A) == [int(dates[T - 1])], 'a session without a read is reported as missing')
 B = D.align({'dates': dates[:-5], 'codes': codes[::-1], **{q: v[:-5, ::-1] for q, v in A.items()}}, dates, codes); ok(all(np.allclose(B[q][:-5], A[q][:-5], equal_nan=True) and np.isnan(B[q][-5:]).all() for q in A), 'the store follows the panel when names change places and sessions are added')
+# a read made right after the close and the complete one later the same day
+full = [{k: v for k, v in r.items()} for r in rows]; A = E(); meta = np.array([['ن', 'x', 'بازار اول']] * N); i = T - 2; ds = dates[:i + 1]; Q = {q: v[:i + 1] for q, v in A.items()}
+def f32(X): return {q: v.astype(np.float32) if q != 'shares' else v for q, v in X.items()}
+Q = f32(Q); D.fill(Q, ds, codes, close[:i + 1], val[:i + 1], [(None, [r for j, r in enumerate(rows) if j % 10], {})]); Q['buy_I_Volume'][i, 1] *= .9; Q['buy_N_Volume'][i, 1] *= .9
+P = dict(dates=ds, codes=codes, tr=tr[:i + 1], val=val[:i + 1], close=close[:i + 1], meta=meta); part = D.partial(P, Q, back=1); fd, page = tempfile.mkstemp(suffix='.json.gz'); os.close(fd)
+import gzip; gzip.open(page, 'wt').write(json.dumps({'live': {'ct': {'clientTypeAllDto': full}}})); got = D.settle(Q, ds, codes, close[:i + 1], val[:i + 1], [page])
+ok(part == [int(ds[i])] and got == {int(ds[i]): 13} and D.partial(P, Q, back=1) == [] and np.allclose(Q['buy_I_Volume'][i], F['buy_I_Volume'][t], rtol=1e-5), 'a later, complete read of the same session replaces the early one, name by name')
+gzip.open(page, 'wt').write(json.dumps({str(int(ds[i])): [dict(r, **{q: r[q] * .99 for q in D.VOL}) for r in full]})); ok(D.settle(Q, ds, codes, close[:i + 1], val[:i + 1], [page]) == {}, 'a read that covers less than the stored one never replaces it')
 print(n, 'checks passed')
