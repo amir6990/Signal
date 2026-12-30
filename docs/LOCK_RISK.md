@@ -158,4 +158,10 @@ Score of the verdicts as now given (warned names and names in a sell queue left 
 | One-month list | since 1400 | 108,813 | 52%, 46% | 22%, 30% | +2.58% | +1.58 |
 | One-month list | 12 months | 8,428 | 64%, 60% | 32%, 43% | +8.92% | +1.42 |
 
+### What became of the short list (Amir, 2026-12-30)
+
+"Take the short list off." From the list of 1405/10/09 on the short rule gives no buy: `market/verdict.js` (`OFF`) holds the day, `forecast.mjs` puts its names in `info` instead of `orders`, and
+the page, the Excel file and the bot show them as information. Buys of earlier lists keep their sale dates. The desk still builds and logs the list, so its record goes on being measured; nothing turns it
+on again by itself.
+
 To repeat: `scores.py`, `calib.py`, `locktest.py`, `wordtest.py`, then `locktest.py record`; every day `lockday.py`.

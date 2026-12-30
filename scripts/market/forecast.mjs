@@ -86,6 +86,9 @@ export function lockOf(lock, meet, orders, m, hist = {}) {
   out.drop = orders.filter((o) => o.kind === 'buy' && out.hist[day].includes(o.sym)).map((o) => { const b = bad.get(o.sym) || { c: 'near', t: 'هنگام ساخت فهرست خطر بسته شدن نماد یا صف فروش دیده شد' }; return { sym: o.sym, ins: o.ins || null, c: b.c, why: b.t }; }); return out;
 }
 
+/* the page file as the desk made it, for the check of a new list (market/chain.js check): the short list back among the orders and the sales */
+export const asBuilt = (F) => (F && F.info ? Object.assign({}, F, { orders: (F.orders || []).concat(F.info.short), opens: (F.opens || []).concat(F.info.short.map((o) => ({ date: F.src.desk.dataThrough, sym: o.sym }))) }) : F);
+
 export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, monitor, symta, risk, win, med, trend, smart, smartHist, lock, meet, lockHist }) {
   const out = { v: 1, builtAt: new Date(now).toISOString(), src: {}, orders: [], queue: { bq: [], sq: [] }, fc: [], index: [], cells: [], models: [], noSig: [], log: [] };
   const ins = {}; if (all && Array.isArray(all.r)) { const k = all.k; all.r.forEach((r) => { const o = {}; k.forEach((x, i) => { o[x] = r[i]; }); ins[o.s] = { ins: o.ins, ind: o.ind, n: o.n, mk: o.mk }; }); }
@@ -114,8 +117,10 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
     out.log = (D.log || []).slice(-300);
     // the short buys keep only the shares in the upper half of the day by smart-money index (docs/SMART_MONEY.md, test 5a). What was left out of a
     // list is written down once with the list and never decided again, so the sell list and «listed before» speak of the list that was shown
-    const LK = lockOf(lock, meet, out.orders, m, lockHist), SM = smartOf(smart, out.orders, m, smartHist), left = (r) => (SM.hist[r.date] || []).includes(r.sym) || (LK.hist[r.date] || []).includes(r.sym); out.lock = LK; if (meet && meet.o) out.meet = meet; out.smart = SM; if (SM.warn && Object.keys(ins).length) SM.warn = SM.warn.filter((w) => ins[w.sym]); // shares only: a fund's price follows its assets
+    const LK = lockOf(lock, meet, out.orders, m, lockHist), SM = smartOf(smart, out.orders, m, smartHist), off = Number(String(m.asOf || '').replace(/-/g, '')) >= VD.OFF.since, left = (r) => J.jd(r.date) >= J.gd(VD.OFF.since) || (SM.hist[r.date] || []).includes(r.sym) || (LK.hist[r.date] || []).includes(r.sym); out.lock = LK; if (meet && meet.o) out.meet = meet; out.smart = SM; if (SM.warn && Object.keys(ins).length) SM.warn = SM.warn.filter((w) => ins[w.sym]); // shares only: a fund's price follows its assets
     out.orders = out.orders.filter((o) => o.kind !== 'buy' || !(SM.hist[m.dataThrough] || []).includes(o.sym));
+    // from VD.OFF.since on the short list is information and no order: it leaves `orders`, and no sale is followed for it
+    if (off) { out.info = { since: VD.OFF.since, short: out.orders.filter((o) => o.kind === 'buy') }; out.orders = out.orders.filter((o) => o.kind !== 'buy'); LK.drop = []; delete LK.hist[m.dataThrough]; }
     LK.drop = LK.drop.filter((x) => out.orders.some((o) => o.kind === 'buy' && o.sym === x.sym)); out.orders = out.orders.filter((o) => o.kind !== 'buy' || !(LK.hist[m.dataThrough] || []).includes(o.sym));
     // the buy lists of the last twelve desk dates: the page works out which of their positions the rule still holds and
     // when it sells them (time exit after the rule's horizon); the cumulative log holds every list in date order
@@ -222,7 +227,7 @@ export function build({ desk, deskStatus, am, fc, bt, all, defs, now, central, m
   /* ---------- 6 · descriptive technical levels for the symbols shown (context, not tested) ---------- */
   const TA = symta && symta.stores ? store(symta, 'hub.symta.v1') : symta;
   if (TA && TA.by) {
-    const want = new Set(out.orders.map((o) => o.sym).concat(out.queue.bq.map((o) => o.sym), out.queue.sq.map((o) => o.sym), out.hub ? out.hub.ok.concat(out.hub.cond).map((o) => o.sym) : []));
+    const want = new Set(out.orders.map((o) => o.sym).concat(((out.info || {}).short || []).map((o) => o.sym), out.queue.bq.map((o) => o.sym), out.queue.sq.map((o) => o.sym), out.hub ? out.hub.ok.concat(out.hub.cond).map((o) => o.sym) : []));
     out.ta = {}; out.src.ta = (TA.meta && { lastSession: TA.meta.lastSession || null, source: TA.meta.source || '' }) || null;
     want.forEach((s) => {
       const t = TA.by[s]; if (!t || !t.ok) return;
@@ -276,6 +281,6 @@ function main() {
   if (prev) { const a = Object.assign({}, prev, { builtAt: 0 }), b = Object.assign({}, body, { builtAt: 0 }); if (JSON.stringify(a) === JSON.stringify(b)) { console.log('forecast.json unchanged'); return; } }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(body));
-  console.log('forecast.json: orders ' + body.orders.length + ', bq ' + body.queue.bq.length + ', sq ' + body.queue.sq.length + ', forecasts ' + body.fc.length + ', index ' + body.index.length + ', cells ' + body.cells.length + ', hub ok ' + (body.hub ? body.hub.ok.length : '-') + ', hub conditional ' + (body.hub ? body.hub.cond.length : '-'));
+  console.log('forecast.json: orders ' + body.orders.length + (body.info ? ', short list as information ' + body.info.short.length : '') + ', bq ' + body.queue.bq.length + ', sq ' + body.queue.sq.length + ', forecasts ' + body.fc.length + ', index ' + body.index.length + ', cells ' + body.cells.length + ', hub ok ' + (body.hub ? body.hub.ok.length : '-') + ', hub conditional ' + (body.hub ? body.hub.cond.length : '-'));
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

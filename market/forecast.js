@@ -581,7 +581,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     // a list that is not built yet is never shown as 0: the tile says it is on its way, and a true 0 says what it means
     var V0 = stage(); SK = V0 ? V0.code + V0.eta : null; var wait = !!(V0 && d && !deskLive()), oWait = !!(V0 && LG && optPassed().length && !(optEntry() && optEntry().ok));
     var one = S.sig, nm = vx().month.length, cnt = function (k, t, n, c, w, z, y) { return '<button type="button" data-fcs="' + k + '" aria-pressed="' + (one === k) + '"' + (one === k ? ' class="on"' : '') + '><span class="dim">' + t + '</span>' + (w ? '<b class="wait">' + (V0.bad ? 'نرسیده' : 'در راه') + '</b><span class="cap">' + (V0.eta ? 'حدود ' + KH.hm(V0.eta) : 'فهرست تازه هنوز ساخته نشده') + '</span>' : '<b' + (c ? ' class="' + c + '"' : '') + '>' + fa(n) + '</b>' + (n && !y ? '' : '<span class="cap">' + (n ? y : z) + '</span>')) + '</button>'; };
-    var top = '<div id="fcstage">' + stageHtml(V0) + '</div><div class="sigsum">' + cnt('buy', 'بخر', nb + nm, 'good', wait && !nb && !nm, 'بررسی شد؛ نمادی شرط را نداشت', nm ? 'یک‌ماهه ' + fa(nm) + ' · کوتاه‌مدت ' + (wait && !nb ? (V0.bad ? 'نرسیده' : 'در راه') : fa(nb)) : '') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit', false, 'موعد فروشی نمانده') + cnt('opt', 'اختیار معامله', no, '', oWait && !no, 'بررسی شد؛ موقعیتی نبود') + cnt('ast', 'طلا، ارز و رمزارز', na, '', false, 'بررسی شد؛ قاعده‌ای قبول نیست') + '</div>';
+    var top = '<div id="fcstage">' + stageHtml(V0) + '</div><div class="sigsum">' + cnt('buy', 'بخر', nb + nm, 'good', wait && !nb && !nm, 'بررسی شد؛ نمادی شرط را نداشت', nm ? F.info ? 'نگه‌داری حدود یک ماه' : 'یک‌ماهه ' + fa(nm) + ' · کوتاه‌مدت ' + (wait && !nb ? (V0.bad ? 'نرسیده' : 'در راه') : fa(nb)) : '') + cnt('sell', 'فروش (موعد خروج)', nx, 'crit', false, 'موعد فروشی نمانده') + cnt('opt', 'اختیار معامله', no, '', oWait && !no, 'بررسی شد؛ موقعیتی نبود') + cnt('ast', 'طلا، ارز و رمزارز', na, '', false, 'بررسی شد؛ قاعده‌ای قبول نیست') + '</div>';
     var note = '<p class="dim">فقط سیگنال‌هایی که همین حالا معتبرند و قاعده‌شان در آزمون رو‌به‌جلو، پس از هزینه، قبول شده است. ' + (d ? 'دادهٔ میز اقدام تا ' + b(esc(d.dataThrough || '—')) + '، ' + (deskLive() ? 'معتبر تا پایان جلسهٔ ' + b(sessFa(deskEntry().e)) : 'منقضی') + '. ' : '') + 'روی هر ردیف بزنید تا نمودار و جزئیات باز شود. هیچ‌کدام سود را تضمین نمی‌کند.</p>';
     var bc = [
       { h: 'نماد', f: function (o) { return offTse(o) ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(CLS[o.cls] || o.cls) + '</span>' : o.kind === 'alloc' ? '<span class="sym">' + esc(o.sym) + '</span><span class="sn">' + esc(o.name || '') + '</span>' : symCell(o.sym, o.ins, o.n); } },
@@ -606,8 +606,8 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
         '<p class="dim">تعطیلی‌های گذشته حساب شده‌اند، ولی تعطیلی‌های رسمی پیش رو در تقویم صفحه نیست؛ اگر تا آن روز تعطیلی باشد، جلسهٔ ' + fa(x.h) + 'م یک یا چند روز دیرتر است. بازده خالص مورد انتظار هنگام خرید: ' + (x.exp != null ? pct(x.exp, 1) : '—') + '.</p></td></tr>';
     };
     var buy = '', sell = '', opt = '';
-    if (!B.length && !AL.length && d && !deskLive()) buy = '<h3 class="fch">خرید · ' + (wait ? 'فهرست تازه در راه' : '۰') + '</h3><p class="note">' + deskGone() + '</p>';
-    if (B.length || AL.length) buy = '<h3 class="fch">خرید · ' + (wait && !nb ? 'فهرست تازه در راه' : fa(nb)) + (AL.length ? ' · سبد' : '') + '</h3>' + (!nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + (B.some(isDesk) ? scoreP('S1') + dlNote() + outP(vx().out.filter(function (o) { return o.frame === 'short'; })) + smNote() : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
+    if (F.info) buy = infoP(); else if (!B.length && !AL.length && d && !deskLive()) buy = '<h3 class="fch">خرید · ' + (wait ? 'فهرست تازه در راه' : '۰') + '</h3><p class="note">' + deskGone() + '</p>';
+    if (B.length || AL.length) buy = (F.info ? buy : '') + '<h3 class="fch">' + (F.info && !nb ? 'سبد' : 'خرید · ' + (wait && !nb ? 'فهرست تازه در راه' : fa(nb)) + (AL.length ? ' · سبد' : '')) + '</h3>' + (!F.info && !nb && d && !deskLive() ? '<p class="note">' + deskGone() + '</p>' : '') + (B.some(isDesk) ? scoreP('S1') + dlNote() + outP(vx().out.filter(function (o) { return o.frame === 'short'; })) + smNote() : '') + tbl(bc, B.concat(AL), ordExtra('g'), function (o, i) { return 'g' + i; });
     var SW = stuckP() + smWarn(); if (X.length) sell = '<h3 class="fch">فروش · ' + fa(nx) + '</h3>' + tbl(xc, X, xx, function (x, i) { return 'x' + i; }) + SW; else if (SW) sell = '<h3 class="fch">فروش</h3>' + SW;
     if (!OP.length && LG && optPassed().length && optEntry() && !optEntry().ok) opt = '<h3 class="fch">اختیار معامله · فهرست تازه در راه</h3><p class="note">' + gone(optEntry(), jdt(LG.asOf), 'دستورهای اختیار') + '</p>';
     if (OP.length) opt = '<h3 class="fch">اختیار معامله · ' + fa(no) + '</h3>' + optWords() + optCards(OP);
@@ -617,8 +617,8 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
         { h: 'برای چه کسی', f: function (a) { return 'اگر این دارایی را با سیگنال همین قاعده خریده‌اید؛ قاعده در ' + jdt(a.since) + ' خاموش شد'; } }], AS) : '') + astTable(one === 'ast');
     var L = { buy: buy, sell: sell, opt: opt, ast: ast }, none = { buy: 'سیگنال خرید', sell: 'سیگنال فروش', opt: 'دستور اختیار معامله', ast: 'سیگنال طلا، ارز و رمزارز' };
     var md = medHtml('');
-    var out = top + vdCard() + (one ? '<button type="button" class="more" data-fcs="">نمایش همهٔ فهرست‌ها</button>' + (((one === 'buy' || one === 'sell') && medHtml(one) ? medHtml(one) + SHORT : '') + (L[one] || '<p class="note">الان ' + none[one] + ' معتبری نیست؛ دلیلش پایین همین صفحه آمده است.</p>')) + note
-      : note + (md ? '<p class="fcband"><b>میان‌مدت</b> · خرید در چند جلسه، نگه‌داری حدود یک ماه</p>' + md + SHORT : '') + buy + sell + opt + ast) + sigWhy(nb, nx, no);
+    var out = vdCard() + top + (one ? '<button type="button" class="more" data-fcs="">نمایش همهٔ فهرست‌ها</button>' + (((one === 'buy' || one === 'sell') && medHtml(one) ? medHtml(one) + (F.info ? '' : SHORT) : '') + (L[one] || '<p class="note">الان ' + none[one] + ' معتبری نیست؛ دلیلش پایین همین صفحه آمده است.</p>')) + note
+      : note + (md ? '<p class="fcband"><b>میان‌مدت</b> · خرید در چند جلسه، نگه‌داری حدود یک ماه</p>' + md + (F.info ? '' : SHORT) : '') + buy + sell + opt + ast) + sigWhy(nb + nm, nx, no);
     return card('span12', 'سیگنال‌ها', 'خرید، فروش، اختیار معامله، طلا، ارز و رمزارز؛ فقط معتبرها', out);
   }
 
@@ -643,6 +643,12 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
   function scoreP(k) {
     var a = VD.score(F, k, 'y1400'), z = VD.score(F, k, 'm12'); if (!a || !z) return ''; var p = function (x) { return b(fa(Math.round(x * 100))); }, none = z.adv <= 0 || a.adv <= 0;
     return '<p class="note">' + (none ? '<b class="crit">این فهرست در ۱۲ ماه اخیر از سهم‌های دیگر بهتر نبوده است.</b> ' : '') + 'از هر ۱۰۰ خرید این فهرست از ۱۴۰۰، ' + p(a.hit) + ' خرید پس از هزینه سود داد (سهم‌های دیگر ' + p(a.hit0) + ') و ' + p(a.lock) + ' خرید پیش از فروش به صف فروش یا بسته شدن نماد خورد (سهم‌های دیگر ' + p(a.lock0) + ').</p>';
+  }
+  // the short rule since VD.OFF: its names of the session, as information
+  function infoP() {
+    var A = VD.lists(F, medV(), deskLive()).info; A = Object.keys(A).map(function (k) { return A[k]; });
+    return '<details class="fcwhy"><summary>قاعدهٔ کوتاه‌مدت از ' + VD.OFF.day + ' سیگنال خرید نیست</summary>' + scoreP('S1') + '<p class="dim">برای اطلاع نگه داشته می‌شود و سابقه‌اش همچنان اندازه گرفته می‌شود. خریدهای فهرست‌های قبلی آن تا موعد فروششان در بخش فروش می‌مانند.</p>' +
+      (A.length ? '<p>' + fa(A.length) + ' نماد این جلسه: ' + A.map(function (o) { return esc(o.sym); }).join('، ') + '</p>' : '') + '</details>';
   }
   // names a list held and that are not to be bought, each with its reason
   function outP(A) {
@@ -740,7 +746,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     var d = F.src && F.src.desk, H = F.hub;
     var sub = [d ? 'میز اقدام · دادهٔ تا ' + b(esc(d.dataThrough || '—')) : '', HUB && H && H.at ? 'حکم مرکزی · ' + b(esc(new Date(H.at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }))) : ''].filter(Boolean).join(' · ');
     var st = F.src && F.src.deskStatus, why = '';
-    if (!live && d) why = deskGone() + (st && st.ok === false && st.fa ? ' ' + esc(st.fa) : '');
+    if (!live && d && !F.info) why = deskGone() + (st && st.ok === false && st.fa ? ' ' + esc(st.fa) : '');
     var OP = optOrders(), oc = OP.length ? '<h3 class="fch">اختیار معامله · ' + fa(optGroups(OP).length) + ' دستور</h3>' + optWords() + optCards(OP) : '';
     return card('span12', 'دستورهای اجرایی', sub, (O.length ? tbl(cols, O, extra, function (o, i) { return 'o' + i; }) : '') + oc + (why ? '<p class="note">' + why + '</p>' : ''));
   }
@@ -898,6 +904,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
         O.map(function (o) { var x = offTse(o) ? (o.px ? { p: o.px } : null) : row(o.sym), k = o.kind === 'alloc' || offTse(o) ? {} : c(o.sym), D = isDesk(o) ? dl(o) : null; return [o.sym, o.n || o.name || '', (o.act || '') + (o.src === 'hub' ? ' (حکم مرکزی)' : o.src === 'ast' ? ' (قاعدهٔ روند)' : o.kind === 'alloc' ? '' : ' (میز اقدام)'), o.entry ? o.entry.lo : null, o.entry ? o.entry.hi : null, o.entry ? o.entry.when : (o.when || ''), D ? sessFa(D.e) + ' ۱۲:۳۰' : o.until ? jdt(o.until) : '', D ? sessFa(D.x) : '', x ? r(x.p) : null, o.src === 'hub' || o.src === 'ast' ? o.hz || '' : o.horizon, o.stop || null, (o.tgt || []).join('، '),
           o.exp ? r(o.exp.m) : null, o.exp ? r(o.exp.lo) : null, o.exp ? r(o.exp.hi) : null, r(o.rr), r(o.fill), (o.why || []).join(' | '), o.confirm || '', o.invalid || '', D ? winWhy() : '', (o.risks || []).join(' | '), o.validation || '', r(k.ttm), r(k.pe)]; }), [13, 14, 15, 17]],
       ].concat(medV() ? window.AltisMedium.sheets(medK(), medX()) : [], [
+      F.info ? ['کوتاه‌مدت (فقط اطلاع)', ['نماد', 'نام', 'حکم', 'صف محتمل', 'چرا'], F.info.short.map(function (o) { var q = row(o.sym), v = VD.of(F, VX, o.sym, q && q.p); return [o.sym, o.n || '', v && v.v === 'buy' ? 'بخر' : 'نخر', VD.queue(F, o.sym).t, v ? v.why : '']; }), []] : null,
       F.win ? ['آزمون مهلت خرید', ['احتمال صف خرید', 'خرید در جلسهٔ', 'معامله از ۱۴۰۰', 'میانگین خالص', 'برتری بر سهم‌های بدون سیگنال', 'همین برتری در ۱۲ ماه اخیر', 'احتمال شانس', 'نتیجه'],
         F.win.rows.map(function (x) { return [x.band === 'hi' ? '۳۰٪ یا بیشتر' : '۲۰ تا ۳۰٪', x.d, r(x.n), r(x.net), r(x.exc), r(x.exc12), r(x.p), x.ok ? 'قبول' : 'رد']; }), [4, 5, 6, 7]] : null,
       ['فروش (موعد خروج)', ['نماد', 'نام', 'حکم', 'فروش در پایانی (تقریبی)', 'از فهرست خرید', 'ورود در پایانی', 'جلسه‌های گذشته', 'افق (جلسه)', 'بازده خالص مورد انتظار هنگام خرید'],
@@ -930,7 +937,7 @@ if (a.bought) L.push('<b>خرید قبلی:</b> سیگنال خرید ' + jdt(a.
     window.MKX.exportBtn(btn, function () {
       var d = F.src && F.src.desk;
       return { sheets: sheets(), name: 'forecast-' + (J ? J.toJ(J.gd(today())).replace(/\//g, '') : today()) + '.xlsx',
-        info: [['ساخت فایل پیش‌بینی', F.builtAt || ''], ['دادهٔ میز اقدام تا', (d && d.dataThrough) || ''], ['دستورهای میز اقدام معتبرند؟', deskLive() ? 'بله؛ تا ۱۲:۳۰ ' + dayFa(deskEntry().e) : 'نه؛ جلسهٔ هدفشان گذشته است'],
+        info: [['ساخت فایل پیش‌بینی', F.builtAt || ''], ['دادهٔ میز اقدام تا', (d && d.dataThrough) || ''], ['دستورهای میز اقدام معتبرند؟', F.info ? 'سیگنال خرید ندارد؛ قاعدهٔ کوتاه‌مدت از ' + VD.OFF.day + ' فقط برای اطلاع است' : deskLive() ? 'بله؛ تا ۱۲:۳۰ ' + dayFa(deskEntry().e) : 'نه؛ جلسهٔ هدفشان گذشته است'],
           ['کدال', 'EPS و P/E فقط زمینه‌اند و در مدل آزموده نشده‌اند'], ['حکم مرکزی', F.hub ? (F.hub.upd || '') + (hubLive() ? '' : ' (قدیمی؛ دستوری از آن ساخته نشد)') : 'در فایل نیست'], ['ارزش مورد انتظار مدل', 'عدد خود مدل AMMIM است و با معامله آزموده نشده؛ دستور نیست']] };
     });
   }

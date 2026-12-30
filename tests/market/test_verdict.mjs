@@ -2,7 +2,7 @@
 // Made-up data, no network. Usage: node tests/market/test_verdict.mjs
 import assert from 'node:assert'; import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), m = (f) => path.join(ROOT, 'market', f);
-const VD = require(m('verdict.js')), MD = require(m('medium.js')), J = require(m('jcal.js')), A = require('../../hub-telegram/altis.js'), BM = require('../../hub-telegram/medium.js');
+const VD = require(m('verdict.js')), MD = require(m('medium.js')), J = require(m('jcal.js')), A = require('../../hub-telegram/altis.js'), BM = require('../../hub-telegram/medium.js'), CH = require(m('chain.js'));
 const FC = await import(path.join(ROOT, 'scripts/market/forecast.mjs')), MT = await import(path.join(ROOT, 'scripts/codal/meetings.mjs'));
 let n = 0; const ok = (c, t) => { assert.ok(c, t); n++; console.log('PASS ' + t); };
 const K = ['s', 'n', 'gone', 'q', 'run', 'rise', 'near', 'w', 'sq', 'u', 'v'], row = (s, o) => { const d = Object.assign({ s, n: 1, gone: 0, q: 0, run: 0, rise: .1, near: 0, w: 'none', sq: 0, u: .1, v: .1 }, o); return K.map((k) => d[k]); };
@@ -40,6 +40,15 @@ ok(/خطر صف فروش بیشتر از معمول/.test(h) && (h.match(/خطر
 ok(/این فهرست در ۱۲ ماه اخیر از سهم‌های دیگر بهتر نبوده است/.test(h) && /از هر ۱۰۰ خرید/.test(h), 'page: how often the verdict was right, and a list without an advantage says so first');
 ok(/نگه دارید/.test(h) && /اگر یکی از این/.test(h), 'page: a sale that falls due on a name that is «بخر» again is a hold; closed names of earlier lists are explained to holders');
 const S = P._sheets(), sv = S.find((x) => x[0] === 'حکم نمادها'); ok(sv && sv[2].length === lock().r.length && sv[2].every((r) => r[1] === (v(r[0]).v === 'buy' ? 'بخر' : 'نخر')) && S.every((s) => s[2].every((r) => r.length === s[1].length)), 'Excel: the first sheet holds the same verdict for every symbol');
+
+/* the short list since VD.OFF: information, no order */
+{ const F2 = Object.assign({}, F, { orders: [{ kind: 'alloc', sym: 'سبد', weights: [], when: '' }], info: { since: VD.OFF.since, short: [buy('کوتاه'), buy('هردو')] } }), X2 = VD.lists(F2, V, true), k = VD.of(F2, X2, 'کوتاه');
+  ok(!X2.short.length && Object.keys(X2.info).join() === 'کوتاه' && k.v === 'no' && k.c === 'short' && k.why === VD.OFF.why && VD.of(F2, X2, 'هردو').v === 'buy', 'a name of the short rule alone is «نخر» and says why; one on the one-month list stays «بخر»');
+  const T2 = A.signals({ F: F2, L: null, K: null }, [], now).replace(/<[^>]+>/g, ''); ok(/سیگنال خرید نیست/.test(T2) && !/خرید کوتاه/.test(T2) && A.liveOrders(F2, now).every((o) => o.kind === 'alloc') && !A.detect({ F: F2, L: null, K: null }, {}, now).some((e) => /^altis:list:/.test(e.id)), 'bot: no short buy in the list, in the orders or in a message');
+  const D = JSON.parse(fs.readFileSync(m('data/engine/actiondesk.json'), 'utf8')), S = D.stores['hub.actiondesk.v1']; S.meta.asOf = '2026-12-30'; S.meta.dataThrough = '۱۴۰۵/۱۰/۰۹';
+  const n = S.items.filter((x) => x.kind === 'buy').length; S.log = (S.log || []).concat(S.items.filter((x) => x.kind === 'buy').map((x) => ({ date: '۱۴۰۵/۱۰/۰۹', sym: x.sym, kind: 'buy', horizon: 10 })));
+  const B = FC.build({ desk: D, now }); B.cal = { s: [20261228, 20261229, 20261230], q: [] }; const chk = (x) => CH.check({ F: x, L: null, desk: D }, 20261230, { options: false }).map((p) => p.code).join();
+  ok(B.info.short.length === n && !B.orders.some((o) => o.kind === 'buy') && !B.opens.some((r) => r.date === '۱۴۰۵/۱۰/۰۹') && chk(FC.asBuilt(B)) === '', 'page file: the short buys stand in info, no sale is followed for them, and the check of a new list still counts every one: ' + chk(FC.asBuilt(B))); }
 
 /* the bot */
 const T = (q) => A.signals({ F, L: null, K: null }, q ? [q] : [], now).replace(/<[^>]+>/g, '');

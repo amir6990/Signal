@@ -9,6 +9,9 @@
   function fa(x) { return String(x).replace(/\d/g, function (c) { return FA[c]; }); }
   function norm(s) { return String(s == null ? '' : s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\s]+/g, ' ').trim(); }
   function key(s) { return norm(s).replace(/ /g, ''); }
+  /* The short list (bought at the next close, sold ten sessions later) is not a buy signal from the list of this session on (Amir, 2026-12-30): with fills a queue would
+   * allow it had no advantage over the other shares in the last 12 months. forecast.mjs moves it from `orders` to `info`; it is kept and measured, and shown as information. */
+  var OFF = { since: 20261230, day: '۱۴۰۵/۱۰/۰۹', why: 'قاعدهٔ کوتاه‌مدت آن را پیدا کرده، ولی از ۱۴۰۵/۱۰/۰۹ این قاعده سیگنال خرید نیست؛ چون در ۱۲ ماه اخیر از سهم‌های دیگر بهتر نبوده است' };
   var MEMO = null;
   function base(F) {
     if (MEMO && MEMO.F === F) return MEMO;
@@ -58,7 +61,8 @@
     if (live) ((F && F.orders) || []).forEach(function (o) { if (o.kind === 'buy' && !o.src) put(o.sym, o, null, short); });
     if (live && F && F.lock && F.lock.drop) F.lock.drop.forEach(function (d) { var k = key(d.sym); if (!seen[k]) { seen[k] = 1; out.push({ s: d.sym, c: d.ins || null, why: d.why, code: d.c, frame: 'short' }); } });
     var buy = {}; month.forEach(function (x) { buy[key(x.s)] = { frame: 'month', o: x.o, v: x.v }; }); short.forEach(function (x) { buy[key(x.s)] = { frame: 'short', o: x.o }; });
-    return { month: month, short: short, out: out, buy: buy };
+    var info = {}; if (live && F && F.info) F.info.short.forEach(function (o) { if (!buy[key(o.sym)]) info[key(o.sym)] = o; });
+    return { month: month, short: short, out: out, buy: buy, info: info };
   }
   /* the verdict on one symbol. now: its price now, if known. cap: the highest price of its list */
   function of(F, X, sym, price) {
@@ -66,7 +70,7 @@
     var x = block(F, sym), q = queue(F, sym), h = holder(F, sym);
     if (b && !x) { var cap = capOf(F, b); if (cap && price > cap) return { v: 'no', c: 'cap', why: 'قیمت از سقف خرید (' + fa(cap.toLocaleString('en-US')) + ' ریال) گذشته است', q: q, h: h }; return { v: 'buy', frame: b.frame, b: b, cap: cap, why: whyBuy(F, b, B.by[k]), q: q, h: h }; }
     var d = X.out.filter(function (o) { return key(o.s) === k; })[0], o = B.by[k];
-    return { v: 'no', c: x ? x.c : d ? d.code : 'none', why: x ? x.t : d ? d.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h };
+    return { v: 'no', c: x ? x.c : d ? d.code : X.info && X.info[k] ? 'short' : 'none', why: x ? x.t : d ? d.why : X.info && X.info[k] ? OFF.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h };
   }
   // why «بخر», in one line, with the sell-queue warning where the list's test allows it
   function whyBuy(F, b, o) {
@@ -76,6 +80,6 @@
   function capOf(F, b) { if (b.frame === 'short') return b.o.entry ? b.o.entry.hi : null; var r = F.med && F.med.rule; return r && r.cap && b.o.p ? Math.floor(b.o.p * (1 + r.cap)) : null; }
   // of 100 buys of a list: how many ended with a profit after costs, how many met a sell queue or a closed symbol on the way (era: 'y1400' | 'm12')
   function score(F, list, era) { var r = base(F).rec, x = r && r.lists && r.lists[list] && r.lists[list][era]; return x || null; }
-  var api = { block: block, queue: queue, holder: holder, lists: lists, of: of, capOf: capOf, score: score, key: key, norm: norm, ready: function (F) { return base(F).ok; }, asOf: function (F) { return base(F).asOf; }, rec: function (F) { return base(F).rec; } };
+  var api = { OFF: OFF, block: block, queue: queue, holder: holder, lists: lists, of: of, capOf: capOf, score: score, key: key, norm: norm, ready: function (F) { return base(F).ok; }, asOf: function (F) { return base(F).asOf; }, rec: function (F) { return base(F).rec; } };
   if (node) module.exports = api; else root.AltisVerdict = api;
 })(typeof window !== 'undefined' ? window : globalThis);
