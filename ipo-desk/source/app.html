@@ -80,7 +80,20 @@ details{border-bottom:1px solid var(--line);padding:6px 0}summary{cursor:pointer
 .learn p{margin:6px 0}.learn h3{font-size:13.5px;margin:14px 0 4px}
 @media print{.top,.flt,.btn{display:none}body{background:#fff;color:#000}}
 #lt{font-size:13px}#lt th{white-space:normal;vertical-align:bottom;line-height:1.35}#lt td{vertical-align:middle;line-height:1.45}#lt tbody tr{cursor:pointer}#lt td.n{text-align:right;direction:rtl}#lt .s2{display:block;font-size:11px;color:var(--muted);font-weight:400}#lt .x{font-weight:700;font-size:14px}
-main.w{max-width:1560px}#bk:placeholder-shown{direction:rtl!important}.grid+.panel{margin-top:12px}.panel .grid+.panel{margin-top:0}
+main.w{max-width:1560px}
+.pt-t{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:12px}.pt-t button{background:var(--panel);border:1px solid var(--line);color:var(--fg);font:inherit;text-align:right;padding:9px 11px;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0}.pt-t button[aria-pressed=true]{background:var(--sel);border-color:var(--acc2)}.pt-t .l{color:var(--muted);font-size:12px;line-height:1.5}.pt-t b{font-size:18px;font-weight:600;line-height:1.4}.pt-t small{font-size:11.5px;font-weight:400;color:var(--muted)}.pt-c{display:block;height:3px;background:var(--line2);margin-top:auto}.pt-c i{display:block;height:3px;background:var(--acc2)}
+.pt-h{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-bottom:10px}.pt-h h2{margin:0;flex:1 1 260px}.pt-lg{display:inline-flex;gap:12px;font-size:12px;color:var(--muted)}#ptq{flex:1 1 180px;max-width:320px}
+.pt-r{display:grid;grid-template-columns:minmax(180px,1.1fr) minmax(220px,1.3fr) 2.2fr;gap:6px 16px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.pt-r.p{grid-template-columns:minmax(240px,1.6fr) 80px 2fr}.pt-n{display:flex;flex-direction:column;min-width:0}.pt-n .muted{font-size:12px}.pt-v{display:flex;align-items:center;gap:8px;white-space:nowrap}.pt-v .muted{font-size:12px}.pt-b{flex:1;display:flex;gap:2px;height:12px;min-width:60px}.pt-b i{display:block;height:12px}.pt-b i:not([style="width:0.00%"]){min-width:3px}
+.pt-f{color:var(--fg);text-decoration:none;font-weight:600;overflow-wrap:anywhere}.pt-f:hover{color:var(--acc);text-decoration:underline}.pt-m .pt-f{display:block;font-weight:500}.pt-m .s2 .pt-f{display:inline;font-size:inherit}.pt-ch{display:flex;flex-wrap:wrap;gap:5px}
+.pt-s{display:inline-block;border:1px solid var(--line2);border-inline-start:3px solid var(--good);padding:2px 8px;font-size:12.5px;color:var(--fg);text-decoration:none;background:var(--panel2);white-space:nowrap}.pt-s.i{border-inline-start-color:var(--acc2)}.pt-s:hover{background:var(--sel)}
+.pt-add{background:none;border:1px dashed var(--line2);color:var(--acc);font:inherit;font-size:12px;padding:3px 9px;cursor:pointer;text-decoration:none;display:inline-block}.pt-add span{color:var(--muted)}.pt-add:hover{border-color:var(--acc2)}
+.pt-m{font-size:13px}.pt-m td{padding:8px}.pt-m .s2{display:block;font-size:11.5px;color:var(--muted);line-height:1.6}.pt-ck{display:flex;gap:6px;align-items:center;margin:0;font-size:12.5px;cursor:pointer}.pt-g td.c,.pt-g th+th{text-align:center}.pt-g td.c{min-width:64px}.pt-g tfoot td{border-top:1px solid var(--line2);color:var(--muted)}.pt-g .pt-f{font-weight:500}.pt-g td:first-child{min-width:170px}
+.pt-sm{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pt-sm h3{display:flex;justify-content:space-between;gap:8px}.pt-sm h3 b{font-size:16px}.pt-sm svg{display:block;width:100%;height:70px;border-bottom:1px solid var(--line2)}.pt-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);direction:ltr}.pt-md{font-size:13px;font-weight:600;line-height:1.7;display:block}.pt-i{margin-bottom:12px}.pt-i input{width:100%;font-size:16px;padding:8px}.pt-i label{font-size:13px;color:var(--fg)}
+[hidden]{display:none!important}
+@media(max-width:1100px){.pt-t{grid-template-columns:repeat(4,1fr)}.pt-sm{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.pt-t{grid-template-columns:1fr 1fr}.pt-t button:last-child{grid-column:1/-1}.pt-r,.pt-r.p{grid-template-columns:1fr}.pt-sm{grid-template-columns:1fr}#ptq{max-width:none;font-size:16px;flex-basis:100%}.pt-s{padding:5px 10px}.pt-add{padding:6px 11px}
+.pt-w{max-height:none;border:0}.pt-m,.pt-m tbody,.pt-m tr,.pt-m td{display:block}.pt-m thead{display:none}.pt-m tr{border:1px solid var(--line);background:var(--panel2);margin-bottom:10px;padding:6px 10px}.pt-m td{border:0;padding:5px 0;display:grid;grid-template-columns:112px 1fr;gap:8px;align-items:start}.pt-m td:before{content:attr(data-l);color:var(--muted);font-size:12px}.pt-m td>*{grid-column:2}.pt-m td.pt-co,.pt-m td.pt-ed{display:block}.pt-m td.pt-co:before,.pt-m td.pt-ed:before{content:none}.pt-m .pt-add{justify-self:start}.pt-m .pill{justify-self:start}}
+#bk:placeholder-shown{direction:rtl!important}.grid+.panel{margin-top:12px}.panel .grid+.panel{margin-top:0}
 </style>
 </head>
 <body>
@@ -122,6 +135,7 @@ var EXN={TSE:'بورس تهران',IFB:'فرابورس',ALL:'همه عرضه‌�
 function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
 /*LIVE-MODULE*/
 /*COMPANY-MODULE*/
+/*PARTIES-MODULE*/
 /* ============ data model ============ */
 var EDIT=ls('ipo.edits.v1')||{};
 function loadLive(){LIVE=ls('ipo.live.v1')||window.IPO_LIVE||null}
@@ -262,7 +276,7 @@ var FLD=[
  ['d','تاریخ عرضه','off','d'],['exn','بورس','off','t'],['meth','روش عرضه','off','t'],['admit','تاریخ پذیرش','off','d'],['noticeNo','شماره اطلاعیه عرضه','off','t'],['noticeDate','تاریخ اطلاعیه','off','d'],
  ['seller','عرضه‌کننده (فروشنده سهام)','off','t'],['shOff','تعداد سهام عرضه‌شده','off','sh'],['pct','درصد عرضه از کل سهام','off','p'],['s1Sh','مرحله اول، صندوق‌ها (سهم)','off','sh'],['s2Sh','مرحله دوم، عموم (سهم)','off','sh'],
  ['cap1','سقف خرید هر صندوق در مرحله اول','off','sh'],['cap','سقف خرید هر کد','off','sh'],['band','دامنه قیمت اطلاعیه','off','t'],['put','اختیار فروش تبعی','off','t'],['rightsT','عرضه از محل سلب حق تقدم','off','t'],
- ['adv','مشاور عرضه / مدیر عرضه','org','t'],['uw','متعهد خرید','org','t'],['mm','بازارگردان','org','t'],['appr','ارزش‌گذار','org','t'],
+ ['adv','مشاور عرضه / مدیر عرضه','org','t'],['uw','متعهد خرید','org','t'],['mm','بازارگردان','org','t'],['appr','ارزش‌گذار','org','t'],['adm','مشاور پذیرش','org','t'],['aud','حسابرس','org','t'],
  ['valP','قیمت گزارش ارزش‌گذاری','val','r'],['pv','قیمت مبنای عرضه','val','r'],['valMeth','روش‌ها و وزن ارزش‌گذاری','val','t'],['valMc','ارزش شرکت در گزارش ارزش‌گذاری','val','h'],
  ['pf','قیمت نهایی (کشف‌شده)','val','r'],['disc','فاصله قیمت نهایی از قیمت مبنا','val','p'],['ov','ارزش سهام عرضه‌شده','val','h'],['offerVal','ارزش کل عرضه در گزارش ۱۴۰۵','val','bt'],
  ['mc0','ارزش بازار در قیمت عرضه','val','h'],['peOff','P/E در قیمت عرضه','val','x'],
@@ -275,7 +289,7 @@ function dcell(r,k){var d=r.det;return d&&d.f&&d.f[k]?d.f[k]:null}
 function dv(r,k){var c=dcell(r,k);return c?c.v:null}
 function srcOf(id){return DET.src&&DET.src[id]||null}
 // value and its source for one field: [value, source key] where the key is d:<detail src>, b:<base src>, e (typed here), c (computed here), l:<live source>
-function fv(r,k){var s=r._s||{},v;
+function fv(r,k){var s=r._s||{},v=IPO_PT.mine(r.sym,k);if(v)return [v,'e'];
  switch(k){
   case 'exn':return [EXN[r.ex],'b'];
   case 'meth':return r.m?[MN[r.m]+(r.mi?' (استنباط از دامنه قیمت)':''),'b']:[null];
@@ -377,10 +391,10 @@ function rows(withNew){var R=D.rows.map(baseRow);if(withNew)R=R.concat((LV.cands
  r.mo=+r.d.slice(0,4)*100+ +r.d.slice(5,7);return r})}
 
 /* ============ shell ============ */
-var TABS=[['dash','داشبورد'],['list','عرضه‌های اخیر'],['rules','بورس و فرابورس: تفاوت‌ها'],['adv','ارزیابی مشاور پذیرش'],['who','سهم هر گروه'],['proc','فرایند پذیرش'],['learn','سلب حق تقدم، ساده'],['data','داده و به‌روزرسانی']];
+var TABS=[['dash','داشبورد'],['list','عرضه‌های اخیر'],['org','ارکان عرضه'],['rules','بورس و فرابورس: تفاوت‌ها'],['adv','ارزیابی مشاور پذیرش'],['who','سهم هر گروه'],['proc','فرایند پذیرش'],['learn','سلب حق تقدم، ساده'],['data','داده و به‌روزرسانی']];
 var cur=location.hash.slice(1)||'dash';
-function nav(){$('#tabs').innerHTML=TABS.map(function(t){return '<button role="tab" data-t="'+t[0]+'" aria-selected="'+(t[0]===cur)+'">'+t[1]+'</button>'}).join('');
- $$('#tabs button').forEach(function(b){b.onclick=function(){cur=b.dataset.t;location.hash=cur;nav();render()}})}
+function nav(){$('#tabs').innerHTML=TABS.map(function(t){return '<button role="tab" data-t="'+t[0]+'" aria-selected="'+(t[0]===cur.split('/')[0])+'">'+t[1]+'</button>'}).join('');
+ $$('#tabs button').forEach(function(b){b.onclick=function(){cur=b.dataset.t;location.hash=cur;nav();render()}});var x=$('#tabs [aria-selected=true]'),t=$('#tabs');if(x&&t.scrollWidth>t.clientWidth)t.scrollLeft+=x.getBoundingClientRect().left-t.getBoundingClientRect().left-(t.clientWidth-x.offsetWidth)/2}
 var th=ls('ipo.theme');if(th)document.documentElement.dataset.theme=th;
 $('#theme').onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;ls('ipo.theme',t)};
 var FS=ls('ipo.flt')||{y:'all',m:'all',q:''};
@@ -456,7 +470,7 @@ function vAll(){var R=filt(rows()),T=R.filter(function(r){return r.ex==='TSE'}),
  '<div class="panel"><h2>شاخص‌ها: همه و هر بازار جدا</h2><div class="tw" style="max-height:none"><table class="cmp"><thead><tr><th>شاخص</th><th class="t">همه: میانه</th><th class="t">بورس: میانه</th><th class="t">فرابورس: میانه</th><th class="t">تعداد (بورس / فرابورس)</th><th>توضیح</th></tr></thead><tbody>'+
  IND.map(function(x){var a=g(R,x[0]),b=g(T,x[0]),c=g(I,x[0]);return '<tr><td>'+x[1]+'</td><td class="n">'+x[2](med(a))+'</td><td class="n">'+x[2](med(b))+'</td><td class="n">'+x[2](med(c))+'</td><td class="n">'+fa(b.filter(isF).length)+' / '+fa(c.filter(isF).length)+'</td><td class="muted">'+x[3]+'</td></tr>'}).join('')+
  '</tbody></table></div><p class="muted" style="font-size:11.5px">«همه» میانه همه عرضه‌هاست؛ چون روش عرضه دو بازار فرق دارد، کنار آن میانه هر بازار هم آمده است.</p></div>'+
- concPanel(R)+'<div class="panel"><h2>به تفکیک بازار و روش</h2>'+groupTable(R)+'</div>';
+ IPO_PT.conc(R)+'<div class="panel"><h2>به تفکیک بازار و روش</h2>'+groupTable(R)+'</div>';
  return h}
 function vCmp(){var R=filt(rows(),null),T=R.filter(function(r){return r.ex==='TSE'}),I=R.filter(function(r){return r.ex==='IFB'});
  var g=function(A0,k){return A0.map(function(r){return r[k]})},cnt=function(a){return fa(a.filter(isF).length)};
@@ -548,11 +562,6 @@ function phRead(sym){var r=rows(true).find(function(x){return x.sym===sym}),L=LV
  return find.then(function(id){return xget(CDN+'/ClosingPrice/GetClosingPriceDailyList/'+id+'/0','json').then(function(j){var a=j&&(j.closingPriceDaily||j.ClosingPriceDaily);if(!Array.isArray(a))throw new Error('shape');
   var o=adjFrom(a,r.d),s=o.S.map(function(x){return [x.g,x.c]});if(o.adj){var LR=LV.rows[sym]=LV.rows[sym]||{};o.adj.sh=LR.tse&&LR.tse.sh;LR.adj=o.adj;lvSave()}
   PH[sym]={at:Date.now(),s:s.slice(-400)};ls('ipo.ph.v1',PH);render(true)})}).catch(function(e){return why(CDN,e).then(function(w){PH[sym]=Object.assign(PH[sym]||{},{err:w.st==='cors'?'TSETMC تاریخچه قیمت را به صفحه وب نمی‌دهد؛ در اپ ویندوز IPO Desk خوانده می‌شود.':w.msg});ls('ipo.ph.v1',PH);if(msg)msg.textContent=PH[sym].err})})}
-/* --- the whole year: who ran the offerings (as the 1405 report shows it) --- */
-function concPanel(R){var K=[['adv','مشاور یا مدیر عرضه'],['uw','متعهد خرید'],['mm','بازارگردان']],h='';
- K.forEach(function(k){var c={};R.forEach(function(r){var v=raw(r,k[0]);if(!v)return;String(v).replace(/\(.*?\)/g,'').split(/،| و /).map(function(x){return x.replace(/^(شرکت|صندوق سرمایه‌گذاری اختصاصی|صندوق اختصاصی|صندوق)\s+/,'').replace(/\s+/g,' ').trim()}).filter(function(x){return x.length>2}).forEach(function(x){c[x]=(c[x]||0)+1})});
-  var top=Object.keys(c).sort(function(a,b){return c[b]-c[a]}).slice(0,6);if(top.length)h+=hbars(top.map(function(x){return [esc(x),c[x]]}),k[1]+' (تعداد عرضه)',function(v){return fa(v)})});
- return h?'<div class="panel"><h2>چه نهادهایی بیشترین عرضه را داشتند</h2><div class="vgrid">'+h+'</div><p class="muted" style="font-size:11.5px">فقط عرضه‌هایی که نام نهاد در منابعشان آمده شمرده شده‌اند؛ نام‌ها از متن اطلاعیه‌ها و گزارش ۱۴۰۵ است.</p></div>':''}
 function rankPanel(R){var a=R.filter(function(r){return r.ret}).map(function(r){return [r,r.ret.v]}).sort(function(x,y){return y[1]-x[1]});if(!a.length)return '';var g=sesOf(R);
  return '<div class="panel"><h2>بازده هر نماد از روز عرضه تا '+g2j(g)+'</h2><div class="hb">'+a.map(function(x){var w=Math.max(0,x[1])/a[0][1]*100,r=x[0];return '<a class="hr" href="#ipo/'+encodeURIComponent(r.sym)+'"><span class="hl"><i class="dot '+(r.ex==='TSE'?'mT':'mI')+'"></i>'+esc(r.sym)+' <span class="muted">'+fa(r.d.slice(2))+(r.px&&r.px.g<g?'، آخرین معامله '+pxDate(r.px):'')+'</span></span><span class="ht"><i style="width:'+w.toFixed(1)+'%;background:var(--good)"></i></span><b class="num">'+pc(x[1])+' <span class="muted">('+mult(x[1])+')</span></b></a>'}).join('')+'</div><p class="muted" style="font-size:11.5px">بازده بابت افزایش سرمایه و سود نقدی تعدیل شده است. دوره‌ها نابرابر است و بازده‌ها با هم میانگین گرفته نمی‌شوند.'+R.filter(function(r){return !r.ret}).map(function(r){return ' '+esc(r.sym)+': سابقه قیمت خوانده نشده.'}).join('')+'</p></div>'}
 /* ============ list ============ */
@@ -819,12 +828,12 @@ function vIpo(sym){var r=rows(true).find(function(x){return x.sym===sym});if(!r)
  SEC.forEach(function(sx){if(sx[0]==='perf'){h+=perfPanel(r);return}
   var fs=FLD.filter(function(x){return x[2]===sx[0]}),body='',miss=[];
   fs.forEach(function(x){var a=fv(r,x[0]),v=fmtV(a[0],x[3]);if(v==null){miss.push(x[1]);return}
-   var u=srcUrl(r,a[1]),sl=srcLabel(r,a[1]);body+='<tr><td>'+x[1]+'</td><td>'+v+'</td><td class="muted" style="font-size:12px">'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(sl)+'</a>':esc(sl))+(srcKind(r,a[1])?' <span class="pill">'+esc(srcKind(r,a[1]))+'</span>':'')+'</td></tr>'});
+   var u=srcUrl(r,a[1]),sl=srcLabel(r,a[1]);body+='<tr><td>'+x[1]+'</td><td>'+v+IPO_PT.recl(r,x[0])+'</td><td class="muted" style="font-size:12px">'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(sl)+'</a>':esc(sl))+(srcKind(r,a[1])?' <span class="pill">'+esc(srcKind(r,a[1]))+'</span>':'')+'</td></tr>'});
   if(sx[0]==='alloc'&&r.m==='HYB'&&isF(r.s1))body+='<tr><td>سهم مرحله اول و دوم از کل سهام</td><td>'+pc(r.s1,2)+' و '+pc(r.s2,2)+'</td><td class="muted" style="font-size:12px">'+esc(srcLabel(r,'b'))+'</td></tr>';
   if(sx[0]==='fin'&&r.epsNow!=null)body+='<tr><td>EPS اخیر (TSETMC)</td><td>'+f(r.epsNow)+' ریال</td><td class="muted" style="font-size:12px">'+(r.peSrc==='tse'?'TSETMC، همین دستگاه':r.peSrc==='snap'?'TSETMC، جلسه '+fa(DET.asOf):'دیده‌بان TSETMC در داده Altis، تا '+repAsOf())+'</td></tr>';
   if(sx[0]==='org'&&r.det&&r.det.holders&&!IPO_CO.has(r.sym))body+='<tr><td>سهامداران عمده</td><td>'+r.det.holders.v.map(function(x){return fa(x[0])+'٪ '+esc(x[1].replace(/^BFM/,''))}).join('<br>')+'</td><td class="muted" style="font-size:12px">'+esc(srcLabel(r,'d:'+r.det.holders.s))+'، '+esc(r.det.holders.note)+'</td></tr>';
   h+='<div class="panel"><h2>'+sx[1]+'</h2>'+(body?'<div class="tw"><table class="t"><thead><tr><th>شرح</th><th>مقدار</th><th>منبع</th></tr></thead><tbody>'+body+'</tbody></table></div>':'')+
-   (miss.length?'<p class="muted" style="margin:6px 0 0">پیدا نشد: '+miss.join('، ')+'</p>':'')+'</div>'});
+   (miss.length?'<p class="muted" style="margin:6px 0 0">پیدا نشد: '+miss.join('، ')+'</p>':'')+(sx[0]==='org'?'<div class="row" style="margin-top:8px"><button class="btn s" data-pte="'+esc(r.sym)+'">ورود یا ویرایش ارکان</button></div>':'')+'</div>'});
  if(c.missK.length)h+='<div class="panel"><h2>چرا هنوز خالی است</h2><ul>'+c.missK.filter(function(k){return WHY[k]}).map(function(k){return '<li><b>'+esc(CMPF.find(function(x){return x[0]===k})[1])+':</b> '+esc(WHY[k])+'</li>'}).join('')+'</ul></div>';
  h+=codalPanel(r);
  return h}
@@ -877,7 +886,7 @@ function raw(r,k){var a=fv(r,k);return a[0]==null?null:a[0]}
 // one row per offering, every field that has a value; units in the headers
 var XCOL=[['نماد',function(r){return r.sym}],['نام شرکت',function(r){return r.name}],['تاریخ عرضه',function(r){return r.d}],['بازار و تابلو',function(r){return raw(r,'board')||r.mkt||''}],['روش',function(r){return r.m?MN[r.m]:''}],
  ['گروه صنعت',function(r){return raw(r,'ind')}],['فعالیت اصلی',function(r){return raw(r,'act')}],['عرضه‌کننده',function(r){return raw(r,'seller')}],['مشاور / مدیر عرضه',function(r){return raw(r,'adv')}],['متعهد خرید',function(r){return raw(r,'uw')}],
- ['بازارگردان',function(r){return raw(r,'mm')}],['ارزش‌گذار',function(r){return raw(r,'appr')}],['درصد عرضه',function(r){return PCT(r.pct)}],['سهام عرضه‌شده',function(r){return NB(r.shOff)}],['کل سهام',function(r){return NB(r.tot)}],
+ ['بازارگردان',function(r){return raw(r,'mm')}],['ارزش‌گذار',function(r){return raw(r,'appr')}],['مشاور پذیرش',function(r){return raw(r,'adm')}],['حسابرس',function(r){return raw(r,'aud')}],['درصد عرضه',function(r){return PCT(r.pct)}],['سهام عرضه‌شده',function(r){return NB(r.shOff)}],['کل سهام',function(r){return NB(r.tot)}],
  ['قیمت گزارش ارزش‌گذاری (ریال)',function(r){return NB(raw(r,'valP'))}],['قیمت مبنا (ریال)',function(r){return NB(r.pv)}],['کف دامنه (ریال)',function(r){return NB(r.lo)}],['سقف دامنه (ریال)',function(r){return NB(r.hi)}],['قیمت نهایی (ریال)',function(r){return NB(r.pf)}],
  ['فاصله قیمت نهایی از مبنا',function(r){return PCT(r.disc)}],['ارزش سهام عرضه‌شده (همت)',function(r){return NB(r.ov)}],['ارزش بازار در قیمت عرضه (همت)',function(r){return NB(r.mc0)}],['سقف خرید هر کد (سهم)',function(r){return NB(r.cap)}],
  ['سهمیه هر کد (سهم)',function(r){return NB(r.al)}],['مشارکت‌کنندگان',function(r){return NB(r.n)}],['کدهای حقیقی خریدار (TSETMC)',function(r){return NB(raw(r,'codes'))}],['اختیار فروش تبعی',function(r){return raw(r,'put')}],
@@ -904,6 +913,7 @@ function xlAll(){var R=rows(true),T=R.filter(function(r){return r.ex==='TSE'&&!r
  sh.push(['منبع هر رقم',SRCH,srcRows(T.concat(I,C)),[]],['کامل بودن',['نماد','بورس','پر','از','خالی'],T.concat(I).map(function(r){return [r.sym,EXN[r.ex],r.comp.n,r.comp.of,r.comp.miss.join('، ')]}),[]],
   ['اختلاف منابع',['نماد','بورس','شرح'],T.concat(I).reduce(function(a,r){return a.concat(r.conf.map(function(x){return [r.sym,EXN[r.ex],x.t]}))},[]),[]],IPO_CO.on()?['سهامداران عمده',IPO_CO.HH,IPO_CO.xH(T.concat(I)),[]]:['سهامداران عمده',['نماد','بورس','درصد','سهامدار'],holdRows(T.concat(I)),[]],
   ['منابع',['عنوان','نوع','تاریخ','نشانی'],srcList(),[]]);
+ sh.splice.apply(sh,[-1,0].concat(IPO_PT.sheets(R)));
  if(IPO_CO.on())sh.splice(-1,0,['ترکیب فروش و درآمد',IPO_CO.HM,IPO_CO.xM(T.concat(I)),[]],['سود و زیان سالانه',IPO_CO.HP,IPO_CO.xP(T.concat(I)),[]]);
  return {name:'ipo-1404-1405-'+todayJ().replace(/\//g,'')+'.xlsx',sheets:sh}}
 function xlOne(sym){var r=rows(true).find(function(x){return x.sym===sym}),o=[];
@@ -920,12 +930,12 @@ function xlOne(sym){var r=rows(true).find(function(x){return x.sym===sym}),o=[];
 function bindXl(){$$('[data-xl]').forEach(function(b){b.onclick=function(){xlRun(b,b.dataset.xl==='one'?function(){return xlOne(b.dataset.s)}:xlAll)}})}
 
 /* ============ render ============ */
-function render(keep){var y=window.scrollY,ip=cur.indexOf('ipo/')===0?decodeURIComponent(cur.slice(4)):null,V=ip?function(){return vIpo(ip)}:({dash:vDash,list:vList,rules:vRules,adv:vAdv,who:vWho,proc:vProc,learn:vLearn,data:vData}[cur]||vDash);$('#view').innerHTML=V();
- if($('.flt'))bindF();bindEx();$('#view').classList.toggle('w',cur==='list');if(cur==='list')bindList();if(cur==='adv')bindAdv();if(cur==='who')bindWho();if(cur==='data')bindData();if(ip){bindIpo(ip);var cr=rows(true).find(function(x){return x.sym===ip});if(cr)IPO_CO.mount($('#ico'),{s:ip,ex:cr.ex,mc0:cr.mc0,mc1:cr.mc1,fcstSales:raw(cr,'fcstSales'),fyEnd:raw(cr,'fyEnd')})}bindMonths();bindXl();bindSt();
+function render(keep){var y=window.scrollY,ip=cur.indexOf('ipo/')===0?decodeURIComponent(cur.slice(4)):null,og=cur.indexOf('org/')===0?decodeURIComponent(cur.slice(4)):null,V=ip?function(){return vIpo(ip)}:og?function(){return IPO_PT.firm(og)}:({dash:vDash,list:vList,org:IPO_PT.view,rules:vRules,adv:vAdv,who:vWho,proc:vProc,learn:vLearn,data:vData}[cur]||vDash);$('#view').innerHTML=V();
+ if($('.flt'))bindF();bindEx();IPO_PT.bind();$('#view').classList.toggle('w',cur==='list');if(cur==='list')bindList();if(cur==='adv')bindAdv();if(cur==='who')bindWho();if(cur==='data')bindData();if(ip){bindIpo(ip);var cr=rows(true).find(function(x){return x.sym===ip});if(cr)IPO_CO.mount($('#ico'),{s:ip,ex:cr.ex,mc0:cr.mc0,mc1:cr.mc1,fcstSales:raw(cr,'fcstSales'),fyEnd:raw(cr,'fyEnd')})}bindMonths();bindXl();bindSt();
  var fc=$('#fcount');if(fc)fc.textContent=fa(filt(rows()).length)+' عرضه';if(keep)window.scrollTo(0,y);else window.scrollTo(0,0)}
 window.addEventListener('hashchange',function(){var t=location.hash.slice(1);if(t&&t!==cur){cur=t;nav();render()}});
 nav();render();autoRun();
-window.IPOAPP={rows:rows,advCalc:advCalc,A:A,W0:W0,whoOut:whoOut,empirical:empirical,xlAll:xlAll,xlOne:xlOne,xlBook:xlBook,xlLib:xlLib,fv:fv,LV:function(){return LV},runAll:runAll,discover:discover,runPub:runPub,runBrs:runBrs,codalOne:codalOne,completeness:completeness,phRead:phRead,runTse:runTse,setEx:setEx,adjFrom:adjFrom};
+window.IPOAPP={rows:rows,advCalc:advCalc,A:A,W0:W0,whoOut:whoOut,empirical:empirical,xlAll:xlAll,xlOne:xlOne,xlBook:xlBook,xlLib:xlLib,fv:fv,LV:function(){return LV},runAll:runAll,discover:discover,runPub:runPub,runBrs:runBrs,codalOne:codalOne,completeness:completeness,phRead:phRead,runTse:runTse,setEx:setEx,adjFrom:adjFrom,PT:IPO_PT};
 })();
 </script>
 <!--PWA-SW-->
