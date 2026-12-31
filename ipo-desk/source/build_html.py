@@ -6,7 +6,7 @@ Usage: python3 build_html.py APP_DIR"""
 import base64, os, sys, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD = "20261229b"
+BUILD = "20261231a"
 
 # Vazirmatn (OFL 1.1, the same files as hub/vendor/fonts), so numbers look the same on every device
 FONTS = [("vazirmatn-var-arabic.woff2", "U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE80-FEFC"), ("vazirmatn-var-latin.woff2", "U+0000-00FF,U+2000-200B,U+2012-206F,U+2190-2193,U+2212")]
@@ -22,7 +22,8 @@ SW = ('<script>if("serviceWorker" in navigator && /^https?:/.test(location.proto
 
 
 def main(app):
-    tpl = open(os.path.join(HERE, "app.html"), encoding="utf-8").read().replace("/*LIVE-MODULE*/", open(os.path.join(HERE, "live.js"), encoding="utf-8").read())
+    part = lambda n: open(os.path.join(HERE, n), encoding="utf-8").read()
+    tpl = part("app.html").replace("/*LIVE-MODULE*/", part("live.js")).replace("/*COMPANY-MODULE*/", part("company.js"))
     font = lambda pre: "".join('@font-face{font-family:"Vazirmatn";font-weight:100 900;font-display:swap;src:url(%s) format("woff2");unicode-range:%s}' % (pre(n), r) for n, r in FONTS)
     ext = ('<script src="data/ipo-data.js?v=%s"></script>\n<script src="data/ipo-guide.js?v=%s"></script>\n'
            '<script src="data/ipo-repo.js?v=%s" onerror="void 0"></script>\n<script src="data/ipo-detail.js?v=%s"></script>\n<script src="data/ipo-path.js?v=%s"></script>\n'

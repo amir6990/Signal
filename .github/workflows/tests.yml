@@ -155,7 +155,7 @@ jobs:
               tests/e2e/test_market_export.js
               tests/e2e/test_market_live.js
               tests/e2e/test_market_stage.js
-              tests/e2e/test_ipo_desk.js tests/e2e/test_ipo_present.js
+              tests/e2e/test_ipo_desk.js tests/e2e/test_ipo_company.js tests/e2e/test_ipo_present.js
           - group: every-tool smoke
             tests: tests/e2e/test_smoke_all_tools.js
     steps:

@@ -1,5 +1,5 @@
 /* offline cache for IPO Desk; data/ipo-live.* and the Signal repo's published data files are always fetched fresh when online */
-const C='ipo-desk-20261229b';const CORE=['./','index.html','manifest.webmanifest','data/ipo-data.js?v=20261229b','data/ipo-guide.js?v=20261229b','data/ipo-repo.js?v=20261229b','data/ipo-detail.js?v=20261229b','data/ipo-path.js?v=20261229b','vendor/vazirmatn-var-arabic.woff2','vendor/vazirmatn-var-latin.woff2','vendor/exceljs.min.js?v=20261229b','icons/icon-180.png','icons/icon-192.png'];
+const C='ipo-desk-20261231a';const CORE=['./','index.html','manifest.webmanifest','data/ipo-data.js?v=20261231a','data/ipo-guide.js?v=20261231a','data/ipo-repo.js?v=20261231a','data/ipo-detail.js?v=20261231a','data/ipo-path.js?v=20261231a','vendor/vazirmatn-var-arabic.woff2','vendor/vazirmatn-var-latin.woff2','vendor/exceljs.min.js?v=20261231a','icons/icon-180.png','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

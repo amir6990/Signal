@@ -94,12 +94,12 @@ main.w{max-width:1560px}#bk:placeholder-shown{direction:rtl!important}.grid+.pan
 </header>
 <main id="view"></main>
 <div class="drawer" id="dr"><div class="b" id="drb"></div></div>
-<script src="data/ipo-data.js?v=20261229b"></script>
-<script src="data/ipo-guide.js?v=20261229b"></script>
-<script src="data/ipo-repo.js?v=20261229b" onerror="void 0"></script>
-<script src="data/ipo-detail.js?v=20261229b"></script>
-<script src="data/ipo-path.js?v=20261229b"></script>
-<script>window.IPO_BUILD="20261229b"</script>
+<script src="data/ipo-data.js?v=20261231a"></script>
+<script src="data/ipo-guide.js?v=20261231a"></script>
+<script src="data/ipo-repo.js?v=20261231a" onerror="void 0"></script>
+<script src="data/ipo-detail.js?v=20261231a"></script>
+<script src="data/ipo-path.js?v=20261231a"></script>
+<script>window.IPO_BUILD="20261231a"</script>
 <script>
 (function(){'use strict';
 /* ============ utils ============ */
@@ -168,6 +168,159 @@ var IPOLIVE=(function(){
  var MSG={nokey:'کلیدی وارد نشده است.',key:'BrsApi این کلید را نپذیرفت. کلید را از پنل BrsApi دوباره کپی کنید.',plan:'اشتراک BrsApi تمام شده یا این سرویس در پلن شما نیست.',quota:'سهمیه درخواست BrsApi پر شده است؛ کمی بعد دوباره امتحان کنید.',net:'به این منبع وصل نشد. اینترنت را بررسی کنید.',shape:'پاسخ آمد ولی خوانا نبود.'};
  function say(e){return MSG[e&&e.code]||MSG.net}
  return {tse:tse,cloud:cloud,cloudOf:cloudOf,altis:altis,brs:brs,keyGet:keyGet,keySet:keySet,say:say,nz:nz,j2g:j2g};
+})();
+
+/* ============ the company itself: shareholders, sales mix, profit ============
+ * The figures come from sources with no published permission to republish, so none of them are in this repo or on the public page.
+ * The reader picks a private file once (any extension: a phone may rename .json to .txt); it stays in this browser's own storage, next to
+ * the BrsApi key, and is sent nowhere. A one-file private copy may carry the same data as window.IPO_CO_DATA. Without data the record
+ * says how to add it. The file: {format:'ipo-desk-companies',v:1,co:{hAt,rows:{SYMBOL:{h,mix,pl,...}},conf}}; tests/e2e/test_ipo_company.js
+ * holds a made-up one. Drawn in a shadow root, apart from the page's own styles. */
+var IPO_CO=(function(){
+var LK='ipo.co.v1',DK=LK+'.d',ROOT=null,CUR=null,NOW=null,SYMB=/[<>&"]/,COL={TSE:'#199e70',IFB:'#3987e5'},QA=function(s,e){return [].slice.call(e.querySelectorAll(s))};
+var CSS=':host{all:initial;display:block;direction:rtl;margin:12px 0;color:#eef3fc;font:1rem/1.6 var(--f);--bg:#03060d;--p1:#070d19;--p2:#0b1424;--line:#15233f;--line2:#20345c;--fg:#eef3fc;--mut:#93a4c2;--acc:#8cb8ff;--tse:#199e70;--ifb:#3987e5;--good:#3ddc97;--crit:#ff6b70;--f:"Vazirmatn",Tahoma,sans-serif}*{box-sizing:border-box}.t{background:linear-gradient(180deg,var(--p2),var(--p1));border:1px solid var(--line);border-radius:.9rem;padding:.7rem .95rem;position:relative}.t .l{color:var(--mut);font-size:.88rem;display:flex;align-items:center;gap:.4rem}.t .v{font-size:1.9rem;font-weight:800;line-height:1.35}.t .v small{font-size:.95rem;font-weight:600;color:var(--mut);margin-inline-start:.3rem}.t .s{color:var(--mut);font-size:.82rem;line-height:1.5}.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:.2rem;flex:none}.TSE{background:var(--tse)}.IFB{background:var(--ifb)}.p{background:linear-gradient(180deg,var(--p2),var(--p1));border:1px solid var(--line);border-radius:.9rem;padding:.8rem 1rem;min-width:0}.p h2{font-size:1.02rem;margin:0;font-weight:700}.ph{display:flex;align-items:center;gap:.4rem 1rem;flex-wrap:wrap;margin-bottom:.35rem}.lg{display:flex;gap:.9rem;color:var(--mut);font-size:.84rem;flex-wrap:wrap}.lg span{display:inline-flex;align-items:center;gap:.35rem}.n{color:var(--mut);font-size:.8rem;margin:.3rem 0 0}.ch{position:relative;width:100%}.ch svg{display:block;width:100%;height:100%;overflow:visible}.ch text{font-family:var(--f);direction:ltr}.up{color:var(--good)}.dn{color:var(--crit)}.tw{overflow-x:auto;margin-top:.9rem}table{border-collapse:collapse;width:100%}th{color:var(--mut);font-weight:600;font-size:.84rem;text-align:start;padding:.45rem .6rem;border-bottom:1px solid var(--line2)}td{padding:.5rem .6rem;border-bottom:1px solid var(--line)}tbody tr{cursor:pointer}tbody tr:hover{background:#0d1930}.tip{position:fixed;z-index:60;pointer-events:none;background:#0f1d38;border:1px solid var(--line2);border-radius:.6rem;padding:.45rem .7rem;font-size:.88rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.5);display:none;max-width:22rem;line-height:1.65}.tip b{font-weight:700}.cs{display:flex;flex-direction:column;gap:.7rem;scroll-margin-top:5.4rem;border-top:1px solid var(--line);padding-top:.9rem;margin-top:.5rem}.cs h3{font-size:1.5rem;font-weight:800;margin:0}.cs>.ph{margin:0;align-items:baseline}.cs>.ph .n{font-size:.84rem;margin:0}.cg{display:grid;gap:.8rem}.cg.two{grid-template-columns:1.2fr 1fr}.cg.h{grid-template-columns:1.35fr 1fr}@media(max-width:1000px){.cg.two,.cg.h{grid-template-columns:1fr}}.k4{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.8rem}.k4 .t .v{font-size:1.65rem}.tm{height:clamp(19rem,50vh,36rem)}.tm g{cursor:default}.pb{height:clamp(14rem,34vh,26rem)}.sb{display:flex;gap:2px;height:1rem;margin:.6rem 0 .5rem}.sb i{border-radius:.25rem}.lk{display:flex;flex-wrap:wrap;gap:.25rem 1.1rem;font-size:.88rem;color:var(--mut)}.lk span,.hl>div{display:flex;align-items:center;gap:.45rem}.lk b{color:var(--fg)}.hl{font-size:.92rem;margin-top:.25rem}.hl>div{padding:.22rem 0;border-bottom:1px solid var(--line)}.hl>div:last-child{border:0}.hl span{flex:1;line-height:1.5}.mx{display:flex;flex-direction:column;gap:.7rem;margin-top:.5rem;font-size:.94rem}.mx>div{display:grid;grid-template-columns:minmax(8rem,14rem) 1fr 5.4rem 3.6rem 5.4rem;align-items:center;gap:.7rem}.two .mx>div{grid-template-columns:minmax(7rem,11.5rem) 1fr 5.2rem 3.6rem}.two .mx.prj>div{grid-template-columns:minmax(7rem,11.5rem) 1fr 3.6rem 5.2rem}.mx .nn{line-height:1.4}.mx .bb{display:flex;flex-direction:column;gap:2px}.mx .bb i{display:block;height:.85rem;border-radius:.25rem 0 0 .25rem}.mx .bb i.o{height:.4rem;background:#4a628f}.mx b{text-align:start}.mx .pp{color:var(--mut)}.mx .gg{font-size:.88rem;color:var(--mut)}.mx em{font-style:normal}@media(max-width:700px){.mx>div,.two .mx>div{grid-template-columns:7rem 1fr 4.6rem 3.2rem}.mx .gg{display:none}}.pt td,.pt th{white-space:nowrap}.pt tbody tr{cursor:default}.cs{scroll-margin-top:70px}.cs>.ph{padding:0 .2rem}.wrap{background:#03060d;border:1px solid #15233f;padding:.2rem 1rem 1rem}';
+function dt(s){return typeof s==='string'&&/^1[34]\d\d\/\d\d\/\d\d$/.test(s)}
+function clean(v){return typeof v==='string'?!SYMB.test(v):v&&typeof v==='object'?Object.keys(v).every(function(k){return !SYMB.test(k)&&clean(v[k])}):true}
+// the companies in a file's text, or an error in words for the reader
+function read(t){var j,o;try{j=JSON.parse(String(t).replace(/^\uFEFF/,'').trim())}catch(e){throw 'این فایل، فایل اطلاعات شرکت‌ها نیست یا کامل دانلود نشده است.'}
+ o=j&&j.format==='ipo-desk-companies'&&j.v===1?j.co:null;var K=o&&o.rows&&typeof o.rows==='object'?Object.keys(o.rows):[];if(!K.length||!dt(o.hAt)||!clean(o))throw 'این فایل، فایل اطلاعات شرکت‌ها نیست.';
+ K.forEach(function(s){var C=o.rows[s]||{};if(!(Array.isArray(C.h)&&C.h.length&&C.h.every(function(x){return Array.isArray(x)&&TYN[x[1]]&&isF(x[2])})&&Array.isArray(C.mix)&&C.mix.length&&C.mix.every(function(x){return Array.isArray(x)&&isF(x[1])})&&Array.isArray(C.pl)&&C.pl.length&&C.pl.every(function(x){return x&&dt(x.fy)&&(isF(x.rev)||isF(x.net))})&&dt(C.per)&&isF(C.mo)))throw 'اطلاعات «'+s.slice(0,20)+'» در این فایل ناقص است؛ چیزی ذخیره نشد.'});
+ return o}
+var own=window.IPO_CO_DATA||null,kept=ls(DK),PD={co:kept&&kept.rows&&!(own&&own.hAt>=kept.hAt)?kept:own||{rows:{}}};
+var TYC={c:'#5b84dd',f:'#d55181',p:'#b9c6de',z:'#2b3e66'},TYN={c:'شرکت‌ها و نهادها',f:'صندوق‌های بازارگردانی و سرمایه‌گذاری',p:'اشخاص حقیقی',z:'سهامداران زیر\u00a0۱٪'},HK=LK+'.h',HL=ls(HK)||{};
+function sg(v,s){return v<0?'\u2066−'+s+'\u2069':s}
+function bt(v){if(!isF(v))return '—';var x=Math.abs(v)/1e4;return sg(v,f(x,x<1?2:x<100?1:0))}
+function p1(x){return isF(x)?sg(x,pc(Math.abs(x),Math.abs(x)<.0995?1:0)):'—'}
+function sh1(v){return fa(String(+(+v).toFixed(v<10?1:1)))+'٪'}
+function per(C){return (C.mo===12?'۱۲ ماه':fa(C.mo)+' ماه')+' تا '+fa(C.per)}
+function fyn(d){return +d.slice(5,7)===12?fa(d.slice(0,4)):fa(d.slice(0,7))}
+function wrd(C){return C.k==='p'?'فروش':'درآمد'}
+function hz(s){var C=PD.co.rows[s],o=HL[s];return o&&o.h&&o.d>=(C.hd||PD.co.hAt)?{h:o.h,d:o.d}:{h:C.h,d:C.hd||PD.co.hAt}}
+function mixT(C){return sum(C.mix.map(function(x){return Math.max(0,x[1])}))}
+function biz(r){var C=PD.co.rows[r.s],T=mixT(C),a=C.mix[0],e=C.exp/(T||1),t=dedash(C.biz.replace(/[.\s]+$/,''))+'.';
+ if(C.mix.length>1||C.exp)t+=' '+(a[1]>0&&C.mix.length>1?'بیشترین سهم '+wrd(C)+' در '+per(C)+': '+esc(a[0])+' با '+pc(a[1]/T,0)+(C.mix[1]&&C.mix[1][1]/T>.1?' و '+esc(C.mix[1][0])+' با '+pc(C.mix[1][1]/T,0):'')+'.':'')+(e>.005?' '+pc(e,0)+' فروش صادراتی است.':'');
+ return t}
+function sq(items,x,y,w,h){ // squarified treemap: [{v,...}] sorted down -> adds x,y,w,h
+ items=items.slice();var tot=items.reduce(function(a,b){return a+b.v},0),k=w*h/tot,out=[];
+ while(items.length){var side=Math.min(w,h),row=[],s=0,worst=1e9;for(;items.length;){var v=items[0].v*k,s2=s+v,lo=Math.min(v,row.length?row[row.length-1].v*k:v),hi=row.length?row[0].v*k:v,t=s2/side,wr=Math.max(t*t/lo,hi/(t*t));if(row.length&&wr>worst)break;row.push(items.shift());s=s2;worst=wr}
+  var th=s/side,p=0;row.forEach(function(r){var l=r.v*k/th;if(w>=h){r.x=x+w-th;r.y=y+p;r.w=th;r.h=l}else{r.x=x+p;r.y=y;r.w=l;r.h=th}p+=l;out.push(r)});if(w>=h)w-=th;else{y+=th;h-=th}}
+ return out}
+function wrapT(s,n){var a=s.split(' '),o=[],c='';a.forEach(function(w){if((c+' '+w).trim().length>n&&c){o.push(c);c=w}else c=(c+' '+w).trim()});if(c)o.push(c);return o}
+function tree(r){return function(W,Hh,q){var A=hz(r.s).h.map(function(x){return {n:x[0],t:x[1],v:x[2]}}),s=A.reduce(function(a,b){return a+b.v},0),o='';if(100-s>.05)A.push({n:TYN.z,t:'z',v:100-s});A.sort(function(a,b){return b.v-a.v});
+ sq(A,0,0,W,Hh).forEach(function(c){var x=c.x+1,y=c.y+1,w=Math.max(1,c.w-2),h=Math.max(1,c.h-2),dk=c.t==='p',ink=dk?'#0a1322':'#fff',z=Math.min(q*1.05,Math.max(q*.78,w/11)),L=wrapT(c.n,Math.floor((w-q*.8)/(z*.5))),big=L.length*z*1.35+z*2.1<h&&L.every(function(l){return l.length*z*.5<w-q*.5}),num=!big&&w>q*2.6&&h>q*1.75;
+  o+='<g data-t="'+esc('<b>'+esc(c.n)+'</b><br>'+sh1(c.v)+' سهام')+'"><rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="4" fill="'+TYC[c.t]+'"/>';
+  if(big){var cy=y+h/2-(L.length*z*1.35+z*1.3)/2+z;L.forEach(function(l,i){o+=T(x+w/2,cy+i*z*1.35,l,{z:z,c:ink,w:600})});o+=T(x+w/2,cy+L.length*z*1.35+z*.35,sh1(c.v),{z:z*1.35,c:ink,w:800})}
+  else if(num)o+=T(x+w/2,y+h/2+q*.3,sh1(c.v),{z:q*.82,c:ink,w:700});
+  o+='</g>'});return '<svg role="img" aria-label="ساختار سهامداری">'+o+'</svg>'}}
+function secH(r){var Z=hz(r.s),h=Z.h,by={c:0,f:0,p:0};h.forEach(function(x){by[x[1]]+=x[2]});by.z=Math.max(0,100-by.c-by.f-by.p);var np=0,rest=[],rows=h.filter(function(x){if(h.length>11&&x[1]==='p'&&++np>3){rest.push(x);return false}return true}).map(function(x){return [x[0],x[1],x[2]]});if(rest.length===1)rows.push(rest.pop());rows.sort(function(a,b){return b[2]-a[2]});if(rest.length)rows.push([fa(rest.length)+' شخص حقیقی دیگر، هر کدام '+(rest[0][2]-rest[rest.length-1][2]<.05?sh1(rest[0][2]):sh1(rest[rest.length-1][2])+' تا '+sh1(rest[0][2])),'p',sum(rest.map(function(x){return x[2]}))]);
+ rows.push([TYN.z,'z',by.z]);var K=['c','f','p','z'].filter(function(k){return by[k]>.05});
+ return '<section class="cs" id="cs-h"><div class="ph"><h3>ساختار سهامداری</h3><span class="n">سهامداران بالای ۱٪ در '+fa(Z.d)+'، از TSETMC</span></div><div class="cg h"><div class="p"><div class="ph"><h2>هر خانه یک سهامدار؛ اندازه خانه، درصد مالکیت</h2></div>'+chart('tm',tree(r))+'</div><div class="p"><h2>ترکیب مالکیت</h2><div class="sb">'+K.map(function(k){return '<i style="flex:'+by[k]+' 0 0;background:'+TYC[k]+'"></i>'}).join('')+'</div><div class="lk">'+K.map(function(k){return '<span><i class="dot" style="background:'+TYC[k]+'"></i>'+TYN[k]+' <b>'+sh1(by[k])+'</b></span>'}).join('')+'</div><h2 style="margin-top:.8rem">فهرست سهامداران</h2><div class="hl">'+rows.map(function(x){return '<div><i class="dot" style="background:'+TYC[x[1]]+'"></i><span>'+esc(x[0])+'</span><b>'+sh1(x[2])+'</b></div>'}).join('')+'</div></div></div></section>'}
+function chg(a,b){if(!(b>0)||!isF(a))return a>0?'تازه':'';var g=a/b-1;return g>=2?mx1(a/b)+' برابر':(g<0?'<em class="dn">▼ ':'<em class="up">▲ ')+pc(Math.abs(g),0)+'</em>'}
+function mbars(R0,o){ // rows [name,now,before]; o:{c,same,tot}
+ var M=mx(R0.map(function(x){return Math.max(Math.abs(x[1]||0),Math.abs(x[2]||0))}))||1,w=function(v){return Math.max(v?.6:0,Math.abs(v||0)/M*100)};
+ return '<div class="mx'+(o.pt?'':' one')+'">'+R0.map(function(x){return '<div'+(x[3]?' data-t="'+esc(x[3])+'"':'')+'><span class="nn">'+esc(x[0])+'</span><span class="bb"><i style="width:'+w(x[1])+'%;background:'+(x[1]<0?'var(--crit)':o.c)+'"></i>'+(o.pt?'<i class="o" style="width:'+w(x[2])+'%"></i>':'')+'</span><b>'+bt(x[1])+'</b><span class="pp">'+(o.tot&&x[1]>0?pc(x[1]/o.tot,x[1]/o.tot<.0995?1:0):'')+'</span>'+(o.same?'<span class="gg">'+chg(x[1],x[2])+'</span>':'')+'</div>'}).join('')+'</div>'}
+function secM(r){var C=PD.co.rows[r.s],w=wrd(C),T0=mixT(C),pt=C.pk?sum(C.mix.map(function(x){return Math.max(0,x[2]||0)})):null,same=C.pk==='s',c=COL[r.ex],
+ A=C.mix,big=A.filter(function(x){return Math.abs(x[1])/T0>=.01||(x[2]||0)/(pt||1/0)>=.03}).slice(0,9),sm=A.filter(function(x){return big.indexOf(x)<0});if(sm.length===1&&big.length<10){big=A.slice();sm=[]}
+ var rows=big.map(function(x){return [x[0],x[1],x[2]]});if(sm.length)rows.push([fa(sm.length)+' قلم کوچک‌تر',sum(sm.map(function(x){return x[1]})),C.pk?sum(sm.map(function(x){return x[2]||0})):null]);
+ var lab=C.pk?(same?'دوره مشابه سال قبل':'کل سال مالی قبل'):'',g=C.pt&&same?C.tot/C.pt-1:null,ti=[],notes=[];
+ ti.push(tile(w+' '+per(C),bt(C.tot)+'<small>میلیارد تومان</small>',C.pk?(same?(g>=2?mx1(C.tot/C.pt)+' برابر':(g<0?'کاهش ':'رشد ')+pc(Math.abs(g),0)+(g<0?' نسبت به':' نسبت به'))+' دوره مشابه ('+bt(C.pt)+')':'کل سال مالی قبل: '+bt(C.pt)):'رقم دوره مشابه در فرم ماهانه این شرکت نیامده'));
+ if(A.length>1&&A[0][1]>0)ti.push(tile('بیشترین سهم',pc(A[0][1]/T0,0),esc(A[0][0])));
+ if(C.exp>0)ti.push(tile('سهم صادرات',p1(C.exp/T0),bt(C.exp)+' میلیارد تومان'+(isF(C.pexp)&&same&&pt?'؛ دوره مشابه '+p1(C.pexp/pt):'')));else if(C.k==='p')ti.push(tile('بازار فروش','داخلی','در این دوره صادرات گزارش نشده'));
+ if(C.invT)ti.push(tile('سرمایه‌گذاری‌ها، بهای تمام‌شده',bt(C.invT[0])+'<small>میلیارد تومان</small>','پایان سال مالی قبل: '+bt(C.invT[1])));
+ if(C.prj)ti.push(tile('پروژه‌ها',fa(C.prj.length),fa(C.prj.filter(function(x){return x[1]===100}).length)+' پروژه تمام‌شده'));
+ if(sm.length)notes.push('قلم‌های کوچک‌تر: '+sm.map(function(x){return esc(x[0])}).join('، ')+'.');
+ if(Math.abs(C.ded)/T0>.002)notes.push('درصدها از فروش پیش از '+bt(Math.abs(C.ded))+' میلیارد تومان برگشت و تخفیف است؛ جمع بالا بعد از آن.');
+ if(C.oth)notes.push('در جمع '+w+' این هم هست: '+C.oth.map(function(x){return esc(x[0])+' '+bt(x[1])}).join('، ')+' میلیارد تومان.');
+ if(C.k!=='p'&&C.pk==='y')notes.push('مقایسه با کل سال مالی قبل است، نه دوره مشابه.');
+ var side='';
+ if(C.inv)side='<div class="p"><div class="ph"><h2>سرمایه‌گذاری‌ها (میلیارد تومان، بهای تمام‌شده)</h2></div>'+mbars(C.inv,{c:c,pt:1,tot:C.invT[0]})+'<p class="n">نوار خاکستری: پایان سال مالی قبل ('+fa(C.pfy)+').</p>'+(C.ph?'<h2 style="margin-top:.7rem">'+(C.ph[1].length>1?'بزرگ‌ترین سهام بورسی':'بزرگ‌ترین سهم بورسی')+' (میلیارد تومان، ارزش روز)</h2>'+mbars(C.ph[1],{c:c,tot:C.ph[0]})+'<p class="n">کل سهام بورسی به ارزش روز: '+bt(C.ph[0])+' میلیارد تومان.</p>':'')+'</div>';
+ if(C.prj)side='<div class="p"><div class="ph"><h2>پیشرفت پروژه‌ها</h2></div><div class="mx prj">'+C.prj.map(function(x){return '<div><span class="nn">'+esc(x[0])+'</span><span class="bb"><i style="width:'+x[1]+'%;background:'+(x[1]===100?'#4a628f':c)+'"></i></span><b>'+fa(x[1])+'٪</b><span class="pp">'+bt(x[2])+'</span></div>'}).join('')+'</div><p class="n">ستون آخر: کل هزینه برآوردی پروژه، میلیارد تومان.</p></div>';
+ return '<section class="cs" id="cs-m"><div class="ph"><h3>'+(C.k==='h'?'ترکیب درآمد و سرمایه‌گذاری‌ها':C.k==='p'?'ترکیب فروش و محصولات':'ترکیب درآمد')+'</h3><span class="n">گزارش ماهانه کدال تا '+fa(C.per)+' (منتشرشده '+fa(C.pub)+')، از ره‌آورد ۳۶۵؛ حسابرسی‌نشده</span></div><div class="k4">'+ti.join('')+'</div><div class="cg'+(side?' two':'')+'"><div class="p"><div class="ph"><h2>'+w+' به تفکیک '+(C.k==='p'?'محصول':'منبع')+' (میلیارد تومان)</h2><div class="lg"><span><i class="dot" style="background:'+c+'"></i>'+per(C)+'</span>'+(C.pk?'<span><i class="dot" style="background:#4a628f"></i>'+lab+'</span>':'')+'</div></div>'+mbars(rows,{c:c,pt:C.pk?1:0,same:same,tot:T0})+notes.map(function(n){return '<p class="n">'+n+'</p>'}).join('')+'</div>'+side+'</div></section>'}
+function pbars(r){return function(W,Hh,q){var C=PD.co.rows[r.s],A=C.pl,x0=q*3.6,B=Hh-q*1.9,T0=q*1.7,M=mx(A.map(function(x){return Math.max(x.rev||0,x.net||0)}))/1e4,lo=Math.min(0,mn(A.map(function(x){return x.net||0})))/1e4,y=function(v){return B-(B-T0)*(v-lo)/(M-lo)},st=(W-x0)/A.length,w=Math.min(q*3.2,st*.34),s=grid(x0,W,ticks(M,4),y,q,function(v){return f(v,v<10&&v%1?1:0)}),z=Math.min(q*.86,st/7.2),c=COL[r.ex];
+ A.forEach(function(x,i){var cx=x0+(i+.5)*st;var put=function(v,X,col,lab){if(!isF(v))return '';var V=v/1e4;return bar(X,y(V),w,y(0)-y(V),col)+T(X+w/2,y(V)-q*.4,bt(v),{z:z,c:'#eef3fc',w:600})};
+  s+=put(x.rev,cx-w-1,'#4a628f')+put(x.net,cx+1,c)+T(cx,Hh-q*.4,fyn(x.fy),{z:q*.86,c:'#c9d5ea'})+'<rect x="'+(cx-st/2)+'" y="0" width="'+st+'" height="'+Hh+'" fill="transparent" data-t="'+esc('<b>سال مالی منتهی به '+fa(x.fy)+'</b><br>'+wrd(C)+': '+bt(x.rev)+(isF(x.gross)&&x.g?'<br>سود ناخالص: '+bt(x.gross):'')+(isF(x.op)?'<br>سود عملیاتی: '+bt(x.op):'')+(isF(x.net)?'<br>سود خالص: '+bt(x.net):'')+'<br>میلیارد تومان')+'"/>'});
+ return '<svg role="img" aria-label="'+wrd(C)+' و سود خالص سالانه">'+s+'</svg>'}}
+function mline(r){return function(W,Hh,q){var C=PD.co.rows[r.s],A=C.pl.filter(function(x){return x.rev>0&&isF(x.net)}),K=[['net','سود خالص',COL[r.ex],3],['op','عملیاتی','#e6edfb',2],['gross','ناخالص','#8296bd',2]].filter(function(k){return k[0]!=='gross'||A.some(function(x){return x.g})}),v=function(x,k){return isF(x[k])&&(k!=='gross'||x.g)?x[k]/x.rev:null},all=[0];A.forEach(function(x){K.forEach(function(k){var t=v(x,k[0]);if(isF(t))all.push(t)})});
+ var x0=q*2.6,x1=W-q*7.2,B=Hh-q*1.9,T0=q*1,M=mx(all)*1.06||1,lo=Math.min(0,mn(all)),y=function(t){return B-(B-T0)*(t-lo)/(M-lo)},X=function(i){return A.length>1?x0+q+(x1-x0-q*1.6)*i/(A.length-1):(x0+x1)/2},s=grid(x0,x1,ticks(M*100,4),function(t){return y(t/100)},q,function(t){return fa(t)+'٪'}),E=[];
+ K.slice().reverse().forEach(function(k){var P=A.map(function(x,i){return [X(i),v(x,k[0])]}).filter(function(p){return isF(p[1])});if(!P.length)return;s+='<path d="'+P.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+y(p[1]).toFixed(1)}).join('')+'" fill="none" stroke="'+k[2]+'" stroke-width="'+k[3]+'" stroke-linejoin="round"/>'+P.map(function(p){return '<circle cx="'+p[0].toFixed(1)+'" cy="'+y(p[1]).toFixed(1)+'" r="4.5" fill="'+k[2]+'" stroke="#0a1322" stroke-width="2"/>'}).join('');var z=P[P.length-1];E.push([y(z[1]),k[1]+' '+p1(z[1]),k])});
+ E.sort(function(a,b){return a[0]-b[0]});for(var i=1;i<E.length;i++)if(E[i][0]<E[i-1][0]+q*1.2)E[i][0]=E[i-1][0]+q*1.2;var ov=E.length?E[E.length-1][0]-(B+q*.2):0;if(ov>0)for(var j=E.length-1;j>=0;j--){E[j][0]-=ov;if(j&&E[j-1][0]<=E[j][0]-q*1.2+ov)ov=Math.max(0,E[j-1][0]-(E[j][0]-q*1.2))}
+ E.forEach(function(e){s+=T(x1+q*.5,e[0]+q*.3,e[1],{z:q*.86,a:'start',c:e[2][0]==='net'?'#fff':'#c9d5ea',w:e[2][0]==='net'?700:500})});
+ A.forEach(function(x,i){s+=T(X(i),Hh-q*.4,fyn(x.fy),{z:q*.82,c:'#c9d5ea'})+'<rect x="'+(X(i)-(x1-x0)/A.length/2)+'" y="0" width="'+(x1-x0)/A.length+'" height="'+Hh+'" fill="transparent" data-t="'+esc('<b>'+fa(x.fy)+'</b>'+K.map(function(k){var t=v(x,k[0]);return isF(t)?'<br>حاشیه سود '+k[1].replace('سود ','')+': '+p1(t):''}).join(''))+'"/>'});
+ return '<svg role="img" aria-label="حاشیه سود">'+s+'</svg>'}}
+function secP(r){var C=PD.co.rows[r.s],A=C.pl,z=A[A.length-1],F=A.filter(function(x){return isF(x.net)}),b=F.length>1?F[F.length-2]:null,i=C.itm,w=wrd(C),mc=r.mc1||r.mc0,ti=[],c=COL[r.ex],y=A.map(function(x){return +x.fy.slice(0,4)}),no=[],mg=C.k!=='h',gc=A.some(function(x){return x.g});
+ for(var k=1;k<y.length;k++)for(var t=y[k-1]+1;t<y[k];t++)no.push(fa(t));if(no.length===0||1){var q0=z.net/z.rev}
+ var cont=b&&(+z.fy.slice(0,4))-(+b.fy.slice(0,4))===1&&b.fy.slice(5,7)===z.fy.slice(5,7);
+ ti.push(tile('سود خالص سال '+fyn(z.fy),bt(z.net)+'<small>میلیارد تومان</small>',(cont&&b.net>0?(z.net>=3*b.net?mx1(z.net/b.net)+' برابر سال قبل':(z.net<b.net?'کاهش ':'رشد ')+pc(Math.abs(z.net/b.net-1),0)+' نسبت به سال قبل'):'حسابرسی‌شده، مصوب مجمع')));
+ ti.push(tile('حاشیه سود خالص',p1(q0),'سود خالص تقسیم بر '+w+'، سال '+fyn(z.fy)));
+ ti.push(tile('سود هر سهم (EPS)',f(z.eps)+'<small>ریال</small>','با سرمایه '+f(z.cap/1e7,z.cap<1e8?2:1)+' همت'));
+ if(mc)ti.push(tile('قیمت به سود (P/E)',f(mc*1e7/z.net,1),'محاسبه: ارزش بازار '+(r.mc1?'اکنون':'روز عرضه')+' به سود سال '+fyn(z.fy)));
+ if(i)ti.push(tile('سود خالص '+fa(i.mo)+' ماهه سال '+fyn(i.fy),bt(i.net)+'<small>میلیارد تومان</small>','محاسبه از EPS '+f(i.eps)+' ریال، '+(i.aud?'حسابرسی‌شده':'حسابرسی‌نشده')+(i.ly?'؛ دوره مشابه '+bt(i.ly.net):'')));
+ var th=['سال مالی منتهی به',w,gc?'سود ناخالص':'','سود عملیاتی','سود خالص','حاشیه خالص','EPS (ریال)','سرمایه (میلیارد تومان)'].filter(Boolean),nt=[];
+ if(no.length)nt.push('صورت مالی سال '+no.join(' و ')+' در فهرست منبع نبود'+(A.some(function(x){return x.d})?'؛ رقم موجود از ':'.')+(A.some(function(x){return x.d===1})?'فایل معرفی ۱۴۰۵ آمده است.':A.some(function(x){return x.d===2})?'EPS همان سال محاسبه شده است.':''));
+ if(A.some(function(x){return x.d===1}))nt=['سال '+fyn(A.filter(function(x){return x.d})[0].fy)+': '+w+' '+bt(A.filter(function(x){return x.d})[0].rev)+' میلیارد تومان، از فایل ارائه ۱۴۰۵ خودتان؛ صورت مالی آن سال در منبع نبود.'];
+ if(A.some(function(x){return x.d===2}))nt=['سال '+fyn(A.filter(function(x){return x.d})[0].fy)+': سود خالص '+bt(A.filter(function(x){return x.d})[0].net)+' میلیارد تومان، محاسبه از EPS مصوب مجمع؛ صورت مالی کامل آن سال در منبع نبود.'];
+ if(isF(r.fcstSales)&&r.fyEnd)nt.push('برآورد گزارش ارزش‌گذاری برای '+w+' سال بعد از '+fa(r.fyEnd)+': '+f(r.fcstSales/10)+' میلیارد تومان (پیش‌بینی).');
+ if(C.k==='h'&&q0>.9)nt.push('درآمد هلدینگ همان سود سرمایه‌گذاری است؛ برای همین حاشیه آن نزدیک ۱۰۰٪ است.');
+ return '<section class="cs" id="cs-p"><div class="ph"><h3>سودآوری</h3><span class="n">صورت سود و زیان سالانه حسابرسی‌شده و مصوب مجمع، از کدال به نقل از ره‌آورد ۳۶۵</span></div><div class="k4">'+ti.join('')+'</div><div class="cg'+(mg?' two':'')+'"><div class="p"><div class="ph"><h2>'+w+' و سود خالص (میلیارد تومان)</h2><div class="lg"><span><i class="dot" style="background:#4a628f"></i>'+w+'</span><span><i class="dot" style="background:'+c+'"></i>سود خالص</span></div></div>'+chart('pb',pbars(r))+'</div>'+(mg?'<div class="p"><div class="ph"><h2>حاشیه سود (درصد از '+w+')</h2></div>'+chart('pb',mline(r))+'</div>':'')+'</div>'+
+ '<div class="p tw" style="margin:0"><table class="pt"><thead><tr>'+th.map(function(x){return '<th>'+x+'</th>'}).join('')+'</tr></thead><tbody>'+A.filter(function(x){return !x.d}).reverse().map(function(x){return '<tr><td>'+fa(x.fy)+'</td><td>'+bt(x.rev)+'</td>'+(gc?'<td>'+bt(x.gross)+'</td>':'')+'<td>'+bt(x.op)+'</td><td><b>'+bt(x.net)+'</b></td><td>'+(x.rev>0&&isF(x.net)?p1(x.net/x.rev):'—')+'</td><td>'+(isF(x.eps)?sg(x.eps,f(Math.abs(x.eps))):'—')+'</td><td>'+(x.cap?f(x.cap/1e4):'—')+'</td></tr>'}).join('')+'</tbody></table>'+nt.map(function(n){return '<p class="n">'+n+'</p>'}).join('')+'</div></section>'}
+function mx1(v){return isF(v)?f(v,v>=9.95?0:1):'—'}
+// embeddings, not isolates: WebKit (iPhone) ignores isolates inside SVG text and puts the percent sign on the wrong side
+function iso(s){return '\u202b'+String(s).replace(/\u2066/g,'\u202a').replace(/\u2069/g,'\u202c')+'\u202c'}
+function dedash(s){return esc(s).replace(/م\.ر\.?/g,'میلیون ریال').replace(/(\d)\.(?=\d)/g,'$1٫').replace(/[0-9]/g,function(d){return FA[d]})}
+var DRAW=[];function chart(cls,fn){DRAW.push(fn);return '<div class="ch '+cls+'" data-c="'+(DRAW.length-1)+'"></div>'}
+function draw(root){QA('[data-c]',root).forEach(function(e){var w=e.clientWidth,h=e.clientHeight,q=parseFloat(getComputedStyle(document.documentElement).fontSize);if(w>20&&h>20)e.innerHTML=DRAW[+e.dataset.c](w,h,q);});tips(root)}
+/* svg helpers */
+function T(x,y,s,o){o=o||{};return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" fill="'+(o.c||'#93a4c2')+'" font-size="'+(o.z||12).toFixed(1)+'" text-anchor="'+(o.a||'middle')+'"'+(o.w?' font-weight="'+o.w+'"':'')+(o.r?' transform="rotate('+o.r+' '+x.toFixed(1)+' '+y.toFixed(1)+')"':'')+(o.h?' paint-order="stroke" stroke="#0a1322" stroke-width="'+o.h+'" stroke-linejoin="round"':'')+'>'+iso(esc(s))+'</text>'}
+function bar(x,y,w,h,c,o){if(h<.5)h=.5;var q=Math.min(4,w/2,h);return '<path d="M'+x.toFixed(1)+' '+(y+h).toFixed(1)+'V'+(y+q).toFixed(1)+'q0 '+-q+' '+q+' '+-q+'h'+(w-2*q).toFixed(1)+'q'+q+' 0 '+q+' '+q+'V'+(y+h).toFixed(1)+'Z" fill="'+c+'"'+(o?' '+o:'')+'/>'}
+function ticks(m,n){var s=Math.pow(10,Math.floor(Math.log10(m/n))),k=[1,2,2.5,5,10].map(function(z){return z*s}).find(function(z){return m/z<=n})||10*s,a=[];for(var v=0;v<=m*1.0001;v+=k)a.push(+v.toFixed(6));return a}
+function grid(x0,x1,ts,y,q,fmt){return ts.map(function(v){return '<line x1="'+x0+'" x2="'+x1+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'" stroke="#15233f"/>'+T(x0-6,y(v)+q*.28,fmt(v),{z:q*.76,a:'end'})}).join('')}
+var tip;function tips(root){QA('[data-t]',root).forEach(function(e){e.onpointermove=function(v){tip.innerHTML=e.dataset.t;tip.style.display='block';at(v)};e.onpointerleave=function(){tip.style.display='none'};})}
+function at(v){var w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(6,Math.min(innerWidth-w-6,v.clientX-w/2))+'px';tip.style.top=(v.clientY-h-16<6?v.clientY+20:v.clientY-h-16)+'px'}
+function tile(l,v,s,d){return '<div class="t"><div class="l">'+(d?'<i class="dot '+d+'"></i>':'')+l+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'}// shareholders again, straight from BrsApi with the person's own key: one company, when its page opens, once a day
+function cln(n){n=String(n||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ');if(/شخص حقیقی/.test(n))return 'شخص حقیقی';if(/کد\s*واسط/.test(n))return 'کد واسط ماده ۱۰۶ دستورالعمل اجرایی';
+ return n.replace(/^[A-Z]{2,4}\s*/,'').replace(/-?\s*[-.]\s*(سهامی\s*(عام|خاص|خا|ع|خ|عا)?|سها|سهام|س|با\s*مسئولیت.*|بامسئولیت.*|ب\s*\.م.*|س\s*\.[عخ].*)\s*-?\s*$/,'').replace(/صندوق\s*(سرمایه گذاری|\.?\s*س)?\s*\.?\s*ا\s*\.\s*(بازارگردانی|ب(?=[\s.]))\s*\.?\s*/,'صندوق بازارگردانی ').replace(/صندوق\s*\.س\s*\./,'صندوق سرمایه گذاری ').replace(/اختصاصی بازارگردانی/,'بازارگردانی').replace(/سرمایه گذاری/g,'سرمایه‌گذاری').replace(/\s+/g,' ').replace(/^[\s\-.]+|[\s\-.]+$/g,'')}
+var IDS=null,HB={};function holdNow(s){var k=IPOLIVE.keyGet(),day=toEn(g2j(+new Date(Date.now()+126e5).toISOString().slice(0,10).replace(/-/g,'')));if(!k||HB[s]||(HL[s]&&HL[s].d>=day))return;HB[s]=1;
+ if(!IDS){IDS={};Object.keys(PD.co.rows).forEach(function(q){PD.co.rows[q].h.forEach(function(x){IDS[x[3]]=[x[0],x[1]]})})}
+ var ask=function(n){return fetch('https://Api.BrsApi.ir/Tsetmc/Shareholder.php?key='+encodeURIComponent(k)+'&l18='+encodeURIComponent(n),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}).then(function(r){return r.ok?r.json():null}).then(function(j){var a=Array.isArray(j)?j:j&&Array.isArray(j.data)?j.data:null;return a&&a.length?a:null})};
+ var nm=s==='نیرو ترانسفو'?'نیروترانسفو':s,ar=nm.replace(/ی/g,'ي').replace(/ک/g,'ك');
+ ask(nm).then(function(a){return a||ar===nm?a:new Promise(function(o){setTimeout(o,1100)}).then(function(){return ask(ar)})}).then(function(a){if(!a)return;
+  var h=a.map(function(x){var o=IDS[x.id],n=o?o[0]:cln(x.name);return [n,o?o[1]:n==='شخص حقیقی'?'p':/^(صندوق|سبد)/.test(n)&&!/بازنشستگی نیروهای|بیمه عمر/.test(n)?'f':'c',+(+x.percent).toFixed(2),x.id]}).filter(function(x){return x[2]>0}).sort(function(x,y){return y[2]-x[2]}),t=sum(h.map(function(x){return x[2]}));
+  if(!(t>20&&t<=100.05))return;HL[s]={d:day,h:h};ls(HK,HL);if(CUR===s&&ROOT&&ROOT.host.isConnected)show()}).catch(function(){})}
+
+function show(){DRAW=[];ROOT.innerHTML='<style>'+CSS+'</style><div class="wrap">'+secH(NOW)+secM(NOW)+secP(NOW)+'</div><div class="tip" role="status"></div>';tip=ROOT.querySelector('.tip');draw(ROOT)}
+var rs;window.addEventListener('resize',function(){clearTimeout(rs);rs=setTimeout(function(){if(CUR&&ROOT&&ROOT.host.isConnected)draw(ROOT)},150)});
+function on(){return Object.keys(PD.co.rows).length>0}
+function has(s){return Object.prototype.hasOwnProperty.call(PD.co.rows,s)}
+// the record's own fields that the public data has no source for: the last fiscal year that ended before the offering
+(function(){if(!on())return;var DT=DET;DT.rows=DT.rows||{};DT.src=DT.src||{};DT.conf=DT.conf||{};
+DT.src.coP={t:'صورت سود و زیان سالانه مصوب مجمع، کدال به نقل از ره‌آورد ۳۶۵',kind:'ثانویه',at:PD.co.hAt};DT.src.coM={t:'گزارش فعالیت ماهانه کدال به نقل از ره‌آورد ۳۶۵',kind:'ثانویه',at:PD.co.hAt};
+D.rows.forEach(function(b){if(!has(b.sym))return;var C=PD.co.rows[b.sym],R=DT.rows[b.sym]=DT.rows[b.sym]||{f:{}},F=R.f=R.f||{},put=function(k,v,s){if(v!=null&&v!==''&&!(F[k]&&F[k].v!=null&&F[k].v!==''))F[k]={v:v,s:s}},full=C.pl.filter(function(x){return !x.d}),z=F.fyEnd&&F.fyEnd.v?full.find(function(x){return x.fy.slice(0,7)===String(F.fyEnd.v).slice(0,7)}):full.filter(function(x){return x.fy<b.d}).pop();
+ if(!b.act)put('act',C.biz,'coM');if(!z)return;var p=full.find(function(x){return +x.fy.slice(0,4)===+z.fy.slice(0,4)-1&&x.fy.slice(5,7)===z.fy.slice(5,7)}),q=function(v){return isF(v)?v/1000:null};
+ put('fyEnd',z.fy,'coP');put('sales',q(z.rev),'coP');put('salesPrev',p?q(p.rev):null,'coP');if(z.g)put('gp',q(z.gross),'coP');put('np',q(z.net),'coP');put('capReg',q(z.cap),'coP')});
+Object.keys(PD.co.conf||{}).forEach(function(s){(DT.conf[s]=DT.conf[s]||[]).push({k:'sales',t:PD.co.conf[s]})})})();
+/* ---- picking the file ---- */
+function iosTab(){return /iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches}
+function pick(t,c){return '<label class="btn'+(c||'')+'" style="margin:0'+(c?';color:var(--fg)':'')+'">'+t+'<input type="file" data-cof hidden></label>'}
+var HOW='فایل IPO-Desk-Companies را از فایل‌های گوشی یا کامپیوتر انتخاب کنید. فقط روی همین دستگاه می‌ماند و جایی فرستاده نمی‌شود.',TAB=iosTab()?'<p>اپ نصب‌شده روی صفحه اصلی آیفون حافظه‌اش از Safari جداست. اول نصبش کنید (Share و بعد Add to Home Screen) و فایل را داخل خود اپ انتخاب کنید.</p>':'';
+function msg(){return '<p class="muted" data-com role="status" style="margin:8px 0 0"></p>'}
+function ask(s){return '<div class="panel" id="coask"><h2>سهامداران، ترکیب فروش و سودآوری</h2>'+(on()?'<p>«'+esc(s)+'» در فایل اطلاعات شرکت‌ها نیست. با فایل تازه‌تر اضافه می‌شود.</p>':'<p>این سه بخش از فایل خصوصی خودتان خوانده می‌شود و هنوز وارد نشده است. '+HOW+'</p>'+TAB)+'<div class="row">'+pick('انتخاب فایل')+'</div>'+msg()+'</div>'}
+function panel(){var n=Object.keys(PD.co.rows).length;return '<div class="panel" id="cop"><h2>اطلاعات شرکت‌ها (فایل خصوصی)</h2>'+(n?'<p>سهامداران، ترکیب فروش و سودآوری '+fa(n)+' شرکت وارد شده است، تا '+fa(PD.co.hAt)+'. '+(PD.co===own?'همراه همین فایل است.':'فقط روی همین دستگاه است و با بستن یا به‌روز شدن اپ پاک نمی‌شود.')+'</p>':'<p>سهامداران، ترکیب فروش و سودآوری هر شرکت از فایل خصوصی خودتان خوانده می‌شود. '+HOW+'</p>'+TAB)+'<div class="row">'+(n?pick('جایگزین کردن با فایل تازه',' s'):pick('انتخاب فایل'))+(n&&PD.co!==own?'<button class="btn s" id="codel">حذف از این دستگاه</button>':'')+'</div>'+msg()+'</div>'}
+function again(m){try{sessionStorage.setItem(LK+'.m',m)}catch(e){}location.reload()}
+function bind(){$$('[data-cof]').forEach(function(i){i.onchange=function(){var fl=i.files[0],m=$('[data-com]');if(!fl)return;m.textContent='در حال خواندن فایل…';
+  new Promise(function(a,b){var r=new FileReader();r.onload=function(){a(r.result)};r.onerror=function(){b('فایل خوانده نشد. یک بار دیگر انتخابش کنید.')};r.readAsText(fl,'utf-8')}).then(function(t){var o=read(t),s=JSON.stringify(o);try{localStorage.setItem(DK,s)}catch(e){}
+   if(localStorage.getItem(DK)!==s)throw 'فایل درست است، ولی این مرورگر اجازه ذخیره نداد (حالت خصوصی یا حافظه پر).';try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(function(){})}catch(e){}again('اطلاعات '+fa(Object.keys(o.rows).length)+' شرکت وارد شد.')}).catch(function(e){i.value='';m.textContent=typeof e==='string'?e:'فایل خوانده نشد.'})}});
+ var d=$('#codel');if(d)d.onclick=function(){try{localStorage.removeItem(DK);localStorage.removeItem(HK)}catch(e){}again('اطلاعات شرکت‌ها از این دستگاه پاک شد.')}}
+function mount(e,r){CUR=null;if(!e)return;if(!has(r.s)){bind();return}NOW=r;CUR=r.s;ROOT=e.attachShadow({mode:'open'});show();holdNow(r.s)}
+try{var m0=sessionStorage.getItem(LK+'.m');if(m0){sessionStorage.removeItem(LK+'.m');setTimeout(function(){toast(m0)},300)}}catch(e){}
+/* ---- Excel ---- */
+var pct=function(v){return {v:v,f:'0.0%'}},J=function(R){return R.filter(function(r){return has(r.sym)})};
+return {on:on,has:has,read:read,mount:mount,bind:bind,panel:panel,html:function(s){return has(s)?'<div id="ico"></div>':'<div id="ico">'+ask(s)+'</div>'},
+ HH:['نماد','بورس','درصد','سهامدار','نوع','تاریخ'],
+ xH:function(R){var o=[];J(R).forEach(function(r){var Z=hz(r.sym),t=0;Z.h.forEach(function(x){t+=x[2];o.push([r.sym,EXN[r.ex],{v:x[2]/100,f:'0.00%'},x[0],TYN[x[1]],Z.d])});if(t<99.95)o.push([r.sym,EXN[r.ex],{v:1-t/100,f:'0.00%'},TYN.z,'',Z.d])});return o},
+ HM:['نماد','بورس','محصول یا منبع درآمد','مبلغ دوره (میلیون ریال)','سهم از فروش','مبلغ مقایسه (میلیون ریال)','مقایسه با','صادرات دوره (میلیون ریال)','ماه‌های دوره','پایان دوره','تاریخ انتشار گزارش','منبع'],
+ xM:function(R){var o=[];J(R).forEach(function(r){var C=PD.co.rows[r.sym],T0=mixT(C),k=C.pk==='s'?'دوره مشابه سال قبل':C.pk?'کل سال مالی قبل':'در فرم نیامده',src='گزارش ماهانه کدال، ره‌آورد ۳۶۵، حسابرسی‌نشده',e=[r.sym,EXN[r.ex]],z=[C.mo,C.per,C.pub,src];C.mix.forEach(function(x){o.push(e.concat([x[0],x[1],x[1]>0?pct(x[1]/T0):null,x[2],k,x[3]||null],z))});if(C.ded)o.push(e.concat(['برگشت از فروش و تخفیف',C.ded,null,null,k,null],z));(C.oth||[]).forEach(function(x){o.push(e.concat([x[0],x[1],null,x[2],k,null],z))});o.push(e.concat([{v:'جمع',b:1},C.tot,null,C.pt==null?null:C.pt,k,C.exp||null],z))});return o},
+ HP:['نماد','بورس','سال مالی منتهی به','فروش یا درآمد (میلیون ریال)','سود ناخالص','سود عملیاتی','سود خالص','حاشیه سود خالص','EPS (ریال)','سرمایه (میلیون ریال)','منبع'],
+ xP:function(R){var o=[];J(R).forEach(function(r){PD.co.rows[r.sym].pl.forEach(function(x){o.push([r.sym,EXN[r.ex],x.fy,x.rev,x.g?x.gross:null,x.op,x.net,x.rev>0&&isF(x.net)?pct(x.net/x.rev):null,x.eps,x.cap,x.d===1?'فایل ارائه ۱۴۰۵، فقط فروش':x.d===2?'محاسبه از EPS مصوب مجمع':'صورت سود و زیان مصوب مجمع، کدال به نقل از ره‌آورد ۳۶۵'])})});return o}}
 })();
 
 /* ============ data model ============ */
@@ -458,7 +611,7 @@ var IND=[
  ['capN','سرمایه اسمی',function(x){return isF(x)?f(x)+' م‌ریال':'—'},'تعداد کل سهام × ۱٬۰۰۰ ریال؛ تعداد کل از «سهام عرضه ÷ درصد» یا «ارزش بازار ÷ قیمت»'],
  ['npV','سود خالص',function(x){return isF(x)?f(x)+' م‌ریال':'—'},'ورود دستی از کدال؛ در نبود آن EPS فعلی × تعداد سهام از داده زنده'],
  ['slV','فروش',function(x){return isF(x)?f(x)+' م‌ریال':'—'},'از ورود دستی یا ارزش بازار÷P/S در داده زنده'],
- ['peIPO','P/E روز عرضه',function(x){return f(x,1)},'ارزش بازار روز عرضه ÷ سود خالص سال مالی پیش از عرضه (ورود دستی از کدال)'],
+ ['peIPO','P/E روز عرضه',function(x){return f(x,1)},'ارزش بازار روز عرضه ÷ سود خالص آخرین سال مالی پایان‌یافته پیش از عرضه'],
  ['peNow','P/E امروز',function(x){return f(x,1)},'از داده زنده TSETMC؛ در نبود آن از دیده‌بان TSETMC در داده Altis (تا '+repAsOf()+')'],
  ['epsNow','EPS امروز (ریال)',function(x){return f(x)},'همان منبع P/E امروز؛ حسابرسی‌نشده، معمولاً آخرین EPS میان‌دوره‌ای'],
  ['n','تعداد مشارکت‌کننده',function(x){return f(x)},''],
@@ -574,7 +727,7 @@ function vVis(r){var P=r.det&&r.det.perf,T=(LV.rows[r.sym]||{}).tse,tot=raw(r,'s
  else if(isF(r.pct)&&r.pct>0)cards.push(donut([['سهام عرضه‌شده',r.pct],['سهام عرضه‌نشده',1-r.pct]],'سهم عرضه از کل سهام','تعداد سهام عرضه‌شده پیدا نشد؛ از درصد عرضه'));
  else why.push('سهم عرضه: درصد و تعداد سهام عرضه‌شده پیدا نشد');
  // holders
- if(r.det&&r.det.holders){var hv=r.det.holders.v.map(function(x){return [x[1].replace(/^BFM/,'').replace(/\s+/g,' ').trim(),x[0]/100]}),hs=sum(hv.map(function(x){return x[1]}));if(hs<1)hv.push(['سایر سهامداران',1-hs]);cards.push(donut(hv,'سهامداران عمده',r.det.holders.note+'، '+fa(esc(srcLabel(r,'d:'+r.det.holders.s)))))}
+ if(IPO_CO.has(r.sym)){}else if(r.det&&r.det.holders){var hv=r.det.holders.v.map(function(x){return [x[1].replace(/^BFM/,'').replace(/\s+/g,' ').trim(),x[0]/100]}),hs=sum(hv.map(function(x){return x[1]}));if(hs<1)hv.push(['سایر سهامداران',1-hs]);cards.push(donut(hv,'سهامداران عمده',r.det.holders.note+'، '+fa(esc(srcLabel(r,'d:'+r.det.holders.s)))))}
  else why.push('سهامداران عمده: فقط برای عرضه‌های گزارش ۱۴۰۵ که سهامدارانشان آمده بود در داده هست');
  // value at three points
  var v3=[['گزارش ارزش‌گذاری',raw(r,'valMc')],['روز عرضه',isF(raw(r,'mcIpo'))?raw(r,'mcIpo'):r.mc0],['امروز',r.mc1,'var(--good)']];if(v3.filter(function(x){return isF(x[1])}).length>=2)cards.push(hbars(v3,'ارزش شرکت در سه نقطه (همت)',function(v){return f(v,2)},'امروز: '+mcLab(r)));
@@ -584,7 +737,7 @@ function vVis(r){var P=r.det&&r.det.perf,T=(LV.rows[r.sym]||{}).tse,tot=raw(r,'s
   if(p1.length>1)cards.push(hbars(p1,'مسیر قیمت پس از عرضه (ریال)',function(v){return f(v)},(P&&isF(P.qDays)?'روزهای صف خرید: '+fa(P.qDays)+'؛ ':'')+(R0.ev.length?'قیمت‌ها بابت '+fa(R0.ev.length)+' افزایش سرمایه یا سود نقدی تعدیل شده‌اند':'بدون افزایش سرمایه یا سود نقدی از زمان عرضه')));
   var ixr=idxRet(r);cards.push(hbars([['بازده سهم',R0.v,'var(--good)'],['بازده شاخص کل',ixr]].concat(P&&isF(P.retEq)?[['بازده تا پایان صف خرید',P.retEq/100]]:[]),'بازده از روز عرضه تا '+fa(R0.d),function(v){return pc(v)},ixr==null?'':'شاخص کل در همان بازه'))}
  // sales
- var sp=raw(r,'salesPrev'),sl=raw(r,'sales'),fc=raw(r,'fcstSales'),gp=raw(r,'gp');if([sp,sl,fc].filter(isF).length>=1)cards.push(hbars([['فروش سال قبل',sp],['فروش آخرین سال',sl,'var(--good)'],['برآورد فروش سال بعد (هیئت‌مدیره)',fc],['سود ناخالص آخرین سال',gp]],'فروش و سود ناخالص (میلیارد ریال)',function(v){return f(v)},isF(sp)&&isF(sl)&&sp>0?'رشد فروش: '+pc(sl/sp-1):''));
+ var sp=raw(r,'salesPrev'),sl=raw(r,'sales'),fc=raw(r,'fcstSales'),gp=raw(r,'gp');if(IPO_CO.has(r.sym)){}else if([sp,sl,fc].filter(isF).length>=1)cards.push(hbars([['فروش سال قبل',sp],['فروش آخرین سال',sl,'var(--good)'],['برآورد فروش سال بعد (هیئت‌مدیره)',fc],['سود ناخالص آخرین سال',gp]],'فروش و سود ناخالص (میلیارد ریال)',function(v){return f(v)},isF(sp)&&isF(sl)&&sp>0?'رشد فروش: '+pc(sl/sp-1):''));
  else why.push('فروش: صورت مالی حسابرسی‌شده فقط برای ۱۹ عرضه گزارش ۱۴۰۵ در داده هست');
  if(isF(raw(r,'peOff'))||(P&&isF(P.peNow)))cards.push(hbars([['P/E در قیمت عرضه',raw(r,'peOff')],['P/E امروز',r.peNow!=null?r.peNow:P&&P.peNow,'var(--good)'],['P/E گروه، '+fa(P&&P.asOf||''),P&&P.peInd]],'P/E کنار گروه',function(v){return f(v,1)},r.peSrc==='snap'?'P/E امروز: TSETMC، جلسه '+fa(r.det.snap.d):''));
  // price history, read from TSETMC on this device
@@ -843,9 +996,9 @@ function vLearn(){return '<div class="learn"><h1>عرضه اولیه با سلب
  '<div class="panel"><h2>در عمل در ایران</h2><p>دستورالعمل عرضه اولیه از سال ۱۴۰۰ صراحتاً اجازه داده عرضه از راه افزایش سرمایه با سلب حق تقدم انجام شود تا پول به ناشر برسد. با این حال بیشتر عرضه‌های اخیر از سهام سهامدار عمده بوده است. نمونه ۱۴۰۵ در داده این اپ: رهیاب پیام گستران در فرابورس که بعد از عرضه، افزایش سرمایه با سلب حق تقدم دارد و نماد برای ثبت آن موقتاً متوقف می‌شود.</p></div></div>'}
 /* ============ data ============ */
 function vData(){var Ls=LIVE?('<p>داده زنده: <b>'+esc(LIVE.asOf||'—')+'</b>؛ '+fa(Object.keys(LIVE.rows||{}).length)+' نماد'+(LIVE.peers?' و '+fa(Object.keys(LIVE.peers).length)+' نماد مشابه':'')+(LIVE.fails&&LIVE.fails.length?'؛ ناموفق: '+esc(LIVE.fails.join('، ')):'')+'</p>'):'<p class="muted">هنوز داده زنده‌ای وارد نشده است.</p>';
- return '<h1>داده و به‌روزرسانی</h1>'+stPanel()+keyPanel()+'<div class="panel"><h2>وضعیت</h2><p>داده پایه: '+fa(D.meta.n)+' عرضه، به تاریخ '+fa(D.meta.asOf)+'. '+esc(D.meta.note||'')+'</p>'+Ls+
+ return '<h1>داده و به‌روزرسانی</h1>'+stPanel()+keyPanel()+IPO_CO.panel()+'<div class="panel"><h2>وضعیت</h2><p>داده پایه: '+fa(D.meta.n)+' عرضه، به تاریخ '+fa(D.meta.asOf)+'. '+esc(D.meta.note||'')+'</p>'+Ls+
  '<p>ورود دستی (سود، فروش، روش): '+fa(Object.keys(EDIT).length)+' نماد.</p></div>'+
- '<div class="panel"><h2>به‌روزرسانی روی هر دستگاه</h2><p>اپ داده‌اش را خودش می‌خواند: با هر بار باز شدن و با دکمه «به‌روزرسانی همین حالا». هیچ فایلی لازم نیست. از هر منبعی که جواب بدهد، تازه‌ترین جلسه نشان داده می‌شود:</p><ul>'+
+ '<div class="panel"><h2>به‌روزرسانی روی هر دستگاه</h2><p>اپ داده‌اش را خودش می‌خواند: با هر بار باز شدن و با دکمه «به‌روزرسانی همین حالا». برای به‌روزرسانی هیچ فایلی لازم نیست. از هر منبعی که جواب بدهد، تازه‌ترین جلسه نشان داده می‌شود:</p><ul>'+
  '<li><b>ویندوز، اپ IPO Desk:</b> هر چهار منبع را می‌خواند: TSETMC (قیمت، ارزش بازار، EPS و تاریخچه قیمت)، کدال، ipo.tse.ir و listing.ifb.ir. اپ خودش نسخه تازه را می‌گیرد. <a href="https://github.com/amir6990/Signal/releases/download/ipo-desktop-latest/IPO-Desk-Setup.exe">دریافت نصب‌کننده ویندوز</a></li>'+
  '<li><b>مرورگر و آیفون، با کلید BrsApi:</b> قیمت پایانی همه نمادها، در ساعت بازار هم. کلید فقط در همین مرورگر می‌ماند.</li><li><b>مرورگر و آیفون، بدون کلید:</b> بازده و ارزش بازار هر عرضه که هر روز معاملاتی بعد از پایان بازار خودکار حساب و منتشر می‌شود؛ بعد از آن، آخرین قیمت‌هایی که Altis از TSETMC منتشر کرده است.</li><li>کدال، ipo.tse.ir، listing.ifb.ir و تاریخچه قیمت TSETMC فقط در اپ ویندوز خوانده می‌شوند.</li></ul>'+
  '<div class="row"><button class="btn s" id="expE">خروجی ورودهای دستی</button><label class="btn s" style="margin:0;color:var(--fg)">وارد کردن ورودهای دستی<input type="file" id="impE" accept=".json" hidden></label></div></div>'+
@@ -855,14 +1008,14 @@ function keyPanel(){return '<div class="panel" id="kp"><h2>کلید BrsApi</h2><
 function bindKey(){var m=$('#bkm'),b=$('#bks'),d=$('#bkd');if(!b)return;b.onclick=function(){var v=$('#bk').value.trim()||IPOLIVE.keyGet();if(!v){m.textContent='اول کلید را در کادر بچسبانید.';return}b.disabled=true;m.textContent='در حال آزمایش کلید…';
   IPOLIVE.brs(v).then(function(o){var ok=IPOLIVE.keySet(v);liveKeep('brs',o);render(true);$('#bkm').textContent='کلید درست است'+(ok?' و ذخیره شد':'، ولی این مرورگر اجازه ذخیره نداد')+'. '+g2j(o.g)+' خوانده شد.'},function(e){b.disabled=false;m.textContent=IPOLIVE.say(e)+' کلید ذخیره نشد.'})};
  if(d)d.onclick=function(){IPOLIVE.keySet('');Object.keys(LV.rows).forEach(function(s){delete LV.rows[s].brs});delete LV.src.brs;lvSave();render(true);$('#bkm').textContent='کلید از این مرورگر پاک شد.'}}
-function bindData(){bindKey();$('#expE').onclick=function(){save('ipo-edits.json',JSON.stringify(EDIT,null,1),'application/json')};
+function bindData(){bindKey();IPO_CO.bind();$('#expE').onclick=function(){save('ipo-edits.json',JSON.stringify(EDIT,null,1),'application/json')};
  $('#impE').onchange=function(){var fl=this.files[0];fl&&fl.text().then(function(t){EDIT=JSON.parse(t)||{};ls('ipo.edits.v1',EDIT);render(true)})}}
 /* ============ record page: #ipo/<symbol> ============ */
 function vIpo(sym){var r=rows(true).find(function(x){return x.sym===sym});if(!r)return '<p class="muted">نماد «'+esc(sym)+'» در فهرست نیست.</p><p><a href="#list">بازگشت به فهرست</a></p>';
  var c=r.comp,h='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><a href="#list" class="muted">← فهرست عرضه‌ها</a><h1 style="margin:4px 0">'+esc(r.sym)+' · '+esc(r.name)+'</h1>'+
  '<p class="sub">'+EXN[r.ex]+' · <span class="num">'+fa(r.d)+'</span>'+(r.m?' · '+MN[r.m]:'')+' · <span class="pill '+(c.n===c.of?'g':c.n>=c.of*0.6?'a':'c')+'">'+fa(c.n)+' از '+fa(c.of)+' فیلد اصلی</span>'+(r.cand?' <span class="pill c">تازه، خوانده‌شده از '+esc(r.cand.src)+'، بررسی‌نشده</span>':'')+'</p></div>'+
  '<div class="row" style="flex-wrap:wrap"><button class="btn" data-xl="one" data-s="'+esc(r.sym)+'">خروجی اکسل این عرضه</button><button class="btn s" id="edit1">ورود دستی</button></div></div>';
- h+=vVis(r);
+ h+=vVis(r)+IPO_CO.html(r.sym);
  if(r.conf.length)h+='<div class="panel" style="border-color:var(--warn,#b58a2a)"><h2>اختلاف منابع</h2><ul>'+r.conf.map(function(x){return '<li>'+esc(x.t)+'</li>'}).join('')+'</ul><p class="muted">مقدار فهرست اصلی نگه داشته شده و چیزی بی‌صدا جایگزین نشده است.</p></div>';
  SEC.forEach(function(sx){if(sx[0]==='perf'){h+=perfPanel(r);return}
   var fs=FLD.filter(function(x){return x[2]===sx[0]}),body='',miss=[];
@@ -870,7 +1023,7 @@ function vIpo(sym){var r=rows(true).find(function(x){return x.sym===sym});if(!r)
    var u=srcUrl(r,a[1]),sl=srcLabel(r,a[1]);body+='<tr><td>'+x[1]+'</td><td>'+v+'</td><td class="muted" style="font-size:12px">'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(sl)+'</a>':esc(sl))+(srcKind(r,a[1])?' <span class="pill">'+esc(srcKind(r,a[1]))+'</span>':'')+'</td></tr>'});
   if(sx[0]==='alloc'&&r.m==='HYB'&&isF(r.s1))body+='<tr><td>سهم مرحله اول و دوم از کل سهام</td><td>'+pc(r.s1,2)+' و '+pc(r.s2,2)+'</td><td class="muted" style="font-size:12px">'+esc(srcLabel(r,'b'))+'</td></tr>';
   if(sx[0]==='fin'&&r.epsNow!=null)body+='<tr><td>EPS اخیر (TSETMC)</td><td>'+f(r.epsNow)+' ریال</td><td class="muted" style="font-size:12px">'+(r.peSrc==='tse'?'TSETMC، همین دستگاه':r.peSrc==='snap'?'TSETMC، جلسه '+fa(DET.asOf):'دیده‌بان TSETMC در داده Altis، تا '+repAsOf())+'</td></tr>';
-  if(sx[0]==='org'&&r.det&&r.det.holders)body+='<tr><td>سهامداران عمده</td><td>'+r.det.holders.v.map(function(x){return fa(x[0])+'٪ '+esc(x[1].replace(/^BFM/,''))}).join('<br>')+'</td><td class="muted" style="font-size:12px">'+esc(srcLabel(r,'d:'+r.det.holders.s))+'، '+esc(r.det.holders.note)+'</td></tr>';
+  if(sx[0]==='org'&&r.det&&r.det.holders&&!IPO_CO.has(r.sym))body+='<tr><td>سهامداران عمده</td><td>'+r.det.holders.v.map(function(x){return fa(x[0])+'٪ '+esc(x[1].replace(/^BFM/,''))}).join('<br>')+'</td><td class="muted" style="font-size:12px">'+esc(srcLabel(r,'d:'+r.det.holders.s))+'، '+esc(r.det.holders.note)+'</td></tr>';
   h+='<div class="panel"><h2>'+sx[1]+'</h2>'+(body?'<div class="tw"><table class="t"><thead><tr><th>شرح</th><th>مقدار</th><th>منبع</th></tr></thead><tbody>'+body+'</tbody></table></div>':'')+
    (miss.length?'<p class="muted" style="margin:6px 0 0">پیدا نشد: '+miss.join('، ')+'</p>':'')+'</div>'});
  if(c.missK.length)h+='<div class="panel"><h2>چرا هنوز خالی است</h2><ul>'+c.missK.filter(function(k){return WHY[k]}).map(function(k){return '<li><b>'+esc(CMPF.find(function(x){return x[0]===k})[1])+':</b> '+esc(WHY[k])+'</li>'}).join('')+'</ul></div>';
@@ -950,8 +1103,9 @@ function xlAll(){var R=rows(true),T=R.filter(function(r){return r.ex==='TSE'&&!r
  var sh=[['راهنما',['شرح','مقدار'],infoRows([['تعداد','بورس تهران '+T.length+'، فرابورس '+I.length+(C.length?'، تازه خوانده‌شده '+C.length:'')]]),[],1],xSheet('عرضه‌های بورس تهران',T),xSheet('عرضه‌های فرابورس',I)];
  if(C.length)sh.push(['عرضه‌های تازه (بررسی‌نشده)',['نماد','نام','تاریخ','بورس','خوانده‌شده از','زمان خواندن'],C.map(function(r){return [r.sym,r.name,r.d,EXN[r.ex],r.cand.src,ago(r.cand.at).replace(/[۰-۹]/g,function(d){return FA.indexOf(d)})]}),[]]);
  sh.push(['منبع هر رقم',SRCH,srcRows(T.concat(I,C)),[]],['کامل بودن',['نماد','بورس','پر','از','خالی'],T.concat(I).map(function(r){return [r.sym,EXN[r.ex],r.comp.n,r.comp.of,r.comp.miss.join('، ')]}),[]],
-  ['اختلاف منابع',['نماد','بورس','شرح'],T.concat(I).reduce(function(a,r){return a.concat(r.conf.map(function(x){return [r.sym,EXN[r.ex],x.t]}))},[]),[]],['سهامداران عمده',['نماد','بورس','درصد','سهامدار'],holdRows(T.concat(I)),[]],
+  ['اختلاف منابع',['نماد','بورس','شرح'],T.concat(I).reduce(function(a,r){return a.concat(r.conf.map(function(x){return [r.sym,EXN[r.ex],x.t]}))},[]),[]],IPO_CO.on()?['سهامداران عمده',IPO_CO.HH,IPO_CO.xH(T.concat(I)),[]]:['سهامداران عمده',['نماد','بورس','درصد','سهامدار'],holdRows(T.concat(I)),[]],
   ['منابع',['عنوان','نوع','تاریخ','نشانی'],srcList(),[]]);
+ if(IPO_CO.on())sh.splice(-1,0,['ترکیب فروش و درآمد',IPO_CO.HM,IPO_CO.xM(T.concat(I)),[]],['سود و زیان سالانه',IPO_CO.HP,IPO_CO.xP(T.concat(I)),[]]);
  return {name:'ipo-1404-1405-'+todayJ().replace(/\//g,'')+'.xlsx',sheets:sh}}
 function xlOne(sym){var r=rows(true).find(function(x){return x.sym===sym}),o=[];
  SEC.forEach(function(s){o.push([{v:s[1],b:1},null,'','','','']);FLD.filter(function(x){return x[2]===s[0]}).forEach(function(x){var a=fv(r,x[0]),v=a[0];if(v==null||v==='')return;if(x[3]==='p'&&isF(v))v={v:v,f:'0.00%'};o.push([x[1],v,UNIT[x[3]]||'',LK(srcLabel(r,a[1]),srcUrl(r,a[1])),srcKind(r,a[1]),srcAt(r,a[1])])});
@@ -959,7 +1113,8 @@ function xlOne(sym){var r=rows(true).find(function(x){return x.sym===sym}),o=[];
    if(P)[['pOff','قیمت عرضه، روز عرضه','ریال'],['pAdj','قیمت عرضه، تعدیل‌شده بر مبنای سهام امروز','ریال'],['pEq','قیمت تعادل، بر مبنای سهام امروز','ریال'],['qDays','روزهای صف خرید',''],['retEq','بازده تا تعادل (درصد)',''],['pNow','قیمت در ۱۴۰۵/۰۹/۲۳','ریال'],['ret','بازده تا ۱۴۰۵/۰۹/۲۳ (درصد)',''],['idxRet','بازده شاخص کل در همان بازه (درصد)',''],['mdd','بیشترین افت از سقف (درصد)',''],['mcNow','ارزش بازار','همت'],['peNow','P/E',''],['peInd','P/E گروه','']].forEach(function(z){if(isF(P[z[0]]))o.push([z[1],P[z[0]],z[2],srcLabel(r,'d:deck'),'گزارش شخصی',P.asOf])})}});
  o.push([{v:'فیلدهای اصلی',b:1},r.comp.n+' از '+r.comp.of,'','','',''],['خالی',r.comp.miss.join('، '),'','','','']);r.conf.forEach(function(x){o.push(['اختلاف منابع',x.t,'','','',''])});
  var sh=[['پرونده '+r.sym,['شرح','مقدار','واحد','منبع','نوع منبع','تاریخ منبع'],o,[],1]];
- if(r.det&&r.det.holders)sh.push(['سهامداران عمده',['درصد','سهامدار'],r.det.holders.v.map(function(h){return [{v:h[0]/100,f:'0.00%'},h[1].replace(/^BFM/,'')]}),[]]);
+ if(IPO_CO.has(r.sym))sh.push(['سهامداران عمده',IPO_CO.HH,IPO_CO.xH([r]),[]],['ترکیب فروش و درآمد',IPO_CO.HM,IPO_CO.xM([r]),[]],['سود و زیان سالانه',IPO_CO.HP,IPO_CO.xP([r]),[]]);
+ else if(r.det&&r.det.holders)sh.push(['سهامداران عمده',['درصد','سهامدار'],r.det.holders.v.map(function(h){return [{v:h[0]/100,f:'0.00%'},h[1].replace(/^BFM/,'')]}),[]]);
  var cd=(LV.rows[sym]||{}).codal||CDL[sym];if(cd&&cd.letters&&cd.letters.length)sh.push(['اطلاعیه‌های کدال',['عنوان','زمان','نشانی'],cd.letters.map(function(l){return [l.title,l.t,LK('باز کردن',l.url)]}),[]]);
  sh.push(['راهنما',['شرح','مقدار'],infoRows(),[],1]);
  return {name:'ipo-'+sym+'-'+todayJ().replace(/\//g,'')+'.xlsx',sheets:sh}}
@@ -967,7 +1122,7 @@ function bindXl(){$$('[data-xl]').forEach(function(b){b.onclick=function(){xlRun
 
 /* ============ render ============ */
 function render(keep){var y=window.scrollY,ip=cur.indexOf('ipo/')===0?decodeURIComponent(cur.slice(4)):null,V=ip?function(){return vIpo(ip)}:({dash:vDash,list:vList,rules:vRules,adv:vAdv,who:vWho,proc:vProc,learn:vLearn,data:vData}[cur]||vDash);$('#view').innerHTML=V();
- if($('.flt'))bindF();bindEx();$('#view').classList.toggle('w',cur==='list');if(cur==='list')bindList();if(cur==='adv')bindAdv();if(cur==='who')bindWho();if(cur==='data')bindData();if(ip)bindIpo(ip);bindMonths();bindXl();bindSt();
+ if($('.flt'))bindF();bindEx();$('#view').classList.toggle('w',cur==='list');if(cur==='list')bindList();if(cur==='adv')bindAdv();if(cur==='who')bindWho();if(cur==='data')bindData();if(ip){bindIpo(ip);var cr=rows(true).find(function(x){return x.sym===ip});if(cr)IPO_CO.mount($('#ico'),{s:ip,ex:cr.ex,mc0:cr.mc0,mc1:cr.mc1,fcstSales:raw(cr,'fcstSales'),fyEnd:raw(cr,'fyEnd')})}bindMonths();bindXl();bindSt();
  var fc=$('#fcount');if(fc)fc.textContent=fa(filt(rows()).length)+' عرضه';if(keep)window.scrollTo(0,y);else window.scrollTo(0,0)}
 window.addEventListener('hashchange',function(){var t=location.hash.slice(1);if(t&&t!==cur){cur=t;nav();render()}});
 nav();render();autoRun();
