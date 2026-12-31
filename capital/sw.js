@@ -1,5 +1,5 @@
 /* کار آفلاین: فایل‌های اپ از حافظهٔ دستگاه خوانده می‌شود */
-const V = 'ci-v4';
+const V = 'ci-v5';
 const CORE = ['./', './index.html', './data.js', './calc.js', './fx.js', './xl.js', './live.js', './vendor/exceljs.min.js', './logic.js', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

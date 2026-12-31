@@ -73,7 +73,11 @@
     return { before: b, after: a, E1, D1, breakEven: be };
   }
 
-  const api = { NOM, rights, waiver, conv, par, revalCap, bs, wacc, waccChange };
+  /* اهرم حق تقدم: ارزش نظری حق تقدم ≈ قیمت سهم پس از افزایش − قیمت پذیره‌نویسی؛
+     پس ۱٪ تغییر قیمت سهم، ارزش حق تقدم را حدود adj ÷ (adj − S) درصد تغییر می‌دهد. اگر قیمت از قیمت پذیره‌نویسی بیشتر نباشد، null. */
+  function rightsLev(adj, S) { adj = +adj; S = +S || NOM; return adj > S ? adj / (adj - S) : null; }
+
+  const api = { NOM, rightsLev, rights, waiver, conv, par, revalCap, bs, wacc, waccChange };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CALC = api;
 })(this);

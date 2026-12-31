@@ -1,7 +1,7 @@
 /* نقشهٔ افزایش سرمایه — رابط کاربری */
 {
   const C = window.CI, K = window.CALC, L = window.LOGIC, F = window.FX, LV = window.CILIVE;
-  window.CI_VERSION = 'ci-v4';
+  window.CI_VERSION = 'ci-v5';
   const $ = s => document.querySelector(s);
   const app = $('#app');
   const RBY = Object.fromEntries(C.R.map(r => [r.id, r]));
@@ -84,17 +84,53 @@
       h += r.avg ? kv('میانگین قیمت سه‌ماهه', r.avg, v => rial(Math.round(v))) : '<p class="src" style="margin:0 0 6px">میانگین سه‌ماهه فقط وقتی TSETMC مستقیم جواب بدهد خوانده می‌شود.</p>';
       if (r.price.old) h += '<p class="small" style="margin:4px 0">TSETMC مستقیم جواب نداد؛ این عددها از آخرین فایل منتشرشده است و ممکن است قیمت امروز نباشد.</p>';
       h += `<div class="chips" style="margin-top:8px"><button type="button" class="btn pri" data-live="use">استفاده در ماشین‌حساب</button></div>`;
+      h += riskBox(r.risk, false);
     } else if (r.saved) {
       const v = r.saved;
       h += `<p class="small" style="margin:10px 0 4px">هیچ منبعی جواب نداد. آخرین دادهٔ ذخیره‌شده روی این دستگاه، خوانده‌شده در ${esc(v.at)}:</p>`;
       h += kv('قیمت پایانی', Object.assign({}, v.price, { old: true }), x => rial(x));
       h += kv('تعداد سهام', v.shares && Object.assign({}, v.shares, { old: true }), x => fa(x) + ' سهم');
+      h += riskBox(v.risk, true);
     }
     const L = r.letters || (r.saved && r.saved.letters) || [];
     h += `<h4 style="margin:12px 0 4px">اطلاعیه‌های افزایش سرمایه در کدال</h4>` + (L.length
       ? `<ul class="letters">${L.map(x => `<li><span class="src">${esc(x.t)}</span> ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)} <span class="src">(${esc(x.src || '')})</span></li>`).join('')}</ul>`
       : '<p class="src" style="margin:0">در اطلاعیه‌هایی که خوانده شد، اطلاعیهٔ افزایش سرمایه‌ای نبود.</p>');
     return h + diagBox(r);
+  }
+  /* ریسک سهم در مهلت حق تقدم: فقط از فایل‌های منتشرشدهٔ آلتیس؛ هر عدد با تاریخ خودش. نبودن داده «صفر» نیست. */
+  const ST_FA = { approved: 'تأییدشده در آزمون روبه‌جلوی آلتیس', trial: 'در حال آزمون', rejected: 'ردشده', none: 'بدون مدل' };
+  function riskLev() {
+    const c = S.c; if (!(c.r > 0)) return null;
+    const o = K.rights({ N: c.N, P: c.P, r: c.r / 100, S: c.S, b: c.b / 100, n: c.n });
+    const L = K.rightsLev(o.adj, c.S); return L ? { L, adj: o.adj, S: c.S } : null;
+  }
+  function riskBox(k, saved) {
+    if (!k) return '';
+    const o = x => (saved || (x && x.old)) ? old : '';
+    const row = (n, x, v, src) => `<div class="kv"><span>${n}${o(x)}</span><b>${v}</b></div><p class="src" style="margin:0 0 6px">${src}</p>`;
+    let h = `<h4 style="margin:12px 0 4px">ریسک سهم در مهلت حق تقدم</h4>
+      <p class="small" style="margin:0 0 6px">مهلت استفاده از حق تقدم در شرکت‌های ثبت‌شده نزد سازمان ۳۰ روز است و فقط یک‌بار تا ۱۵ روز تمدید می‌شود (ق.ت.م. م۱۸)؛ یعنی حدود چهار هفتهٔ کاری، و با تمدید بیشتر. عددهای زیر هر کدام بازهٔ خودشان را دارند و پیش‌بینی قطعی یا توصیهٔ خرید و فروش نیستند.</p>`;
+    if (k.atr) {
+      const lv = riskLev();
+      h += row('نوسان روزانهٔ معمول سهم', k.atr, pct(k.atr.v, 1),
+        `میانگین دامنهٔ حرکت ۱۴ جلسهٔ اخیر به درصد قیمت پایانی، از فایل تحلیل آلتیس (دادهٔ TSETMC)، جلسهٔ ${esc(k.atr.jd)}. این عدد یک روز را نشان می‌دهد، نه کل مهلت.`);
+      if (lv) h += row('نوسان روزانهٔ معمول حق تقدم، تقریبی', null, pct(k.atr.v * lv.L, 1),
+        `نوسان سهم × اهرم حق تقدم (${fa(lv.L, 2)}). اهرم از قیمت تئوریک ${rial(Math.round(lv.adj))} و قیمت پذیره‌نویسی ${rial(lv.S)} همین ماشین‌حساب حساب شده؛ اگر آن عددها مال این نماد نیست، اول «استفاده در ماشین‌حساب» را بزنید و درصد افزایش و قیمت پذیره‌نویسی را وارد کنید.`);
+    } else if (k.atrMiss) h += `<p class="src" style="margin:0 0 6px">نوسان روزانهٔ این نماد در فایل تحلیل آلتیس نیست.</p>`;
+    if (k.dd) {
+      h += row(`احتمال افت دست‌کم ${pct(k.dd.thr, 0)} در ۲۰ جلسهٔ آینده`, k.dd, pct(k.dd.p, 0),
+        `یعنی قیمت در این ۲۰ جلسه، حتی برای مدتی کوتاه در طول یک جلسه، دست‌کم این‌قدر از قیمت پایانی ${esc(k.dd.jd)} پایین‌تر برود. ${k.dd.base != null ? 'نرخ پایه از سابقه: ' + pct(k.dd.base, 0) + '؛ اگر عدد بالا کمتر از نرخ پایه باشد، مدل ریسک افت این سهم را کمتر از معمول دیده است و اگر بیشتر باشد، بیشتر. ' : ''}۲۰ جلسه حدود چهار هفتهٔ کاری است و به مهلت ۳۰ روزه نزدیک است، ولی تمدید ۱۵ روزه را پوشش نمی‌دهد. مدل پیش‌بینی آلتیس؛ وضعیت این مدل: ${esc(ST_FA[k.dd.st] || k.dd.st || 'نامعلوم')}.`);
+    } else if (k.ddMiss) h += `<p class="src" style="margin:0 0 6px">برای این نماد پیش‌بینی ۲۰ جلسه‌ای افت شدید در فایل آلتیس نیست.</p>`;
+    if (k.sq) h += k.sq.in
+      ? row(`احتمال صف فروش در ${fa(k.sq.h)} جلسهٔ آینده`, k.sq, pct(k.sq.prob, 0),
+        `${k.sq.prob1 != null ? 'در جلسهٔ بعد: ' + pct(k.sq.prob1, 0) + '. ' : ''}فقط ${fa(k.sq.h)} جلسه را می‌سنجد، نه کل مهلت. در صف فروش ممکن است چند جلسه نتوانید سهم یا حق تقدم را بفروشید. فهرست هشدار آلتیس، دادهٔ تا ${esc(k.sq.jd)}.`)
+      : `<p class="src" style="margin:0 0 6px">این نماد در فهرست هشدار صف فروش ${fa(k.sq.h)} جلسهٔ آیندهٔ آلتیس (دادهٔ تا ${esc(k.sq.jd)}) نیست${o(k.sq) ? ' ' + o(k.sq) : ''}. نبودن در فهرست به معنی احتمال صفر نیست و فقط ${fa(k.sq.h)} جلسه را می‌سنجد.</p>`;
+    if (k.liq) h += row('میانگین ارزش معاملات روزانه، ۲۰ جلسه', k.liq, fa(k.liq.v / 1e9, 0) + ' میلیارد ریال',
+      `از فایل قیمت آلتیس، جلسهٔ ${esc(k.liq.jd)}. هرچه کمتر باشد، فروش سهم در روز دلخواه سخت‌تر است.`);
+    const bad = k.diag && [k.diag.fc, k.diag.ta].filter(x => /^ناموفق/.test(x || ''));
+    if (bad && bad.length) h += `<p class="src" style="margin:0">${bad.length === 2 ? 'فایل‌های پیش‌بینی و نوسان' : /^ناموفق/.test(k.diag.fc || '') ? 'فایل پیش‌بینی' : 'فایل نوسان'} آلتیس خوانده نشد؛ عددهای آن اینجا نیامده است، نه اینکه صفر باشد.</p>`;
+    return h;
   }
   const diagBox = r => `<div class="diag"><p class="src" style="margin:0">اگر داده نیامد، این خط را کپی کنید و بفرستید:</p><code id="ldiag">${esc(r.diagLine || '')}</code><button type="button" class="btn" data-live="copy">کپی نتیجهٔ آزمون</button></div>`;
   function liveCard() {
@@ -435,12 +471,12 @@
     const c = S.c;
     if (S.cmode === 'rights') {
       const o = K.rights({ N: c.N, P: c.P, r: c.r / 100, S: c.S, b: c.b / 100, n: c.n });
-      const has = c.r > 0;
+      const has = c.r > 0, lev = has ? K.rightsLev(o.adj, c.S) : null;
       const mx = Math.max(o.before, o.inValue, o.outValue, 1);
       return `<div class="card"><span class="mut">قیمت تئوریک پس از افزایش سرمایه</span><div class="big">${rial(o.adj)}</div>
         <p class="small mut" style="margin:4px 0 0">${pct(c.r / 100, 1)} نقدی و ${pct(c.b / 100, 1)} جایزه؛ تعداد کل سهام ${fa(c.N)} ← ${fa(c.N * o.k, 1)} میلیون</p></div>
         <div class="card out">
-          ${has ? `<div class="kv"><span>ارزش نظری هر حق تقدم</span><b>${rial(o.rv)}</b></div><div class="kv"><span>پولی که شرکت جذب می‌کند</span><b>${fa(o.raise / 1e9, 1)} میلیارد ریال</b></div>` : ''}
+          ${has ? `<div class="kv"><span>ارزش نظری هر حق تقدم</span><b>${rial(o.rv)}</b></div>${lev ? `<div class="kv"><span>اهرم حق تقدم</span><b>${fa(lev, 2)} برابر</b></div><p class="src" style="margin:0 0 6px">هر ۱٪ تغییر قیمت سهم در مهلت حق تقدم، ارزش نظری حق تقدم را حدود ${fa(lev, 1)}٪ تغییر می‌دهد، در هر دو جهت.</p>` : ''}<div class="kv"><span>پولی که شرکت جذب می‌کند</span><b>${fa(o.raise / 1e9, 1)} میلیارد ریال</b></div>` : ''}
           <div class="kv"><span>ارزش سهام شما پیش از افزایش</span><b>${rial(o.before)}</b></div>
           <div class="kv"><span>${has ? 'اگر حق تقدم را استفاده کنید: سهام' : 'سهام شما پس از افزایش'}</span><b>${fa(o.inShares)} سهم</b></div>
           ${has ? `<div class="kv"><span>پولی که می‌پردازید</span><b>${rial(o.pay)}</b></div>` : ''}
@@ -557,7 +593,7 @@
     const g = e.target.closest('a[data-go-cmode]'); if (g) { S.cmode = g.dataset.goCmode; save(); snap(); if (location.hash === '#calc') render(false); return; }
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
-    if (d.xl) { if (!t.disabled && window.CIXL) window.CIXL.run(t, { C, F, K, S }); return; }
+    if (d.xl) { if (!t.disabled && window.CIXL) window.CIXL.run(t, { C, F, K, S, live: LIVE.res }); return; }
     if (d.live) {
       if (d.live === 'go') liveGo(($('#lsym') || {}).value || '');
       else if (d.live === 'use') liveUse();
@@ -579,7 +615,7 @@
     else if (t.closest('#cform')) {
       const raw = t.value.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g, '').replace('٫', '.');
       const v = parseFloat(raw);
-      if (Number.isFinite(v) && v >= 0) { S.c[t.name] = v; save(); snap(); $('#cout').innerHTML = calcOut(); }
+      if (Number.isFinite(v) && v >= 0) { S.c[t.name] = v; save(); snap(); $('#cout').innerHTML = calcOut(); if (LIVE.res && /^(P|r|S|b)$/.test(t.name)) liveDraw(); }
     }
   });
   document.addEventListener('submit', e => e.preventDefault());
