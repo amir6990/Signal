@@ -74,18 +74,20 @@
   function priceOf(F, sym, px) { var p = px && px(sym); if (p > 0) return p; var P = F && F.lock && F.lock.px; return (P && P[sym]) || null; }
   function overCap(F, b, price) { var cap = capOf(F, b); return cap && price > cap ? { c: 'cap', t: 'آخرین قیمت از سقف خرید (' + fa(cap.toLocaleString('en-US')) + ' ریال) گذشته است' } : null; }
   /* names taken off «بخر» of one published list after it came out (docs/MEDIUM_TERM.md): L.off = {d: the day, miss: [sessions whose individual / institutional figures
-   * were missing when the list was drawn], c: [codes], s: [names]}. The list itself and its record keep them; no new purchase, and a holder keeps the list's own sale date.
+   * were missing when the list was drawn], c: [codes], s: [names], on: [[day, how many that day]]}. The list itself and its record keep them; no new purchase, and a holder keeps the list's own sale date.
+   * It holds at any price until the list ends, and is said also of a name that is closed or blocked now, beside that reason.
    * It is about that list only: a later list drawn on complete data may hold the same name. */
   function offOf(v, o) {
     var f = v && v.L && v.L.off; if (!f || (f.c || []).indexOf(String(o.c)) < 0) return null; var d = f.miss.map(function (x) { return fa(J.toJ(J.gd(x))); });
     return { c: 'off', t: 'هنگام ساخت این فهرست، خرید و فروش حقیقی و حقوقیِ ' + fa(d.length) + ' جلسه (' + d[0] + ' تا ' + d[d.length - 1] + ') نرسیده بود؛ با دادهٔ کامل، این نماد در فهرست نمی‌ماند', note: HOLD + (v.x ? ' اگر از همین فهرست خریده‌اید، روز فروش همان پایانیِ ' + fa(J.toJ(v.x)) + ' است.' : '') };
   }
+  function also(t, a) { return t + (a ? '. جدا از این، ' + a.t : ''); }
   var HOLD = 'یعنی خرید تازه نکنید؛ دستور فروش نیست.';
   /* the lists as they may be bought now. px: see priceOf; a name above the highest price of its list is not a buy until it comes back below it. V: medium.js view(F.med) or null; live: the desk's short list is still valid.
    * month / short: what may be bought; out: what a list held and is not to be bought, with the reason. A symbol stands in one place only: the newest one-month
    * list first (it has a buying period), then the short list. */
   function lists(F, V, live, px) {
-    var seen = {}, out = [], month = [], short = [], put = function (s, o, v, to) { var k = key(s); if (seen[k]) return; seen[k] = 1; var x = block(F, s) || offOf(v, o) || (v ? overCap(F, { frame: 'month', o: o, v: v }, priceOf(F, s, px)) : null); if (x) out.push({ s: s, c: o.c || o.ins || null, why: x.t, code: x.c, frame: v ? 'month' : 'short', note: x.note || '' }); else to.push(v ? { s: s, o: o, v: v } : { s: s, o: o }); };
+    var seen = {}, out = [], month = [], short = [], put = function (s, o, v, to) { var k = key(s); if (seen[k]) return; seen[k] = 1; var a = block(F, s), z = offOf(v, o), x = z ? { c: z.c, t: also(z.t, a), base: z.t, note: z.note } : a || (v ? overCap(F, { frame: 'month', o: o, v: v }, priceOf(F, s, px)) : null); if (x) out.push({ s: s, c: o.c || o.ins || null, why: x.t, code: x.c, frame: v ? 'month' : 'short', base: x.base || x.t, note: x.note || '' }); else to.push(v ? { s: s, o: o, v: v } : { s: s, o: o }); };
     ((V && V.open) || []).forEach(function (v) { v.L.items.forEach(function (o) { put(o.s, o, v, month); }); });
     if (live) ((F && F.orders) || []).forEach(function (o) { if (o.kind === 'buy' && !o.src) put(o.sym, o, null, short); });
     if (live && F && F.lock && F.lock.drop) F.lock.drop.forEach(function (d) { var k = key(d.sym); if (!seen[k]) { seen[k] = 1; out.push({ s: d.sym, c: d.ins || null, why: d.why, code: d.c, frame: 'short' }); } });
@@ -99,6 +101,7 @@
     var x = block(F, sym), q = queue(F, sym), h = holder(F, sym);
     if (b && !x) { var cap = capOf(F, b), o2 = overCap(F, b, price); if (o2) return { v: 'no', c: o2.c, why: o2.t, q: q, h: h }; return { v: 'buy', frame: b.frame, b: b, cap: cap, why: whyBuy(F, b, B.by[k]), q: q, h: h }; }
     var d = X.out.filter(function (o) { return key(o.s) === k; })[0], o = B.by[k];
+    if (d && d.code === 'off') return { v: 'no', c: 'off', why: d.why, q: q, h: h, note: d.note + (x && x.c === 'meet' ? ' ' + RUNUP : '') };
     return { v: 'no', c: x ? x.c : d ? d.code : X.info && X.info[k] ? 'short' : 'none', why: x ? x.t : d ? d.why : X.info && X.info[k] ? OFF.why : o && !o.n ? 'نقدشوندگی آن کمتر از حد آزمون است' : 'در هیچ فهرست خریدِ آزموده‌ای نیست', q: q, h: h, note: x ? (x.c === 'meet' ? RUNUP : '') : (d && d.note) || '' };
   }
   // why «بخر», in one line, with the sell-queue warning where the list's test allows it
