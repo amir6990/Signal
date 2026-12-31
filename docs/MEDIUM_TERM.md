@@ -86,12 +86,75 @@ Since 1400, 53% of purchases made money (other shares 47%), mean +2.4% (other sh
 −17%. The advantage belongs to the whole list. **It is small, and on the last buying day of the last 12 months it is close to nothing.** Most of
 the 12-month return came from the market, not from the choice of shares.
 
+## Fixed-income funds and bonds left out (Amir, 2026-12-29)
+
+The desk's liquid names include fixed-income funds; six of the 82 names of the list of 1405/10/05 were such funds. Buying them is not a share purchase, so 17 funds and 19 bonds
+(`desk/fixedinc.py`, names from TSETMC) are now left out of training, ranking, the list and the comparison. Equity, sector, leveraged, real-estate and multi-asset funds stay.
+The six were struck off that list (76 left, nothing added in their place); every later list is made without the class. 0.4% of the liquid cells were theirs, but a growing part of the lists of 2026.
+
+**The test was repeated for the holding of 20 sessions with the same lines** (`desk/medfix.py`, data to 1405/09/25; numpy version of the boosting, checked by repeating the old
+rule with it: +1.9 since 1400 as published, +1.1 over 12 months as published). Random lists came out "significant" 4% of the time at 5%, so nothing was tightened. `gbmPF` passes on every one
+of the 7 buying days (and up to day 10), corrected chance 0.1% over 1390 to now, 0.02% since 1400. Weekly lists:
+
+| Bought in session | Net since 1400, before → after | Advantage since 1400 | Net, 12 months | Advantage, 12 months |
+|---|---|---|---|---|
+| 1 | 3.3 → 3.5% | 1.9 → 2.1 | 8.0 → 9.4% | 1.1 → 2.5 |
+| 4 | 2.3 → 2.5% | 1.5 → 1.6 | 5.7 → 6.8% | 0.8 → 2.0 |
+| 7 | 1.6 → 1.7% | 1.1 → 1.2 | 4.4 → 5.1% | 0.4 → 1.1 |
+
+Read it with care. Most of the gain is in the last 12 months, when shares rose sharply and a fund that earns a deposit's return held the list back; in a falling market the same funds would
+have softened a loss. The share of purchases that made money fell from 53 to 52%, since those funds nearly always earn a little; 44% of lists still lose, the worst 17%. This week's list
+was drawn by the old model and only had the funds struck off; that variant passes too (+2.0 to +1.2 since 1400, daily lists).
+`ridgePF` now passes for 10 sessions as well; `gbmPF` stays, by the plan's rule of the highest worst-day advantage (0.9 against 0.8 points). Holdings of 40 to 120 sessions were not repeated.
+The tables above this section are the test of 2026-12-26, with the funds in it.
+
+## The missing flow sessions filled, test repeated (2026-12-29)
+
+The flow store lacked the five sessions 1405/09/24 to 09/30 (15 to 21 December). They are filled from the smart-money store. The list of 1405/10/05 drawn again on the full data shares 60 of its
+81 names with the one drawn without them; the published list stays as it was published.
+
+**The test above, repeated on the filled data to 1405/10/07** (`desk/medfix.py`, fixed income out). Random lists came out "significant" at 5% in 7% of cases over 1390 to now and 7.5% since 1400, so the
+thresholds were tightened to 2.9% and 3.2%. `gbmPF` still passes on every buying day (0.1% and 0.02%).
+
+| Bought in session | Net since 1400 | Advantage since 1400 | Net, 12 months | Advantage, 12 months |
+|---|---|---|---|---|
+| 1 | 3.6% | 2.1 | 11.2% | 2.4 |
+| 4 | 2.6% | 1.6 | 8.3% | 1.8 |
+| 7 | 1.7% | 1.2 | 6.6% | 0.9 |
+
+This repeat cannot show what the filling itself is worth: no list drawn on those five sessions or after them has ended yet, so the change against the table before comes from newer sessions.
+What it is worth was measured by taking the five sessions before every weekly list day away, as happened to the list of 1405/10/05 (same models, 72% of the names stay):
+
+| Bought in session | Advantage since 1400, full → five missing | Advantage, 12 months |
+|---|---|---|
+| 1 | 2.1 → 1.9 | 2.3 → 1.7 |
+| 4 | 1.6 → 1.5 | 1.7 → 1.3 |
+| 7 | 1.2 → 1.2 | 0.8 → 1.0 |
+
+**Why nobody noticed.** `medlist.py` added a read when one came and said nothing when none did; only the list's own small print counted the missing sessions. Now a session its store lacks is taken from the
+smart-money store, which `market-flow.yml` refills from BrsApi the same evening; what is still missing is named in the job's warning, in `medium.json` (`gap`) and in red on the page.
+
+## Seven names off «بخر» of the list of 1405/10/05, and the early read (2026-12-30)
+
+**Seven names.** The five missing sessions put names on that list which complete data does not. Of the 23 still «بخر» on 1405/10/09, 16 stay on complete data; زشریف، فولاژ، شفا، شپاس، سجام، فافق and سیدکو do
+not. Amir had them taken off «بخر» the same day. In every weekly list since 1400 with the same gap, names of this kind were 0.55 (session 4) and 0.51 (session 7) points ahead of the other shares, names on both
+versions 1.73 and 1.34; over the last 12 months 0.18 and 0.12. This split was looked at after the fact, it is no planned test. The mark is `off` on the list in `medium.json` (day, missing sessions, codes, names), read
+by `market/verdict.js` for the page, Excel and the bot. The list itself, its sale date and its record keep all names, and `medlist.py` carries the mark along. A later list decides for itself.
+
+**Twelve more (1405/10/10).** Of the 76 names of that list 57 stay on complete data. Besides the seven, بفجر، سمگا، وهور، برکت، انتخاب، غپینو، هجرت، غصینو، فخاس، فپنتا، غشاذر and خموتور do not; they were «نخر» for
+another reason (above the highest price, near the 50% rule, closed, an assembly ahead) and could have come back to «بخر» within the buying period. Amir had them kept at «نخر» until the list ends, at any price. A name of `off`
+that is also blocked now says both reasons; `on` in the mark holds the day and the number of each step.
+
+**The early read.** At 13:03 part of the trades is not split into individuals and institutions yet. Every weekly list since 1390 (799) was drawn again with its own day spoiled the way the reads of 1405/10/08 and 10/09
+were: 0.3 to 0.4 names change per list and the advantage since 1400 moves by at most 0.02 points. With that day missing altogether 4.7 names change and the advantage falls from 2.06 to 1.92 (session 1). So the
+list is still drawn right after the close; earlier sessions are corrected by the afternoon read before it is.
+
 ## Checks
 
 - No look-ahead: cutting the data at two earlier dates gives the same lists. With shuffled targets the model finds nothing. Moving the refit days by 40
   sessions, or matching the comparison by liquidity, changes little.
 - Price features or flow features alone are weaker.
-- **Missing flows.** The individual / institutional reads of the five sessions of 15 to 21 December did not reach the cloud. With 8 of the last sessions missing in every list of the
+- **Missing flows.** The individual / institutional reads of the five sessions of 15 to 21 December did not reach the cloud (filled on 2026-12-29, see below). With 8 of the last sessions missing in every list of the
   test, 69% of the names stay the same and the advantage since 1400 is +1.6 (day 1) to +1.0 (day 7), over the last 12 months +0.55 to +0.02.
 
 ## Not tested, so not claimed
@@ -103,5 +166,19 @@ price limit was tested and shortened the period, so no price limit is given.
 
 `scripts/market/engine/desk/medlist.py`, a step of `market-engine.yml` after the desk is published, so it can neither delay nor block it →
 `market/data/engine/medium.json` → `forecast.json` (`med`) → `market/medium.js` (page and Excel) and `hub-telegram/medium.js` (`/signals`, `/medium`). A
-published list never changes. Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
+published list never changes (apart from fixed-income names struck off it, and the names of 1405/10/05 marked `off`). Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
 average, no new list is made (in the test, stretches that bad came up 6% and 5% of the time).
+
+## Measured again with stricter fills, and a highest price (2026-12-30, docs/LOCK_RISK.md, data through 1405/10/08)
+
+A close at the upper limit no longer counts as a purchase, a close at the lower limit no longer as a sale. The holding of 20 sessions was tested again with the same lines (64 cases): `gbmPF`
+still passes on each of the 7 buying days, corrected chance 0.1% and 0.02% since 1400, and now also with the price limit of +10%. The list therefore shows a highest price. The longer
+holdings were not run again. Weekly lists, before → after:
+
+| Bought in session | Net since 1400 | Advantage since 1400 | Net, 12 months | Advantage, 12 months |
+|---|---|---|---|---|
+| 1 | +3.6% → +3.6% | +2.1 → +2.1 | +11.2% → +11.3% | +2.4 → +2.1 |
+| 4 | +2.6% → +2.5% | +1.6 → +1.6 | +8.3% → +8.4% | +1.8 → +1.6 |
+| 7 | +1.7% → +1.7% | +1.2 → +1.2 | +6.6% → +6.6% | +0.9 → +0.9 |
+
+51% of purchases made money (other shares 47%), mean +2.3% (other shares +0.8%). One more list is in the second figure of each pair, so the pairs are not the same lists.

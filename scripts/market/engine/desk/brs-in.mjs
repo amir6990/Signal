@@ -247,6 +247,8 @@ async function options(key, [DIR]) {
 }
 /* what the page, the reminder and the bot may know of the read (market/data/brs.json): the session, whether it was accepted and the error in words; no price */
 export function publicState(rep, prev) {
+  // before the close BrsApi already names today; that is not a session that has come (1405/10/06, 06:47: the reminder and the page took it for one), so the last closed one stays
+  if (rep.code === 'open') return prev || { v: 1, session: null, ok: true, code: 'open', fa: null, readAt: rep.at || null };
   const j = { v: 1, session: rep.session || null, ok: !!rep.ok, code: rep.ok ? 'ok' : rep.code || 'refused', fa: rep.ok ? null : rep.fa || null, readAt: rep.readAt || rep.at || null };
   return prev && prev.session === j.session && prev.ok === j.ok && prev.code === j.code ? prev : j;       // the same answer again is not a new commit
 }

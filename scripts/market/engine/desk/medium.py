@@ -15,8 +15,13 @@ def next_exit(tr, DQ):
     return o
 
 
+def LR():
+    import os, importlib.util as u   # by path: this folder holds a queue.py
+    s = u.spec_from_file_location('lockrisk', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lockrisk.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
+
+
 def load(panel, scores):
-    Z = np.load(panel, allow_pickle=True); S = np.load(scores); ret = Z['ret'].astype(float); tr = np.isfinite(ret)
+    Z = np.load(panel, allow_pickle=True); S = LR().strict(Z, np.load(scores)); ret = Z['ret'].astype(float); tr = np.isfinite(ret)
     return Z['dates'], tr, np.cumprod(1 + np.nan_to_num(ret), 0), S
 
 

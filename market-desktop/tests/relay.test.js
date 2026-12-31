@@ -173,5 +173,21 @@ const mk = () => R.create({ fetch: fakeFetch, dir, version: '1.0.99', safe, now:
     expired = false; await RA.putFile('hub/data/codal.json', '{"a":4}');
     ok(!RA.status().authErr, 'a send that works again clears the token error');
   }
+  // a private file of a draft release: found by its tag in the list, taken through GitHub's redirect, the token never sent to the file store
+  {
+    const seen = [], tk = 'github_pat_' + 'x'.repeat(30); let store = 'https://release-assets.githubusercontent.com/x?sig=1', draft = true, asks = 0;
+    const f = async (url, o) => { const u = new URL(url), auth = o && o.headers && o.headers.Authorization; seen.push([u.hostname, !!auth]);
+      if (u.hostname === 'release-assets.githubusercontent.com') return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+      if (/releases\/77$/.test(u.pathname)) { asks++; return res(200, { id: 77, tag_name: 'codal-private', assets: [{ id: 5, name: 'codal-list.json.gz' }] }); }
+      if (/releases$/.test(u.pathname)) return res(200, draft ? [{ id: 1, tag_name: 'other' }, { id: 77, tag_name: 'codal-private', draft: true, assets: [{ id: 5, name: 'codal-list.json.gz' }] }] : []);
+      return fakeFetch(url, o); };
+    const dirP = fs.mkdtempSync(path.join(os.tmpdir(), 'priv-')), red = [], P = R.create({ fetch: f, redirect: async (u, h) => { red.push([u, h.Authorization]); return store; }, dir: dirP, safe, now: () => NOW, gap: 0, quick: false });
+    await assert.rejects(P.privateFile('codal-private', 'codal-list.json.gz'), /توکن/); await P.setToken(tk);
+    const b1 = await P.privateFile('codal-private', 'codal-list.json.gz'); await P.privateFile('codal-private', 'codal-list.json.gz');
+    ok(Buffer.isBuffer(b1) && b1.length === 3 && asks === 1 && red.every((x) => /releases\/assets\/5$/.test(x[0]) && x[1] === 'Bearer ' + tk) && seen.every(([h, a]) => h !== 'release-assets.githubusercontent.com' || !a), 'private file: from the draft release, and the token goes to GitHub only');
+    ok(await P.privateFile('codal-private', 'nope.gz') === null, 'private file: not there yet is not an error');
+    store = 'https://evil.example/x'; await assert.rejects(P.privateFile('codal-private', 'codal-list.json.gz'), /ناشناخته/); ok(true, 'private file: any other address is refused');
+    fs.rmSync(dirP, { recursive: true, force: true });
+  }
   console.log('\n' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

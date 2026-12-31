@@ -101,15 +101,16 @@
     return { k: 'ok', last: last };
   }
   var NONE = 'کدال فقط از داخل ایران جواب می‌دهد. برنامهٔ ویندوزی «Altis» آن را خودش روی رایانهٔ شما می‌خواند و همان‌جا نشان می‌دهد؛ برای این نسخهٔ وب و گوشی، Altis آن را با همان توکن GitHub که برای «فرستادن دادهٔ بازار به Altis» ثبت شده منتشر می‌کند. تا وقتی چیزی منتشر نشده، این بخش خالی می‌ماند و هیچ عددی جایش حدس زده نمی‌شود.';
-  var APPNOTE = 'این بخش را خود «Altis» روی همین رایانه از کدال می‌خواند: هر ۱۰ دقیقه از ۷ صبح تا نیمه‌شب و ساعتی یک بار در شب، به‌علاوهٔ هر نمادی که صفحه‌اش را باز کنید. کدال اگر در چند دقیقه حدود ۴۰ درخواست بگیرد، تا یک ساعت جواب نمی‌دهد؛ برای همین برنامه آهسته می‌خواند و هر صورت مالی را فقط یک بار باز می‌کند. توکن GitHub لازم ندارد. کدال فقط از IP ایران جواب می‌دهد، پس فیلترشکن باید خاموش باشد.';
+  var APPNOTE = 'این بخش را خود «Altis» روی همین رایانه از کدال می‌خواند: تا وقتی صورت مالی خوانده‌نشده هست، پشت سر هم و آهسته، به‌علاوهٔ هر نمادی که صفحه‌اش را باز کنید. کدال به رایانه‌ای که زیاد درخواست بفرستد تا یک یا دو ساعت جواب نمی‌دهد؛ برای همین برنامه آهسته و با فاصلهٔ یکنواخت می‌خواند و هر صورت مالی را فقط یک بار باز می‌کند. با توکن GitHub، فهرست اطلاعیه‌ها ساعتی یک بار از BrsApi می‌آید و سهمیهٔ کدال فقط خرج صورت‌های مالی می‌شود؛ بی توکن، فهرست هم از خود کدال خوانده می‌شود. کدال فقط از IP ایران جواب می‌دهد، پس فیلترشکن باید خاموش باشد.';
   // Codal limits this address: the wait, in place of «did not answer»
   function heldNow(st) { return st && st.holdUntil && tms(st.holdUntil) > Date.now(); }
   // how complete the reading is (readers since 2026-12-25 report it; older ones do not)
   function cover(st) {
     var c = st && st.coverage; if (!c || !c.universe) return '';
-    var left = c.waiting, pace = st.pace && st.pace.perHour;
+    var left = c.waiting, pace = st.pace && st.pace.perHour, hrs = left && c.pages && pace ? Math.max(1, Math.round(c.pages / pace)) : 0;
     return '<div class="stat"><div class="t">پوشش کدال</div><div class="v">' + b(num(c.read)) + ' از ' + b(num(c.universe)) + '</div><div class="s">' + b(num(c.withEps)) + ' با EPS از صورت مالی' + (c.noEps ? '، ' + b(num(c.noEps)) + ' بدون صورت مالی خواندنی' : '') + '</div></div>' +
-      '<div class="stat"><div class="t">در نوبت خواندن</div><div class="v">' + (left ? b(num(left)) : 'کامل') + '</div><div class="s">' + (left ? 'حداکثر ' + b(num(pace || 45)) + ' درخواست در ساعت' : 'فقط اطلاعیه‌های تازه خوانده می‌شود') + '</div></div>';
+      '<div class="stat"><div class="t">در نوبت خواندن</div><div class="v">' + (left ? b(num(left)) : 'کامل') + '</div><div class="s">' + (left ? 'حداکثر ' + b(num(pace || 30)) + ' درخواست در ساعت' + (hrs ? '؛ با همین سرعت حدود ' + b(num(hrs)) + ' ساعت روشن بودن برنامه' : '') : 'فقط صورت‌های مالی تازه خوانده می‌شود') + '</div></div>' +
+      (c.list ? '<div class="stat"><div class="t">فهرست اطلاعیه‌ها</div><div class="v sm">' + b(ago(c.list.at)) + '</div><div class="s">' + (c.list.on ? 'از BrsApi؛ برای فهرست چیزی از کدال خواسته نمی‌شود' : 'از BrsApi نرسید؛ فهرست از خود کدال خوانده می‌شود') + '</div></div>' : '');
   }
   // what Codal answered, request by request (status.journal, newest first): the exact last result, never a guess
   var JK = { feed: 'فهرست کل بازار', search: 'اطلاعیه‌های', page: 'صورت مالی', history: 'بازخوانی گذشته' };
@@ -140,7 +141,7 @@
     if (x.k === 'wait') return '';
     if (C.app) return cstripApp();
     if (x.k === 'none') return card('span12', 'دادهٔ کدال از رایانهٔ شما', '<span class="crit">هنوز نرسیده</span>', '<div class="empty">هنوز هیچ دادهٔ کدالی از رایانهٔ شما نرسیده است' + (C.err ? ' (' + esc(C.err) + ')' : '') + '. ' + NONE + '</div>');
-    var tag = x.k === 'ok' ? '<span class="good">به‌روز</span>' : x.k === 'down' ? '<span class="crit">کدال از رایانه جواب نمی‌دهد</span>' : '<span class="crit">کهنه: بیش از ۲۶ ساعت خبری نیست</span>';
+    var tag = x.k === 'ok' ? '<span class="good">به‌روز</span>' : x.k === 'down' && heldNow(st) ? '<span class="accent">کدال موقتاً محدود کرده · ادامه از ' + b(when(st.holdUntil)) + '</span>' : x.k === 'down' ? '<span class="crit">کدال از رایانه جواب نمی‌دهد</span>' : '<span class="crit">کهنه: بیش از ۲۶ ساعت خبری نیست</span>';
     var body = '<div class="stats">' +
       '<div class="stat"><div class="t">آخرین گزارش رایانه</div><div class="v sm">' + b(ago(x.last)) + '</div><div class="s">' + b(when(x.last)) + '</div></div>' +
       '<div class="stat"><div class="t">آخرین خواندن موفق کدال</div><div class="v sm">' + (st && st.lastOk ? b(ago(st.lastOk)) : '—') + '</div><div class="s">' + (st ? (st.reach === 'ok' ? 'کدال جواب می‌دهد' : st.reach === 'no' ? 'کدال جواب نداد' : 'هنوز بررسی نشده') : 'گزارش وضعیت هنوز نرسیده (نسخهٔ قدیمی برنامه)') + '</div></div>' +
@@ -176,7 +177,7 @@
       return '<tr><td class="l">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(l.title || '') + '</a>' : esc(l.title || '')) + '</td><td>' + b(jl(l.t)) + '</td></tr>'; }).join('');
     return card('span12', TT, 'این نماد ' + b(ago(E.seen || E.at)) + ' بررسی شد' + (C.app ? ' · ' + b(when(E.seen || E.at)) : ' · گزارش رایانه ' + b(ago(x.last))), html +
       (rows ? '<h3 class="sub">اطلاعیه‌های اخیر · ' + num(L.length) + '</h3><table class="rows"><tbody>' + rows + '</tbody></table>' : '<div class="empty">اطلاعیه‌ای برای این نماد خوانده نشد.</div>') +
-      '<p class="note">' + (C.app ? 'این بخش روی همین رایانه در ایران از کدال خوانده شده است (Altis، یا Finance Hub اگر رکوردش تازه‌تر بود)' : 'این بخش را برنامهٔ ویندوزی Altis (یا Finance Hub) روی رایانهٔ شما در ایران از کدال خوانده و منتشر کرده است') + '؛ عنوان، تاریخ و پیوند همان کدال است. اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
+      '<p class="note">' + (C.app ? 'این بخش روی همین رایانه در ایران از کدال خوانده شده است (Altis، یا Finance Hub اگر رکوردش تازه‌تر بود)' : 'این بخش را برنامهٔ ویندوزی Altis (یا Finance Hub) روی رایانهٔ شما در ایران از کدال خوانده و منتشر کرده است') + '؛ عنوان، تاریخ و پیوند همان کدال است.' + (C.app ? ' فهرست اطلاعیه‌ها ممکن است از BrsApi آمده باشد.' : ' اینجا فقط اطلاعیه‌هایی می‌آید که رایانه از خود کدال خوانده است؛ فهرست تازه‌تر در «نامه‌های کدال» همین صفحه از TSETMC است.') + ' اگر صورت مالی ۱۲ ماهه نباشد، EPS دوازده‌ماهه = دورهٔ جاری + سال مالی قبل − همان دورهٔ سال قبل، همه از همان صورت مالی.</p>');
   }
 
   /* ---------- list ---------- */

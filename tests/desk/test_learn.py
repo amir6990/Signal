@@ -44,11 +44,11 @@ ok('better buy-lock ranking but significantly worse sell-lock ranking does not p
 # monitor on a synthetic champion: well calibrated -> quiet; odds that understate the real rate -> calibration trigger
 tmp = tempfile.mkdtemp(); Tn, N = 700, 300
 dates = np.array([int((np.datetime64('2016-01-02') + np.timedelta64(i, 'D')).astype(str).replace('-', '')) for i in range(Tn)])
-ret = rng.normal(0, .02, (Tn, N)).astype(np.float32)
-np.savez_compressed(os.path.join(tmp, 'p.npz'), dates=dates, ret=ret)
+ret = rng.normal(0, .02, (Tn, N)).astype(np.float32); BAR = dict(close=np.ones((Tn, N)), hi=np.ones((Tn, N)) * 1.01, lo=np.ones((Tn, N)) * .99)
+np.savez_compressed(os.path.join(tmp, 'p.npz'), dates=dates, ret=ret, **BAR)
 p = np.clip(rng.beta(2, 6, (Tn, N)), 1e-3, .9); Yu = rng.random((Tn, N)) < p; Yd = rng.random((Tn, N)) < p
 cand = np.ones((Tn, N), bool); z = np.zeros((Tn, N), bool)
-np.savez_compressed(os.path.join(tmp, 's.npz'), pup5=p, pdn5=p, Yu5=Yu, Yd5=Yd, cand=cand, liq=cand, UQ=z, DQ=z)
+np.savez_compressed(os.path.join(tmp, 's.npz'), pup5=p, pdn5=p, Yu5=Yu, Yd5=Yd, cand=cand, liq=cand, UQ=z, DQ=z, limU=z + 9., limD=z + 9.)
 np.savez_compressed(os.path.join(tmp, 'c.npz'), cup5=p, cdn5=p)
 json.dump(dict(champion='c0', refits=[int(dates[0]), int(dates[600])], calibAt=[int(dates[600])]), open(os.path.join(tmp, 'lock.json'), 'w'))
 def mon(sf, cf):
@@ -64,7 +64,7 @@ ok('monitor: random returns raise no buy-list order alert', rc == 0 and 'orderEd
 # buy-list order: the desk's first 8 (highest odds) lose money while the rest earn -> order-edge alert, and no retest because of it
 pc = np.tile(np.linspace(.21, .6, N)[None, :], (Tn, 1))          # fixed odds per name: the last 8 columns are always the first 8
 r2 = rng.normal(.001, .01, (Tn, N)); r2[:, -8:] -= .004
-np.savez_compressed(os.path.join(tmp, 'p3.npz'), dates=dates, ret=r2.astype(np.float32))
+np.savez_compressed(os.path.join(tmp, 'p3.npz'), dates=dates, ret=r2.astype(np.float32), **BAR)
 np.savez_compressed(os.path.join(tmp, 'c3.npz'), cup5=pc, cdn5=p)
 o3 = os.path.join(tmp, 'm3.json'); r = subprocess.run([sys.executable, '-I', os.path.join(D, 'monitor.py'), os.path.join(tmp, 'p3.npz'), os.path.join(tmp, 's.npz'), os.path.join(tmp, 'c3.npz'), os.path.join(tmp, 'lock.json'), o3], capture_output=True, text=True)
 m3 = json.load(open(o3)) if r.returncode == 0 else r.stderr

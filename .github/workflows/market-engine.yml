@@ -45,7 +45,9 @@ jobs:
       OUTD: market/data/engine
       TZ: UTC
     steps:
+      # the newest commit, not the one of the moment this run was queued: a run can wait behind another for half an hour
       - uses: actions/checkout@v5
+        with: { ref: "${{ github.ref_name }}" }
       - uses: actions/setup-python@v6
         with: { python-version: '3.13' }
       - uses: actions/setup-node@v5
@@ -182,7 +184,7 @@ jobs:
             git commit -q -m "data: Altis engine no new session $(date -u +%F) [skip ci]" || exit 0
             # earlier steps leave other files changed (reference series and the like), which this step does not publish;
             # --autostash sets them aside so the pull can rebase (without it the push never ran: run 51801945051)
-            for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+            bash scripts/market/push.sh
             git log origin/"$GITHUB_REF_NAME" -1 --format=%s | grep -q "no new session" && echo "status published" || echo "::warning::the no-new-session status was not published"
           else echo "the status already says the desk is current"; fi
       - name: rebuild the scores and the calibration (engine champion)
@@ -210,6 +212,12 @@ jobs:
           BOTH=1 MKREF="$GITHUB_WORKSPACE/$OUTD/ref.json" MKMON="$GITHUB_WORKSPACE/$OUTD/model-monitor.json" python3 -I "$GITHUB_WORKSPACE/$ENG/desk/run/deskbuild.py" new.npz out | tee desk.log
           python3 -I "$GITHUB_WORKSPACE/$ENG/desk/check.py" out out/actiondesk.json new.npz log-before.csv out/forecast_log.csv | tee check-out.json
           cp out/actiondesk.json "$GITHUB_WORKSPACE/$OUTD/actiondesk.json"; cp out/forecast_log.csv "$GITHUB_WORKSPACE/$OUTD/desk-forecast-log.csv"
+      # Buys whose money would get stuck (docs/LOCK_RISK.md, desk/lockday.py): closed or in a sell queue now, near the exchange's 50% rule, the likelier queue in a word.
+      # Before the page data, because forecast.mjs takes such names off the list and says why. It never blocks the desk: without it the lists are shown whole.
+      - name: closed, queued and near the 50% rule (never blocks the desk)
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: python3 -I "$ENG/desk/lockday.py" "$W/new.npz" "$W/scores.npz" "$W/calib.npz" "$OUTD/lock.json" "$OUTD/medium.json"
       - name: technical-analysis pack (engine bars + TSETMC flows; descriptive)
         if: steps.data.outputs.skip != '1'
         continue-on-error: true
@@ -217,6 +225,47 @@ jobs:
           python3 -I "$ENG/ta/bars.py" "$W/new.npz" "$OUTD/actiondesk.json" "$W/bars.json"
           node "$ENG/ta/flows.mjs" "$W/bars.json" "$W/flows-new.json" "$W/flows.json" && mv "$W/flows-new.json" "$W/flows.json"
           node "$ENG/ta/symta.mjs" "$W/bars.json" "$W/flows.json" "$OUTD/actiondesk.json" "$OUTD/symta.json"
+      # Money flow and smart money (docs/SMART_MONEY.md, desk/smartday.py): the day's individual / institutional read is added to its private store, the
+      # index is walked forward and the page's files are written, before the lists are published, because the short buys keep only the upper half
+      # by it. It never blocks the desk: without it the list is published whole and says so. A store that does not exist yet, or a session
+      # that no read brought, is left to market-flow.yml, started at the end of this run.
+      - name: money flow and smart money (never blocks the desk)
+        id: smart
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          rc=0; bash scripts/market/store.sh get "$W" smart-flows.npz || rc=$?
+          if [ "$rc" = 4 ]; then echo "no store yet"; echo "fill=1" >> "$GITHUB_OUTPUT"; exit 0; fi; [ "$rc" = 0 ] || exit 1
+          pip install -q -r "$ENG/desk/requirements-medium.txt"
+          python3 -I "$ENG/desk/smartday.py" build "$W/new.npz" "$W/scores.npz" "$W/smart.json" "$OUTD/smart-hist.json" --store "$W/smart-flows.npz" --relay "${BRS:-},${RELAY:-},${RELAYW:-}" --archive archive/flows --calib "$W/calib.npz"
+          node tests/market/test_smart.mjs "$W/smart.json"
+          cp "$W/smart.json" "$OUTD/smart.json"; bash scripts/market/store.sh put "$W/smart-flows.npz"
+          node -e "const J=JSON.parse(require('fs').readFileSync(process.argv[1]));if(J.mk.slice(-4).some(r=>J.miss.includes(r[0])))console.log('fill=1')" "$W/smart.json" | tee -a "$GITHUB_OUTPUT"
+      # The individual money of the home page (scripts/market/money.mjs): its old source, the stock snapshot, stopped on 2026-12-15. Computed from this
+      # session's read, whichever device or service brought it: totals, two lists of ten names, each share's net and buying power. No row of the read is
+      # published or printed. The page is then rewritten in place, so the figures move on also on days when no device in Iran sent prices.
+      - name: individual money of the Altis home page (never blocks the desk)
+        id: money
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          [ -f "$W/smart-flows.npz" ] || bash scripts/market/store.sh get "$W" smart-flows.npz
+          python3 -I "$ENG/desk/run/moneyrows.py" "$W/new.npz" "$W/smart-flows.npz" "$W/money-rows.json.gz"
+          LIVE=(); i=0
+          for F in "$W/brsapi-live.json.gz" "${RELAY:-}" "${RELAYW:-}"; do
+            if [ -z "$F" ] || [ ! -f "$F" ]; then continue; fi
+            i=$((i + 1)); node scripts/market/live.mjs --relay "$F" --out "$W/money-live-$i.json"
+            if [ -f "$W/money-live-$i.json" ]; then LIVE+=(--live "$W/money-live-$i.json"); fi
+          done
+          git config user.name "market-engine"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull -q --rebase --autostash origin "$GITHUB_REF_NAME"
+          node scripts/market/money.mjs day --rows "$W/money-rows.json.gz" "${LIVE[@]}" --smart "$OUTD/smart.json"
+          node tests/market/test_money.mjs
+          git add market/data/dash.json market/data/all.json "$OUTD/money.json"
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "data: Altis individual money $(node -p "JSON.parse(require('fs').readFileSync('$OUTD/money.json')).date") [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
       - name: rebuild the forecast page data and run its tests
         if: steps.data.outputs.skip != '1'
         run: |
@@ -225,6 +274,7 @@ jobs:
           node "$ENG/desk/status.mjs" ok "$W" > "$W/ok.json" && cp "$W/ok.json" "$OUTD/desk-status.json"
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
+          node tests/market/test_verdict.mjs
           node tests/market/test_engine_ref.mjs
           node tests/market/test_engine_relay.mjs
           node tests/market/test_engine_brs.mjs
@@ -239,7 +289,9 @@ jobs:
           git add "$OUTD" market/data/forecast.json
           node "$ENG/desk/status.mjs" guard
           git commit -q -m "data: Altis engine desk $(python3 -c "import json;print(json.load(open('$W/check-data.json'))['new'][-1])") [skip ci]"
-          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          bash scripts/market/push.sh
+          # the symbols closed today get the reason from their Codal letters (scripts/codal/meetings.mjs closed): that job holds the letters
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/codal-list.yml/dispatches" -f ref="$GITHUB_REF_NAME" -f 'inputs[via]=engine' || echo "codal-list not started; it runs within the hour"
           gh release view market-state >/dev/null 2>&1 || gh release create market-state --title "market-state" --notes "Price panel and flows used by the Altis market engine. Data only; not an app release." --latest=false
           mkdir -p "$W/upload" && cp "$W/new.npz" "$W/upload/panel.npz" && cp "$W/flows.json" "$W/upload/flows.json"
           python3 -I "$ENG/desk/run/hist.py" "$W/new.npz" "$W/upload/hist.json.gz"
@@ -259,7 +311,9 @@ jobs:
             gh release download flows-history-20261208 -p flows-history.jsonl.gz -D "$W/fh"
             gh release download universe-history-20261209 -p flows-extra.jsonl.gz -D "$W/fh"
           fi
-          python3 -I "$ENG/desk/medlist.py" "$W/new.npz" "$W/scores.npz" "$OUTD/medium.json" --flows "$W/medium-flows.npz" --hist "$W/fh" --relay "${BRS:-},${RELAY:-},${RELAYW:-}" --archive archive/flows
+          # a session its own store lacks comes from the smart-money store, which market-flow.yml refills from BrsApi
+          [ -f "$W/smart-flows.npz" ] || bash scripts/market/store.sh get "$W" smart-flows.npz || echo "no smart-money store"
+          python3 -I "$ENG/desk/medlist.py" "$W/new.npz" "$W/scores.npz" "$OUTD/medium.json" --flows "$W/medium-flows.npz" --hist "$W/fh" --relay "${BRS:-},${RELAY:-},${RELAYW:-}" --archive archive/flows --smart "$W/smart-flows.npz"
           bash scripts/market/store.sh put "$W/medium-flows.npz"
           node scripts/market/forecast.mjs
           node tests/market/test_market_forecast.mjs
@@ -267,7 +321,25 @@ jobs:
           git add "$OUTD/medium.json" market/data/forecast.json
           node "$ENG/desk/status.mjs" guard
           git commit -q -m "data: Altis medium-term list $(date -u +%F) [skip ci]" || exit 0
-          for i in 1 2 3; do git pull -q --rebase --autostash -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          bash scripts/market/push.sh
+      # The 12-month trend of shares, indexes, gold and currencies (docs/TIME_SERIES_MOMENTUM.md): information for the page and the same test repeated with each
+      # session. No order is made from it, and it runs after everything else, so it never delays or blocks a list. About a minute; percentages only, no price.
+      - name: the 12-month trend and its running test (information only, never blocks the desk)
+        if: steps.data.outputs.skip != '1'
+        continue-on-error: true
+        run: |
+          python3 -I "$ENG/desk/tsmday.py" "$W/new.npz" "$W/scores.npz" "$OUTD/ref.json" market/data/all.json "$OUTD/trend.json"
+          node scripts/market/forecast.mjs
+          node tests/market/test_market_forecast.mjs
+          node tests/market/test_trend.mjs
+          git add "$OUTD/trend.json" market/data/forecast.json
+          node "$ENG/desk/status.mjs" guard
+          git commit -q -m "data: Altis 12-month trend $(date -u +%F) [skip ci]" || exit 0
+          bash scripts/market/push.sh
+      - name: fill the flow store when a session is missing or the step failed (market-flow.yml)
+        if: steps.data.outputs.skip != '1' && (steps.smart.outputs.fill == '1' || steps.smart.outcome == 'failure' || steps.money.outcome == 'failure')
+        continue-on-error: true
+        run: gh workflow run market-flow.yml --ref "$GITHUB_REF_NAME"
       - name: start a model retest when the monitor asks for one (market-learn.yml)
         if: steps.data.outputs.skip != '1' && steps.monitor.outputs.start == '1'
         continue-on-error: true
@@ -286,4 +358,4 @@ jobs:
           git add "$OUTD/desk-status.json" market/data/forecast.json
           node "$ENG/desk/status.mjs" guard
           git commit -q -m "data: Altis engine desk not published $(date -u +%F) [skip ci]" || exit 0
-          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME" && git push -q && break || sleep 5; done
+          bash scripts/market/push.sh

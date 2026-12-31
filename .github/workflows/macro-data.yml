@@ -1,0 +1,92 @@
+# Altis Macro: about every three hours reads the official sources (and, where one gives nothing, the news that quotes it), re-fits the forecast models when a
+# newer month is out, checks which market events hold today (events.py), adds the month's forecasts to the record and writes the short file of key figures. Writes only macro/data/*.json. No secrets, no
+# paid source. On a pull request it tries everything in a temporary copy, once normally and once with main sources made to fail, and commits nothing.
+# GitHub starts only a few of a workflow's own scheduled slots a day in this repository, and a job that another job started does not wake a third one. So each
+# reading ends with a small job that waits and starts the next one itself (the same way pacer.yml works, with the run's own token). The cron and the jobs named
+# under workflow_run only restart this chain if it ever breaks. A start that comes while the last reading is younger than 2 h 40 min ends at once.
+name: macro-data
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_run:
+    workflows: [push-alerts, market-chain, market-engine, cloud-engine, telegram-bot, intel-collect, market-forecast, desk-daily]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      force: { description: 'Read again even if the last reading is new', type: boolean, default: true }
+      wait: { description: 'Minutes until the next reading starts itself', type: number, default: 165 }
+  pull_request:
+    paths: ['scripts/macro/**', '.github/workflows/macro-data.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: macro-data-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    outputs: { go: "${{ steps.due.outputs.go }}" }
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Is it time?
+        id: due
+        env: { FORCE: "${{ github.event_name == 'pull_request' || inputs.force }}" }
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime, json, os
+          try: at = datetime.datetime.strptime(json.load(open('macro/data/latest.json'))['at'], '%Y-%m-%dT%H:%MZ')
+          except Exception: at = datetime.datetime(2000, 1, 1)
+          old = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - at
+          print('go=' + str(os.environ['FORCE'] == 'true' or old > datetime.timedelta(hours=2, minutes=40)).lower())
+          PY
+      - uses: actions/setup-python@v6
+        if: steps.due.outputs.go == 'true'
+        with: { python-version: '3.12' }
+      - if: steps.due.outputs.go == 'true'
+        run: pip install -q openpyxl==3.1.5 pypdf==6.21.4 pyxlsb==1.0.10 xlrd==2.0.1 numpy==2.5.3
+      - uses: actions/setup-node@v5
+        if: steps.due.outputs.go == 'true'
+        with: { node-version: '22' }
+      - name: Try everything (pull request)
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p "$RUNNER_TEMP/a"; python scripts/macro/collect.py --check "$RUNNER_TEMP/a/latest.json"
+      - name: Try the news fallback with the official sources made to fail (pull request)
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p "$RUNNER_TEMP/b"; python scripts/macro/collect.py --check --fail=cbi_cpi,cbi_money,pmi,sci "$RUNNER_TEMP/b/latest.json"
+      - name: Models, record and key figures on a copy (pull request)
+        if: github.event_name == 'pull_request'
+        run: |
+          cp "$RUNNER_TEMP/a/latest.json" macro/data/latest.json; python scripts/macro/models.py --force; python scripts/macro/events.py; node scripts/macro/issue.mjs; head -c 1500 macro/data/key.json
+          node tests/macro/check_data.mjs
+      - name: Collect
+        if: github.event_name != 'pull_request' && steps.due.outputs.go == 'true'
+        run: |
+          python scripts/macro/collect.py
+          python scripts/macro/models.py || echo "::warning::models kept as they were"
+          python scripts/macro/events.py || echo "::warning::events kept as they were"
+          node scripts/macro/issue.mjs
+          node tests/macro/check_data.mjs
+      - name: Commit
+        if: github.event_name != 'pull_request' && steps.due.outputs.go == 'true'
+        run: |
+          git config user.name "macro-data-bot"; git config user.email "actions@users.noreply.github.com"
+          git add macro/data
+          git commit -qm "macro: data $(date -u +%FT%TZ) [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push -q && exit 0; sleep $((i*10)); done; exit 1
+  next:                                      # waits, then starts the next reading; only after a reading, so there is one chain
+    needs: collect
+    if: always() && github.event_name != 'pull_request' && needs.collect.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    permissions:
+      actions: write
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", WAIT: "${{ inputs.wait || 165 }}", BRANCH: "${{ github.event.repository.default_branch || github.ref_name }}" }
+        run: |
+          case "$WAIT" in *[!0-9]*) WAIT=165;; esac; sleep $((WAIT * 60))
+          for i in 1 2 3 4 5; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/macro-data.yml/dispatches" -f ref="$BRANCH" -f "inputs[force]=false" && exit 0; sleep $((i * 60)); done; exit 1

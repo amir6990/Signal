@@ -82,6 +82,7 @@ function page(file, hash, data, api, ls) {
   };
   w.window = w; vm.createContext(w);
   if (file === 'bonds.js') vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', 'bondcore.js'), 'utf8'), w);
+  if (file === 'forecast.js') vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', 'verdict.js'), 'utf8'), w);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'market', file), 'utf8'), w);
   return { w, el: { innerHTML: '', contains: () => true }, api, listeners };
 }

@@ -8,6 +8,7 @@
 const { app, BrowserWindow, Menu, shell, session, dialog, ipcMain, net, powerSaveBlocker, powerMonitor, safeStorage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const zlib = require('zlib');
 const R = require('./rules.js');
 const Codal = require('./codal.js');
 const History = require('./history.js');
@@ -189,6 +190,17 @@ function checkNow() {
 
 // ---- Codal, read on this computer (codal.js); the window gets it through preload.js ----
 function fromPlatform(e) { try { return R.bridged(e.senderFrame.url); } catch (x) { return false; } }
+// where GitHub sends a request for a private file: the address of its file store, taken from the redirect and not followed, so the token stays with GitHub
+function redirectOf(url, headers) {
+  return new Promise((resolve, reject) => {
+    const r = net.request({ method: 'GET', url, redirect: 'manual', bypassCustomProtocolHandlers: true }), t = setTimeout(() => { reject(new Error('GitHub جواب نداد')); r.abort(); }, 30e3), end = (f, x) => { clearTimeout(t); f(x); };
+    Object.keys(headers || {}).forEach((k) => r.setHeader(k, headers[k]));
+    r.on('redirect', (code, method, to) => { end(resolve, to); r.abort(); });
+    r.on('response', (q) => { end(reject, new Error('GitHub نشانی فایل را نداد: HTTP ' + q.statusCode)); r.abort(); });
+    r.on('error', (e) => end(reject, e));
+    r.end();
+  });
+}
 function setupCodal() {
   codal = Codal.create({
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
@@ -197,6 +209,8 @@ function setupCodal() {
     version: app.getVersion(),
     // with the token saved for the market-data relay, Codal's result is published for the web and iPhone platform and the bot
     publish: (p, text, msg) => (relay && relay.hasToken() ? relay.putFile(p, text, msg) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ نتیجهٔ کدال فقط روی همین رایانه دیده می‌شود'))),
+    // the list of Codal letters, read once an hour from BrsApi by a job on GitHub (scripts/codal/list.mjs) and kept in a draft release
+    list: () => (relay && relay.hasToken() ? relay.privateFile('codal-private', 'codal-list.json.gz').then((b) => (b ? JSON.parse(zlib.gunzipSync(b)) : null)) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ فهرست اطلاعیه‌ها از خود کدال خوانده می‌شود'))),
     onChange: () => { if (win && !win.isDestroyed()) win.webContents.send('codal:updated'); }
   });
   ipcMain.handle('codal:get', (e) => (fromPlatform(e) ? codal.snapshot() : null));
@@ -276,11 +290,11 @@ function setupFunds() {
     file: path.join(app.getPath('userData'), 'fundwatch-state.json'),
     version: 'Altis ' + app.getVersion(), source: 'altis', catchUp: 20,
     publish: (p, text, msg) => (relay && relay.hasToken() ? relay.putFile(p, text, msg) : Promise.reject(new Error('توکن GitHub ثبت نشده است؛ نتیجه فقط در اعلان‌های همین رایانه دیده می‌شود'))),
-    defer: async () => {
+    // the cloud run (BrsApi, fund-watch.yml, four times a trading day) publishes the same file: while it is newer than this copy's
+    // last read, the app takes it over first, then goes on reading every 30 minutes and publishes what it finds after it
+    remote: async () => {
       const r = await net.fetch(FW_RAW + '?t=' + Date.now(), { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(20000) });
-      if (!r.ok) return null;
-      const j = await r.json(), at = Date.parse((j.status && j.status.pubAt) || j.at || '');
-      return j.src === 'server' && j.by !== 'seed' && at && Date.now() - at < 3 * 36e5 ? 'سرور داخل ایران همین فایل را به‌روز نگه می‌دارد' : null;
+      return r.ok ? r.json() : null;
     },
     onEvents: fundsNotify
   });
@@ -318,7 +332,7 @@ function fundsText(S) {
   if (wt) L.push('آخرین بررسی شرکت‌های زیر نظر: ' + wt.at + ' · ' + wt.ok + ' از ' + wt.asked + (wt.err ? ' · خطا: ' + wt.err : ' · ' + (wt.events || 0) + ' تغییر'));
   if (q) L.push('آخرین بررسی فهرست تغییرات بازار: ' + q.at + (q.err ? ' · خطا: ' + q.err : ' · ' + q.events + ' تغییر'));
   if (st.pubAt) L.push('آخرین انتشار برای صفحه و ربات: ' + st.pubAt);
-  if (st.deferred) L.push('انتشار با سرور داخل ایران است: ' + st.deferred.why);
+  if (st.adopted) L.push('آخرین دادهٔ گرفته‌شده از پیگیری ابری (BrsApi): ' + st.adopted.lastOk + (st.adopted.events ? ' · ' + st.adopted.events + ' تغییر تازه' : ''));
   if (st.pubErr) L.push('خطای انتشار: ' + st.pubErr + (/401|403|نپذیرفت|اجازه نداد/.test(st.pubErr) ? ' (از منو «فرستادن دادهٔ بازار به Altis» ← «ثبت توکن GitHub…»)' : ''));
   L.push('', 'وقتی Altis باز است هر ۳۰ دقیقه بررسی می‌کند. فهرست سهامداران TSETMC فقط دارندگان حدود یک درصد و بیشتر را نشان می‌دهد و مدتی بعد از معامله به‌روز می‌شود.');
   return L.join('\n');
@@ -331,6 +345,7 @@ function fundsInfo() {
 // ---- data relay (relay.js): this computer reads TSETMC and TGJU from Iran and sends them to the cloud engine ----
 function setupRelay() {
   relay = Relay.create({
+    redirect: redirectOf,
     fetch: (url, o) => net.fetch(url, Object.assign({ bypassCustomProtocolHandlers: true }, o)),
     dir: path.join(app.getPath('userData'), 'relay'),
     version: app.getVersion(),
@@ -476,7 +491,7 @@ function codalNow() {
   const hold = codal.limitedUntil ? codal.limitedUntil() : 0;
   if (hold) {
     dialog.showMessageBox(w, { type: 'info', title: TITLE, message: 'کدال فعلاً درخواست تازه نمی‌پذیرد.',
-      detail: 'کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429). مشکل از اینترنت، IP یا فیلترشکن نیست. برنامه تا حدود ساعت ' + tehranClock(hold) + ' چیزی به کدال نمی‌فرستد و بعد خودش دوباره می‌خواند.' }).catch(() => {});
+      detail: 'کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429 یا کد امنیتی). مشکل از اینترنت، IP یا فیلترشکن نیست. برنامه تا حدود ساعت ' + tehranClock(hold) + ' چیزی به کدال نمی‌فرستد و بعد خودش دوباره می‌خواند.' }).catch(() => {});
     return;
   }
   codal.now().then(() => {

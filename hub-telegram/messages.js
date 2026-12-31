@@ -109,8 +109,12 @@ function deskRow(x, D) {
   else if (isF(x.prob)) L.push('   احتمال واسنجی‌شده: ' + pc(x.prob) + ' در ' + fa(x.horizon) + ' جلسه' + (isF(x.prob1) ? ' · جلسهٔ بعد ' + pc(x.prob1) : ''));
   return L.join('\n');
 }
+// the short rule is no buy signal from market/verdict.js OFF.since on
+const VDO = require('../market/verdict.js').OFF, shortOff = K => !!K && Number(String(K.asOf || '').replace(/\D/g, '').slice(0, 8)) >= VDO.since;
+const SHORTOFF = 'قاعدهٔ کوتاه‌مدت (معامله‌های صف خرید) از ' + VDO.day + ' سیگنال خرید نیست؛ در ۱۲ ماه اخیر از سهم‌های دیگر بهتر نبوده است. خریدهای معتبر: /signals و /medium';
 function deskList(S, args, which) {
   const K = S.desk; if (!K) return 'میز اقدام در دسترس نیست (فایل actiondesk.json منتشر نشده است).';
+  if (which === 'buy' && shortOff(K)) return SHORTOFF;
   const o = parseArgs(args), buy = which === 'buy', all = buy ? K.buy : K.strict, L = all.filter(x => (!o.q || String(x.sym).toUpperCase().includes(o.q) || String(x.name || '').toUpperCase().includes(o.q)) && (!o.side || (o.side === 'sell') === (x.kind === 'sq')));
   const head = buy ? 'معامله‌های صف خرید' : 'فهرست سخت‌گیرانه', cmd = buy ? '/trades' : '/opportunities';
   if (!L.length) return all.length ? 'با این فیلتر موردی نیست.' : buy ? 'امروز هیچ معاملهٔ صف خریدی شرط ورود ندارد.' : 'امروز هیچ قاعدهٔ آزموده‌شده‌ای فعال نیست.';
@@ -127,16 +131,16 @@ function deskItem(S, args) {
   const K = S.desk; if (!K) return 'میز اقدام در دسترس نیست.'; const q = (args || []).join(' ').trim().toUpperCase(); if (!q) return 'نمونه: /desk فملی';
   const L = K.strict.concat(K.buy).filter(x => String(x.sym).toUpperCase() === q); if (!L.length) return 'این نماد امروز در میز اقدام نیست (هیچ قاعدهٔ آزموده‌شده‌ای برای آن فعال نیست).';
   const D = dead(S);
-  return L.map(x => { const T = [deskIcon(x) + ' ' + esc(x.sym) + (x.name ? ' (' + esc(x.name) + ')' : '') + ' — ' + (x.list === 'buy' ? 'معامله‌های صف خرید' : 'فهرست سخت‌گیرانه') + (x.rank != null ? '، رتبهٔ ' + fa(x.rank) : '، بدون رتبه'), 'اقدام: ' + esc(x.actFa || KINDFA[x.kind] || '')].concat(D && !D.ok && x.kind === 'buy' ? ['⛔️ ' + GONE(D)] : [], deskRow(x, D).split('\n').slice(1).map(l => l.trim()));
+  return L.map(x => { const T = [deskIcon(x) + ' ' + esc(x.sym) + (x.name ? ' (' + esc(x.name) + ')' : '') + ' — ' + (x.list === 'buy' ? 'معامله‌های صف خرید' : 'فهرست سخت‌گیرانه') + (x.rank != null ? '، رتبهٔ ' + fa(x.rank) : '، بدون رتبه'), 'اقدام: ' + esc(x.actFa || KINDFA[x.kind] || '')].concat(x.kind === 'buy' && shortOff(K) ? ['⛔️ ' + SHORTOFF] : D && !D.ok && x.kind === 'buy' ? ['⛔️ ' + GONE(D)] : [], deskRow(x, D).split('\n').slice(1).map(l => l.trim()));
     (x.why || []).forEach(w => T.push('• ' + esc(w))); if (x.confirm) T.push('تأیید: ' + esc(x.confirm)); if (x.invalid) T.push('ابطال: ' + esc(x.invalid)); (x.risks || []).forEach(r => T.push('ریسک: ' + esc(r))); if (x.validation) T.push('اعتبارسنجی: ' + esc(x.validation));
     T.push('داده تا: ' + esc(K.dataThrough || '—')); return T.join('\n'); }).join('\n\n') + '\n\n⚠️ اطلاع‌رسانی است، نه دستور معامله.';
 }
 function deskSummary(S) {
   const K = S.desk; if (!K) return ['میز اقدام: در دسترس نیست'];
-  const k = K.kinds || {}, L = ['📋 میز اقدام (داده تا ' + esc(K.dataThrough || '—') + ')', '• فهرست سخت‌گیرانه: ' + fa(K.strict.length) + ' مورد' + (k.alloc ? ' — سبد ' + fa(k.alloc) : '') + (k.sq ? ' · هشدار صف فروش ' + fa(k.sq) : '') + (k.bq ? ' · هشدار صف خرید ' + fa(k.bq) : '') + ' → /opportunities', '• معامله‌های صف خرید: ' + fa(K.buy.length) + ' نماد → /trades', '• بدون قاعدهٔ فعال امروز: ' + fa(K.noSig) + ' نماد'];
+  const k = K.kinds || {}, L = ['📋 میز اقدام (داده تا ' + esc(K.dataThrough || '—') + ')', '• فهرست سخت‌گیرانه: ' + fa(K.strict.length) + ' مورد' + (k.alloc ? ' — سبد ' + fa(k.alloc) : '') + (k.sq ? ' · هشدار صف فروش ' + fa(k.sq) : '') + (k.bq ? ' · هشدار صف خرید ' + fa(k.bq) : '') + ' → /opportunities', '• معامله‌های صف خرید: ' + fa(K.buy.length) + ' نماد' + (shortOff(K) ? '؛ فقط برای اطلاع، سیگنال خرید نیست' : '') + ' → /trades', '• بدون قاعدهٔ فعال امروز: ' + fa(K.noSig) + ' نماد'];
   if (K.job && K.job.deskAsOf === K.asOf) L.push((K.job.ok === false ? '⚠️ ' : 'ℹ️ ') + esc(K.job.fa));
   return L;
 }
 
 const REC = { HOLD: 'نگهداری (HOLD)', SELL: 'فروش (SELL)', REDUCE: 'کاهش (REDUCE)', ADD: 'افزودن (ADD)', NA: 'عدم اقدام (NO ACTION)' };
-module.exports = { deskList, deskItem, deskSummary, deskRow, deskAge, KINDFA, REC, nearList, confList, blockerLines, find, parseArgs, opp, levelChange, foot, fresh, HZN, change, hit, ended, market, oppList, asset, status, esc, isExit, when, shamsi, num, pc, fa };
+module.exports = { shortOff, deskList, deskItem, deskSummary, deskRow, deskAge, KINDFA, REC, nearList, confList, blockerLines, find, parseArgs, opp, levelChange, foot, fresh, HZN, change, hit, ended, market, oppList, asset, status, esc, isExit, when, shamsi, num, pc, fa };

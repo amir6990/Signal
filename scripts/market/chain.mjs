@@ -9,6 +9,8 @@
 //   - everything is built                                               → checks the published files (market/chain.js, check) and the files the
 //                                                                          page really serves; asks GitHub to build the page again when they lag
 //   - the device in Iran reported a closed day                          → records it, so no list is awaited for that day
+//   - the desk is new but the published page data is of an older one     → starts market-forecast.yml, which builds forecast.json again from the
+//                                                                          newest files (2026-12-29: another job had put the old list back)
 // It writes what it sees to market/data/chain.json: the page, the Windows app and the bot show that stage instead of a bare 0, and warn when
 // the list is late (18:00, and from 07:30 before the next open). No check of the engine is loosened: a refused file stays refused.
 // It cannot make a session's prices appear. Since 2026-12-26 the engine reads them from BrsApi by itself; when BrsApi fails, the Windows app or the phone
@@ -16,10 +18,12 @@
 //
 //   node scripts/market/chain.mjs            follow the day (CHAIN_BUDGET_MIN, default 330)
 //   node scripts/market/chain.mjs --once     one look, print the decision, start nothing, write nothing
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { asBuilt } from './forecast.mjs'; import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const C = require(path.join(ROOT, 'market', 'chain.js')), J = require(path.join(ROOT, 'market', 'jcal.js'));
 const BR = 'claude/iran-stock-signals-excel-guqwon', DATA = 'altis-relay-data', OUT = 'market/data/chain.json', MIN = 6e4;
+// what a new build of forecast.json from the published desk can put right
+const REBUILD = new Set(['no-file', 'old-list', 'count']);
 export const TRIES = 3, GAP = 10 * MIN, GRACE = 1 * MIN;
 
 // relay-20261226-20261226T100512.json.gz → {name, kind, session, at (ms)}
@@ -30,8 +34,8 @@ export function parseName(name) {
 
 /* the state of the chain → the stage and what to do. Pure.
  * s = {files: [parseName + up (ms the file arrived)], desk: yyyymmdd, status: desk-status.json, cal, opt: yyyymmdd of the option orders, runs: [{id, status,
- *      conclusion, at}] of the engine, replay: chain-replay.json (the nightly test), optRuns, closed: [yyyymmdd], prev: chain.json before, problems: [] | null (null = not checked yet)}
- * → {j: the next chain.json, act: ['engine' | 'options' | 'verify']} */
+ *      conclusion, at}] of the engine, replay: chain-replay.json (the nightly test), optRuns, pageRuns (market-forecast.yml), closed: [yyyymmdd], prev: chain.json before, problems: [] | null (null = not checked yet)}
+ * → {j: the next chain.json, act: ['engine' | 'options' | 'verify' | 'page']} */
 export function decide(s, now) {
   // a day a device reported as closed is not closed once a file of that day is here: the prices win
   const traded = new Set((s.files || []).filter(Boolean).map((f) => f.session).concat(s.desk || []));
@@ -45,7 +49,11 @@ export function decide(s, now) {
       const R = (s.optRuns || []).filter((r) => r.at > now - 3 * 36e5), live = R.some((r) => r.status !== 'completed'), last = Math.max(0, ...R.map((r) => r.end || r.at));
       if (!live && R.filter((r) => r.mine !== false).length < 6 && now - last > GAP) act.push('options');
     }
-    if (s.problems == null) act.push('verify'); else { j.problems = s.problems; if (s.problems.some((p) => p.code !== 'options' && p.code !== 'page')) { j.stage = 'bad'; j.why = s.problems.map((p) => p.why).join('؛ '); } }
+    if (s.problems == null) act.push('verify'); else { j.problems = s.problems; if (s.problems.some((p) => p.code !== 'options' && p.code !== 'page')) { j.stage = 'bad'; j.why = s.problems.map((p) => p.why).join('؛ '); }
+      if (s.problems.some((p) => REBUILD.has(p.code))) {
+        const R = (s.pageRuns || []).filter((r) => r.at > now - 3 * 36e5), last = Math.max(0, ...R.map((r) => r.end || r.at));
+        if (!R.some((r) => r.status !== 'completed') && R.length < 6 && now - last > GAP / 2) act.push('page');
+      } }
     return { j, act };
   }
   if (!F) {
@@ -96,9 +104,9 @@ async function main() {
     const S = { files, desk: day, status: rd('market/data/engine/desk-status.json'), cal: F && F.cal, opt, runs: await runsOf('market-engine.yml'), optRuns: await runsOf('opt-features.yml'), closed, prev, problems: null, brs: rd('market/data/brs.json'), replay: rd('market/data/chain-replay.json') };
     let D = decide(S, now);
     if (D.act.includes('verify')) {
-      const P = C.check({ F, L, desk }, day), key = day + '|' + (F && F.builtAt) + '|' + opt;
+      const P = C.check({ F: asBuilt(F), L, desk }, day), key = day + '|' + (F && F.builtAt) + '|' + opt;
       if (!P.length || P.every((p) => p.code === 'options')) { if (!checked || checked.key !== key || !checked.ok) checked = { key, ok: await served(F, L, now), t: checked && checked.key === key ? checked.t : now }; if (!checked.ok) P.push({ code: 'page', why: 'فایل تازه هنوز روی صفحه نرسیده است' }); }
-      S.problems = P; const act = D.act.filter((a) => a !== 'verify'); D = decide(S, now); D.act = act;
+      S.problems = P; if (P.length) S.pageRuns = await runsOf('market-forecast.yml'); D = decide(S, now); D.act = D.act.filter((a) => a !== 'verify');
     }
     return Object.assign(D, { prev });
   }
@@ -113,7 +121,7 @@ async function main() {
     if (checked && now - checked.t > 10 * MIN && now - built > 10 * MIN && !once) { built = now; try { await api('POST', 'pages/builds', {}); say('asked GitHub Pages to build again'); } catch (e) { say('page build: ' + e.message); } }
     return false;
   }
-  async function start(wf, inputs) { await api('POST', 'actions/workflows/' + wf + '/dispatches', { ref: BR, inputs }); say('started ' + wf); }
+  async function start(wf, inputs) { await api('POST', 'actions/workflows/' + wf + '/dispatches', Object.assign({ ref: BR }, inputs && { inputs })); say('started ' + wf); }
   function publish(j) {
     fs.writeFileSync(path.join(ROOT, OUT), JSON.stringify(j) + '\n'); git('add', OUT);
     git('-c', 'user.name=market-chain', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-q', '-m', 'data: list of ' + j.due + ' ' + j.stage + ' [skip ci]');
@@ -125,7 +133,7 @@ async function main() {
     try {
       const D = await look(); j = D.j; say(j.stage + ' · due ' + j.due + ' · desk ' + j.desk + ' · options ' + j.opt + (j.file ? ' · file ' + j.file.name : '') + (D.act.length ? ' · ' + D.act.join(', ') : '') + (j.why ? ' · ' + j.why : '') + (j.problems.length ? ' · ' + j.problems.map((p) => p.code).join(', ') : ''));
       if (once) { console.log(JSON.stringify(j, null, 1)); return; }
-      for (const a of D.act) { try { if (a === 'engine') await start('market-engine.yml', { via: 'market-chain' }); if (a === 'options') await start('opt-features.yml', { via: 'market-chain' }); } catch (e) { say('NOT started (' + a + '): ' + e.message); } }
+      for (const a of D.act) { try { if (a === 'engine') await start('market-engine.yml', { via: 'market-chain' }); if (a === 'options') await start('opt-features.yml', { via: 'market-chain' }); if (a === 'page') await start('market-forecast.yml'); } catch (e) { say('NOT started (' + a + '): ' + e.message); } }
       if (!D.prev || keyOf(D.prev) !== keyOf(j)) say(publish(j) ? 'published ' + j.stage : 'chain.json not pushed; tried again at the next look');
     } catch (e) { say('look failed: ' + String(e.message || e).slice(0, 300)); if (once) { process.exitCode = 1; return; } }
     if (j && finished(j, Date.now())) { say('nothing left to follow'); return; }

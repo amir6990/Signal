@@ -9,7 +9,7 @@
 //   - with a session missing in between, the quick file is refused (the panel is never extended across a hole)
 // The result goes to market/data/chain-replay.json; market-chain.yml passes it on and the bot reports a failure. Nothing it builds is published.
 // Usage: node scripts/market/replay.mjs <work dir with panel.npz and relay files> [--light]   (--light: without the models, about a minute)
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { execFileSync, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { execFileSync, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { asBuilt } from './forecast.mjs'; import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const J = require(path.join(ROOT, 'market', 'jcal.js')), C = require(path.join(ROOT, 'market', 'chain.js')), ENG = path.join(ROOT, 'scripts/market/engine/desk');
 const W = path.resolve(process.argv[2] || '/tmp/replay'), LIGHT = process.argv.includes('--light');
@@ -64,7 +64,7 @@ function page(S, desk) {
   const pub = rd(path.join(ROOT, 'market/data/engine/actiondesk.json')), items = (D) => D.stores['hub.actiondesk.v1'].items.filter((x) => x.kind === 'buy').map((x) => x.sym).sort(), asOf = C.ymd(pub.stores['hub.actiondesk.v1'].meta.asOf);
   if (desk && asOf === S) { const a = items(desk), b = items(pub); must(JSON.stringify(a) === JSON.stringify(b), 'فهرست بازساخته ' + a.length + ' خرید دارد و فهرست منتشرشده ' + b.length + '؛ تفاوت: ' + a.filter((x) => !b.includes(x)).concat(b.filter((x) => !a.includes(x))).slice(0, 8).join('، ')); step('the rebuilt list equals the published one (' + a.length + ' buys)'); }
   const F = rd(path.join(ROOT, 'market/data/forecast.json')), L = rd(path.join(ROOT, 'market/data/optledger.json'));
-  const bad = C.check({ F, L, desk: pub }, asOf).filter((p) => p.code !== 'options'); must(!bad.length, 'فهرست منتشرشده رد شد: ' + bad.map((p) => p.why).join('؛ ')); step('the published list is new, valid and complete');
+  const bad = C.check({ F: asBuilt(F), L, desk: pub }, asOf).filter((p) => p.code !== 'options'); must(!bad.length, 'فهرست منتشرشده رد شد: ' + bad.map((p) => p.why).join('؛ ')); step('the published list is new, valid and complete');
   // the clock, over real sessions and with 0 to 3 holidays after the last one
   const s = F.cal.s.filter((x) => x <= asOf), D = J.gd(asOf), prev = s[s.length - 2] || asOf;
   for (let hol = 0; hol <= 3; hol++) {

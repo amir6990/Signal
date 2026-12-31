@@ -10,7 +10,8 @@ const rd = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'market/data', f), 
 const J = require(path.join(ROOT, 'market/jcal.js')), D0 = 20261221, D1 = 20261226, T = (h, m) => Date.UTC(2026, 11, 26, h, m || 0) - 210 * 6e4;
 /* the two lists: `old` of 1405/09/30, `neu` of 1405/10/05; made from the published file, so its shape is the real one */
 const base = rd('forecast.json'), buys = (n) => { const b = base.orders.filter((o) => o.kind === 'buy'), t = b[0] || { id: 'x', kind: 'buy', sym: 'آزمون', name: 'آزمون', horizon: 20, entry: { lo: 100, hi: 102 }, exp: { p: 1 } }; return Array.from({ length: n }, (_, i) => Object.assign({}, b[i] || t, { id: 'e2e' + i, sym: (b[i] || t).sym + (b[i] ? '' : i) })); };
-const list = (day, s, n) => { const f = JSON.parse(JSON.stringify(base)); f.cal = { s, q: [[D0, 20261223]] }; f.src.desk = Object.assign({}, f.src.desk, { asOf: String(day), dataThrough: J.toJ(J.gd(day)) }); f.orders = buys(n).concat(f.orders.filter((o) => o.kind !== 'buy')); f.builtAt = new Date(T(13, 25)).toISOString(); return f; };
+// without the one-month list, so the number on the tile is the short list's own; the last case brings it back
+const list = (day, s, n, keep) => { const f = JSON.parse(JSON.stringify(base)); if (!keep) f.med = null; delete f.lock; delete f.meet; delete f.info; f.cal = { s, q: [[D0, 20261223]] }; f.src.desk = Object.assign({}, f.src.desk, { asOf: String(day), dataThrough: J.toJ(J.gd(day)) }); f.orders = buys(n).concat(f.orders.filter((o) => o.kind !== 'buy')); f.builtAt = new Date(T(13, 25)).toISOString(); return f; };
 const old = list(D0, [20261219, 20261220, D0], 40), neu = list(D1, [20261220, D0, D1], 33), none = list(D1, [20261220, D0, D1], 0), led = rd('optledger.json');
 // the page's own prices are those of the old list's session, whatever the published files hold on the day the test runs
 const dash = rd('dash.json'), all = rd('all.json'); all.date = D0; for (const x of [dash, all]) x.asOf = Object.assign({}, x.asOf, { date: D0, jdate: J.toJ(J.gd(D0)), open: false });
@@ -50,5 +51,8 @@ const serve = () => new Promise((res) => { const s = http.createServer((q, r) =>
   { const p = await open(T(16), { page: P(old, ledOld, { v: 1, at: new Date(T(15)).toISOString(), due: D1, desk: D0, opt: D0, stage: 'refused', why: 'شمار نمادها کم بود', problems: [], closed: [] }) }), v = await p.see();
     check('refused: said with the reason', /شمار نمادها کم بود/.test(v.stage) && /نرسیده/.test(v.buy), v); await p.ctx.close(); }
   { const p = await open(T(16), { page: P(none, ledOld, null) }), v = await p.see(); check('a true 0: the list is built and says nothing qualified', /۰/.test(v.buy) && /بررسی شد/.test(v.buy) && !/در راه/.test(v.buy), v); await p.ctx.close(); }
+  if (base.med && base.med.lists.length) { // with it: the number is both lists together, and the caption keeps the state of the short one
+    const f = list(D0, [20261219, 20261220, D0], 40, true); f.med.lists = f.med.lists.slice(-1).map((l) => Object.assign({}, l, { d: D0 })); const p = await open(T(14), { page: P(f, ledOld, null) }), v = await p.see();
+    check('with the one-month list open: its count, and the short list still «on its way»', /یک‌ماهه [۰-۹]+ · کوتاه‌مدت در راه/.test(v.buy), v); await p.ctx.close(); }
   await browser.close(); srv.close(); console.log('\nstage: ' + (n - bad) + ' of ' + n + ' checks passed'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

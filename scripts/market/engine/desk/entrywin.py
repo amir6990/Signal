@@ -56,8 +56,13 @@ def boot_t(X, reps=REPS, block=BLOCK, seed=17):
     sd = D.std(0); return m, sd, (D - D.mean(0)) / np.where(sd > 0, sd, np.inf)
 
 
+def LR():
+    import os, importlib.util as u   # by path: this folder holds a queue.py
+    s = u.spec_from_file_location('lockrisk', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lockrisk.py')); m = u.module_from_spec(s); s.loader.exec_module(m); return m
+
+
 def run(panel, scores, calib, delays=tuple(range(1, DMAX + 1))):
-    Z = np.load(panel, allow_pickle=True); S = np.load(scores); C = np.load(calib); d = Z['dates']; ret = Z['ret'].astype(float); tr = np.isfinite(ret)
+    Z = np.load(panel, allow_pickle=True); S = LR().strict(Z, np.load(scores)); C = np.load(calib); d = Z['dates']; ret = Z['ret'].astype(float); tr = np.isfinite(ret)
     TR = np.cumprod(1 + np.nan_to_num(ret), 0); last = int(d[-1]); m12 = last - 10000
     R = per_day(C['cup5'], tr, S['UQ'], S['DQ'], TR, S['liq'], S['limU'].astype(float), delays)
     eras = [(n, lo if lo else m12, hi) for n, lo, hi in ERAS]; rows = []; keys = list(R)

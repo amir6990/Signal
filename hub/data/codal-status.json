@@ -1,64 +1,183 @@
 {
  "version": 1,
  "by": "app",
- "at": "2026-12-26T11:29:03.021Z",
- "app": "1.0.55",
+ "at": "2026-12-30T07:14:06.776Z",
+ "app": "1.0.74",
  "reach": "no",
- "why": "کدال تعداد درخواست‌های این کامپیوتر را محدود کرده است (HTTP 429). مشکل از اینترنت یا فیلترشکن نیست؛ برنامه صبر می‌کند و بعد خودش دوباره می‌خواند.",
- "lastOk": "2026-12-26T08:23:33.456Z",
- "lastTry": "2026-12-26T11:29:02.538Z",
- "codalAt": "2026-12-26T08:23:33.454Z",
- "codalPublishedAt": "2026-12-26T09:57:15.630Z",
- "symbols": 193,
- "letters": 2311,
- "withEps": 181,
- "newestLetter": "1405/10/05 11:23:16",
- "readTotal": 298,
- "next": "2026-12-26T11:44:02.558Z",
+ "why": "نه کدال وصل شد (net::ERR_TIMED_OUT) و نه TSETMC. اینترنت قطع است یا فیلترشکن روشن است؛ فیلترشکن را خاموش کنید. برنامه چند دقیقه بعد خودش دوباره تلاش می‌کند.",
+ "lastOk": "2026-12-29T06:19:14.997Z",
+ "lastTry": "2026-12-30T07:10:24.715Z",
+ "codalAt": "2026-12-30T07:10:24.689Z",
+ "codalPublishedAt": "2026-12-30T07:11:02.467Z",
+ "symbols": 183,
+ "letters": 6056,
+ "withEps": 183,
+ "newestLetter": "1405/10/09 09:48:17",
+ "readTotal": 301,
+ "next": "2026-12-30T07:17:06.751Z",
  "publishWhy": null,
  "coverage": {
-  "universe": 799,
-  "read": 193,
-  "withEps": 181,
+  "universe": 800,
+  "read": 183,
+  "withEps": 183,
   "noEps": 0,
-  "waiting": 799,
-  "feedAt": "2026-12-26T08:23:33.455Z",
+  "waiting": 627,
+  "pages": 621,
+  "feedAt": "2026-12-30T06:23:24.366Z",
   "feedOpen": false,
+  "list": {
+   "at": "2026-12-30T06:23:24.366Z",
+   "on": true,
+   "letters": 8235,
+   "shares": 795
+  },
   "missing": []
  },
+ "listWhy": null,
  "pace": {
-  "perHour": 45,
+  "perHour": 14,
   "lastHour": 1,
-  "blocks24h": 2,
-  "lastBlock": "2026-12-26T10:32:15.613Z",
-  "kind": "HTTP 429",
+  "blocks24h": 1,
+  "lastBlock": "2026-12-30T06:10:22.050Z",
+  "kind": "captcha",
   "retryAfterSec": null
+ },
+ "tse": {
+  "v": 1,
+  "at": 1798611074726,
+  "s": "فملی",
+  "r": [
+   {
+    "p": "Codal/GetStatementContentByInsCode/6/6/0/35425587644337450",
+    "code": 200,
+    "len": 111003,
+    "head": "{\"statemetnContent\":[{\"title\":\"اطلاعات و صورت‌های مالی میاندوره‌ای  دوره 6 ماهه منتهی به  1405/06/31 (حسابرسی شده) (شرکت صنایع و معادن مس کرمان زمین)\",\"sentDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_DEven\":20261121,\"reportSubType\":6,\"pageID\":0,\"content\":\"<Root><Type Code=\\\"6\\\" ReportName=\\\"\\\" /><YearEndToDate>1405/12/29</YearEndToDate><Period>6</Period><IsAudited>حسابرسی شده</IsAudited><PeriodEndToDate>1405/06/31</PeriodEndToDate>"
+   },
+   {
+    "p": "Codal/GetStatementContentByInsCode/6/6/1/35425587644337450",
+    "code": 200,
+    "len": 57142,
+    "head": "{\"statemetnContent\":[{\"title\":\"اطلاعات و صورت‌های مالی میاندوره‌ای  دوره 6 ماهه منتهی به  1405/06/31 (حسابرسی شده) (شرکت صنایع و معادن مس کرمان زمین)\",\"sentDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_Gregorian\":\"2026-11-21T21:12:35\",\"publishDateTime_DEven\":20261121,\"reportSubType\":6,\"pageID\":1,\"content\":\"<Root><Type Code=\\\"6\\\" ReportName=\\\"\\\" /><YearEndToDate>1405/12/29</YearEndToDate><Period>6</Period><IsAudited>حسابرسی شده</IsAudited><PeriodEndToDate>1405/06/31</PeriodEndToDate>",
+    "eps": "Id=\\\"69\\\">0</td></tr><tr><td Id=\\\"70\\\">سود (زیان) خالص عملیات متوقف شده</td><td /><td Id=\\\"71\\\">0</td><td Id=\\\"72\\\">0</td><td Id=\\\"73\\\">0</td><td Id=\\\"74\\\">0</td></tr><tr><td Id=\\\"75\\\">سود(زیان) پایه هر سهم</td><td /><td Id=\\\"76\\\">0</td><td Id=\\\"77\\\">0</td><td Id=\\\"78\\\">0</td><td Id=\\\"79\\\">0</td></tr><tr><td Id=\\\"80\\\">سود (زیان) خالص هر سهم – ریال</td><td /><td Id=\\\"81\\\">2674340</td><td Id=\\\"82\\\">487292</td><td Id=\\\"83\\\">1926448</td><td Id=\\\"84\\\">449</td></tr><tr><td Id=\\\"85\\\">سرمایه</td><td /><td Id=\\\"86\\\">1000</td><td Id=\\\"87\\\">1000</td><td Id=\\\"88\\\">1000</td><td Id=\\\"89\\\">0</td></tr><tr><td"
+   },
+   {
+    "p": "Codal/GetStatementContentByInsCode/6/8/-1/35425587644337450",
+    "code": 200,
+    "len": 2051,
+    "head": "{\"statemetnContent\":[{\"title\":\"صورت‌های مالی  سال مالی منتهی به 1401/12/29 (حسابرسی شده) (شرکت سرمایه گذاری گروه مالی کیمیا مس ایرانیان)\",\"sentDateTime_Gregorian\":\"2023-07-08T17:10:51\",\"publishDateTime_Gregorian\":\"2023-07-08T17:10:51\",\"publishDateTime_DEven\":20230708,\"reportSubType\":8,\"pageID\":0,\"content\":\"<Root><Type Code=\\\"8\\\" ReportName=\\\"صورت وضعیت پورتفوی\\\" /><YearEndToDate>1401/12/29</YearEndToDate><Period>12 ماهه</Period><IsAudited>(حسابرسی شده)</IsAudited><PeriodEndToDate>1401/12/29</Per"
+   },
+   {
+    "p": "Codal/GetPreparedDataByInsCode/9/35425587644337450",
+    "code": 200,
+    "len": 4303,
+    "head": "{\"preparedData\":[{\"id\":785911,\"symbol\":\"فملي\",\"name\":\"ملی صنایع مس ایران\",\"title\":\"گزارش فعالیت ماهانه دوره 1 ماهه منتهی به  1405/09/30\",\"sentDateTime_Gregorian\":\"2026-12-29T12:36:18\",\"publishDateTime_Gregorian\":\"2026-12-29T12:36:18\",\"publishDateTime_DEven\":20261229,\"mainTableRowID\":789306,\"hasHtmlReport\":2,\"hasExcelReport\":1,\"hasPDFReport\":2,\"hasXMLReport\":0,\"attachmentID\":0,\"contentType\":0,\"fileName\":null,\"fileExtension\":null,\"tracingNo\":\"1661170\"},{\"id\":785039,\"symbol\":\"فملي\",\"name\":\"ملی صنای"
+   }
+  ]
  },
  "journal": [
   {
-   "t": 1798281134542,
+   "net": 1,
+   "t": 1798614624719,
+   "k": "page",
+   "s": "دی",
+   "code": "net::ERR_TIMED_OUT",
+   "ms": 30014
+  },
+  {
+   "t": 1798611021929,
+   "k": "page",
+   "s": "دی",
+   "code": "captcha",
+   "ms": 121
+  },
+  {
+   "t": 1798525330965,
+   "k": "page",
+   "s": "دی",
+   "code": "captcha",
+   "ms": 538
+  },
+  {
+   "t": 1798525150894,
+   "k": "page",
+   "s": "وپترو",
+   "code": "HTTP 200",
+   "ms": 4098,
+   "n": 1
+  },
+  {
+   "t": 1798524743197,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 2767,
+   "n": 20
+  },
+  {
+   "t": 1798524737189,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 2126,
+   "n": 20
+  },
+  {
+   "t": 1798524731190,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 2091,
+   "n": 20
+  },
+  {
+   "t": 1798524725187,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 2940,
+   "n": 20
+  },
+  {
+   "t": 1798524719185,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 3119,
+   "n": 20
+  },
+  {
+   "t": 1798524713171,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 3934,
+   "n": 20
+  },
+  {
+   "t": 1798524696749,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 16417,
+   "n": 20
+  },
+  {
+   "t": 1798524690738,
+   "k": "feed",
+   "code": "HTTP 200",
+   "ms": 2107,
+   "n": 20
+  },
+  {
+   "t": 1798438695993,
    "k": "feed",
    "code": "HTTP 429",
-   "ms": 1071
+   "ms": 1303
   },
   {
-   "t": 1798281054524,
+   "t": 1798438495033,
    "k": "feed",
    "code": "net::ERR_CONNECTION_TIMED_OUT",
-   "ms": 21035
+   "ms": 21032
   },
   {
-   "t": 1798280933371,
+   "t": 1798438294325,
    "k": "feed",
    "code": "net::ERR_CONNECTION_TIMED_OUT",
-   "ms": 21060
-  },
-  {
-   "t": 1798280837772,
-   "k": "feed",
-   "code": "net::ERR_TIMED_OUT",
-   "ms": 30013
+   "ms": 20876
   }
- ],
- "holdUntil": "2026-12-26T11:32:15.613Z"
+ ]
 }

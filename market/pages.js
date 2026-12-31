@@ -217,7 +217,7 @@
     ['niIn', 'ورود حقیقی بیش از ۲۰٪', 'خالص خرید حقیقی امروز دست‌کم ۲۰٪ حجم کل', function (r) { return r.ni != null && r.ni >= 0.2; }],
     ['niOut', 'خروج حقیقی بیش از ۲۰٪', 'خالص فروش حقیقی امروز دست‌کم ۲۰٪ حجم کل', function (r) { return r.ni != null && r.ni <= -0.2; }],
     ['pw2', 'قدرت خریدار حقیقی بیش از ۲', 'سرانهٔ حجم خرید حقیقی امروز دست‌کم ۲ برابر سرانهٔ فروش، با ۲۰ خریدار و ۲۰ فروشندهٔ حقیقی یا بیشتر', function (r) { var x = power(r); return x != null && x >= 2; }],
-    ['pwS', 'قدرت خریدار جلسهٔ تسویه‌شده بیش از ۱٫۵', 'ارقام قطعی ریالی TSETMC برای آخرین جلسهٔ تسویه‌شده', function (r) { return r.pw != null && r.pw >= 1.5; }],
+    ['pwS', 'قدرت خریدار جلسهٔ تسویه‌شده بیش از ۱٫۵', 'سرانهٔ ریالی خرید به فروش حقیقی در آخرین جلسهٔ پایان‌یافته', function (r) { return r.pw != null && r.pw >= 1.5; }],
     ['m20', 'رشد ماهانه بیش از ۲۰٪', 'تغییر ۲۰ جلسه با تعدیل افزایش سرمایه و سود نقدی', function (r) { return r.m1 != null && r.m1 >= 0.2; }],
     ['m20d', 'افت ماهانه بیش از ۲۰٪', 'تغییر ۲۰ جلسه کمتر از منفی ۲۰٪', function (r) { return r.m1 != null && r.m1 <= -0.2; }],
     ['nearUp', 'نزدیک سقف مجاز بدون صف', 'آخرین قیمت در ۱٪ زیر سقف مجاز روز و صف خرید نیست', function (r) { return r.td && r.up > 0 && r.p >= r.up * 0.99 && r.q !== 1; }],
@@ -246,7 +246,7 @@
     ['tr', 'روند', 15, function (r) { return r.a20 == null || r.a50 == null ? null : (r.a20 + r.a50) / 2; }, 'بالای میانگین ۲۰ جلسه و بالای میانگین ۵۰ جلسه، هر کدام نیمی از امتیاز'],
     ['liq', 'نقدشوندگی', 15, function (r) { return r.v20; }, 'میانگین ارزش معاملات ۲۰ جلسهٔ قبل'],
     ['ni', 'ورود حقیقی امروز', 15, function (r) { return r.ni; }, 'خالص خرید حقیقی ÷ حجم کل امروز'],
-    ['pw', 'قدرت خریدار حقیقی (قطعی)', 15, function (r) { return r.pw; }, 'سرانهٔ خرید ÷ سرانهٔ فروش حقیقی، ارقام ریالی آخرین جلسهٔ تسویه‌شده'],
+    ['pw', 'قدرت خریدار حقیقی (آخرین جلسه)', 15, function (r) { return r.pw; }, 'سرانهٔ خرید ÷ سرانهٔ فروش حقیقی، ارقام ریالی آخرین جلسهٔ پایان‌یافته'],
     ['vr', 'حجم نسبی امروز', 15, vr, 'ارزش معاملات امروز ÷ میانگین ۲۰ جلسه']
   ];
   var RKL = null;        // the ranked list as last drawn, for the Excel file
@@ -417,7 +417,7 @@
    * if it still does not come up, the actual reason is shown, with a button to try again. */
   var PG = { ta: ['MarketTA', 'ta.js', 'تحلیل تکنیکال'], opt: ['MarketOptions', 'options.js', 'اختیار معامله'], fa: ['MarketFundamental', 'fundamental.js', 'تحلیل بنیادی'],
     funds: ['MarketFunds', 'funds.js', 'صندوق‌ها'], fc: ['MarketForecast', 'forecast.js', 'پیش‌بینی'], bond: ['MarketBonds', 'bonds.js', 'اوراق'], com: ['MarketCommodity', 'commodity.js', 'کالا و آتی'],
-    relay: ['MarketRelay', 'relay.js', 'فرستادن داده'], fw: ['MarketFundWatch', 'fundwatch.js', 'پیگیری صندوق‌ها'] };
+    relay: ['MarketRelay', 'relay.js', 'فرستادن داده'], fw: ['MarketFundWatch', 'fundwatch.js', 'پیگیری صندوق‌ها'], mf: ['AltisFlow', 'flow.js', 'جریان پول'] };
   var SERR = {}, RETRY = {};
   function scriptName(u) { return String(u || '').split('#')[0].split('?')[0].split('/').pop(); }
   window.addEventListener('error', function (e) {

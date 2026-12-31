@@ -1,0 +1,57 @@
+# The list of Codal letters for Altis, from BrsApi, once an hour (scripts/codal/list.mjs says why). The list goes to the draft release
+# codal-private and nowhere else: BrsApi's rules forbid passing its service on, and this repository is public. The log holds counts only.
+name: codal-list
+run-name: "codal-list${{ inputs.via == 'pacer' && ' · paced' || '' }}"
+on:
+  schedule:
+    # one line: the pacer reads only the first cron line and dispatches the slots GitHub drops. Every hour except 02:52 to 05:52 Tehran
+    - cron: '22 3-22 * * *'
+  push:
+    branches: ['claude/iran-stock-signals-excel-guqwon']
+    paths: ['.github/workflows/codal-list.yml', 'scripts/codal/list.mjs', 'scripts/codal/meetings.mjs']
+  workflow_dispatch:
+    inputs:
+      via: { description: 'who started it (pacer = on-schedule run dispatched by pacer.yml)', required: false, default: 'manual', type: string }
+permissions:
+  contents: write
+concurrency:
+  group: codal-list
+  cancel-in-progress: false
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STORE: codal-private
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: read the new letters and store the list
+        env:
+          BRSAPI_KEY: ${{ secrets.BRSAPI_KEY || secrets.MARKET_API_KEY }}
+        run: |
+          [ -n "$BRSAPI_KEY" ] || { echo "no BRSAPI_KEY or MARKET_API_KEY secret: Altis reads the list from Codal itself, as before"; exit 0; }
+          D="$RUNNER_TEMP/codal"; mkdir -p "$D"; rc=0
+          bash scripts/market/store.sh get "$D" codal-list.json.gz || rc=$?
+          [ $rc = 0 ] || [ $rc = 4 ] || exit $rc     # 4 = not there yet: the first run
+          node scripts/codal/list.mjs "$D/codal-list.json.gz"
+          bash scripts/market/store.sh put "$D/codal-list.json.gz"
+      # Which symbols have an assembly ahead (docs/LOCK_RISK.md): the letters just read are added to the private store of assembly letters, and the page gets one flag
+      # per symbol (the kind and the day of the invitation), no letter and no title. A commit only when a flag has changed.
+      - name: assemblies ahead, one flag per symbol
+        continue-on-error: true
+        run: |
+          D="$RUNNER_TEMP/codal"; [ -f "$D/codal-list.json.gz" ] || exit 0; rc=0
+          bash scripts/market/store.sh get "$D" codal-meetings.json.gz || rc=$?
+          [ $rc = 0 ] || [ $rc = 4 ] || exit $rc
+          node scripts/codal/meetings.mjs merge "$D/codal-meetings.json.gz" "$D/codal-list.json.gz"
+          bash scripts/market/store.sh put "$D/codal-meetings.json.gz"
+          git pull -q --rebase origin "$GITHUB_REF_NAME"
+          node scripts/codal/meetings.mjs flags "$D/codal-meetings.json.gz" market/data/engine/meet.json "$D/codal-list.json.gz"   # with the list: also why each closed symbol is closed
+          git add market/data/engine/meet.json; if git diff --cached --quiet; then exit 0; fi
+          node scripts/market/forecast.mjs; git add market/data/forecast.json
+          git config user.name "codal-list"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data: assemblies ahead $(date -u +%FT%H:%M) [skip ci]"
+          bash scripts/market/push.sh

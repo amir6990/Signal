@@ -185,6 +185,12 @@ const OPTX = (i, type, tno) => ({ id: String(50000000 + i * 2 + (type === 'Call'
   ok(quietReport(st, R({ ok: false, code: 'quota' }), rec(DOWN), Date.parse('2026-12-15T15:00:00Z')).source === 'panel', 'the panel already has today: an evening failure of BrsApi is not a failure of the desk');
   const q = quietReport(st, R(), d, NOW); ok(q && q.overviewError === null && /no session after 20261215/.test(q.stopped), 'BrsApi names the panel\'s own last session: no new session, not a failure');
   const k = check(path.join(W, 'panel.npz'), d, '202612161530'); ok(k.out.code === 'no-new-session' || /no new session|no session/i.test(k.out.why), 'check.py reads it as «no new session»: ' + k.out.why); }
+// 17. the morning runs before the open (1405/10/06, 06:47 Tehran): BrsApi already names today
+{ const T = Date.parse('2026-12-16T03:17:37Z'), o = { at: AT, ok: true, code: 'open', session: 20261216 }, was = { v: 1, session: 20261215, ok: true, code: 'ok', fa: null, readAt: AT };
+  ok(publicState(o, was) === was && publicState(o, null).session === null, 'brs.json: a session that is not closed is never named as one that has come');
+  ok(quietReport(st, Object.assign({}, o, { session: 20261217 }), rec(DOWN), T) === null, 'a session that is not today is not «still open»');
+  const d2 = rec(DOWN), q = quietReport(st, o, d2, T), k = check(path.join(W, 'panel.npz'), d2, '202612160647');
+  ok(q && q.session === 20261216 && k.out.code === 'session-open', 'check.py reads it as «session still open», not as a failure: ' + k.out.why); }
 
 fs.rmSync(W, { recursive: true, force: true });
 console.log('\nengine BrsApi: ' + n + ' checks passed');

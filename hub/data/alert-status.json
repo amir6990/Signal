@@ -1,26 +1,26 @@
 {
  "schema": 1,
  "channel": "telegram",
- "at": 1798351640054,
+ "at": 1798699271210,
  "configured": {
   "token": true,
   "owner": true,
   "ready": true
  },
  "content": "signals",
- "lastDigestDay": "2026-12-26",
- "lastCycleAt": 1798351035711,
- "lastSentAt": 1798284974026,
- "lastAckAt": 1798285407027,
+ "lastDigestDay": "2026-12-30",
+ "lastCycleAt": 1798698063336,
+ "lastSentAt": 1798626586954,
+ "lastAckAt": 1798627533194,
  "sent24h": 3,
- "acked24h": 1,
- "sent7d": 15,
- "acked7d": 9,
+ "acked24h": 3,
+ "sent7d": 31,
+ "acked7d": 27,
  "byKind": {
-  "P1": 0,
-  "P2": 28,
+  "P1": 7,
+  "P2": 41,
   "P3": 0,
-  "digest": 18,
+  "digest": 22,
   "info": 0
  },
  "missed": [
@@ -130,12 +130,166 @@
    "sentAt": 1798003940943
   },
   {
-   "type": "buy",
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798373632906
+  },
+  {
+   "type": "alerts",
    "kind": "P2",
-   "sentAt": 1798284973817
+   "sentAt": 1798554989988
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798612611012
   }
  ],
  "recent": [
+  {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1798626586954,
+   "ackAt": 1798627529431
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798624774889,
+   "ackAt": 1798627533194
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798624774726,
+   "ackAt": 1798627524252
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798612611151,
+   "ackAt": 1798627526601
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798612611012,
+   "ackAt": null
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1798554989988,
+   "ackAt": null
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798542161950,
+   "ackAt": 1798546517444
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1798540673630,
+   "ackAt": 1798541032729
+  },
+  {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1798540070764,
+   "ackAt": 1798540087530
+  },
+  {
+   "type": "data",
+   "kind": "P2",
+   "sentAt": 1798540070578,
+   "ackAt": 1798540089834
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798540070403,
+   "ackAt": 1798540091984
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1798526190259,
+   "ackAt": 1798534481741
+  },
+  {
+   "type": "alerts",
+   "kind": "P2",
+   "sentAt": 1798526190099,
+   "ackAt": 1798540124966
+  },
+  {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1798452055945,
+   "ackAt": 1798452253742
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798452055439,
+   "ackAt": 1798452255507
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798452055180,
+   "ackAt": 1798452262077
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798438645403,
+   "ackAt": 1798439425689
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798438645263,
+   "ackAt": 1798439429826
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798438645117,
+   "ackAt": 1798439432492
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798373633086,
+   "ackAt": 1798375510930
+  },
+  {
+   "type": "alerts",
+   "kind": "P1",
+   "sentAt": 1798373632906,
+   "ackAt": null
+  },
+  {
+   "type": "alerts",
+   "kind": "digest",
+   "sentAt": 1798365783535,
+   "ackAt": 1798367360621
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798365783328,
+   "ackAt": 1798367363644
+  },
+  {
+   "type": "buy",
+   "kind": "P2",
+   "sentAt": 1798365783026,
+   "ackAt": 1798367366886
+  },
   {
    "type": "buy",
    "kind": "P2",
@@ -146,7 +300,7 @@
    "type": "buy",
    "kind": "P2",
    "sentAt": 1798284973817,
-   "ackAt": null
+   "ackAt": 1798377492425
   },
   {
    "type": "alerts",
@@ -171,150 +325,6 @@
    "kind": "digest",
    "sentAt": 1798192970748,
    "ackAt": 1798207747822
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1798106758430,
-   "ackAt": 1798207753043
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1798020510744,
-   "ackAt": 1798207756133
-  },
-  {
-   "type": "data",
-   "kind": "P2",
-   "sentAt": 1798003940943,
-   "ackAt": null
-  },
-  {
-   "type": "data",
-   "kind": "P2",
-   "sentAt": 1797946966742,
-   "ackAt": 1797947168479
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797933988842,
-   "ackAt": 1797947169887
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797847751628,
-   "ackAt": null
-  },
-  {
-   "type": "data",
-   "kind": "P2",
-   "sentAt": 1797831183923,
-   "ackAt": null
-  },
-  {
-   "type": "buy",
-   "kind": "P2",
-   "sentAt": 1797781673244,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797761482615,
-   "ackAt": 1797761505504
-  },
-  {
-   "type": "buy",
-   "kind": "P2",
-   "sentAt": 1797693378097,
-   "ackAt": 1797697700244
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797675248762,
-   "ackAt": 1797675302133
-  },
-  {
-   "type": "data",
-   "kind": "P2",
-   "sentAt": 1797658668640,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797588712800,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797502475610,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797416256649,
-   "ackAt": 1797416319660
-  },
-  {
-   "type": "data",
-   "kind": "P2",
-   "sentAt": 1797399688046,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797329766812,
-   "ackAt": null
-  },
-  {
-   "type": "data",
-   "kind": "P2",
-   "sentAt": 1797313469324,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "digest",
-   "sentAt": 1797243531965,
-   "ackAt": null
-  },
-  {
-   "type": "buy",
-   "kind": "P2",
-   "sentAt": 1797168485699,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "P2",
-   "sentAt": 1797168485474,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "P2",
-   "sentAt": 1797158606247,
-   "ackAt": null
-  },
-  {
-   "type": "alerts",
-   "kind": "P2",
-   "sentAt": 1797158605991,
-   "ackAt": null
-  },
-  {
-   "type": "sell",
-   "kind": "P2",
-   "sentAt": 1797156794254,
-   "ackAt": null
   }
  ]
 }
