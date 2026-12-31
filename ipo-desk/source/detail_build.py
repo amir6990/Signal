@@ -6,7 +6,7 @@ Inputs, all in this folder:
                     offering terms, valuation price, financial statement lines, major holders and performance.
   adj_events.json   corporate events since each offering, from TSETMC's reference prices (adj_build.py, snap_build.py).
   snap.json         price, date, shares, EPS and P/E of one closed TSETMC session for every offering (snap_build.py).
-  detail_src.py     offering facts read by hand from each notice or from a page that reprints it (SRC, V, CONFLICTS).
+  detail_src.py     offering facts read by hand from each notice or from a page that reprints it (SRC, V, P, CONFLICTS).
 Every value carries the id of its source; nothing is computed except unit changes (million rial -> billion rial) and the offering price on
 today's shares: the report's «قیمت عرضه» (its field pAdj) is the price of the offering day itself, not adjusted, although its return is.
 So perf.pOff = that price, perf.pAdj = pOff x the factors in adj_events.json, and perf.pEq is put on the same shares through retEq.
@@ -14,7 +14,7 @@ Usage: python3 detail_build.py ../data
 """
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from detail_src import SRC, V, CONFLICTS
+from detail_src import SRC, V, P as PARTY, CONFLICTS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'data')
@@ -32,11 +32,12 @@ def put(sym, key, v, sid, force=False):
     f[key] = {'v': v, 's': sid}
 
 # 1) hand-read notices first: they are the closest to the official text
-for sym, by in V.items():
-    for sid, fields in by.items():
-        assert sid in SRC, sid
-        for k, v in fields.items():
-            put(sym, k, v, sid)
+for book in (PARTY, V):   # the parties were read later, with their own pages; they come first
+    for sym, by in book.items():
+        for sid, fields in by.items():
+            assert sid in SRC, sid
+            for k, v in fields.items():
+                put(sym, k, v, sid)
 
 # 2) the IPO 1405 report fills what the notices did not give
 mb = lambda x: None if x is None else round(x / 1000.0, 3)   # million rial -> billion rial
