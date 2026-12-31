@@ -141,6 +141,10 @@ not. Amir had them taken off «بخر» the same day. In every weekly list since
 versions 1.73 and 1.34; over the last 12 months 0.18 and 0.12. This split was looked at after the fact, it is no planned test. The mark is `off` on the list in `medium.json` (day, missing sessions, codes, names), read
 by `market/verdict.js` for the page, Excel and the bot. The list itself, its sale date and its record keep all names, and `medlist.py` carries the mark along. A later list decides for itself.
 
+**Twelve more (1405/10/10).** Of the 76 names of that list 57 stay on complete data. Besides the seven, بفجر، سمگا، وهور، برکت، انتخاب، غپینو، هجرت، غصینو، فخاس، فپنتا، غشاذر and خموتور do not; they were «نخر» for
+another reason (above the highest price, near the 50% rule, closed, an assembly ahead) and could have come back to «بخر» within the buying period. Amir had them kept at «نخر» until the list ends, at any price. A name of `off`
+that is also blocked now says both reasons; `on` in the mark holds the day and the number of each step.
+
 **The early read.** At 13:03 part of the trades is not split into individuals and institutions yet. Every weekly list since 1390 (799) was drawn again with its own day spoiled the way the reads of 1405/10/08 and 10/09
 were: 0.3 to 0.4 names change per list and the advantage since 1400 moves by at most 0.02 points. With that day missing altogether 4.7 names change and the advantage falls from 2.06 to 1.92 (session 1). So the
 list is still drawn right after the close; earlier sessions are corrected by the afternoon read before it is.
@@ -162,7 +166,7 @@ price limit was tested and shortened the period, so no price limit is given.
 
 `scripts/market/engine/desk/medlist.py`, a step of `market-engine.yml` after the desk is published, so it can neither delay nor block it →
 `market/data/engine/medium.json` → `forecast.json` (`med`) → `market/medium.js` (page and Excel) and `hub-telegram/medium.js` (`/signals`, `/medium`). A
-published list never changes (apart from fixed-income names struck off it, and the seven names of 1405/10/05 marked `off`). Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
+published list never changes (apart from fixed-income names struck off it, and the names of 1405/10/05 marked `off`). Each ended list is measured beside the other shares of its day; when the last 13 trail by 1 point or the last 26 by half a point on
 average, no new list is made (in the test, stretches that bad came up 6% and 5% of the time).
 
 ## Measured again with stricter fills, and a highest price (2026-12-30, docs/LOCK_RISK.md, data through 1405/10/08)
