@@ -1,0 +1,32 @@
+# Reads the public news feeds of Persian outlets every few hours and keeps their titles, encrypted for the owner, in plus/n.json. No secrets needed.
+name: titles
+on:
+  workflow_run:
+    workflows: [macro-data]
+    types: [completed]
+  schedule:
+    - cron: '37 */4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: titles
+  cancel-in-progress: false
+jobs:
+  read:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: '${{ github.event.repository.default_branch }}' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node scripts/titles/feeds.mjs plus/n.json --key scripts/titles/key.txt --every 100 --max 250
+      - name: commit
+        run: |
+          git config user.name "hub-cloud-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plus/n.json
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -q -m "data: titles [skip ci]"
+          for i in 1 2 3 4; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep $((i * 10)); done; exit 1

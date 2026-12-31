@@ -1,0 +1,39 @@
+<!doctype html><html lang="fa" dir="rtl" style="background:#03060d"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Altis Macro</title>
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Altis Macro"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#03060d"><meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="../macro/icons/icon-180.png"><link rel="icon" href="../macro/icons/icon-192.png">
+<style>[hidden]{display:none!important}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#03060d;color:#eaf0fa;font:16px/1.8 system-ui,-apple-system,Tahoma,sans-serif;padding:16px;box-sizing:border-box}.card{width:min(100%,360px);box-sizing:border-box;background:#050a14;border:1px solid #1b2b4a;border-radius:14px;padding:22px}h1{font-size:18px;margin:0 0 12px;font-weight:500}p{margin:0;font-size:14px;color:#8a9ab6}input[type=password]{width:100%;box-sizing:border-box;font-size:16px;padding:11px 12px;border:1px solid #1b2b4a;border-radius:10px;background:#03060d;color:#eaf0fa;direction:ltr;text-align:left}label{display:flex;gap:8px;align-items:center;margin:10px 0 14px;font-size:14px}button{width:100%;min-height:46px;font:inherit;border:0;border-radius:10px;background:#8cb8ff;color:#03060d}button:disabled{opacity:.6}#m{min-height:1.8em;font-size:14px;color:#ff8f86;margin-top:8px}</style></head><body>
+<div class="card" id="wait"><p>در حال باز کردن…</p></div>
+<form class="card" id="f" autocomplete="off" hidden><h1>رمز را وارد کنید</h1><input id="p" type="password" autocomplete="current-password" aria-label="رمز"><label><input id="r" type="checkbox" checked> روی همین دستگاه بماند</label><button id="b" type="submit">باز کردن</button><div id="m" role="status"></div></form>
+<div class="card" id="none" hidden><h1>باز نشد</h1><p>اتصال اینترنت را بررسی و صفحه را دوباره باز کنید.</p></div>
+<script>
+(() => {
+  const S = crypto.subtle, te = new TextEncoder(), un = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), $ = (i) => document.getElementById(i), show = (i) => ['wait', 'f', 'none'].forEach((x) => { $(x).hidden = x !== i; }), EC = { name: 'ECDH', namedCurve: 'P-256' };
+  const unwrap = async (k, pw) => { const b = await S.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']), w = await S.deriveKey({ name: 'PBKDF2', salt: un(k.s), iterations: k.n, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); let p; try { p = await S.decrypt({ name: 'AES-GCM', iv: un(k.i) }, w, un(k.w)); } catch (e) { throw new Error('bad'); } return S.importKey('pkcs8', p, EC, false, ['deriveBits']); };
+  const open = async (key, a) => { const sh = await S.deriveBits({ name: 'ECDH', public: await S.importKey('raw', un(a.e), EC, false, []) }, key, 256), h = await S.importKey('raw', sh, 'HKDF', false, ['deriveKey']), d = await S.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: un(a.h), info: te.encode('bond-lock-v1') }, h, { name: 'AES-GCM', length: 256 }, false, ['decrypt']), z = await S.decrypt({ name: 'AES-GCM', iv: un(a.iv) }, d, un(a.c)); return JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); };
+  const DB = (mode, act) => new Promise((ok) => { const r = indexedDB.open('bondlock', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onerror = () => ok(null); r.onsuccess = () => { const d = r.result; try { const t = d.transaction('k', mode), q = act(t.objectStore('k')); t.oncomplete = () => { d.close(); ok(q.result); }; t.onerror = () => { d.close(); ok(null); }; } catch (e) { d.close(); ok(null); } }; });
+  const get = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error('net'); return r; };
+  const json = async (u) => (await get(u)).json();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+  let A = null;
+  async function run(key) {
+    const x = await open(key, A), page = await (await get('../macro/index.html')).text();
+    window.XPULL = async () => { const [a, n] = await Promise.all([json('a.json').then((j) => open(key, j)).catch(() => null), json('n.json').then((j) => open(key, j)).catch(() => null)]); if (!a && !n) throw new Error('net'); return { a: a && a.data, n }; };
+    window.XDATA = x.data;
+    const html = page.replace(/\b(href|src)="(?!https?:|#|\/|data:|manifest\.webmanifest)([^"]+)"/g, '$1="../macro/$2"').replace('</head>', () => '<style>' + x.css + '</style></head>').replace(/<\/body>(?![\s\S]*<\/body>)/, () => '<script>' + x.js + '<\/script></body>');
+    document.open(); document.write(html); document.close();
+  }
+  (async () => {
+    try { A = await json('a.json'); } catch (e) { show('none'); return; }
+    let s = null; try { s = await DB('readonly', (k) => k.get('priv')); } catch (e) { /* first visit */ }
+    if (s && s.key && s.w === A.k.w) { try { await run(s.key); return; } catch (e) { if (e.message === 'net') { show('none'); return; } } }
+    show('f'); $('p').focus();
+  })();
+  $('f').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const m = $('m'), b = $('b'); m.textContent = ''; b.disabled = true; b.textContent = 'در حال باز کردن…';
+    try { const key = await unwrap(A.k, $('p').value); if ($('r').checked) await DB('readwrite', (k) => k.put({ w: A.k.w, key }, 'priv')); await run(key); }
+    catch (x) { m.textContent = x.message === 'bad' ? 'رمز درست نیست.' : x.message === 'net' ? 'اتصال اینترنت را بررسی کنید.' : 'این مرورگر نمی‌تواند برنامه را باز کند.'; b.disabled = false; b.textContent = 'باز کردن'; }
+  });
+})();
+</script></body></html>
