@@ -1,27 +1,28 @@
 {
  "version": 1,
- "at": "2026-12-31T18:22:14.159Z",
- "ok": true,
+ "at": "2027-01-02T02:23:08.021Z",
+ "ok": false,
  "deskAsOf": "2026-12-30",
- "run": "https://github.com/amir6990/Signal/actions/runs/53015326839",
+ "run": "https://github.com/amir6990/Signal/actions/runs/53234601992",
  "checks": [
   {
    "ok": false,
-   "code": "no-new-session",
-   "why": "no session after 20261230 (TSETMC latest session 20261230)"
+   "code": "no-overview",
+   "why": "TSETMC did not report its latest session date: fetch failed"
   }
  ],
- "source": "brsapi",
+ "source": "tsetmc",
  "brs": {
-  "ok": true,
-  "code": "no-new",
-  "at": "2026-12-31T18:17:27.933Z"
+  "ok": false,
+  "code": "down",
+  "at": "2027-01-02T02:17:51.838Z",
+  "fa": "BrsApi جواب نداد"
  },
  "prices": {
   "source": "brsapi",
   "readAt": "2026-12-30T09:33:38.500Z"
  },
- "code": "no-new-session",
- "why": "no session after 20261230 (TSETMC latest session 20261230)",
- "fa": "جلسهٔ تازه‌ای پس از ۱۴۰۵/۱۰/۰۹ اعلام نشده است؛ این میز همچنان جدیدترین است."
+ "code": "no-overview",
+ "why": "TSETMC did not report its latest session date: fetch failed",
+ "fa": "میز اقدام امروز منتشر نشد: تی‌اس‌ای‌تی‌ام‌سی تاریخ آخرین جلسه را اعلام نکرد. میز قبلی (2026-12-30) سر جایش است. BrsApi جواب نداد."
 }
