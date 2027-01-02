@@ -1,9 +1,9 @@
 {
  "version": 1,
- "at": "2027-01-02T03:22:57.653Z",
+ "at": "2027-01-02T03:53:17.241Z",
  "ok": false,
  "deskAsOf": "2026-12-30",
- "run": "https://github.com/amir6990/Signal/actions/runs/53240830914",
+ "run": "https://github.com/amir6990/Signal/actions/runs/53243949031",
  "checks": [
   {
    "ok": false,
@@ -15,7 +15,7 @@
  "brs": {
   "ok": false,
   "code": "down",
-  "at": "2027-01-02T03:17:47.842Z",
+  "at": "2027-01-02T03:48:05.666Z",
   "fa": "BrsApi جواب نداد"
  },
  "prices": {
