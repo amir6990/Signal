@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2027-01-02T04:47Z",
+ "updated": "2027-01-02T07:34Z",
  "about": "Latest value of each key series. source_type: official, market or secondary (quoted by news outlets because the official site gave nothing). Periods of ir_ series are Iranian months (YYYY-MM) or quarters (YYYY-Qn).",
  "items": [
   {
@@ -115,7 +115,7 @@
      "published": "2026-12-29"
     }
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -150,7 +150,7 @@
      "published": "2026-12-29"
     }
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -179,7 +179,7 @@
     "عصر ایران",
     "مهر"
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -345,7 +345,7 @@
     "خبرگزاری صداوسیما",
     "دنیای اقتصاد"
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -451,7 +451,7 @@
     "نورنیوز",
     "دنیای اقتصاد"
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -475,7 +475,7 @@
     "دنیای اقتصاد",
     "صراف"
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -499,7 +499,7 @@
     "دنیای اقتصاد",
     "صراف"
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -538,7 +538,7 @@
    "url": "https://www.tgju.org/profile/price_dollar_rl",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -557,7 +557,7 @@
    "url": "https://www.tgju.org/profile/geram18",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -576,7 +576,7 @@
    "url": "https://www.tgju.org/profile/sekee",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -600,7 +600,7 @@
     "خبرآنلاین",
     "بازار"
    ],
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -619,7 +619,7 @@
    "url": "https://www.worldbank.org/en/research/commodity-markets",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -638,7 +638,7 @@
    "url": "https://www.worldbank.org/en/research/commodity-markets",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -677,7 +677,7 @@
    "url": "https://www.newyorkfed.org/markets/reference-rates/effr",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -696,7 +696,7 @@
    "url": "https://data-explorer.oecd.org/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   },
@@ -715,7 +715,7 @@
    "url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/",
    "published": null,
    "first_seen": "2026-12-29T03:49Z",
-   "last_successful_check": "2027-01-02T04:47Z",
+   "last_successful_check": "2027-01-02T07:34Z",
    "last_check_ok": true,
    "overdue_days": 0
   }
